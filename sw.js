@@ -1,0 +1,92 @@
+// 냥이네 마법의 레시피 - 오프라인 완벽 지원 Service Worker (프로덕션 배포용)
+
+const CACHE_NAME = 'nyang-magic-recipe-v4';
+const ASSETS = [
+  './',
+  './index.html',
+  './manifest.webmanifest',
+  './css/styles.css',
+  './icons/icon.svg',
+  './icons/apple-touch-icon.png',
+  './js/app.js',
+  './js/data.js',
+  './js/storage.js',
+  './js/audio.js',
+  './js/art/cats.js',
+  './js/art/room.js',
+  './js/art/hiddenStages.js',
+  './js/art/diffStages.js',
+  './js/views/roomView.js',
+  './js/views/mergeView.js',
+  './js/views/catsView.js',
+  './js/views/minigameView.js',
+  './js/views/albumView.js',
+  './assets/bg/kitchen.jpg',
+  './assets/bg/kitchen_sunset.jpg',
+  './assets/bg/study.jpg',
+  './assets/bg/study_night.jpg',
+  './assets/bg/study_rain.jpg',
+  './assets/bg/terrace.jpg',
+  './assets/bg/terrace_night.jpg',
+  './assets/cats/mochi.png',
+  './assets/cats/oreo.png',
+  './assets/cats/kong.png',
+  './assets/cats/cloud.png',
+  './assets/cats/latte.png',
+  './assets/cats/snow.png',
+  './assets/cats/bori.png',
+  './assets/cats/peach.png',
+  './assets/items/soup_1.png',
+  './assets/items/soup_2.png',
+  './assets/items/soup_3.png',
+  './assets/items/soup_4.png',
+  './assets/items/soup_5.png',
+  './assets/items/soup_6.png',
+  './assets/items/bakery_1.png',
+  './assets/items/bakery_2.png',
+  './assets/items/bakery_3.png',
+  './assets/items/bakery_4.png',
+  './assets/items/bakery_5.png',
+  './assets/items/tea_1.png',
+  './assets/items/tea_2.png',
+  './assets/items/tea_3.png',
+  './assets/items/tea_4.png',
+  './assets/items/tea_5.png',
+  './assets/items/gen_soup.png',
+  './assets/items/gen_bakery.png',
+  './assets/items/gen_tea.png'
+];
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS)).catch(() => {})
+  );
+  self.skipWaiting();
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches.keys().then((keys) =>
+      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+    )
+  );
+  self.clients.claim();
+});
+
+self.addEventListener('fetch', (event) => {
+  if (event.request.method !== 'GET') return;
+  event.respondWith(
+    caches.match(event.request).then((cached) => {
+      const networkFetch = fetch(event.request)
+        .then((res) => {
+          if (res && res.status === 200 && res.type === 'basic') {
+            const copy = res.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+          }
+          return res;
+        })
+        .catch(() => cached);
+      return cached || networkFetch;
+    })
+  );
+});

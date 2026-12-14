@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#FFEAD8"/>
+      <stop offset="100%" stop-color="#FFD6C8"/>
+    </linearGradient>
+    <linearGradient id="sun" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFF7DC"/>
+      <stop offset="100%" stop-color="#FFE2B8"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <circle cx="256" cy="240" r="175" fill="url(#sun)"/>
+  <!-- Floating hearts -->
+  <path d="M126 140 c-10-16 -32-12 -32 6 c0 16 32 34 32 34 s32-18 32-34 c0-18 -22-22 -32-6z" fill="#FF8FA3"/>
+  <path d="M392 152 c-7-12 -24-9 -24 4 c0 12 24 25 24 25 s24-13 24-25 c0-13 -17-16 -24-4z" fill="#FFB3C1"/>
+  <!-- Cute chubby cat -->
+  <g transform="translate(256, 286)">
+    <!-- Tail -->
+    <path d="M90 65 Q148 52 136 -5 Q130 -28 110 -18 Q98 -10 106 14 Q112 36 82 46" fill="#F6B27A" stroke="#5B4636" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+    <!-- Body -->
+    <ellipse cx="0" cy="48" rx="96" ry="76" fill="#FFCB9A" stroke="#5B4636" stroke-width="10"/>
+    <!-- Belly -->
+    <ellipse cx="0" cy="64" rx="56" ry="44" fill="#FFF7EE"/>
+    <!-- Ears -->
+    <path d="M-74 -44 L-90 -116 L-24 -76 Z" fill="#FFCB9A" stroke="#5B4636" stroke-width="10" stroke-linejoin="round"/>
+    <path d="M74 -44 L90 -116 L24 -76 Z" fill="#FFCB9A" stroke="#5B4636" stroke-width="10" stroke-linejoin="round"/>
+    <path d="M-67 -58 L-76 -96 L-39 -74 Z" fill="#FFB0B0"/>
+    <path d="M67 -58 L76 -96 L39 -74 Z" fill="#FFB0B0"/>
+    <!-- Head -->
+    <ellipse cx="0" cy="-22" rx="86" ry="70" fill="#FFCB9A" stroke="#5B4636" stroke-width="10"/>
+    <!-- Forehead tabby stripes -->
+    <path d="M0 -88 L0 -62 M-22 -84 L-16 -62 M22 -84 L16 -62" stroke="#E08B52" stroke-width="9" stroke-linecap="round"/>
+    <!-- Happy eyes -->
+    <path d="M-44 -20 Q-32 -34 -20 -20" fill="none" stroke="#5B4636" stroke-width="8" stroke-linecap="round"/>
+    <path d="M20 -20 Q32 -34 44 -20" fill="none" stroke="#5B4636" stroke-width="8" stroke-linecap="round"/>
+    <!-- Blush -->
+    <ellipse cx="-52" cy="-2" rx="15" ry="9" fill="#FF9AA2" opacity="0.65"/>
+    <ellipse cx="52" cy="-2" rx="15" ry="9" fill="#FF9AA2" opacity="0.65"/>
+    <!-- Nose & Mouth -->
+    <ellipse cx="0" cy="-6" rx="7" ry="5" fill="#FF8FA3"/>
+    <path d="M-14 6 Q-7 16 0 6 Q7 16 14 6" fill="none" stroke="#5B4636" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+    <!-- Paws -->
+    <ellipse cx="-38" cy="108" rx="22" ry="15" fill="#FFF7EE" stroke="#5B4636" stroke-width="8"/>
+    <ellipse cx="38" cy="108" rx="22" ry="15" fill="#FFF7EE" stroke="#5B4636" stroke-width="8"/>
+  </g>
+</svg>

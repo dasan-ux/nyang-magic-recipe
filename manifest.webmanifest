@@ -1,0 +1,24 @@
+{
+  "name": "냥이네 마법의 레시피 - 엄마를 위한 작은 힐링",
+  "short_name": "냥이 마법레시피",
+  "description": "광고 없이 즐기는 아기자기 2D 고양이 머지 요리 · 셰어하우스 꾸미기 · 숨은그림·틀린그림 찾기 힐링 게임",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#FFF9F2",
+  "theme_color": "#FFF1E6",
+  "lang": "ko",
+  "icons": [
+    {
+      "src": "./icons/apple-touch-icon.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

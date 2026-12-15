@@ -768,71 +768,203 @@ button {
   width: 100%;
   aspect-ratio: 1 / 1;
   z-index: 1;
+  perspective: 420px;
   transform-origin: bottom center;
-  animation: catBreath 3.2s ease-in-out infinite;
+  animation: catBreath3D 3.2s ease-in-out infinite;
 }
 
 .room-cat-flip {
   position: relative;
   width: 100%;
   height: 100%;
-  transition: transform 0.18s ease;
+  transform-style: preserve-3d;
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .room-cat-flip.face-left {
   transform: scaleX(-1);
 }
 
+/* 입체 꼬리 & 앞발·뒷발 레이어 */
+.cat-3d-tail-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+  pointer-events: none;
+  overflow: visible;
+  transform-origin: 72% 68%;
+  animation: tailWagIdle 2.2s ease-in-out infinite;
+}
+
+.cat-3d-torso {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  z-index: 2;
+  transform-origin: 50% 78%;
+}
+
+.cat-3d-rimlight {
+  position: absolute;
+  inset: 14% 20% 22% 20%;
+  border-radius: 50%;
+  background: radial-gradient(circle at 34% 26%, rgba(255, 255, 255, 0.34), transparent 62%);
+  pointer-events: none;
+  z-index: 3;
+}
+
+.cat-3d-paws-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 4;
+  pointer-events: none;
+  overflow: visible;
+}
+
+.paw-front-l, .paw-front-r, .paw-back-l, .paw-back-r {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+/* 상태별 입체 역동 모션 */
 .room-cat-actor.state-walk .room-cat-body {
-  animation: catWalkWaddle 0.42s ease-in-out infinite;
+  animation: catWalk3D 0.44s ease-in-out infinite;
+}
+.room-cat-actor.state-walk .cat-3d-tail-svg {
+  animation: tailWagFast 0.55s ease-in-out infinite;
+}
+.room-cat-actor.state-walk .paw-front-l,
+.room-cat-actor.state-walk .paw-back-r {
+  animation: pawStepA 0.44s ease-in-out infinite;
+}
+.room-cat-actor.state-walk .paw-front-r,
+.room-cat-actor.state-walk .paw-back-l {
+  animation: pawStepB 0.44s ease-in-out infinite;
 }
 
 .room-cat-actor.state-run .room-cat-body {
-  animation: catRunDash 0.26s ease-in-out infinite;
+  animation: catRun3D 0.28s ease-in-out infinite;
+}
+.room-cat-actor.state-run .cat-3d-tail-svg {
+  animation: tailWagFast 0.34s ease-in-out infinite;
+}
+.room-cat-actor.state-run .paw-front-l,
+.room-cat-actor.state-run .paw-front-r {
+  animation: pawGallopFront 0.28s ease-in-out infinite;
+}
+.room-cat-actor.state-run .paw-back-l,
+.room-cat-actor.state-run .paw-back-r {
+  animation: pawGallopBack 0.28s ease-in-out infinite;
 }
 
 .room-cat-actor.state-jump .room-cat-body,
 .room-cat-actor.is-happy .room-cat-body {
-  animation: catPlayJump 0.48s cubic-bezier(0.28, 0.84, 0.42, 1) infinite;
+  animation: catPlayJump3D 0.5s cubic-bezier(0.28, 0.84, 0.42, 1) infinite;
+}
+.room-cat-actor.state-jump .paw-front-l {
+  animation: pawCheerL 0.5s ease-in-out infinite;
+}
+.room-cat-actor.state-jump .paw-front-r {
+  animation: pawCheerR 0.5s ease-in-out infinite;
 }
 
+/* 애교 모션: 얼굴 3D 갸웃 + 앞발 꾹꾹이/손 흔들기 + 꼬리 크게 살랑살랑 */
 .room-cat-actor.state-nuzzle .room-cat-body {
-  animation: catNuzzleCharm 0.85s ease-in-out infinite;
+  animation: catNuzzle3D 0.9s ease-in-out infinite;
+}
+.room-cat-actor.state-nuzzle .cat-3d-tail-svg {
+  animation: tailWagHappy 0.6s ease-in-out infinite;
+}
+.room-cat-actor.state-nuzzle .paw-front-l {
+  animation: pawKneadL 0.45s ease-in-out infinite;
+}
+.room-cat-actor.state-nuzzle .paw-front-r {
+  animation: pawKneadR 0.45s ease-in-out infinite;
 }
 
 .room-cat-actor.state-sleep .room-cat-body {
   animation: catSleepBreathe 3.8s ease-in-out infinite;
 }
 
-@keyframes catBreath {
-  0%, 100% { transform: translateY(0) scale(1); }
-  50% { transform: translateY(-2px) scale(1.018); }
+@keyframes catBreath3D {
+  0%, 100% { transform: translateY(0) rotateX(0deg) scale(1); }
+  50% { transform: translateY(-2.5px) rotateX(6deg) scale(1.022, 0.985); }
 }
 
-@keyframes catWalkWaddle {
-  0%, 100% { transform: translateY(0) rotate(-3.5deg); }
-  50% { transform: translateY(-4px) rotate(3.5deg); }
+@keyframes catWalk3D {
+  0%, 100% { transform: translateY(0) rotateY(-8deg) rotateZ(-3.5deg); }
+  50% { transform: translateY(-4.5px) rotateY(8deg) rotateZ(3.5deg); }
 }
 
-@keyframes catRunDash {
-  0%, 100% { transform: translateY(0) rotate(-5deg) scale(1.03, 0.97); }
-  50% { transform: translateY(-7px) rotate(5deg) scale(0.97, 1.04); }
+@keyframes catRun3D {
+  0%, 100% { transform: translateY(0) rotateX(10deg) rotateZ(-5deg) scale(1.05, 0.94); }
+  50% { transform: translateY(-8px) rotateX(-8deg) rotateZ(5deg) scale(0.95, 1.06); }
 }
 
-@keyframes catPlayJump {
-  0%, 100% { transform: translateY(0) scale(1.04, 0.94); }
-  45% { transform: translateY(-12px) scale(0.96, 1.06); }
+@keyframes catPlayJump3D {
+  0%, 100% { transform: translateY(0) rotateY(0deg) scale(1.06, 0.92); }
+  45% { transform: translateY(-13px) rotateY(10deg) scale(0.95, 1.07); }
 }
 
-@keyframes catNuzzleCharm {
-  0%, 100% { transform: rotate(0deg) scale(1); }
-  25% { transform: rotate(-7deg) scale(1.04, 0.97); }
-  75% { transform: rotate(7deg) scale(1.04, 0.97); }
+@keyframes catNuzzle3D {
+  0%, 100% { transform: rotateY(0deg) rotateZ(0deg) scale(1); }
+  25% { transform: rotateY(-14deg) rotateZ(-8deg) scale(1.04, 0.97); }
+  75% { transform: rotateY(14deg) rotateZ(8deg) scale(1.04, 0.97); }
 }
 
 @keyframes catSleepBreathe {
   0%, 100% { transform: translateY(2px) scale(1.04, 0.93); }
   50% { transform: translateY(3px) scale(1.07, 0.90); }
+}
+
+@keyframes tailWagIdle {
+  0%, 100% { transform: rotate(-6deg); }
+  50% { transform: rotate(10deg); }
+}
+@keyframes tailWagFast {
+  0%, 100% { transform: rotate(-14deg); }
+  50% { transform: rotate(16deg); }
+}
+@keyframes tailWagHappy {
+  0%, 100% { transform: rotate(-18deg) scale(1.05); }
+  50% { transform: rotate(20deg) scale(1.05); }
+}
+
+@keyframes pawStepA {
+  0%, 100% { transform: translate(0, 0); }
+  50% { transform: translate(3px, -5px) rotate(-12deg); }
+}
+@keyframes pawStepB {
+  0%, 100% { transform: translate(3px, -5px) rotate(12deg); }
+  50% { transform: translate(0, 0); }
+}
+@keyframes pawGallopFront {
+  0%, 100% { transform: translate(4px, -6px) rotate(-18deg); }
+  50% { transform: translate(-2px, 1px); }
+}
+@keyframes pawGallopBack {
+  0%, 100% { transform: translate(-3px, 1px); }
+  50% { transform: translate(4px, -6px) rotate(18deg); }
+}
+@keyframes pawCheerL {
+  0%, 100% { transform: translate(0, 0); }
+  45% { transform: translate(-4px, -11px) rotate(-35deg); }
+}
+@keyframes pawCheerR {
+  0%, 100% { transform: translate(0, 0); }
+  45% { transform: translate(4px, -11px) rotate(35deg); }
+}
+@keyframes pawKneadL {
+  0%, 100% { transform: translate(0, 0); }
+  50% { transform: translate(-2px, -7px) rotate(-22deg); }
+}
+@keyframes pawKneadR {
+  0%, 100% { transform: translate(2px, -7px) rotate(22deg); }
+  50% { transform: translate(0, 0); }
 }
 
 .room-cat-img {
@@ -842,20 +974,20 @@ button {
   height: 100%;
   object-fit: contain;
   display: block;
-  filter: drop-shadow(0 3px 5px rgba(55, 36, 20, 0.22));
+  filter: drop-shadow(0 4px 6px rgba(55, 36, 20, 0.25));
 }
 
 .room-cat-nametag {
-  margin-top: -3px;
+  margin-top: -2px;
   padding: 1px 7px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.9);
+  background: rgba(255, 255, 255, 0.92);
   border: 1px solid rgba(110, 86, 68, 0.18);
   font-size: 10px;
   font-weight: 800;
   color: var(--ink);
   white-space: nowrap;
-  z-index: 4;
+  z-index: 5;
 }
 
 .cat-emote-pop {
@@ -865,10 +997,11 @@ button {
   font-size: 13px;
   font-weight: 800;
   color: var(--rose);
-  z-index: 5;
+  z-index: 6;
   pointer-events: none;
   animation: moteFloat 1.6s ease-in-out infinite;
 }
+
 
 .speech-bubble {
   position: absolute;

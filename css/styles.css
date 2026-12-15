@@ -4200,3 +4200,294 @@ html, body {
   font-size: 24px;
   flex-shrink: 0;
 }
+
+
+/* ===== v7: 모바일 실기기 화면 완벽 피팅 (상단 한 줄 · 하우스/마법요리 원스크린 최적화) ===== */
+
+/* 1. 상단 헤더: 마법의 레시피 & Lv/수익 한 줄 고정 */
+.app-header {
+  padding: calc(7px + env(safe-area-inset-top)) 10px 7px;
+  gap: 6px;
+}
+
+.brand-title {
+  gap: 6px;
+  min-width: 0;
+  flex-shrink: 1;
+}
+
+.brand-icon {
+  width: 30px;
+  height: 30px;
+  border-radius: 10px;
+  flex-shrink: 0;
+}
+
+.brand-text {
+  min-width: 0;
+}
+
+.brand-text h1 {
+  font-size: 13.5px;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+
+.brand-sub {
+  font-size: 9.8px;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+
+.hud-right {
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.currency-bar {
+  gap: 3px;
+}
+
+.curr-pill {
+  padding: 3px 6px;
+  font-size: 11px;
+  gap: 2.5px;
+}
+
+.curr-ico {
+  font-size: 11.5px;
+}
+
+.hud-quest-btn {
+  width: 28px;
+  height: 27px;
+  border-radius: 9px;
+  font-size: 13.5px;
+}
+
+/* 2. 메인 컨텐츠 여백 최적화 */
+.main-content {
+  padding: 8px 10px calc(12px + env(safe-area-inset-bottom));
+}
+
+/* 3. 하우스 탭: 층 탭 + 룸 + 4액션 + 오늘의 손님 + 일일 미션이 한 화면에 쏙! */
+.view-room .floor-tabs {
+  margin-bottom: 6px;
+  gap: 5px;
+}
+
+.view-room .floor-tab {
+  padding: 5px 4px;
+  font-size: 11px;
+  border-radius: 12px;
+}
+
+.view-room .room-stage-card {
+  margin-bottom: 7px;
+  border-radius: 20px;
+}
+
+.view-room .room-canvas-wrap {
+  aspect-ratio: auto;
+  height: clamp(210px, 37dvh, 320px);
+}
+
+.view-room .room-overlay-top {
+  top: 7px;
+  left: 8px;
+  right: 8px;
+}
+
+.view-room .pill-badge {
+  padding: 3px 8px;
+  font-size: 10.5px;
+}
+
+.view-room .quick-actions.four.big-icons {
+  margin-bottom: 7px;
+  gap: 6px;
+}
+
+.view-room .quick-actions.four.big-icons .action-pill {
+  padding: 7px 3px;
+  border-radius: 15px;
+  gap: 2px;
+  font-size: 11px;
+}
+
+.view-room .quick-actions.four.big-icons .act-ico {
+  font-size: 21px;
+}
+
+.view-room .daily-guest-card {
+  padding: 7px 10px;
+  margin-bottom: 7px;
+  border-radius: 15px;
+  gap: 8px;
+}
+
+.view-room .dg-avatar {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+}
+
+.view-room .dg-item-row {
+  font-size: 12px;
+}
+
+.view-room .daily-shortcut-card {
+  padding: 8px 10px;
+  margin-bottom: 4px;
+  border-radius: 15px;
+}
+
+.view-room .dsc-ico {
+  font-size: 20px;
+}
+
+.view-room .dsc-title {
+  font-size: 12px;
+  margin-bottom: 4px;
+}
+
+/* 4. 마법요리 탭: 주문서 + 5x5 보드 + 3개 생성기가 한 화면에 쏙! */
+.view-merge .orders-strip {
+  margin-bottom: 6px;
+  gap: 5px;
+}
+
+.view-merge .order-card {
+  padding: 5px 4px;
+  gap: 3px;
+  border-radius: 14px;
+}
+
+.view-merge .order-cat-mini {
+  width: 34px;
+  height: 34px;
+}
+
+.view-merge .order-req {
+  padding: 2px 4px;
+  border-radius: 8px;
+}
+
+.view-merge .order-req-img {
+  width: 20px;
+  height: 20px;
+}
+
+.view-merge .order-reward {
+  font-size: 10.5px;
+  padding: 1px 6px;
+}
+
+.view-merge .order-wait-txt {
+  font-size: 10.5px;
+}
+
+.view-merge .order-deliver-btn {
+  padding: 4px;
+  font-size: 11px;
+}
+
+.view-merge .merge-board-card {
+  padding: 7px;
+  margin-bottom: 7px;
+  border-radius: 18px;
+}
+
+.view-merge .merge-board-head {
+  margin-bottom: 5px;
+}
+
+.view-merge .energy-pill,
+.view-merge .combo-pill {
+  padding: 3px 8px;
+  font-size: 11px;
+}
+
+.view-merge .auto-merge-btn {
+  padding: 4px 10px;
+  font-size: 11px;
+}
+
+.view-merge .merge-grid {
+  max-width: min(100%, 44dvh);
+  margin: 0 auto;
+  gap: 4px;
+  padding: 5px;
+  border-radius: 14px;
+}
+
+.view-merge .merge-cell {
+  border-radius: 10px;
+}
+
+.view-merge .merge-cell .cell-lv {
+  font-size: 8.5px;
+  bottom: 1px;
+  padding: 0 4px;
+}
+
+.view-merge .merge-inspector {
+  margin-top: 6px;
+  padding: 6px 8px;
+  font-size: 11.5px;
+}
+
+.view-merge .generators-bar {
+  gap: 6px;
+  margin-bottom: 4px;
+}
+
+.view-merge .gen-btn.big {
+  padding: 6px 4px;
+  gap: 2px;
+  border-radius: 15px;
+}
+
+.view-merge .gen-item-img.big {
+  width: 38px;
+  height: 38px;
+}
+
+.view-merge .gen-btn.big .gen-name {
+  font-size: 11.5px;
+}
+
+.view-merge .gen-cost {
+  font-size: 10px;
+  padding: 1px 6px;
+}
+
+/* 5. 그림찾기 · 고양이 · 미션 탭 모바일 여백 최적화 */
+.view-minigame .diff-stack {
+  gap: 6px;
+}
+
+.view-minigame .target-checklist {
+  padding: 8px 10px;
+}
+
+.view-cats .cat-card {
+  padding: 10px;
+}
+
+.view-album .segmented-tabs.quad {
+  margin-bottom: 9px;
+}
+
+.bottom-nav {
+  padding: 4px 4px calc(5px + env(safe-area-inset-bottom));
+}
+
+.nav-btn .nav-ico {
+  font-size: 22px;
+}
+
+.nav-btn {
+  font-size: 10.5px;
+  padding: 4px 2px;
+}

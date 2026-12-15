@@ -5,6 +5,7 @@ import {
   getTodayKey, getTodayDisplayLabel, getTimeUntilMidnightLabel
 } from '../art/hiddenStages.js';
 import { getDailyDiffStages, getDiffStageById } from '../art/diffStages.js';
+import { getDailyHiddenProgress } from '../data.js';
 
 export function renderMinigameView(ctx) {
   const { state, minigameTab, activeHiddenId, activeDiffId, hintTarget, missMarker } = ctx;
@@ -19,6 +20,31 @@ export function renderMinigameView(ctx) {
   const diffDone = (state.daily?.completedDiff || []).length;
   const totalToday = hiddenStages.length + diffStages.length;
   const totalDoneToday = hiddenDone + diffDone;
+  const hp = getDailyHiddenProgress(state);
+
+  const hiddenBoxHtml = `
+    <div class="hidden-treasure-card ${hp.ready ? 'is-ready' : (hp.claimed ? 'is-claimed' : '')}">
+      <div class="htc-top">
+        <div class="htc-ico">${hp.claimed ? '👑' : (hp.ready ? '💎' : '🎁')}</div>
+        <div class="htc-meta">
+          <div class="htc-title">
+            <strong>오늘의 히든 전설 아이템</strong>
+            <span class="htc-col-chip">${hp.collectedCount}/${hp.totalHiddenItems} 수집</span>
+          </div>
+          <div class="htc-conds">
+            <span class="htc-cond ${hp.puzzlesDone >= hp.puzzlesTotal ? 'ok' : ''}">🔍 그림찾기 ${hp.puzzlesDone}/${hp.puzzlesTotal}</span>
+            <span class="htc-cond ${hp.missionsDone >= hp.missionsTotal ? 'ok' : ''}">📋 일일미션 ${hp.missionsDone}/${hp.missionsTotal}</span>
+          </div>
+        </div>
+        ${hp.ready
+          ? `<button type="button" class="htc-claim-btn" data-action="claim-daily-hidden">히든 열기! ✨</button>`
+          : (hp.claimed
+              ? `<span class="htc-done-tag">✓ 획득 완료</span>`
+              : `<span class="htc-lock-tag">???</span>`)
+        }
+      </div>
+    </div>
+  `;
 
   return `
     <section class="view-minigame">
@@ -36,6 +62,8 @@ export function renderMinigameView(ctx) {
           <span class="dpb-bar-txt">오늘 ${totalDoneToday}/${totalToday}</span>
         </div>
       </div>
+
+      ${hiddenBoxHtml}
 
       <div class="segmented-tabs">
         <button class="seg-btn ${minigameTab === 'hidden' ? 'active' : ''}" data-action="set-minigame-tab" data-tab="hidden">

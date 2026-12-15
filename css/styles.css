@@ -3133,3 +3133,403 @@ html, body {
   flex-wrap: wrap;
   gap: 7px;
 }
+
+
+/* ===== v4: 팝업 Z-Index 완전 분리 · 탭 스와이프 전환 · 220+ 꾸미기 · 히든 전설 아이템 ===== */
+
+/* 1. 하우스 고양이와 팝업/모달 겹침 완전 방지 (Stacking Context 분리) */
+.room-stage-card {
+  isolation: isolate;
+}
+
+.room-cats-layer {
+  isolation: isolate;
+  z-index: 4;
+}
+
+.room-cat-body {
+  isolation: isolate;
+}
+
+.room-cat-img,
+.anime-cat-img {
+  position: relative;
+  z-index: 2;
+}
+
+.cat-costume-overlay {
+  z-index: 3;
+}
+
+.cat-costume-overlay.behind-cat {
+  z-index: 1;
+}
+
+.costume-aura-anim {
+  animation: auraFloat 2.8s ease-in-out infinite;
+}
+
+@keyframes auraFloat {
+  0%, 100% { transform: translateY(0px); opacity: 0.92; }
+  50% { transform: translateY(-2.5px); opacity: 1; }
+}
+
+.speech-bubble {
+  z-index: 25 !important;
+}
+
+.particle-layer {
+  z-index: 28 !important;
+}
+
+.floor-unlock-overlay {
+  z-index: 30 !important;
+}
+
+.app-header {
+  z-index: 100 !important;
+}
+
+.bottom-nav {
+  z-index: 100 !important;
+}
+
+.modal-root {
+  z-index: 1000 !important;
+}
+
+.toast-box {
+  z-index: 1100 !important;
+}
+
+.room-legendary-aurora {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 2;
+  background: radial-gradient(circle at 25% 22%, rgba(168, 224, 255, 0.22), transparent 55%),
+              radial-gradient(circle at 78% 28%, rgba(255, 180, 232, 0.20), transparent 55%);
+  animation: twinkle 3.6s ease-in-out infinite;
+}
+
+/* 2. 부드러운 탭 스와이프 전환 애니메이션 */
+.main-content {
+  overflow-x: hidden;
+}
+
+.tab-slide-right {
+  animation: tabSlideFromRight 0.27s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform, opacity;
+}
+
+.tab-slide-left {
+  animation: tabSlideFromLeft 0.27s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform, opacity;
+}
+
+@keyframes tabSlideFromRight {
+  0% { opacity: 0.45; transform: translateX(36px); }
+  100% { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes tabSlideFromLeft {
+  0% { opacity: 0.45; transform: translateX(-36px); }
+  100% { opacity: 1; transform: translateX(0); }
+}
+
+/* 3. 100+ 고양이 옷장 & 126종 하우스 꾸미기 UI */
+.wardrobe-preview-stage.is-legendary {
+  background: linear-gradient(135deg, #F2F6FF 0%, #FFEBF8 55%, #FFF7DC 100%);
+  border-color: #D9B8F8;
+  box-shadow: 0 4px 14px rgba(155, 120, 220, 0.16);
+}
+
+.wardrobe-cat-tabs {
+  display: flex;
+  gap: 5px;
+  overflow-x: auto;
+  padding-bottom: 6px;
+  margin-bottom: 8px;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+
+.wardrobe-cat-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.wcat-pill {
+  flex-shrink: 0;
+  border: 1.5px solid #EBD7C5;
+  background: #FFFFFF;
+  border-radius: 999px;
+  padding: 5px 10px;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ink-soft);
+  cursor: pointer;
+}
+
+.wcat-pill.active {
+  background: linear-gradient(180deg, #FFF2F6, #FFE0EA);
+  border-color: #F4A3BA;
+  color: #C2456A;
+}
+
+.wardrobe-grid {
+  max-height: 296px;
+  overflow-y: auto;
+  padding-right: 2px;
+  -webkit-overflow-scrolling: touch;
+}
+
+.co-swatch {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  border: 1.2px solid rgba(91, 70, 54, 0.14);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  margin-bottom: 1px;
+}
+
+.costume-tile.legendary {
+  background: linear-gradient(180deg, #FDF9FF 0%, #FFF2FA 100%);
+  border-color: #D9B5F5;
+}
+
+.co-bonus.leg {
+  background: linear-gradient(90deg, #E8D8FF, #FFD6EC);
+  color: #7B3FA0;
+}
+
+.decor-cat-summary {
+  font-size: 11.5px;
+  color: var(--ink-soft);
+  margin-bottom: 8px;
+  display: flex;
+  justify-content: space-between;
+}
+
+.decor-inline-panel .decor-grid {
+  max-height: 340px;
+  overflow-y: auto;
+  padding-right: 2px;
+  -webkit-overflow-scrolling: touch;
+}
+
+.decor-card.is-legendary {
+  border-color: #D5B3F5;
+  background: linear-gradient(180deg, #FFFFFF 0%, #FAF3FF 100%);
+}
+
+.decor-swatch {
+  position: relative;
+}
+
+.legendary-mini-tag {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  font-size: 9.5px;
+  font-weight: 700;
+  color: #6F3CA6;
+  background: linear-gradient(90deg, #E8DAFF, #FFD9EC);
+  border: 1px solid #CFA8F0;
+  padding: 1px 6px;
+  border-radius: 999px;
+}
+
+.decor-btn.hidden-lock {
+  background: linear-gradient(135deg, #ECE0FA, #FFE0F0);
+  color: #7540A6;
+  border: 1px solid #D5B5F0;
+}
+
+/* 4. 오늘의 히든 전설 보물 상자 & 도감 컬렉션 */
+.hidden-treasure-card {
+  background: linear-gradient(135deg, #FBF6FF 0%, #FFF1F8 55%, #FFF8E3 100%);
+  border: 2px solid #DFC4F6;
+  border-radius: 19px;
+  padding: 11px 12px;
+  margin-bottom: 11px;
+  box-shadow: 0 5px 16px rgba(140, 95, 185, 0.12);
+}
+
+.hidden-treasure-card.is-ready {
+  border-color: #B982F2;
+  background: linear-gradient(135deg, #F3E8FF 0%, #FFE8F5 50%, #FFF4CC 100%);
+  animation: hiddenCardGlow 1.8s ease-in-out infinite;
+}
+
+.hidden-treasure-card.is-claimed {
+  border-color: #B7E2C2;
+  background: linear-gradient(135deg, #F4FCF6 0%, #FFFBF0 100%);
+}
+
+@keyframes hiddenCardGlow {
+  0%, 100% { box-shadow: 0 4px 14px rgba(168, 108, 232, 0.22); }
+  50% { box-shadow: 0 6px 22px rgba(242, 128, 188, 0.42); }
+}
+
+.htc-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.htc-ico {
+  font-size: 28px;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.htc-meta {
+  flex: 1;
+  min-width: 0;
+}
+
+.htc-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13.5px;
+  flex-wrap: wrap;
+}
+
+.htc-col-chip {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #7742A8;
+  background: #FFFFFF;
+  border: 1px solid #DEC4F6;
+  padding: 1px 7px;
+  border-radius: 999px;
+}
+
+.htc-desc {
+  font-size: 11.5px;
+  color: var(--ink-soft);
+  margin-top: 3px;
+  line-height: 1.4;
+}
+
+.htc-conds {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 5px;
+}
+
+.htc-cond {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ink-soft);
+  background: rgba(255, 255, 255, 0.85);
+  border: 1px solid #EAD7E8;
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+
+.htc-cond.ok {
+  background: #E4F7EA;
+  border-color: #9ED9B0;
+  color: #2E7D47;
+}
+
+.htc-claim-btn {
+  border: none;
+  border-bottom: 3px solid #8A54C4;
+  background: linear-gradient(135deg, #B584F2, #FF84B8);
+  color: #FFFFFF;
+  border-radius: 13px;
+  padding: 9px 11px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.htc-claim-full-btn {
+  width: 100%;
+  margin-top: 10px;
+  border: none;
+  border-bottom: 3.5px solid #8A54C4;
+  background: linear-gradient(135deg, #B07EF2 0%, #FF7FB4 60%, #FFC266 100%);
+  color: #FFFFFF;
+  border-radius: 14px;
+  padding: 11px;
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 700;
+  cursor: pointer;
+  text-shadow: 0 1px 2px rgba(90, 35, 95, 0.28);
+}
+
+.htc-claim-full-btn:active,
+.htc-claim-btn:active {
+  transform: translateY(1.5px);
+}
+
+.htc-done-tag {
+  font-size: 11px;
+  font-weight: 700;
+  color: #347D4A;
+  background: #E4F6EA;
+  padding: 4px 8px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.htc-lock-tag {
+  font-size: 12px;
+  font-weight: 700;
+  color: #8E65B8;
+  background: #FFFFFF;
+  border: 1.2px dashed #CFAFE8;
+  padding: 4px 9px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.htc-claimed-banner {
+  margin-top: 8px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #357A4B;
+  background: rgba(232, 248, 237, 0.9);
+  border-radius: 10px;
+  padding: 6px 10px;
+  text-align: center;
+}
+
+.hidden-col-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 7px;
+}
+
+.hidden-col-slot {
+  background: #FAF3FA;
+  border: 1.5px dashed #DEC4EB;
+  border-radius: 13px;
+  padding: 8px 5px;
+  text-align: center;
+  opacity: 0.72;
+}
+
+.hidden-col-slot.ok {
+  background: linear-gradient(180deg, #FFFFFF 0%, #FFF1FA 100%);
+  border-style: solid;
+  border-color: #D2A8F0;
+  opacity: 1;
+  box-shadow: 0 3px 8px rgba(150, 100, 200, 0.12);
+}
+
+.hc-ico { font-size: 22px; line-height: 1.2; }
+.hc-name { font-size: 10.5px; font-weight: 700; margin-top: 3px; line-height: 1.2; }
+.hc-sub { font-size: 9.5px; color: #8A5DB0; margin-top: 2px; font-weight: 700; }

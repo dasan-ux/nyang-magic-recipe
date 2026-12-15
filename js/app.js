@@ -2,8 +2,9 @@
 
 import {
   CATS, COSTUMES, HOUSE_FLOORS, FURNITURE, SNACKS, ACHIEVEMENTS,
-  DAILY_QUESTS, DAILY_MILESTONES, MERGE_CHAINS,
-  getMergeItemMeta, getMaxEnergy, getIncomePerSec, getChefRank, formatNum
+  DAILY_QUESTS, DAILY_MILESTONES, MERGE_CHAINS, HIDDEN_REWARD_POOL,
+  getMergeItemMeta, getMaxEnergy, getIncomePerSec, getChefRank,
+  getDailyHiddenProgress, formatNum
 } from './data.js';
 import {
   loadState, saveState, exportSaveCode, importSaveCode, formatDuration,
@@ -20,12 +21,16 @@ import { renderAlbumView, getReadyMissionCounts } from './views/albumView.js';
 
 const { state: initialState, offlineReward: initialOffline } = loadState();
 
+const TAB_ORDER = ['room', 'merge', 'cats', 'minigame', 'album'];
+
 const app = {
   state: initialState,
   activeTab: 'room',         // 'room' | 'merge' | 'cats' | 'minigame' | 'album'
+  tabTransition: null,       // 'from-right' | 'from-left' | null
   activeFloor: 'kitchen',    // 'kitchen' | 'study' | 'terrace'
   showDecorPanel: false,
   activeDecorCat: 'wallpaper',
+  activeWardrobeCat: 'all',
   minigameTab: 'hidden',
   activeHiddenId: null,
   activeDiffId: null,
@@ -201,6 +206,26 @@ function renderModal() {
   }
 }
 
+function switchTab(newTab, extra = {}) {
+  if (!TAB_ORDER.includes(newTab)) return;
+  const oldIdx = TAB_ORDER.indexOf(app.activeTab);
+  const newIdx = TAB_ORDER.indexOf(newTab);
+  if (newTab !== app.activeTab) {
+    app.tabTransition = newIdx > oldIdx ? 'from-right' : 'from-left';
+  } else {
+    app.tabTransition = null;
+  }
+  app.activeTab = newTab;
+  app.selectedCell = null;
+  if (extra.albumSubTab) app.albumSubTab = extra.albumSubTab;
+  if (app.activeTab !== 'minigame') {
+    app.activeHiddenId = null;
+    app.activeDiffId = null;
+  }
+  render();
+  mainEl.scrollTop = 0;
+}
+
 function render() {
   ensureDailyState(app.state);
   updateHeaderOnly();
@@ -214,6 +239,15 @@ function render() {
   else if (app.activeTab === 'album') html = renderAlbumView(app);
 
   mainEl.innerHTML = html;
+
+  if (app.tabTransition) {
+    const viewEl = mainEl.firstElementChild;
+    if (viewEl) {
+      viewEl.classList.add(app.tabTransition === 'from-right' ? 'tab-slide-right' : 'tab-slide-left');
+    }
+    app.tabTransition = null;
+  }
+
   renderModal();
 }
 
@@ -825,12 +859,7 @@ document.addEventListener('click', (e) => {
 
       case 'open-daily-quests':
         audio.pop();
-        app.activeTab = 'album';
-        app.albumSubTab = 'daily';
-        app.activeHiddenId = null;
-        app.activeDiffId = null;
-        render();
-        mainEl.scrollTop = 0;
+        switchTab('album', { albumSubTab: 'daily' });
         return;
 
       case 'select-floor':
@@ -902,11 +931,77 @@ document.addEventListener('click', (e) => {
 
       case 'goto-tab':
         audio.pop();
-        app.activeTab = btn.dataset.tab;
-        app.selectedCell = null;
-        render();
-        mainEl.scrollTop = 0;
+        switchTab(btn.dataset.tab);
         return;
+
+      case 'select-wardrobe-cat':
+        audio.pop();
+        app.activeWardrobeCat = btn.dataset.wcat || 'all';
+        render();
+        return;
+
+      case 'hidden-item-hint':
+        audio.pop();
+        showToast('💎 오늘의 그림찾기(6판) + 일일 미션(6개)을 모두 완수하면 해금되는 전설 히든 아이템이에요!');
+        return;
+
+      case 'claim-daily-hidden': {
+        const hp = getDailyHiddenProgress(app.state);
+        if (!hp.ready) {
+          audio.miss();
+          showToast('오늘의 그림찾기(6/6)와 일일 미션(6/6)을 모두 달성해야 열 수 있어요!');
+          return;
+        }
+        audio.fanfare();
+        app.state.daily.hiddenClaimed = true;
+        if (!Array.isArray(app.state.unlockedHiddenItems)) app.state.unlockedHiddenItems = [];
+
+        const nextHidden = HIDDEN_REWARD_POOL.find(h => !app.state.unlockedHiddenItems.includes(h.id));
+        if (nextHidden) {
+          app.state.unlockedHiddenItems.push(nextHidden.id);
+          if (nextHidden.kind === 'costume') {
+            if (!app.state.ownedCostumes.includes(nextHidden.id)) app.state.ownedCostumes.push(nextHidden.id);
+          } else {
+            if (!app.state.ownedFurniture.includes(nextHidden.id)) app.state.ownedFurniture.push(nextHidden.id);
+          }
+          app.state.stars += 25;
+          app.state.jelly += 500;
+          app.state.hearts += 20;
+          app.state.stats.totalJellyEarned += 500;
+          saveState(app.state);
+          openRewardModal({
+            hero: nextHidden.icon,
+            badge: `💎 히든 전설 아이템 획득! (${app.state.unlockedHiddenItems.length}/${HIDDEN_REWARD_POOL.length})`,
+            title: `${nextHidden.name}`,
+            desc: `오늘 할 수 있는 그림찾기와 일일 미션을 모두 정복했어요! [${nextHidden.sub}]이(가) 옷장/가구에 영구 추가되었습니다 ✨`,
+            stars: 25,
+            jelly: 500,
+            hearts: 20,
+            btnText: '확인 · 전설 아이템 간직하기 💎'
+          });
+        } else {
+          // 12종 모두 수집 후에는 전설 보너스 복주머니!
+          app.state.stars += 60;
+          app.state.jelly += 1500;
+          app.state.energy = Math.min(getMaxEnergy(app.state) + 30, app.state.energy + 30);
+          app.state.hearts += 40;
+          app.state.stats.totalJellyEarned += 1500;
+          saveState(app.state);
+          openRewardModal({
+            hero: '👑',
+            badge: '💎 히든 전설 올컬렉터 보너스!',
+            title: '전설의 황금 복주머니!',
+            desc: '12종의 히든 아이템을 모두 모으신 전설 집사님을 위한 특별 선물을 드려요 💛',
+            stars: 60,
+            jelly: 1500,
+            energy: 30,
+            hearts: 40,
+            btnText: '확인 💛'
+          });
+        }
+        render();
+        return;
+      }
 
       case 'pet-cat-card':
         petCat(btn.dataset.catId, false);
@@ -1268,17 +1363,78 @@ document.addEventListener('click', (e) => {
   const navBtn = e.target.closest('.nav-btn');
   if (navBtn) {
     audio.pop();
-    app.activeTab = navBtn.dataset.tab;
-    app.selectedCell = null;
-    if (app.activeTab !== 'minigame') {
-      app.activeHiddenId = null;
-      app.activeDiffId = null;
-    }
-    render();
-    mainEl.scrollTop = 0;
+    switchTab(navBtn.dataset.tab);
     return;
   }
 });
+
+// ===== 탭 좌우 스와이프 제스처 (부드러운 앱 전환) =====
+let tabSwipe = null;
+
+mainEl.addEventListener('touchstart', (e) => {
+  if (app.modal || app.activeHiddenId || app.activeDiffId) return;
+  if (e.touches.length !== 1) return;
+  // 머지 그리드, 퍼즐 SVG, 가로 스크롤 탭바, 입력창 내부에서는 탭 스와이프 비활성화
+  if (e.target.closest('.merge-grid, .puzzle-svg, .wardrobe-cat-tabs, .cat-pills-scroll, input, textarea')) return;
+  const t = e.touches[0];
+  tabSwipe = { x: t.clientX, y: t.clientY, dx: 0, locked: false, cancelled: false };
+}, { passive: true });
+
+mainEl.addEventListener('touchmove', (e) => {
+  if (!tabSwipe || tabSwipe.cancelled || e.touches.length !== 1) return;
+  const t = e.touches[0];
+  const dx = t.clientX - tabSwipe.x;
+  const dy = t.clientY - tabSwipe.y;
+
+  if (!tabSwipe.locked) {
+    if (Math.abs(dy) > 14 && Math.abs(dy) > Math.abs(dx)) {
+      tabSwipe.cancelled = true;
+      return;
+    }
+    if (Math.abs(dx) > 18 && Math.abs(dx) > Math.abs(dy) * 1.35) {
+      tabSwipe.locked = true;
+    }
+  }
+
+  if (tabSwipe.locked) {
+    tabSwipe.dx = dx;
+    const curIdx = TAB_ORDER.indexOf(app.activeTab);
+    const atEdge = (curIdx === 0 && dx > 0) || (curIdx === TAB_ORDER.length - 1 && dx < 0);
+    const damped = Math.max(-72, Math.min(72, dx * (atEdge ? 0.14 : 0.34)));
+    const viewEl = mainEl.firstElementChild;
+    if (viewEl) {
+      viewEl.style.transition = 'none';
+      viewEl.style.transform = `translateX(${damped}px)`;
+    }
+  }
+}, { passive: true });
+
+function endTabSwipe() {
+  if (!tabSwipe) return;
+  const { dx, locked, cancelled } = tabSwipe;
+  tabSwipe = null;
+
+  const viewEl = mainEl.firstElementChild;
+  if (locked && !cancelled && Math.abs(dx) >= 56) {
+    const curIdx = TAB_ORDER.indexOf(app.activeTab);
+    const nextIdx = dx < 0 ? curIdx + 1 : curIdx - 1;
+    if (nextIdx >= 0 && nextIdx < TAB_ORDER.length) {
+      audio.pop();
+      switchTab(TAB_ORDER[nextIdx]);
+      return;
+    }
+  }
+  if (viewEl) {
+    viewEl.style.transition = 'transform 0.2s ease';
+    viewEl.style.transform = '';
+    setTimeout(() => {
+      if (viewEl) viewEl.style.transition = '';
+    }, 210);
+  }
+}
+
+mainEl.addEventListener('touchend', endTabSwipe, { passive: true });
+mainEl.addEventListener('touchcancel', endTabSwipe, { passive: true });
 
 // 방치형 1초 틱 루프 (자동 젤리 수익 + 자동 에너지 회복 + 자정 리셋 감지 + 쿨다운)
 let tickCount = 0;

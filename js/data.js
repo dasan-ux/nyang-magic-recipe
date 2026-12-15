@@ -1,4 +1,14 @@
-// 냥이네 마법의 레시피 - 게임 마스터 데이터 (고도화 밸런스 & 일일 퀘스트 · 단계별 업적)
+// 냥이네 마법의 레시피 - 게임 마스터 데이터 (고도화 밸런스 & 일일 퀘스트 · 단계별 업적 · 220+ 카탈로그)
+
+import {
+  COSTUME_CATEGORIES, COSTUMES, FURNITURE_CATEGORIES, FURNITURE,
+  HIDDEN_COSTUMES, HIDDEN_FURNITURE, HIDDEN_REWARD_POOL
+} from './catalog.js';
+
+export {
+  COSTUME_CATEGORIES, COSTUMES, FURNITURE_CATEGORIES, FURNITURE,
+  HIDDEN_COSTUMES, HIDDEN_FURNITURE, HIDDEN_REWARD_POOL
+};
 
 export const CATS = [
   {
@@ -248,18 +258,6 @@ export const CATS = [
   }
 ];
 
-// 고양이 코스튬(옷장) 아이템 — 착용 시 소소한 수익 보너스!
-export const COSTUMES = [
-  { id: 'none', name: '기본 모습', icon: '🐱', costType: 'jelly', cost: 0, bonusPct: 0, desc: '자연스러운 그대로의 모습' },
-  { id: 'ribbon', name: '핑크 리본', icon: '🎀', costType: 'jelly', cost: 320, bonusPct: 5, desc: '귀 옆에 살포시 얹는 파스텔 리본 (수익 +5%)' },
-  { id: 'chef', name: '꼬마 셰프 모자', icon: '👨‍🍳', costType: 'stars', cost: 40, bonusPct: 8, desc: '마법 스프를 끓이는 하얀 셰프 모자 (수익 +8%)' },
-  { id: 'strawhat', name: '햇살 밀짚모자', icon: '👒', costType: 'jelly', cost: 850, bonusPct: 10, desc: '꽃 장식이 달린 포근한 밀짚모자 (수익 +10%)' },
-  { id: 'flower', name: '데이지 화관', icon: '🌸', costType: 'stars', cost: 75, bonusPct: 12, desc: '봄꽃을 엮어 만든 아기자기 화관 (수익 +12%)' },
-  { id: 'glasses', name: '동글 학자 안경', icon: '👓', costType: 'jelly', cost: 1450, bonusPct: 14, desc: '똑똑해 보이는 동그란 금테 안경 (수익 +14%)' },
-  { id: 'wizard', name: '별빛 마법사 모자', icon: '🧙', costType: 'stars', cost: 120, bonusPct: 18, desc: '반짝이는 별이 수놓인 꼬깔 마법 모자 (수익 +18%)' },
-  { id: 'crown', name: '황금 미니 왕관', icon: '👑', costType: 'stars', cost: 180, bonusPct: 22, desc: '우리 집 주인공을 위한 반짝 왕관 (수익 +22%)' }
-];
-
 // 셰어하우스 3개 층 확장 시스템 (소망 별 ⭐로 해금!)
 export const HOUSE_FLOORS = [
   {
@@ -348,53 +346,6 @@ export function getMergeItemMeta(itemId) {
   }
   return null;
 }
-
-export const FURNITURE_CATEGORIES = [
-  { id: 'wallpaper', label: '벽지·바닥', icon: '🎨' },
-  { id: 'window', label: '창문·커튼', icon: '🪟' },
-  { id: 'cattower', label: '캣타워·집', icon: '🏠' },
-  { id: 'rug', label: '러그·쿠션', icon: '🧶' },
-  { id: 'plant', label: '화분·조명', icon: '🌷' },
-  { id: 'prop', label: '작은 소품', icon: '☕' }
-];
-
-export const FURNITURE = [
-  // Wallpaper
-  { id: 'wall_cream', category: 'wallpaper', name: '크림 버터 다락방', desc: '포근하고 아늑한 기본 크림 톤 벽지', cost: 0, jellyPerSec: 0, previewColor: '#FFF3E4' },
-  { id: 'wall_peach', category: 'wallpaper', name: '복숭아 꽃무늬 벽지', desc: '잔잔한 살구빛 도트와 작은 꽃무늬', cost: 320, jellyPerSec: 0.9, previewColor: '#FFE4DC' },
-  { id: 'wall_mint', category: 'wallpaper', name: '세이지 민트 코티지', desc: '산뜻하고 편안한 파스텔 민트 스트라이프', cost: 1100, jellyPerSec: 2.4, previewColor: '#E1F2E8' },
-  { id: 'wall_lavender', category: 'wallpaper', name: '라벤더 별빛 벽지', desc: '몽글몽글 꿈꾸는 듯한 연보라 별 패턴', cost: 2800, jellyPerSec: 5.2, previewColor: '#ECE4F8' },
-
-  // Window
-  { id: 'win_basic', category: 'window', name: '원목 격자 창문', desc: '햇살이 스며드는 따뜻한 나무 창문', cost: 0, jellyPerSec: 0, previewColor: '#E4C3A2' },
-  { id: 'win_lace', category: 'window', name: '레이스 리본 커튼', desc: '살랑살랑 흔들리는 핑크 리본 레이스', cost: 420, jellyPerSec: 1.2, previewColor: '#FFD6E0' },
-  { id: 'win_arch', category: 'window', name: '동화 아치형 창문', desc: '그림책 속 다락방 같은 둥근 아치 창', cost: 1450, jellyPerSec: 3.1, previewColor: '#FCE3B4' },
-  { id: 'win_flower', category: 'window', name: '꽃덩굴 온실 창문', desc: '창틀에 작은 꽃과 잎이 감긴 정원 창', cost: 3400, jellyPerSec: 6.4, previewColor: '#CBE8D0' },
-
-  // Cat tower
-  { id: 'tower_box', category: 'cattower', name: '포근한 종이상자 집', desc: '고양이들이 제일 사랑하는 택배 상자', cost: 0, jellyPerSec: 0, previewColor: '#E6C29F' },
-  { id: 'tower_wood', category: 'cattower', name: '원목 미니 캣타워', desc: '스크래처와 푹신한 해먹이 달린 캣타워', cost: 560, jellyPerSec: 1.5, previewColor: '#DFB68C' },
-  { id: 'tower_berry', category: 'cattower', name: '딸기 크림 숨숨집', desc: '달콤한 딸기 모양의 폭신한 패브릭 집', cost: 1850, jellyPerSec: 3.8, previewColor: '#FFB7C5' },
-  { id: 'tower_cloud', category: 'cattower', name: '구름 2단 캣타워', desc: '하늘 구름 발판과 별 장식이 달린 타워', cost: 4200, jellyPerSec: 7.8, previewColor: '#D8ECFF' },
-
-  // Rug
-  { id: 'rug_none', category: 'rug', name: '원목 마루 그대로', desc: '따뜻한 결이 살아있는 기본 마루 바닥', cost: 0, jellyPerSec: 0, previewColor: '#E9C9A6' },
-  { id: 'rug_knit', category: 'rug', name: '손뜨개 동그란 러그', desc: '한 땀 한 땀 정성스레 뜬 크림 러그', cost: 280, jellyPerSec: 0.8, previewColor: '#FFF0D6' },
-  { id: 'rug_paw', category: 'rug', name: '발바닥 폭신 러그', desc: '핑크 젤리가 포인트인 극세사 러그', cost: 980, jellyPerSec: 2.2, previewColor: '#FFDCE5' },
-  { id: 'rug_flower', category: 'rug', name: '데이지 꽃밭 러그', desc: '방 안에 작은 봄을 데려오는 꽃 러그', cost: 2500, jellyPerSec: 4.8, previewColor: '#FFF5B8' },
-
-  // Plant & Lamp
-  { id: 'plant_none', category: 'plant', name: '깔끔한 코너', desc: '여백의 미가 있는 심플한 공간', cost: 0, jellyPerSec: 0, previewColor: '#F3E5D8' },
-  { id: 'plant_tulip', category: 'plant', name: '노란 튤립 화분', desc: '보기만 해도 기분 좋아지는 봉오리 화분', cost: 480, jellyPerSec: 1.3, previewColor: '#FFE58A' },
-  { id: 'plant_lamp', category: 'plant', name: '달빛 스탠드 조명', desc: '밤에도 은은하게 방을 밝혀주는 무드등', cost: 1550, jellyPerSec: 3.3, previewColor: '#FFF1B8' },
-  { id: 'plant_fairy', category: 'plant', name: '반짝이 전구 & 화분', desc: '초록 잎사귀와 따뜻한 꼬마전구 장식', cost: 3800, jellyPerSec: 7.2, previewColor: '#C5E6C7' },
-
-  // Props
-  { id: 'prop_yarn', category: 'prop', name: '분홍 털실 바구니', desc: '고양이들이 굴리고 노는 뜨개 바구니', cost: 0, jellyPerSec: 0, previewColor: '#FFC4D6' },
-  { id: 'prop_tea', category: 'prop', name: '엄마의 티타임 트레이', desc: '따뜻한 허브티와 갓 구운 쿠키 한 접시', cost: 680, jellyPerSec: 1.8, previewColor: '#FFE3C2' },
-  { id: 'prop_books', category: 'prop', name: '미니 그림책 책장', desc: '파스텔 동화책과 곰인형이 놓인 선반', cost: 2100, jellyPerSec: 4.2, previewColor: '#D4E4F7' },
-  { id: 'prop_musicbox', category: 'prop', name: '회전목마 오르골', desc: '잔잔한 자장가가 들릴 듯한 예쁜 오르골', cost: 4800, jellyPerSec: 9.0, previewColor: '#F6D8F4' }
-];
 
 export const SNACKS = [
   { id: 'snack_milk', name: '따뜻한 캣밀크', icon: '🥛', cost: 75, exp: 20, hearts: 6, desc: '모든 고양이 친밀도 +20, 하트 +6' },
@@ -503,13 +454,37 @@ export const ACHIEVEMENTS = [
   { id: 'ach_floor_3', tier: 'gold', title: '3층 별빛 테라스', desc: '셰어하우스 3층 해금하기', target: 1, getVal: s => (s.unlockedFloors || []).includes('terrace') ? 1 : 0, rewardJelly: 1200, rewardStars: 30, rewardHearts: 50 },
   { id: 'ach_pet_40', tier: 'bronze', title: '다정한 손길', desc: '고양이 40번 쓰다듬기', target: 40, getVal: s => s.stats.totalPets || 0, rewardJelly: 160, rewardStars: 10, rewardHearts: 16 },
   { id: 'ach_pet_200', tier: 'silver', title: '프로 집사의 품격', desc: '고양이 200번 쓰다듬기', target: 200, getVal: s => s.stats.totalPets || 0, rewardJelly: 650, rewardStars: 28, rewardHearts: 45 },
-  { id: 'ach_costume_3', tier: 'bronze', title: '귀여운 코디네이터', desc: '고양이 코스튬 3종 모으기', target: 3, getVal: s => Math.max(0, (s.ownedCostumes || []).filter(c => c !== 'none').length), rewardJelly: 320, rewardStars: 18, rewardHearts: 20 },
-  { id: 'ach_costume_all', tier: 'gold', title: '냥이 패션쇼 디렉터', desc: '모든 코스튬(7종) 수집하기', target: 7, getVal: s => Math.max(0, (s.ownedCostumes || []).filter(c => c !== 'none').length), rewardJelly: 1600, rewardStars: 60, rewardHearts: 60 },
+  { id: 'ach_costume_3', tier: 'bronze', title: '귀여운 코디네이터', desc: '고양이 코스튬 5종 모으기', target: 5, getVal: s => Math.max(0, (s.ownedCostumes || []).filter(c => c !== 'none').length), rewardJelly: 360, rewardStars: 20, rewardHearts: 20 },
+  { id: 'ach_costume_all', tier: 'gold', title: '냥이 패션쇼 디렉터', desc: '고양이 코스튬 25종 수집하기', target: 25, getVal: s => Math.max(0, (s.ownedCostumes || []).filter(c => c !== 'none').length), rewardJelly: 1800, rewardStars: 65, rewardHearts: 60 },
+  { id: 'ach_hidden_item_1', tier: 'gold', title: '숨겨진 전설의 발견', desc: '히든 전설 아이템 1개 이상 획득하기', target: 1, getVal: s => (s.unlockedHiddenItems || []).length, rewardJelly: 900, rewardStars: 45, rewardHearts: 40 },
   { id: 'ach_cats_4', tier: 'silver', title: '북적북적 셰어하우스', desc: '고양이 4마리 가족 되기', target: 4, getVal: s => s.ownedCats.length, rewardJelly: 550, rewardStars: 26, rewardHearts: 30 },
   { id: 'ach_cats_8', tier: 'gold', title: '완벽한 냥이네 가족', desc: '모든 고양이(8마리) 만나기', target: 8, getVal: s => s.ownedCats.length, rewardJelly: 2600, rewardStars: 85, rewardHearts: 100 },
   { id: 'ach_recipes_all', tier: 'gold', title: '마법 레시피 백과사전', desc: '모든 요리 레시피(16종) 발견하기', target: 16, getVal: s => (s.discoveredRecipes || []).length, rewardJelly: 1500, rewardStars: 65, rewardHearts: 60 },
   { id: 'ach_streak_3', tier: 'silver', title: '꾸준한 힐링 루틴', desc: '일일 퀘스트 올클리어 3회 달성', target: 3, getVal: s => s.stats.dailyAllClearCount || 0, rewardJelly: 700, rewardStars: 40, rewardHearts: 40 }
 ].map(a => ({ ...a, check: s => a.getVal(s) >= a.target }));
+
+// 오늘의 히든 보물 상자 해금 진행도 (오늘 그림찾기 6/6 + 일일 미션 6/6 모두 완료!)
+export function getDailyHiddenProgress(state) {
+  const hiddenDone = (state.daily?.completedHidden || []).length;
+  const diffDone = (state.daily?.completedDiff || []).length;
+  const puzzlesDone = hiddenDone + diffDone;
+  const puzzlesTotal = 6;
+  const missionsDone = DAILY_QUESTS.filter(q => q.getVal(state) >= q.target).length;
+  const missionsTotal = DAILY_QUESTS.length;
+  const claimed = !!(state.daily?.hiddenClaimed);
+  const ready = puzzlesDone >= puzzlesTotal && missionsDone >= missionsTotal && !claimed;
+  const collectedCount = (state.unlockedHiddenItems || []).length;
+  return {
+    puzzlesDone,
+    puzzlesTotal,
+    missionsDone,
+    missionsTotal,
+    claimed,
+    ready,
+    collectedCount,
+    totalHiddenItems: HIDDEN_REWARD_POOL.length
+  };
+}
 
 export function getChefRank(state) {
   const score =

@@ -1,6 +1,6 @@
-// 냥이네 마법의 레시피 - 수채화 애니메이션 3층 셰어하우스 씬 렌더러
+// 냥이네 마법의 레시피 - 수채화 애니메이션 3층 셰어하우스 씬 렌더러 (126종 가구 실시간 분위기 연동)
 
-import { CATS } from '../data.js';
+import { CATS, FURNITURE } from '../data.js';
 import { getCatImgPath, renderCostumeOverlay } from './cats.js';
 
 export function getTimePeriod(override = 'auto') {
@@ -28,7 +28,7 @@ const FLOOR_BG = {
   terrace: './assets/bg/terrace.jpg'
 };
 
-// 방 바닥 위 고양이 자리 (% 좌표, 각 수채화 배경의 마루/러그 여백에 맞춤!)
+// 방 바닥 위 고양이 자리 (% 좌표)
 const FLOOR_SPOTS = {
   kitchen: [
     { left: 26, top: 78, size: 27 },
@@ -52,48 +52,54 @@ const FLOOR_SPOTS = {
 };
 
 // 배치된 가구에 따라 방 안에 살아 움직이는 수채화 소품 & 분위기 레이어!
-function renderEquippedDecorProps(equipped, floorId) {
+function renderEquippedDecorProps(equipped = {}, floorId) {
   let html = '';
 
-  // 소품 슬롯에 따라 실제 수채화 아이템 PNG를 테이블/바닥에 자연스럽게 배치!
-  if (floorId === 'kitchen') {
-    if (equipped.prop === 'prop_tea') {
+  const wallItem = FURNITURE.find(f => f.id === equipped.wallpaper);
+  const winItem = FURNITURE.find(f => f.id === equipped.window);
+  const plantItem = FURNITURE.find(f => f.id === equipped.plant);
+  const propItem = FURNITURE.find(f => f.id === equipped.prop);
+
+  // 벽지 테마에 따른 은은한 수채화 색감 필터 오버레이
+  if (wallItem && wallItem.visual) {
+    html += `<div class="room-tint-overlay" style="background:${wallItem.visual}"></div>`;
+  }
+
+  // 조명/화분 또는 창문 별빛 효과
+  if (plantItem?.visual === 'lights' || winItem?.visual === 'stars') {
+    html += `
+      <div class="fairy-lights-layer">
+        <span class="fl-dot" style="left:16%;top:22%"></span>
+        <span class="fl-dot delay" style="left:34%;top:26%"></span>
+        <span class="fl-dot" style="left:52%;top:22%"></span>
+        <span class="fl-dot delay" style="left:70%;top:26%"></span>
+        <span class="fl-dot" style="left:86%;top:20%"></span>
+      </div>
+    `;
+  }
+
+  // 소품 슬롯에 따라 실제 수채화 아이템 PNG를 테이블/공간에 배치!
+  if (floorId === 'kitchen' && propItem && propItem.visual) {
+    if (propItem.visual === 'tea') {
       html += `
         <img src="./assets/items/gen_tea.png" class="room-prop-img" style="left:70%;top:55%;width:12%;" alt="" />
         <img src="./assets/items/bakery_4.png" class="room-prop-img" style="left:80%;top:57%;width:10%;" alt="" />
       `;
-    } else if (equipped.prop === 'prop_books') {
+    } else if (propItem.visual === 'books') {
       html += `
         <img src="./assets/items/bakery_5.png" class="room-prop-img" style="left:74%;top:53%;width:13%;" alt="" />
       `;
-    } else if (equipped.prop === 'prop_musicbox') {
+    } else if (propItem.visual === 'potion') {
       html += `
         <img src="./assets/items/tea_5.png" class="room-prop-img sparkle-float" style="left:75%;top:54%;width:12%;" alt="" />
       `;
     }
-    if (equipped.plant === 'plant_fairy' || equipped.plant === 'plant_lamp') {
-      html += `
-        <div class="fairy-lights-layer">
-          <span class="fl-dot" style="left:18%;top:22%"></span>
-          <span class="fl-dot delay" style="left:36%;top:26%"></span>
-          <span class="fl-dot" style="left:54%;top:24%"></span>
-          <span class="fl-dot delay" style="left:72%;top:26%"></span>
-          <span class="fl-dot" style="left:86%;top:21%"></span>
-        </div>
-      `;
-    }
   }
 
-  // 벽지 테마에 따른 은은한 수채화 색감 필터 오버레이
-  const tintMap = {
-    wall_cream: '',
-    wall_peach: 'rgba(255, 190, 175, 0.14)',
-    wall_mint: 'rgba(175, 232, 200, 0.14)',
-    wall_lavender: 'rgba(195, 175, 240, 0.16)'
-  };
-  const wallTint = tintMap[equipped.wallpaper] || '';
-  if (wallTint) {
-    html += `<div class="room-tint-overlay" style="background:${wallTint}"></div>`;
+  // 히든 전설 가구 착용 시 은은한 오로라 반짝임 추가!
+  const hasHiddenEquipped = Object.values(equipped).some(id => id && id.startsWith('hidden_'));
+  if (hasHiddenEquipped) {
+    html += `<div class="room-legendary-aurora" aria-hidden="true"></div>`;
   }
 
   return html;
@@ -126,7 +132,7 @@ export function renderRoomSVG(state, happyCatIds = new Set(), floorId = 'kitchen
     return `
       <div class="room-cat-actor cat-interactive ${isHappy ? 'is-happy' : ''} ${isSleep ? 'is-sleep' : ''}"
            data-cat-id="${cat.id}"
-           style="left:${pos.left}%; top:${pos.top}%; width:${pos.size * scaleBaby}%; z-index:${Math.round(pos.top)};"
+           style="left:${pos.left}%; top:${pos.top}%; width:${pos.size * scaleBaby}%; z-index:${idx + 1};"
            title="${cat.name} 쓰다듬기">
         <div class="room-cat-shadow"></div>
         <div class="room-cat-body">
@@ -140,7 +146,7 @@ export function renderRoomSVG(state, happyCatIds = new Set(), floorId = 'kitchen
     `;
   }).join('');
 
-  // 1층 부엌 중앙의 마법 가마솥 클릭 핫스팟 + 반짝이는 스프 김 애니메이션!
+  // 1층 부엌 중앙의 마법 가마솥 클릭 핫스팟
   const cauldronHotspot = floorId === 'kitchen' ? `
     <button class="cauldron-hotspot" data-action="goto-tab" data-tab="merge" aria-label="마법 가마솥 열기 (머지 요리)">
       <span class="cauldron-spark s1">✦</span>
@@ -155,7 +161,6 @@ export function renderRoomSVG(state, happyCatIds = new Set(), floorId = 'kitchen
       <img src="${bgUrl}" alt="냥이네 셰어하우스" class="anime-room-bg" draggable="false" />
       <div class="room-atmosphere-layer period-${period}"></div>
       ${renderEquippedDecorProps(state.equipped, floorId)}
-      <!-- 둥둥 떠다니는 따뜻한 햇살 먼지/반딧불이 -->
       <div class="sunmotes-layer">
         <span class="mote m1"></span>
         <span class="mote m2"></span>

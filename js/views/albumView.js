@@ -1,8 +1,9 @@
 // 냥이네 마법의 레시피 - 일일 미션 · 단계별 업적 · 레시피 도감 · 설정/백업 뷰
 
 import {
-  ACHIEVEMENTS, DAILY_QUESTS, DAILY_MILESTONES, CATS, FURNITURE, MERGE_CHAINS,
-  getChefRank, formatNum
+  ACHIEVEMENTS, DAILY_QUESTS, DAILY_MILESTONES, CATS, FURNITURE, COSTUMES,
+  MERGE_CHAINS, HIDDEN_REWARD_POOL,
+  getChefRank, getDailyHiddenProgress, formatNum
 } from '../data.js';
 import { getTodayDisplayLabel, getTimeUntilMidnightLabel } from '../art/hiddenStages.js';
 
@@ -15,13 +16,14 @@ export function getReadyMissionCounts(state) {
   const readyMilestones = DAILY_MILESTONES.filter(
     ms => dailyClaimed.length >= ms.need && !msClaimed.includes(ms.id)
   ).length;
+  const hiddenReady = getDailyHiddenProgress(state).ready ? 1 : 0;
   const readyAchievements = ACHIEVEMENTS.filter(
     a => a.check(state) && !state.claimedAchievements.includes(a.id)
   ).length;
   return {
-    readyDaily: readyDailyQuests + readyMilestones,
+    readyDaily: readyDailyQuests + readyMilestones + hiddenReady,
     readyAchievements,
-    totalReady: readyDailyQuests + readyMilestones + readyAchievements
+    totalReady: readyDailyQuests + readyMilestones + hiddenReady + readyAchievements
   };
 }
 
@@ -59,6 +61,7 @@ function renderDailyQuests(state) {
   const msClaimed = state.daily?.claimedMilestones || [];
   const claimedCount = dailyClaimed.length;
   const pct = Math.min(100, Math.round((claimedCount / DAILY_QUESTS.length) * 100));
+  const hp = getDailyHiddenProgress(state);
 
   const sorted = [...DAILY_QUESTS].sort((a, b) => {
     const aC = dailyClaimed.includes(a.id);
@@ -71,6 +74,29 @@ function renderDailyQuests(state) {
   });
 
   return `
+    <div class="hidden-treasure-card ${hp.ready ? 'is-ready' : (hp.claimed ? 'is-claimed' : '')}">
+      <div class="htc-top">
+        <div class="htc-ico">${hp.claimed ? '👑' : (hp.ready ? '💎' : '🎁')}</div>
+        <div class="htc-meta">
+          <div class="htc-title">
+            <strong>✨ 오늘의 히든 전설 보상</strong>
+            <span class="htc-col-chip">${hp.collectedCount}/${hp.totalHiddenItems}</span>
+          </div>
+          <div class="htc-desc">오늘의 그림찾기 6판 + 일일 미션 6개 모두 달성 시 상점에서 살 수 없는 <strong>히든 전설 아이템</strong> 해금!</div>
+          <div class="htc-conds">
+            <span class="htc-cond ${hp.puzzlesDone >= hp.puzzlesTotal ? 'ok' : ''}">🔍 그림찾기 ${hp.puzzlesDone}/${hp.puzzlesTotal}</span>
+            <span class="htc-cond ${hp.missionsDone >= hp.missionsTotal ? 'ok' : ''}">📋 일일미션 ${hp.missionsDone}/${hp.missionsTotal}</span>
+          </div>
+        </div>
+      </div>
+      ${hp.ready
+        ? `<button type="button" class="htc-claim-full-btn" data-action="claim-daily-hidden">💎 오늘의 히든 전설 아이템 받기! ✨</button>`
+        : (hp.claimed
+            ? `<div class="htc-claimed-banner">👑 오늘의 히든 전설 보상을 획득했어요! 내일 자정에 새로운 도전이 열려요</div>`
+            : '')
+      }
+    </div>
+
     <div class="card daily-header-card">
       <div class="dh-top">
         <div>
@@ -224,7 +250,24 @@ function renderStamps(state) {
         <div class="stat-box"><span>숨은·틀린 클리어</span><strong>${formatNum((state.stats.hiddenClearedCount || 0) + (state.stats.diffClearedCount || 0))}회</strong></div>
         <div class="stat-box"><span>퍼펙트 클리어</span><strong>${formatNum(state.stats.perfectPuzzleCount || 0)}회</strong></div>
         <div class="stat-box"><span>수집한 가구</span><strong>${state.ownedFurniture.length} / ${FURNITURE.length}</strong></div>
-        <div class="stat-box"><span>총 머지 합성</span><strong>${formatNum(state.stats.totalMerges || 0)}회</strong></div>
+        <div class="stat-box"><span>수집한 코스튬</span><strong>${Math.max(0, (state.ownedCostumes || []).filter(c => c !== 'none').length)} / ${COSTUMES.length - 1}</strong></div>
+      </div>
+    </div>
+
+    <div class="card stamps-card hidden-col-card">
+      <h3>💎 히든 전설 컬렉션 (${(state.unlockedHiddenItems || []).length}/${HIDDEN_REWARD_POOL.length})</h3>
+      <p class="setting-sub" style="margin:0 0 10px;">오늘의 그림찾기(6판) + 일일 미션(6개)을 모두 완수하면 상점에서 살 수 없는 전설 아이템을 하나씩 획득할 수 있어요!</p>
+      <div class="hidden-col-grid">
+        ${HIDDEN_REWARD_POOL.map(h => {
+          const ok = (state.unlockedHiddenItems || []).includes(h.id);
+          return `
+            <div class="hidden-col-slot ${ok ? 'ok' : ''}">
+              <div class="hc-ico">${ok ? h.icon : '🔒'}</div>
+              <div class="hc-name">${ok ? h.name : '???'}</div>
+              <div class="hc-sub">${ok ? h.sub : (h.kind === 'costume' ? '히든 코스튬' : '히든 가구')}</div>
+            </div>
+          `;
+        }).join('')}
       </div>
     </div>
 

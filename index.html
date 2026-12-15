@@ -9,7 +9,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
   <meta name="apple-mobile-web-app-title" content="냥이 마법레시피" />
-  <meta name="theme-color" content="#FFF1E3" />
+  <meta name="theme-color" content="#FCEAD9" />
 
   <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
@@ -24,57 +24,63 @@
 </head>
 <body>
   <div class="app-shell">
-    <!-- 상단 재화 & 타이틀 헤더 -->
+    <!-- 상단 게임 HUD 헤더 -->
     <header class="app-header">
       <div class="brand-title">
         <img src="./icons/apple-touch-icon.png" alt="냥이네 마법의 레시피" class="brand-icon" />
         <div class="brand-text">
           <h1>마법의 레시피</h1>
-          <div class="brand-sub" id="headerRate">+1.5/초</div>
+          <div class="brand-sub" id="headerRate">Lv.1 · +0.8/초</div>
         </div>
       </div>
 
-      <div class="currency-bar">
-        <div class="curr-pill" title="발바닥 젤리">
-          <span>🐾</span>
-          <span id="headerJelly">50</span>
+      <div class="hud-right">
+        <div class="currency-bar">
+          <div class="curr-pill" title="발바닥 젤리">
+            <span class="curr-ico">🐾</span>
+            <span id="headerJelly">40</span>
+          </div>
+          <div class="curr-pill star" title="소망 별">
+            <span class="curr-ico">⭐</span>
+            <span id="headerStars">8</span>
+          </div>
+          <div class="curr-pill energy" title="마법 에너지">
+            <span class="curr-ico">⚡</span>
+            <span id="headerEnergy">50</span>
+          </div>
         </div>
-        <div class="curr-pill star" title="소망 별">
-          <span>⭐</span>
-          <span id="headerStars">10</span>
-        </div>
-        <div class="curr-pill energy" title="마법 에너지">
-          <span>⚡</span>
-          <span id="headerEnergy">60</span>
-        </div>
+        <button type="button" class="hud-quest-btn" data-action="open-daily-quests" title="일일 미션" aria-label="일일 미션 열기">
+          <span>📋</span>
+          <span class="hud-quest-badge" id="headerQuestBadge" style="display:none">0</span>
+        </button>
       </div>
     </header>
 
     <!-- 메인 화면 영역 -->
     <main class="main-content" id="mainContent"></main>
 
-    <!-- 하단 한 손 네비게이션 -->
+    <!-- 하단 게임 독 네비게이션 -->
     <nav class="bottom-nav" aria-label="메인 메뉴">
-      <button class="nav-btn active" data-tab="room">
+      <button type="button" class="nav-btn active" data-tab="room">
         <span class="nav-ico">🏡</span>
         <span>하우스</span>
       </button>
-      <button class="nav-btn" data-tab="merge">
+      <button type="button" class="nav-btn" data-tab="merge">
         <span class="nav-ico">🍲</span>
         <span>마법요리</span>
         <span class="nav-badge mint" id="mergeNavBadge" style="display:none">0</span>
       </button>
-      <button class="nav-btn" data-tab="cats">
+      <button type="button" class="nav-btn" data-tab="cats">
         <span class="nav-ico">🐱</span>
         <span>고양이</span>
       </button>
-      <button class="nav-btn" data-tab="minigame">
+      <button type="button" class="nav-btn" data-tab="minigame">
         <span class="nav-ico">🔍</span>
         <span>그림찾기</span>
       </button>
-      <button class="nav-btn" data-tab="album">
-        <span class="nav-ico">📖</span>
-        <span>도감·설정</span>
+      <button type="button" class="nav-btn" data-tab="album">
+        <span class="nav-ico">📋</span>
+        <span>미션·도감</span>
         <span class="nav-badge" id="albumNavBadge" style="display:none">0</span>
       </button>
     </nav>

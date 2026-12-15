@@ -1,20 +1,22 @@
-// 냥이네 마법의 레시피 - 메인 앱 컨트롤러
+// 냥이네 마법의 레시피 - 메인 앱 컨트롤러 (v3: 일일 퍼즐 · 일일 퀘스트 · 모달/스크롤 완전 수정)
 
 import {
-  CATS, COSTUMES, HOUSE_FLOORS, FURNITURE, SNACKS, ACHIEVEMENTS, MERGE_CHAINS,
-  getMergeItemMeta, getMaxEnergy, getIncomePerSec, formatNum
+  CATS, COSTUMES, HOUSE_FLOORS, FURNITURE, SNACKS, ACHIEVEMENTS,
+  DAILY_QUESTS, DAILY_MILESTONES, MERGE_CHAINS,
+  getMergeItemMeta, getMaxEnergy, getIncomePerSec, getChefRank, formatNum
 } from './data.js';
 import {
-  loadState, saveState, exportSaveCode, importSaveCode, formatDuration, generateOrder
+  loadState, saveState, exportSaveCode, importSaveCode, formatDuration,
+  generateOrder, ensureDailyState, getEnergyRecoverIntervalSec
 } from './storage.js';
 import { audio } from './audio.js';
-import { HIDDEN_STAGES } from './art/hiddenStages.js';
-import { DIFF_STAGES } from './art/diffStages.js';
+import { getHiddenStageById, getTodayKey } from './art/hiddenStages.js';
+import { getDiffStageById } from './art/diffStages.js';
 import { renderRoomView } from './views/roomView.js';
 import { renderMergeView, canFulfillOrder } from './views/mergeView.js';
 import { renderCatsView } from './views/catsView.js';
 import { renderMinigameView } from './views/minigameView.js';
-import { renderAlbumView } from './views/albumView.js';
+import { renderAlbumView, getReadyMissionCounts } from './views/albumView.js';
 
 const { state: initialState, offlineReward: initialOffline } = loadState();
 
@@ -27,12 +29,13 @@ const app = {
   minigameTab: 'hidden',
   activeHiddenId: null,
   activeDiffId: null,
-  albumSubTab: 'achievements',
+  albumSubTab: 'daily',      // 'daily' | 'achievements' | 'stamps' | 'settings'
   selectedDiaryCatId: null,
   selectedWardrobeCatId: null,
   showSnacks: false,
   happyCats: new Set(),
   happyTimers: {},
+  catPetCooldowns: {},       // { [catId]: timestampMs }
   speechBubble: null,
   speechTimer: null,
   allPetCooldown: 0,
@@ -60,6 +63,7 @@ const jellyNumEl = document.getElementById('headerJelly');
 const starNumEl = document.getElementById('headerStars');
 const energyNumEl = document.getElementById('headerEnergy');
 const rateNumEl = document.getElementById('headerRate');
+const headerQuestBadge = document.getElementById('headerQuestBadge');
 const modalRoot = document.getElementById('modalRoot');
 const toastEl = document.getElementById('toastBox');
 
@@ -81,23 +85,39 @@ function showMagicNote(msg) {
   }, 2600);
 }
 
+function openRewardModal({ hero = '🎉', title, desc, stars = 0, jelly = 0, energy = 0, hearts = 0, badge = '', btnText = '확인 💛' }) {
+  app.modal = {
+    type: 'reward',
+    hero,
+    title,
+    desc,
+    stars,
+    jelly,
+    energy,
+    hearts,
+    badge,
+    btnText
+  };
+}
+
 function updateHeaderOnly() {
   jellyNumEl.textContent = formatNum(app.state.jelly);
   starNumEl.textContent = formatNum(app.state.stars || 0);
   energyNumEl.textContent = `${app.state.energy || 0}`;
-  rateNumEl.textContent = `+${getIncomePerSec(app.state)}/초`;
+  const rank = getChefRank(app.state);
+  rateNumEl.textContent = `Lv.${rank.lv} · +${getIncomePerSec(app.state)}/초`;
 
-  // 업적 알림 뱃지
-  const readyAch = ACHIEVEMENTS.filter(
-    a => a.check(app.state) && !app.state.claimedAchievements.includes(a.id)
-  ).length;
+  const missionCounts = getReadyMissionCounts(app.state);
   const albumBadge = document.getElementById('albumNavBadge');
   if (albumBadge) {
-    albumBadge.textContent = readyAch;
-    albumBadge.style.display = readyAch > 0 ? 'inline-flex' : 'none';
+    albumBadge.textContent = missionCounts.totalReady;
+    albumBadge.style.display = missionCounts.totalReady > 0 ? 'inline-flex' : 'none';
+  }
+  if (headerQuestBadge) {
+    headerQuestBadge.textContent = missionCounts.totalReady;
+    headerQuestBadge.style.display = missionCounts.totalReady > 0 ? 'inline-flex' : 'none';
   }
 
-  // 배달 가능 주문 뱃지
   const readyOrders = app.state.orders.filter(o => canFulfillOrder(app.state.mergeBoard, o)).length;
   const mergeBadge = document.getElementById('mergeNavBadge');
   if (mergeBadge) {
@@ -112,6 +132,16 @@ function renderNav() {
   });
 }
 
+function renderRewardPills(m) {
+  const pills = [];
+  if (m.stars > 0) pills.push(`<span class="reward-big star">⭐ +${formatNum(m.stars)}</span>`);
+  if (m.jelly > 0) pills.push(`<span class="reward-big">🐾 +${formatNum(m.jelly)}</span>`);
+  if (m.energy > 0) pills.push(`<span class="reward-big mint">⚡ +${formatNum(m.energy)}</span>`);
+  if (m.hearts > 0) pills.push(`<span class="reward-big pink">❤️ +${formatNum(m.hearts)}</span>`);
+  if (pills.length === 0) return '';
+  return `<div class="reward-pill-row">${pills.join('')}</div>`;
+}
+
 function renderModal() {
   if (!app.modal) {
     modalRoot.innerHTML = '';
@@ -122,53 +152,48 @@ function renderModal() {
   const m = app.modal;
   const nickname = app.state.settings.nickname || '엄마';
 
+  // 중요: modal-card에 stopPropagation을 걸지 않아야 내부 확인 버튼 클릭이 정상 작동함!
+  // 대신 modal-backdrop 자체(data-modal-backdrop="true")를 직접 터치한 경우만 바깥 닫기 처리!
   if (m.type === 'offline') {
     modalRoot.innerHTML = `
-      <div class="modal-backdrop" data-action="close-modal">
-        <div class="modal-card" onclick="event.stopPropagation()">
+      <div class="modal-backdrop" data-modal-backdrop="true">
+        <div class="modal-card modal-pop">
+          <div class="modal-sparkles" aria-hidden="true"><span>✦</span><span>✨</span><span>✦</span></div>
           <div class="modal-hero">🧺</div>
           <h3>${nickname} 없는 동안 모았어요!</h3>
           <p class="modal-desc">
-            <strong>${formatDuration(m.elapsedSec)}</strong> 동안 고양이들이 스프를 끓이며 선물을 모으고 에너지도 가득 채워뒀어요 💛
+            <strong>${formatDuration(m.elapsedSec)}</strong> 동안 고양이들이 집을 지키며 젤리를 모으고 에너지도 채워뒀어요 💛
           </p>
-          <div class="reward-pill-row">
-            <span class="reward-big">🐾 +${formatNum(m.jelly)}</span>
-            <span class="reward-big star">⭐ +${formatNum(m.stars || 1)}</span>
-            <span class="reward-big pink">❤️ +${formatNum(m.hearts)}</span>
-          </div>
-          <button class="modal-primary-btn" data-action="claim-offline">선물 바구니 받기 ✨</button>
+          ${renderRewardPills({ jelly: m.jelly, hearts: m.hearts, energy: m.recoveredEnergy || 0 })}
+          <button type="button" class="modal-primary-btn" data-action="claim-offline">선물 바구니 받기 ✨</button>
         </div>
       </div>
     `;
-  } else if (m.type === 'stage-clear') {
+  } else if (m.type === 'reward') {
     modalRoot.innerHTML = `
-      <div class="modal-backdrop" data-action="close-modal">
-        <div class="modal-card" onclick="event.stopPropagation()">
-          <div class="modal-hero">🎉</div>
-          <h3>${m.title} 완료!</h3>
-          <p class="modal-desc">
-            ${m.isFirst ? '꼼꼼한 눈썰미로 모든 보물을 찾았어요! 소망 별과 에너지도 함께 드려요 👑' : '다시 찾아도 역시 최고예요! 보너스 선물을 드려요 🐾'}
-          </p>
-          <div class="reward-pill-row">
-            <span class="reward-big star">⭐ +${formatNum(m.stars)}</span>
-            <span class="reward-big mint">⚡ +${m.energy}</span>
-            <span class="reward-big">🐾 +${formatNum(m.jelly)}</span>
-          </div>
-          <button class="modal-primary-btn" data-action="close-modal">보상 받고 돌아가기 💛</button>
+      <div class="modal-backdrop" data-modal-backdrop="true">
+        <div class="modal-card modal-pop">
+          <div class="modal-sparkles" aria-hidden="true"><span>✦</span><span>✨</span><span>✦</span></div>
+          ${m.badge ? `<div class="modal-top-badge">${m.badge}</div>` : ''}
+          <div class="modal-hero">${m.hero || '🎉'}</div>
+          <h3>${m.title}</h3>
+          <p class="modal-desc">${m.desc}</p>
+          ${renderRewardPills(m)}
+          <button type="button" class="modal-primary-btn" data-action="close-modal">${m.btnText || '확인 💛'}</button>
         </div>
       </div>
     `;
   } else if (m.type === 'restore') {
     modalRoot.innerHTML = `
-      <div class="modal-backdrop" data-action="close-modal">
-        <div class="modal-card" onclick="event.stopPropagation()">
+      <div class="modal-backdrop" data-modal-backdrop="true">
+        <div class="modal-card modal-pop">
           <div class="modal-hero">📥</div>
           <h3>백업 코드로 복원하기</h3>
           <p class="modal-desc">복사해 둔 <code>NYANG1:...</code> 코드를 아래에 붙여넣어 주세요.</p>
           <textarea id="restoreCodeInput" class="restore-textarea" rows="4" placeholder="NYANG1:..."></textarea>
           <div class="modal-btn-row">
-            <button class="mini-btn outline" data-action="close-modal">취소</button>
-            <button class="mini-btn adopt" data-action="confirm-restore">복원하기</button>
+            <button type="button" class="mini-btn outline" data-action="close-modal">취소</button>
+            <button type="button" class="mini-btn adopt" data-action="confirm-restore">복원하기</button>
           </div>
         </div>
       </div>
@@ -177,6 +202,7 @@ function renderModal() {
 }
 
 function render() {
+  ensureDailyState(app.state);
   updateHeaderOnly();
   renderNav();
 
@@ -221,7 +247,7 @@ function spawnMergeItem(chainId) {
   if (!chain) return;
   if (app.state.energy < 1) {
     audio.miss();
-    showToast('⚡ 에너지가 잠깐 쉬고 있어요! 3초마다 자동 회복되고, 그림찾기로도 채울 수 있어요!');
+    showToast('⚡ 에너지가 부족해요! 잠시 쉬거나 그림찾기·일일미션으로 충전해 보세요!');
     return;
   }
 
@@ -236,7 +262,6 @@ function spawnMergeItem(chainId) {
   app.state.energy -= 1;
   const targetIdx = emptyIndices[Math.floor(Math.random() * emptyIndices.length)];
 
-  // 고양이 마법 능력 발동 체크 (확률적 Lv.2 바로 생성!)
   let spawnLv = 1;
   if (chainId === 'soup' && app.state.ownedCats.includes('mochi') && Math.random() < 0.15) {
     spawnLv = 2;
@@ -270,7 +295,6 @@ function tryMergeOrMove(fromIdx, toIdx) {
   const toItem = board[toIdx];
   if (!fromItem) return;
 
-  // 빈 칸으로 이동
   if (!toItem) {
     board[toIdx] = fromItem;
     board[fromIdx] = null;
@@ -281,7 +305,6 @@ function tryMergeOrMove(fromIdx, toIdx) {
     return;
   }
 
-  // 같은 아이템이면 머지(합성)!
   if (fromItem === toItem) {
     const meta = getMergeItemMeta(fromItem);
     if (meta && meta.level < meta.maxLevel) {
@@ -291,18 +314,17 @@ function tryMergeOrMove(fromIdx, toIdx) {
       app.selectedCell = null;
       app.lastMergedCell = toIdx;
       app.state.stats.totalMerges = (app.state.stats.totalMerges || 0) + 1;
-      app.state.jelly += 3;
-      app.state.stats.totalJellyEarned += 3;
+      app.state.daily.merges = (app.state.daily.merges || 0) + 1;
+      app.state.jelly += 2;
+      app.state.stats.totalJellyEarned += 2;
 
-      // 콩이 마법: 머지 시 18% 확률 에너지 +2
-      if (app.state.ownedCats.includes('kong') && Math.random() < 0.18) {
+      if (app.state.ownedCats.includes('kong') && Math.random() < 0.16) {
         app.state.energy = Math.min(getMaxEnergy(app.state), app.state.energy + 2);
         showMagicNote('콩이의 에너지 마법 발동! ⚡+2 회복!');
       }
-      // 보리 마법: 머지마다 보너스 젤리 +8
       if (app.state.ownedCats.includes('bori')) {
-        app.state.jelly += 8;
-        app.state.stats.totalJellyEarned += 8;
+        app.state.jelly += 6;
+        app.state.stats.totalJellyEarned += 6;
       }
 
       audio.found();
@@ -319,7 +341,6 @@ function tryMergeOrMove(fromIdx, toIdx) {
     }
   }
 
-  // 다른 아이템이면 선택 대상 전환
   audio.pop();
   app.selectedCell = toIdx;
   render();
@@ -349,13 +370,11 @@ function deliverOrder(orderId) {
   const order = app.state.orders[idx];
   if (!canFulfillOrder(app.state.mergeBoard, order)) return;
 
-  // 보드에서 재료 차감
   for (const reqId of order.reqs) {
     const pos = app.state.mergeBoard.indexOf(reqId);
     if (pos !== -1) app.state.mergeBoard[pos] = null;
   }
 
-  // 라떼 / 눈송이 마법 보너스 적용
   const starMult = app.state.ownedCats.includes('latte') ? 1.2 : 1.0;
   const jellyMult = app.state.ownedCats.includes('snow') ? 1.25 : 1.0;
   const gainedStars = Math.round(order.rewardStars * starMult);
@@ -366,8 +385,8 @@ function deliverOrder(orderId) {
   app.state.hearts += 3;
   app.state.stats.totalJellyEarned += gainedJelly;
   app.state.stats.ordersCompleted = (app.state.stats.ordersCompleted || 0) + 1;
+  app.state.daily.orders = (app.state.daily.orders || 0) + 1;
 
-  // 새 주문 교체
   app.state.orders[idx] = generateOrder(app.state, idx + 1);
   app.selectedCell = null;
   audio.fanfare();
@@ -380,7 +399,7 @@ function sellMergeCell(cellIdx) {
   const item = app.state.mergeBoard[cellIdx];
   if (!item) return;
   const meta = getMergeItemMeta(item);
-  const price = meta ? Math.round(6 * Math.pow(2, meta.level - 1)) : 6;
+  const price = meta ? Math.round(5 * Math.pow(1.9, meta.level - 1)) : 5;
   app.state.mergeBoard[cellIdx] = null;
   app.state.jelly += price;
   app.state.stats.totalJellyEarned += price;
@@ -397,12 +416,24 @@ function petCat(catId, fromRoom = true, posPct = null) {
   if (!cat) return;
 
   audio.pet();
-  const bonusJelly = Math.max(2, Math.round(cat.jellyPerSec * 1.5));
-  app.state.jelly += bonusJelly;
-  app.state.hearts += cat.heartPerPet;
-  app.state.catExp[catId] = (app.state.catExp[catId] || 0) + 4;
-  app.state.stats.totalPets += 1;
-  app.state.stats.totalJellyEarned += bonusJelly;
+  const now = Date.now();
+  const readyForReward = !app.catPetCooldowns[catId] || now >= app.catPetCooldowns[catId];
+
+  let bonusJelly = 0;
+  let gainedHeart = 0;
+  if (readyForReward) {
+    app.catPetCooldowns[catId] = now + 6000; // 6초 쿨다운으로 과도한 연타 파밍 방지
+    bonusJelly = Math.max(2, Math.round(cat.jellyPerSec * 1.4));
+    gainedHeart = cat.heartPerPet;
+    app.state.jelly += bonusJelly;
+    app.state.hearts += gainedHeart;
+    app.state.catExp[catId] = (app.state.catExp[catId] || 0) + 4;
+    app.state.stats.totalPets += 1;
+    app.state.daily.pets = (app.state.daily.pets || 0) + 1;
+    app.state.stats.totalJellyEarned += bonusJelly;
+  } else {
+    app.state.catExp[catId] = (app.state.catExp[catId] || 0) + 1;
+  }
 
   app.happyCats.add(catId);
   clearTimeout(app.happyTimers[catId]);
@@ -422,9 +453,11 @@ function petCat(catId, fromRoom = true, posPct = null) {
       if (app.activeTab === 'room') render();
     }, 2800);
     render();
-    spawnParticle(`❤️+${cat.heartPerPet} 🐾+${bonusJelly}`, xPct, yPct - 10);
+    spawnParticle(readyForReward ? `❤️+${gainedHeart} 🐾+${bonusJelly}` : '💕 갸르릉~', xPct, yPct - 10);
   } else {
-    showToast(`${cat.name}가 갸르릉~ 좋아해요! ❤️+${cat.heartPerPet} 🐾+${bonusJelly}`);
+    showToast(readyForReward
+      ? `${cat.name}가 갸르릉~ 좋아해요! ❤️+${gainedHeart} 🐾+${bonusJelly}`
+      : `${cat.name}가 기분 좋게 갸르릉거려요 💕 (친밀도 +1)`);
     render();
   }
   saveState(app.state);
@@ -438,17 +471,18 @@ function petAllCats() {
   app.state.ownedCats.forEach(catId => {
     const cat = CATS.find(c => c.id === catId);
     if (!cat) return;
-    const j = Math.max(2, Math.round(cat.jellyPerSec * 1.6));
+    const j = Math.max(2, Math.round(cat.jellyPerSec * 1.5));
     totalJ += j;
     totalH += cat.heartPerPet;
     app.state.catExp[catId] = (app.state.catExp[catId] || 0) + 5;
     app.state.stats.totalPets += 1;
+    app.state.daily.pets = (app.state.daily.pets || 0) + 1;
     app.happyCats.add(catId);
   });
   app.state.jelly += totalJ;
   app.state.hearts += totalH;
   app.state.stats.totalJellyEarned += totalJ;
-  app.allPetCooldown = 5;
+  app.allPetCooldown = 12;
 
   app.speechBubble = { name: '셰어하우스 냥이들', text: '모두 같이 갸르릉~ 행복해 냥! 💕', xPct: 50, yPct: 68 };
   clearTimeout(app.speechTimer);
@@ -475,6 +509,7 @@ function giveSnack(snackId) {
   app.state.jelly -= sn.cost;
   app.state.hearts += sn.hearts;
   app.state.stats.snacksGiven += 1;
+  app.state.daily.snacks = (app.state.daily.snacks || 0) + 1;
   app.state.ownedCats.forEach(id => {
     app.state.catExp[id] = (app.state.catExp[id] || 0) + sn.exp;
     app.happyCats.add(id);
@@ -493,7 +528,7 @@ function giveSnack(snackId) {
   render();
 }
 
-// ===== 숨은그림 & 틀린그림 찾기 =====
+// ===== 매일 바뀌는 중급 숨은그림 & 틀린그림 찾기 =====
 function handleSvgPoint(svgEl, clientX, clientY, vbW, vbH) {
   const rect = svgEl.getBoundingClientRect();
   const x = ((clientX - rect.left) / rect.width) * vbW;
@@ -502,10 +537,11 @@ function handleSvgPoint(svgEl, clientX, clientY, vbW, vbH) {
 }
 
 function handleHiddenTap(svgEl, clientX, clientY) {
-  const stage = HIDDEN_STAGES.find(s => s.id === app.activeHiddenId);
+  const dateKey = app.state.daily?.dateKey || getTodayKey();
+  const stage = getHiddenStageById(app.activeHiddenId, dateKey);
   if (!stage) return;
   const { x, y } = handleSvgPoint(svgEl, clientX, clientY, 380, 300);
-  const found = app.state.inProgressHidden[stage.id] || [];
+  const found = app.state.daily.inProgressHidden[stage.id] || [];
 
   const hit = stage.items.find(item => {
     if (found.includes(item.id)) return false;
@@ -515,47 +551,72 @@ function handleHiddenTap(svgEl, clientX, clientY) {
   if (hit) {
     audio.found();
     const nextFound = [...found, hit.id];
-    app.state.inProgressHidden[stage.id] = nextFound;
+    app.state.daily.inProgressHidden[stage.id] = nextFound;
     app.hintTarget = null;
     app.missMarker = null;
-    showToast(`${hit.icon} ${hit.name} 발견! (${nextFound.length}/${stage.items.length})`);
+    showToast(`✨ '${hit.name}' 발견! (${nextFound.length}/${stage.items.length})`);
 
     if (nextFound.length >= stage.items.length) {
-      const isFirst = !app.state.completedHidden.includes(stage.id);
-      if (isFirst) app.state.completedHidden.push(stage.id);
-      delete app.state.inProgressHidden[stage.id];
+      const isFirst = !app.state.daily.completedHidden.includes(stage.id);
+      const mistakes = app.state.daily.stageMistakes[stage.id] || 0;
+      const isPerfect = isFirst && mistakes <= 3;
+
+      if (isFirst) app.state.daily.completedHidden.push(stage.id);
+      delete app.state.daily.inProgressHidden[stage.id];
+      delete app.state.daily.stageHintsUsed[stage.id];
+      delete app.state.daily.stageMistakes[stage.id];
+
       const rewardJ = isFirst ? stage.rewardJelly : stage.replayJelly;
-      const rewardS = isFirst ? 18 : 5;
-      const rewardE = isFirst ? 20 : 10;
+      const rewardS = (isFirst ? stage.rewardStars : stage.replayStars) + (isPerfect ? 4 : 0);
+      const rewardE = isFirst ? stage.rewardEnergy : stage.replayEnergy;
+      const rewardH = isFirst ? stage.rewardHearts : 2;
+
       app.state.jelly += rewardJ;
       app.state.stars += rewardS;
       app.state.energy = Math.min(getMaxEnergy(app.state) + 20, app.state.energy + rewardE);
-      app.state.hearts += isFirst ? stage.rewardHearts : 3;
+      app.state.hearts += rewardH;
       app.state.stats.totalJellyEarned += rewardJ;
-      app.state.stats.hiddenClearedCount += 1;
+      app.state.stats.hiddenClearedCount = (app.state.stats.hiddenClearedCount || 0) + 1;
+      if (isPerfect) app.state.stats.perfectPuzzleCount = (app.state.stats.perfectPuzzleCount || 0) + 1;
+
       audio.fanfare();
       app.activeHiddenId = null;
-      app.modal = { type: 'stage-clear', title: stage.title, isFirst, jelly: rewardJ, stars: rewardS, energy: rewardE };
+      openRewardModal({
+        hero: isPerfect ? '👑' : '🎉',
+        badge: isPerfect ? '✨ 퍼펙트 클리어 보너스 ⭐+4 포함!' : stage.diffLabel,
+        title: `${stage.title} 완료!`,
+        desc: isFirst
+          ? `오답 ${mistakes}회로 숨은 보물 ${stage.items.length}개를 모두 찾았어요! 일일 미션 진행도도 올라갔어요 💛`
+          : '다시 도전해도 눈썰미가 대단해요! 연습 보너스 선물을 드려요 🐾',
+        stars: rewardS,
+        jelly: rewardJ,
+        energy: rewardE,
+        hearts: rewardH,
+        btnText: '확인 · 목록으로 돌아가기'
+      });
     }
     saveState(app.state);
     render();
   } else {
     audio.miss();
+    app.state.daily.stageMistakes[stage.id] = (app.state.daily.stageMistakes[stage.id] || 0) + 1;
     app.missMarker = { type: 'hidden', x, y };
     clearTimeout(app.missTimer);
     app.missTimer = setTimeout(() => {
       app.missMarker = null;
       if (app.activeHiddenId) render();
     }, 550);
+    saveState(app.state);
     render();
   }
 }
 
 function handleDiffTap(svgEl, clientX, clientY) {
-  const stage = DIFF_STAGES.find(s => s.id === app.activeDiffId);
+  const dateKey = app.state.daily?.dateKey || getTodayKey();
+  const stage = getDiffStageById(app.activeDiffId, dateKey);
   if (!stage) return;
   const { x, y } = handleSvgPoint(svgEl, clientX, clientY, 380, 215);
-  const found = app.state.inProgressDiff[stage.id] || [];
+  const found = app.state.daily.inProgressDiff[stage.id] || [];
 
   const hit = stage.diffs.find(d => {
     if (found.includes(d.id)) return false;
@@ -565,49 +626,92 @@ function handleDiffTap(svgEl, clientX, clientY) {
   if (hit) {
     audio.found();
     const nextFound = [...found, hit.id];
-    app.state.inProgressDiff[stage.id] = nextFound;
+    app.state.daily.inProgressDiff[stage.id] = nextFound;
     app.hintTarget = null;
     app.missMarker = null;
     showToast(`✨ 발견! "${hit.label}" (${nextFound.length}/${stage.diffs.length})`);
 
     if (nextFound.length >= stage.diffs.length) {
-      const isFirst = !app.state.completedDiff.includes(stage.id);
-      if (isFirst) app.state.completedDiff.push(stage.id);
-      delete app.state.inProgressDiff[stage.id];
+      const isFirst = !app.state.daily.completedDiff.includes(stage.id);
+      const mistakes = app.state.daily.stageMistakes[stage.id] || 0;
+      const isPerfect = isFirst && mistakes <= 3;
+
+      if (isFirst) app.state.daily.completedDiff.push(stage.id);
+      delete app.state.daily.inProgressDiff[stage.id];
+      delete app.state.daily.stageHintsUsed[stage.id];
+      delete app.state.daily.stageMistakes[stage.id];
+
       const rewardJ = isFirst ? stage.rewardJelly : stage.replayJelly;
-      const rewardS = isFirst ? 20 : 6;
-      const rewardE = isFirst ? 20 : 10;
+      const rewardS = (isFirst ? stage.rewardStars : stage.replayStars) + (isPerfect ? 4 : 0);
+      const rewardE = isFirst ? stage.rewardEnergy : stage.replayEnergy;
+      const rewardH = isFirst ? stage.rewardHearts : 2;
+
       app.state.jelly += rewardJ;
       app.state.stars += rewardS;
       app.state.energy = Math.min(getMaxEnergy(app.state) + 20, app.state.energy + rewardE);
-      app.state.hearts += isFirst ? stage.rewardHearts : 4;
+      app.state.hearts += rewardH;
       app.state.stats.totalJellyEarned += rewardJ;
-      app.state.stats.diffClearedCount += 1;
+      app.state.stats.diffClearedCount = (app.state.stats.diffClearedCount || 0) + 1;
+      if (isPerfect) app.state.stats.perfectPuzzleCount = (app.state.stats.perfectPuzzleCount || 0) + 1;
+
       audio.fanfare();
       app.activeDiffId = null;
-      app.modal = { type: 'stage-clear', title: stage.title, isFirst, jelly: rewardJ, stars: rewardS, energy: rewardE };
+      openRewardModal({
+        hero: isPerfect ? '👑' : '🎉',
+        badge: isPerfect ? '✨ 퍼펙트 클리어 보너스 ⭐+4 포함!' : stage.diffLabel,
+        title: `${stage.title} 완료!`,
+        desc: isFirst
+          ? `오답 ${mistakes}회로 미묘한 차이 ${stage.diffs.length}곳을 모두 찾아냈어요! 정말 멋진 눈썰미예요 👀💛`
+          : '다시 찾아도 매의 눈 그대로예요! 연습 보너스 선물을 드려요 🐾',
+        stars: rewardS,
+        jelly: rewardJ,
+        energy: rewardE,
+        hearts: rewardH,
+        btnText: '확인 · 목록으로 돌아가기'
+      });
     }
     saveState(app.state);
     render();
   } else {
     audio.miss();
+    app.state.daily.stageMistakes[stage.id] = (app.state.daily.stageMistakes[stage.id] || 0) + 1;
     app.missMarker = { type: 'diff', panel: svgEl.dataset.diffPanel, x, y };
     clearTimeout(app.missTimer);
     app.missTimer = setTimeout(() => {
       app.missMarker = null;
       if (app.activeDiffId) render();
     }, 550);
+    saveState(app.state);
     render();
   }
 }
 
 function useHint() {
-  if (app.activeHiddenId) {
-    const stage = HIDDEN_STAGES.find(s => s.id === app.activeHiddenId);
-    const found = app.state.inProgressHidden[stage.id] || [];
+  const dateKey = app.state.daily?.dateKey || getTodayKey();
+  const stageId = app.activeHiddenId || app.activeDiffId;
+  if (!stageId) return;
+
+  const isHidden = !!app.activeHiddenId;
+  const stage = isHidden ? getHiddenStageById(stageId, dateKey) : getDiffStageById(stageId, dateKey);
+  if (!stage) return;
+
+  const used = app.state.daily.stageHintsUsed[stageId] || 0;
+  const freeMax = stage.freeHints || 2;
+  if (used >= freeMax) {
+    if (app.state.jelly < 40) {
+      audio.miss();
+      showToast('무료 힌트(2회)를 모두 사용했어요! 추가 힌트는 🐾 40 젤리가 필요해요.');
+      return;
+    }
+    app.state.jelly -= 40;
+  }
+
+  if (isHidden) {
+    const found = app.state.daily.inProgressHidden[stage.id] || [];
     const remain = stage.items.filter(it => !found.includes(it.id));
     if (remain.length === 0) return;
     const pick = remain[0];
+    app.state.daily.stageHintsUsed[stageId] = used + 1;
     audio.hint();
     app.hintTarget = { type: 'hidden', id: pick.id };
     showToast(`💡 반짝이는 곳에서 '${pick.name}'을 찾아보세요!`);
@@ -616,53 +720,511 @@ function useHint() {
       app.hintTarget = null;
       if (app.activeHiddenId) render();
     }, 3200);
+    saveState(app.state);
     render();
-  } else if (app.activeDiffId) {
-    const stage = DIFF_STAGES.find(s => s.id === app.activeDiffId);
-    const found = app.state.inProgressDiff[stage.id] || [];
+  } else {
+    const found = app.state.daily.inProgressDiff[stage.id] || [];
     const remain = stage.diffs.filter(d => !found.includes(d.id));
     if (remain.length === 0) return;
     const pick = remain[0];
+    app.state.daily.stageHintsUsed[stageId] = used + 1;
     audio.hint();
     app.hintTarget = { type: 'diff', id: pick.id };
-    showToast(`💡 반짝이는 동그라미 근처를 비교해 보세요!`);
+    showToast(`💡 반짝이는 원 안의 '${pick.label}' 부분을 비교해 보세요!`);
     clearTimeout(app.hintTimer);
     app.hintTimer = setTimeout(() => {
       app.hintTarget = null;
       if (app.activeDiffId) render();
     }, 3200);
+    saveState(app.state);
     render();
   }
 }
 
-// ===== 드래그 & 드롭 머지 포인터 지원 =====
+// ===== 모바일 스크롤 방해 없는 드래그 & 탭 머지 포인터 지원 =====
 document.addEventListener('pointerdown', (e) => {
   const cell = e.target.closest('.merge-cell');
   if (!cell) return;
   const idx = Number(cell.dataset.cellIdx);
   if (!app.state.mergeBoard[idx]) return;
-  app.dragInfo = { fromIdx: idx, x: e.clientX, y: e.clientY };
+  app.dragInfo = { fromIdx: idx, x: e.clientX, y: e.clientY, wasSelected: app.selectedCell === idx };
+});
+
+document.addEventListener('pointercancel', () => {
+  app.dragInfo = null;
 });
 
 document.addEventListener('pointerup', (e) => {
   if (!app.dragInfo) return;
-  const { fromIdx, x, y } = app.dragInfo;
+  const { fromIdx, x, y, wasSelected } = app.dragInfo;
   app.dragInfo = null;
-  const dist = Math.hypot(e.clientX - x, e.clientY - y);
-  if (dist >= 18) {
+  const dx = e.clientX - x;
+  const dy = e.clientY - y;
+  const dist = Math.hypot(dx, dy);
+
+  // 가로 드래그이거나 이미 선택된 셀의 드래그일 때만 드래그 머지 실행 (세로 스크롤 방해 금지!)
+  if (dist >= 18 && (wasSelected || Math.abs(dx) >= Math.abs(dy) * 0.75)) {
     const targetEl = document.elementFromPoint(e.clientX, e.clientY)?.closest('.merge-cell');
     if (targetEl) {
       const toIdx = Number(targetEl.dataset.cellIdx);
-      app.justDragged = true;
-      setTimeout(() => { app.justDragged = false; }, 100);
-      tryMergeOrMove(fromIdx, toIdx);
+      if (toIdx !== fromIdx) {
+        app.justDragged = true;
+        setTimeout(() => { app.justDragged = false; }, 120);
+        tryMergeOrMove(fromIdx, toIdx);
+      }
     }
   }
 });
 
+// ===== 모달 닫기 헬퍼 =====
+function closeActiveModal() {
+  if (!app.modal) return;
+  if (app.modal.type === 'offline') {
+    app.state.jelly += app.modal.jelly;
+    app.state.hearts += app.modal.hearts;
+    app.state.stats.totalJellyEarned += app.modal.jelly;
+    saveState(app.state);
+  }
+  app.modal = null;
+  render();
+}
+
 // ===== 글로벌 클릭 이벤트 위임 =====
 document.addEventListener('click', (e) => {
-  // 0. 머지 보드 셀 탭
+  // -1. 모달 바깥쪽 배경 직접 클릭 시 닫기
+  if (e.target && e.target.dataset && e.target.dataset.modalBackdrop === 'true') {
+    audio.pop();
+    closeActiveModal();
+    return;
+  }
+
+  // 0. 액션 버튼 최우선 처리 (모달 내부 확인 버튼 포함!)
+  const btn = e.target.closest('[data-action]');
+  if (btn) {
+    const action = btn.dataset.action;
+
+    switch (action) {
+      case 'close-modal':
+        audio.pop();
+        closeActiveModal();
+        return;
+
+      case 'claim-offline':
+        if (app.modal && app.modal.type === 'offline') {
+          audio.fanfare();
+          const m = app.modal;
+          app.modal = null;
+          app.state.jelly += m.jelly;
+          app.state.hearts += m.hearts;
+          app.state.stats.totalJellyEarned += m.jelly;
+          saveState(app.state);
+          showToast(`🧺 선물 바구니 수령 완료! 🐾+${formatNum(m.jelly)}`);
+          render();
+        }
+        return;
+
+      case 'open-daily-quests':
+        audio.pop();
+        app.activeTab = 'album';
+        app.albumSubTab = 'daily';
+        app.activeHiddenId = null;
+        app.activeDiffId = null;
+        render();
+        mainEl.scrollTop = 0;
+        return;
+
+      case 'select-floor':
+        audio.pop();
+        app.activeFloor = btn.dataset.floor;
+        render();
+        return;
+
+      case 'unlock-floor': {
+        const floor = HOUSE_FLOORS.find(f => f.id === btn.dataset.floor);
+        if (!floor || (app.state.unlockedFloors || []).includes(floor.id)) return;
+        if (app.state.stars < floor.unlockStars) {
+          audio.miss();
+          showToast(`소망 별이 ⭐${floor.unlockStars - app.state.stars}개 더 필요해요! 마법요리 주문·일일미션으로 모아보세요!`);
+          return;
+        }
+        audio.fanfare();
+        app.state.stars -= floor.unlockStars;
+        app.state.unlockedFloors.push(floor.id);
+        saveState(app.state);
+        openRewardModal({
+          hero: floor.icon,
+          badge: '🏡 셰어하우스 확장 완료!',
+          title: `${floor.name} 오픈!`,
+          desc: `${floor.desc} 이제 새로운 고양이 가족을 맞이하고 방치 수익도 +3.0/초 올라가요!`,
+          btnText: '새 공간 구경하기 ✨'
+        });
+        render();
+        return;
+      }
+
+      case 'spawn-item':
+        spawnMergeItem(btn.dataset.chain);
+        return;
+
+      case 'auto-merge':
+        runAutoMerge();
+        return;
+
+      case 'deliver-order':
+        deliverOrder(btn.dataset.orderId);
+        return;
+
+      case 'sell-merge-cell':
+        sellMergeCell(Number(btn.dataset.cellIdx));
+        return;
+
+      case 'pet-all':
+        petAllCats();
+        return;
+
+      case 'toggle-snacks':
+        audio.pop();
+        app.showSnacks = !app.showSnacks;
+        if (app.showSnacks) app.showDecorPanel = false;
+        render();
+        return;
+
+      case 'toggle-decor':
+        audio.pop();
+        app.showDecorPanel = !app.showDecorPanel;
+        if (app.showDecorPanel) app.showSnacks = false;
+        render();
+        return;
+
+      case 'give-snack':
+        giveSnack(btn.dataset.snackId);
+        return;
+
+      case 'goto-tab':
+        audio.pop();
+        app.activeTab = btn.dataset.tab;
+        app.selectedCell = null;
+        render();
+        mainEl.scrollTop = 0;
+        return;
+
+      case 'pet-cat-card':
+        petCat(btn.dataset.catId, false);
+        return;
+
+      case 'toggle-wardrobe':
+        audio.pop();
+        app.selectedWardrobeCatId = app.selectedWardrobeCatId === btn.dataset.catId ? null : btn.dataset.catId;
+        app.selectedDiaryCatId = null;
+        render();
+        return;
+
+      case 'toggle-diary':
+        audio.pop();
+        app.selectedDiaryCatId = app.selectedDiaryCatId === btn.dataset.catId ? null : btn.dataset.catId;
+        app.selectedWardrobeCatId = null;
+        render();
+        return;
+
+      case 'buy-costume': {
+        const co = COSTUMES.find(c => c.id === btn.dataset.costumeId);
+        const catId = btn.dataset.catId;
+        if (!co) return;
+        if (co.costType === 'stars') {
+          if (app.state.stars < co.cost) {
+            audio.miss();
+            showToast(`소망 별이 ⭐${co.cost - app.state.stars}개 더 필요해요!`);
+            return;
+          }
+          app.state.stars -= co.cost;
+        } else {
+          if (app.state.jelly < co.cost) {
+            audio.miss();
+            showToast(`젤리가 🐾${formatNum(co.cost - app.state.jelly)}개 더 필요해요!`);
+            return;
+          }
+          app.state.jelly -= co.cost;
+        }
+        audio.fanfare();
+        if (!app.state.ownedCostumes.includes(co.id)) app.state.ownedCostumes.push(co.id);
+        app.state.catCostumes[catId] = co.id;
+        saveState(app.state);
+        showToast(`🎀 '${co.name}' 구매 및 맞춤 착용 완료! (수익 +${co.bonusPct}%)`);
+        render();
+        return;
+      }
+
+      case 'equip-costume': {
+        const co = COSTUMES.find(c => c.id === btn.dataset.costumeId);
+        const catId = btn.dataset.catId;
+        if (!co) return;
+        audio.pop();
+        app.state.catCostumes[catId] = co.id;
+        saveState(app.state);
+        showToast(`👒 '${co.name}'(으)로 갈아입혔어요!`);
+        render();
+        return;
+      }
+
+      case 'adopt-cat': {
+        const cat = CATS.find(c => c.id === btn.dataset.catId);
+        if (!cat || app.state.ownedCats.includes(cat.id)) return;
+        if (cat.requireFloor && !(app.state.unlockedFloors || []).includes(cat.requireFloor)) {
+          audio.miss();
+          showToast('먼저 해당 층을 소망 별로 확장해 주세요!');
+          return;
+        }
+        if (app.state.jelly < cat.cost) {
+          audio.miss();
+          showToast(`젤리가 ${formatNum(cat.cost - app.state.jelly)}개 더 필요해요 🐾`);
+          return;
+        }
+        audio.fanfare();
+        app.state.jelly -= cat.cost;
+        app.state.ownedCats.push(cat.id);
+        app.state.catExp[cat.id] = 0;
+        app.state.catCostumes[cat.id] = 'none';
+        saveState(app.state);
+        openRewardModal({
+          hero: '🐱',
+          badge: `🪄 ${cat.magicTitle} 활성화!`,
+          title: `${cat.name}가 가족이 되었어요!`,
+          desc: `${cat.breed} '${cat.name}'이(가) 셰어하우스에 입주했어요! (${cat.magicDesc})`,
+          btnText: '반가워, 고양이! 💕'
+        });
+        render();
+        return;
+      }
+
+      case 'select-decor-cat':
+        audio.pop();
+        app.activeDecorCat = btn.dataset.cat;
+        render();
+        return;
+
+      case 'buy-furn': {
+        const item = FURNITURE.find(f => f.id === btn.dataset.furnId);
+        if (!item || app.state.ownedFurniture.includes(item.id)) return;
+        if (app.state.jelly < item.cost) {
+          audio.miss();
+          showToast(`젤리가 ${formatNum(item.cost - app.state.jelly)}개 더 필요해요 🐾`);
+          return;
+        }
+        audio.chime();
+        app.state.jelly -= item.cost;
+        app.state.ownedFurniture.push(item.id);
+        app.state.equipped[item.category] = item.id;
+        saveState(app.state);
+        showToast(`✨ '${item.name}' 구매 및 배치 완료!`);
+        render();
+        return;
+      }
+
+      case 'equip-furn': {
+        const item = FURNITURE.find(f => f.id === btn.dataset.furnId);
+        if (!item || !app.state.ownedFurniture.includes(item.id)) return;
+        audio.pop();
+        app.state.equipped[item.category] = item.id;
+        saveState(app.state);
+        showToast(`🏡 '${item.name}' 배치했어요!`);
+        render();
+        return;
+      }
+
+      case 'set-minigame-tab':
+        audio.pop();
+        app.minigameTab = btn.dataset.tab;
+        render();
+        return;
+
+      case 'start-hidden':
+        audio.pop();
+        app.activeHiddenId = btn.dataset.stageId;
+        app.activeDiffId = null;
+        app.hintTarget = null;
+        render();
+        mainEl.scrollTop = 0;
+        return;
+
+      case 'start-diff':
+        audio.pop();
+        app.activeDiffId = btn.dataset.stageId;
+        app.activeHiddenId = null;
+        app.hintTarget = null;
+        render();
+        mainEl.scrollTop = 0;
+        return;
+
+      case 'exit-minigame':
+        audio.pop();
+        app.activeHiddenId = null;
+        app.activeDiffId = null;
+        app.hintTarget = null;
+        saveState(app.state);
+        render();
+        return;
+
+      case 'use-hint':
+        useHint();
+        return;
+
+      case 'set-album-tab':
+        audio.pop();
+        app.albumSubTab = btn.dataset.tab;
+        render();
+        return;
+
+      case 'claim-daily-quest': {
+        const q = DAILY_QUESTS.find(item => item.id === btn.dataset.questId);
+        if (!q || app.state.daily.claimedQuests.includes(q.id) || q.getVal(app.state) < q.target) return;
+        audio.fanfare();
+        app.state.daily.claimedQuests.push(q.id);
+        app.state.stars += q.rewardStars;
+        app.state.jelly += q.rewardJelly;
+        app.state.energy = Math.min(getMaxEnergy(app.state) + 20, app.state.energy + q.rewardEnergy);
+        app.state.stats.totalJellyEarned += q.rewardJelly;
+        saveState(app.state);
+        openRewardModal({
+          hero: q.icon,
+          badge: `📋 일일 미션 달성 (${app.state.daily.claimedQuests.length}/${DAILY_QUESTS.length})`,
+          title: `${q.title}`,
+          desc: '오늘의 미션을 멋지게 해냈어요! 완료 개수를 채워 상단 보물상자도 열어보세요 🎁',
+          stars: q.rewardStars,
+          jelly: q.rewardJelly,
+          energy: q.rewardEnergy,
+          btnText: '확인 💛'
+        });
+        render();
+        return;
+      }
+
+      case 'claim-daily-milestone': {
+        const ms = DAILY_MILESTONES.find(item => item.id === btn.dataset.msId);
+        const claimedQ = (app.state.daily.claimedQuests || []).length;
+        if (!ms || claimedQ < ms.need || app.state.daily.claimedMilestones.includes(ms.id)) return;
+        audio.fanfare();
+        app.state.daily.claimedMilestones.push(ms.id);
+        app.state.stars += ms.rewardStars;
+        app.state.jelly += ms.rewardJelly;
+        app.state.energy = Math.min(getMaxEnergy(app.state) + 25, app.state.energy + ms.rewardEnergy);
+        app.state.hearts += ms.rewardHearts;
+        app.state.stats.totalJellyEarned += ms.rewardJelly;
+
+        if (ms.id === 'ms_6') {
+          app.state.stats.dailyAllClearCount = (app.state.stats.dailyAllClearCount || 0) + 1;
+          app.state.stats.dailyStreak = (app.state.stats.dailyStreak || 0) + 1;
+        }
+        saveState(app.state);
+        openRewardModal({
+          hero: ms.icon,
+          badge: ms.id === 'ms_6' ? `🔥 ${app.state.stats.dailyStreak}일 연속 올클리어!` : `🎁 일일 ${ms.need}개 달성 상자`,
+          title: `${ms.label} 보물상자 오픈!`,
+          desc: ms.id === 'ms_6'
+            ? '오늘의 모든 일일 미션을 정복했어요! 정말 대단해요 👑💛'
+            : '꾸준한 도전으로 반짝이는 선물을 얻었어요!',
+          stars: ms.rewardStars,
+          jelly: ms.rewardJelly,
+          energy: ms.rewardEnergy,
+          hearts: ms.rewardHearts,
+          btnText: '확인 💛'
+        });
+        render();
+        return;
+      }
+
+      case 'claim-ach': {
+        const ach = ACHIEVEMENTS.find(a => a.id === btn.dataset.achId);
+        if (!ach || app.state.claimedAchievements.includes(ach.id) || !ach.check(app.state)) return;
+        audio.fanfare();
+        app.state.claimedAchievements.push(ach.id);
+        app.state.jelly += ach.rewardJelly;
+        app.state.stars += (ach.rewardStars || 10);
+        app.state.hearts += ach.rewardHearts;
+        app.state.stats.totalJellyEarned += ach.rewardJelly;
+        saveState(app.state);
+        openRewardModal({
+          hero: '🏆',
+          badge: '마스터 업적 달성!',
+          title: ach.title,
+          desc: `${ach.desc} 목표를 이뤄냈어요! 소중한 보상을 드려요 ✨`,
+          stars: ach.rewardStars || 10,
+          jelly: ach.rewardJelly,
+          hearts: ach.rewardHearts,
+          btnText: '확인 💛'
+        });
+        render();
+        return;
+      }
+
+      case 'toggle-sound':
+        app.state.settings.sound = !app.state.settings.sound;
+        audio.setEnabled(app.state.settings.sound);
+        if (app.state.settings.sound) audio.pop();
+        saveState(app.state);
+        render();
+        return;
+
+      case 'set-time':
+        audio.pop();
+        app.state.settings.timeOverride = btn.dataset.time;
+        saveState(app.state);
+        showToast('창밖 하늘 분위기를 바꿨어요!');
+        render();
+        return;
+
+      case 'save-nickname': {
+        const input = document.getElementById('nicknameInput');
+        const val = (input?.value || '').trim();
+        if (!val) return;
+        audio.chime();
+        app.state.settings.nickname = val;
+        saveState(app.state);
+        showToast(`이제 고양이들이 '${val}'(이)라고 불러줄게요 💛`);
+        render();
+        return;
+      }
+
+      case 'copy-backup': {
+        const code = exportSaveCode(app.state);
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(code).then(() => {
+            audio.chime();
+            showToast('📋 백업 코드가 복사됐어요! 메모장에 붙여넣어 보관하세요.');
+          }).catch(() => {
+            window.prompt('아래 백업 코드를 복사해 메모장에 저장해 주세요:', code);
+          });
+        } else {
+          window.prompt('아래 백업 코드를 복사해 메모장에 저장해 주세요:', code);
+        }
+        return;
+      }
+
+      case 'open-restore':
+        audio.pop();
+        app.modal = { type: 'restore' };
+        renderModal();
+        return;
+
+      case 'confirm-restore': {
+        const ta = document.getElementById('restoreCodeInput');
+        const restored = importSaveCode(ta?.value || '');
+        if (!restored) {
+          audio.miss();
+          showToast('올바른 백업 코드가 아니에요. NYANG1: 으로 시작하는 코드를 넣어주세요!');
+          return;
+        }
+        audio.fanfare();
+        app.state = restored;
+        audio.setEnabled(app.state.settings.sound);
+        app.modal = null;
+        showToast('✨ 게임 데이터를 성공적으로 복원했어요!');
+        render();
+        return;
+      }
+    }
+  }
+
+  // 1. 머지 보드 셀 탭
   const mergeCell = e.target.closest('.merge-cell');
   if (mergeCell) {
     if (app.justDragged) return;
@@ -679,21 +1241,21 @@ document.addEventListener('click', (e) => {
     return;
   }
 
-  // 1. 숨은그림 SVG 클릭
+  // 2. 숨은그림 SVG 클릭
   const hiddenSvg = e.target.closest('#hiddenSvg');
   if (hiddenSvg) {
     handleHiddenTap(hiddenSvg, e.clientX, e.clientY);
     return;
   }
 
-  // 2. 틀린그림 SVG 클릭
+  // 3. 틀린그림 SVG 클릭
   const diffSvg = e.target.closest('.diff-svg');
   if (diffSvg) {
     handleDiffTap(diffSvg, e.clientX, e.clientY);
     return;
   }
 
-  // 3. 방 안 고양이 클릭
+  // 4. 방 안 고양이 클릭
   const catSprite = e.target.closest('.cat-interactive');
   if (catSprite && catSprite.dataset.catId) {
     const xPct = parseFloat(catSprite.style.left) || 50;
@@ -702,7 +1264,7 @@ document.addEventListener('click', (e) => {
     return;
   }
 
-  // 4. 하단 네비게이션 탭
+  // 5. 하단 네비게이션 탭
   const navBtn = e.target.closest('.nav-btn');
   if (navBtn) {
     audio.pop();
@@ -716,315 +1278,9 @@ document.addEventListener('click', (e) => {
     mainEl.scrollTop = 0;
     return;
   }
-
-  // 5. 액션 버튼 처리
-  const btn = e.target.closest('[data-action]');
-  if (!btn) return;
-  const action = btn.dataset.action;
-
-  switch (action) {
-    case 'select-floor':
-      audio.pop();
-      app.activeFloor = btn.dataset.floor;
-      render();
-      break;
-    case 'unlock-floor': {
-      const floor = HOUSE_FLOORS.find(f => f.id === btn.dataset.floor);
-      if (!floor) break;
-      if ((app.state.unlockedFloors || []).includes(floor.id)) break;
-      if (app.state.stars < floor.unlockStars) {
-        audio.miss();
-        showToast(`소망 별이 ⭐${floor.unlockStars - app.state.stars}개 더 필요해요! 마법요리 주문 배달로 모아보세요!`);
-        break;
-      }
-      audio.fanfare();
-      app.state.stars -= floor.unlockStars;
-      app.state.unlockedFloors.push(floor.id);
-      saveState(app.state);
-      showToast(`🎉 ${floor.name} 확장 완료! 고양이들이 새 공간을 너무 좋아해요!`);
-      render();
-      break;
-    }
-    case 'spawn-item':
-      spawnMergeItem(btn.dataset.chain);
-      break;
-    case 'auto-merge':
-      runAutoMerge();
-      break;
-    case 'deliver-order':
-      deliverOrder(btn.dataset.orderId);
-      break;
-    case 'sell-merge-cell':
-      sellMergeCell(Number(btn.dataset.cellIdx));
-      break;
-    case 'pet-all':
-      petAllCats();
-      break;
-    case 'toggle-snacks':
-      audio.pop();
-      app.showSnacks = !app.showSnacks;
-      if (app.showSnacks) app.showDecorPanel = false;
-      render();
-      break;
-    case 'toggle-decor':
-      audio.pop();
-      app.showDecorPanel = !app.showDecorPanel;
-      if (app.showDecorPanel) app.showSnacks = false;
-      render();
-      break;
-    case 'give-snack':
-      giveSnack(btn.dataset.snackId);
-      break;
-    case 'goto-tab':
-      audio.pop();
-      app.activeTab = btn.dataset.tab;
-      app.selectedCell = null;
-      render();
-      mainEl.scrollTop = 0;
-      break;
-    case 'pet-cat-card':
-      petCat(btn.dataset.catId, false);
-      break;
-    case 'toggle-wardrobe':
-      audio.pop();
-      app.selectedWardrobeCatId = app.selectedWardrobeCatId === btn.dataset.catId ? null : btn.dataset.catId;
-      app.selectedDiaryCatId = null;
-      render();
-      break;
-    case 'toggle-diary':
-      audio.pop();
-      app.selectedDiaryCatId = app.selectedDiaryCatId === btn.dataset.catId ? null : btn.dataset.catId;
-      app.selectedWardrobeCatId = null;
-      render();
-      break;
-    case 'buy-costume': {
-      const co = COSTUMES.find(c => c.id === btn.dataset.costumeId);
-      const catId = btn.dataset.catId;
-      if (!co) break;
-      if (co.costType === 'stars') {
-        if (app.state.stars < co.cost) {
-          audio.miss();
-          showToast(`소망 별이 ⭐${co.cost - app.state.stars}개 더 필요해요!`);
-          break;
-        }
-        app.state.stars -= co.cost;
-      } else {
-        if (app.state.jelly < co.cost) {
-          audio.miss();
-          showToast(`젤리가 🐾${formatNum(co.cost - app.state.jelly)}개 더 필요해요!`);
-          break;
-        }
-        app.state.jelly -= co.cost;
-      }
-      audio.fanfare();
-      if (!app.state.ownedCostumes.includes(co.id)) app.state.ownedCostumes.push(co.id);
-      app.state.catCostumes[catId] = co.id;
-      saveState(app.state);
-      showToast(`🎀 '${co.name}' 구매 및 착용 완료!`);
-      render();
-      break;
-    }
-    case 'equip-costume': {
-      const co = COSTUMES.find(c => c.id === btn.dataset.costumeId);
-      const catId = btn.dataset.catId;
-      if (!co) break;
-      audio.pop();
-      app.state.catCostumes[catId] = co.id;
-      saveState(app.state);
-      showToast(`👒 '${co.name}'(으)로 갈아입혔어요!`);
-      render();
-      break;
-    }
-    case 'adopt-cat': {
-      const cat = CATS.find(c => c.id === btn.dataset.catId);
-      if (!cat || app.state.ownedCats.includes(cat.id)) break;
-      if (app.state.jelly < cat.cost) {
-        audio.miss();
-        showToast(`젤리가 ${formatNum(cat.cost - app.state.jelly)}개 더 필요해요 🐾`);
-        break;
-      }
-      audio.fanfare();
-      app.state.jelly -= cat.cost;
-      app.state.ownedCats.push(cat.id);
-      app.state.catExp[cat.id] = 0;
-      app.state.catCostumes[cat.id] = 'none';
-      saveState(app.state);
-      showToast(`🎉 ${cat.name}가 셰어하우스 가족이 되었어요! (${cat.magicTitle} 활성화!)`);
-      render();
-      break;
-    }
-    case 'select-decor-cat':
-      audio.pop();
-      app.activeDecorCat = btn.dataset.cat;
-      render();
-      break;
-    case 'buy-furn': {
-      const item = FURNITURE.find(f => f.id === btn.dataset.furnId);
-      if (!item || app.state.ownedFurniture.includes(item.id)) break;
-      if (app.state.jelly < item.cost) {
-        audio.miss();
-        showToast(`젤리가 ${formatNum(item.cost - app.state.jelly)}개 더 필요해요 🐾`);
-        break;
-      }
-      audio.chime();
-      app.state.jelly -= item.cost;
-      app.state.ownedFurniture.push(item.id);
-      app.state.equipped[item.category] = item.id;
-      saveState(app.state);
-      showToast(`✨ '${item.name}' 구매 및 배치 완료!`);
-      render();
-      break;
-    }
-    case 'equip-furn': {
-      const item = FURNITURE.find(f => f.id === btn.dataset.furnId);
-      if (!item || !app.state.ownedFurniture.includes(item.id)) break;
-      audio.pop();
-      app.state.equipped[item.category] = item.id;
-      saveState(app.state);
-      showToast(`🏡 '${item.name}' 배치했어요!`);
-      render();
-      break;
-    }
-    case 'set-minigame-tab':
-      audio.pop();
-      app.minigameTab = btn.dataset.tab;
-      render();
-      break;
-    case 'start-hidden':
-      audio.pop();
-      app.activeHiddenId = btn.dataset.stageId;
-      app.activeDiffId = null;
-      app.hintTarget = null;
-      render();
-      mainEl.scrollTop = 0;
-      break;
-    case 'start-diff':
-      audio.pop();
-      app.activeDiffId = btn.dataset.stageId;
-      app.activeHiddenId = null;
-      app.hintTarget = null;
-      render();
-      mainEl.scrollTop = 0;
-      break;
-    case 'exit-minigame':
-      audio.pop();
-      app.activeHiddenId = null;
-      app.activeDiffId = null;
-      app.hintTarget = null;
-      saveState(app.state);
-      render();
-      break;
-    case 'use-hint':
-      useHint();
-      break;
-    case 'set-album-tab':
-      audio.pop();
-      app.albumSubTab = btn.dataset.tab;
-      render();
-      break;
-    case 'claim-ach': {
-      const ach = ACHIEVEMENTS.find(a => a.id === btn.dataset.achId);
-      if (!ach || app.state.claimedAchievements.includes(ach.id) || !ach.check(app.state)) break;
-      audio.fanfare();
-      app.state.claimedAchievements.push(ach.id);
-      app.state.jelly += ach.rewardJelly;
-      app.state.stars += (ach.rewardStars || 10);
-      app.state.hearts += ach.rewardHearts;
-      app.state.stats.totalJellyEarned += ach.rewardJelly;
-      saveState(app.state);
-      showToast(`🎁 업적 보상 수령! ⭐+${ach.rewardStars || 10} · 🐾+${formatNum(ach.rewardJelly)}`);
-      render();
-      break;
-    }
-    case 'toggle-sound':
-      app.state.settings.sound = !app.state.settings.sound;
-      audio.setEnabled(app.state.settings.sound);
-      if (app.state.settings.sound) audio.pop();
-      saveState(app.state);
-      render();
-      break;
-    case 'set-time':
-      audio.pop();
-      app.state.settings.timeOverride = btn.dataset.time;
-      saveState(app.state);
-      showToast('창밖 하늘 분위기를 바꿨어요!');
-      render();
-      break;
-    case 'save-nickname': {
-      const input = document.getElementById('nicknameInput');
-      const val = (input?.value || '').trim();
-      if (!val) return;
-      audio.chime();
-      app.state.settings.nickname = val;
-      saveState(app.state);
-      showToast(`이제 고양이들이 '${val}'(이)라고 불러줄게요 💛`);
-      render();
-      break;
-    }
-    case 'copy-backup': {
-      const code = exportSaveCode(app.state);
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(code).then(() => {
-          audio.chime();
-          showToast('📋 백업 코드가 복사됐어요! 메모장에 붙여넣어 보관하세요.');
-        }).catch(() => {
-          window.prompt('아래 백업 코드를 복사해 메모장에 저장해 주세요:', code);
-        });
-      } else {
-        window.prompt('아래 백업 코드를 복사해 메모장에 저장해 주세요:', code);
-      }
-      break;
-    }
-    case 'open-restore':
-      audio.pop();
-      app.modal = { type: 'restore' };
-      renderModal();
-      break;
-    case 'confirm-restore': {
-      const ta = document.getElementById('restoreCodeInput');
-      const restored = importSaveCode(ta?.value || '');
-      if (!restored) {
-        audio.miss();
-        showToast('올바른 백업 코드가 아니에요. NYANG1: 으로 시작하는 코드를 넣어주세요!');
-        break;
-      }
-      audio.fanfare();
-      app.state = restored;
-      audio.setEnabled(app.state.settings.sound);
-      app.modal = null;
-      showToast('✨ 게임 데이터를 성공적으로 복원했어요!');
-      render();
-      break;
-    }
-    case 'claim-offline':
-      if (app.modal && app.modal.type === 'offline') {
-        audio.fanfare();
-        app.state.jelly += app.modal.jelly;
-        app.state.hearts += app.modal.hearts;
-        app.state.stars += (app.modal.stars || 1);
-        app.state.stats.totalJellyEarned += app.modal.jelly;
-        app.modal = null;
-        saveState(app.state);
-        showToast('🧺 오프라인 선물 바구니를 받았어요!');
-        render();
-      }
-      break;
-    case 'close-modal':
-      audio.pop();
-      if (app.modal && app.modal.type === 'offline') {
-        app.state.jelly += app.modal.jelly;
-        app.state.hearts += app.modal.hearts;
-        app.state.stars += (app.modal.stars || 1);
-        app.state.stats.totalJellyEarned += app.modal.jelly;
-        saveState(app.state);
-      }
-      app.modal = null;
-      render();
-      break;
-  }
 });
 
-// 방치형 1초 틱 루프 (자동 젤리 수익 + 자동 에너지 회복 + 쿨다운 + 주기 저장)
+// 방치형 1초 틱 루프 (자동 젤리 수익 + 자동 에너지 회복 + 자정 리셋 감지 + 쿨다운)
 let tickCount = 0;
 setInterval(() => {
   const rate = getIncomePerSec(app.state);
@@ -1032,12 +1288,24 @@ setInterval(() => {
   app.state.stats.totalJellyEarned += rate;
 
   tickCount++;
-  const recoverInterval = app.state.ownedCats.includes('peach') ? 2 : 3;
+  const recoverInterval = getEnergyRecoverIntervalSec(app.state);
   const maxE = getMaxEnergy(app.state);
   if (tickCount % recoverInterval === 0 && app.state.energy < maxE) {
     app.state.energy += 1;
     const ep = document.querySelector('.energy-pill strong');
     if (ep) ep.textContent = `${app.state.energy}/${maxE}`;
+  }
+
+  // 자정 넘김 체크 (30초마다)
+  if (tickCount % 30 === 0) {
+    if (ensureDailyState(app.state)) {
+      app.activeHiddenId = null;
+      app.activeDiffId = null;
+      saveState(app.state);
+      showToast('🌅 새로운 하루가 시작되었어요! 오늘의 일일 그림찾기와 미션이 도착했어요!');
+      render();
+      return;
+    }
   }
 
   updateHeaderOnly();
@@ -1057,7 +1325,7 @@ setInterval(() => {
   }
 }, 1000);
 
-// 백그라운드 전환 / 복귀 시 자동 저장 & 오프라인 선물 + 에너지 충전
+// 백그라운드 전환 / 복귀 시 자동 저장 & 오프라인 선물 + 에너지 충전 + 자정 체크
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
     app.hiddenAt = Date.now();
@@ -1065,18 +1333,26 @@ document.addEventListener('visibilitychange', () => {
   } else if (app.hiddenAt) {
     const elapsedSec = Math.floor((Date.now() - app.hiddenAt) / 1000);
     app.hiddenAt = null;
+    const rolledOver = ensureDailyState(app.state);
     const maxE = getMaxEnergy(app.state);
-    app.state.energy = Math.min(maxE, app.state.energy + Math.floor(elapsedSec / 3));
-    if (elapsedSec >= 60) {
-      const capped = Math.min(elapsedSec, 12 * 3600);
+    const recSec = getEnergyRecoverIntervalSec(app.state);
+    const recoveredE = Math.floor(elapsedSec / recSec);
+    app.state.energy = Math.min(maxE, app.state.energy + recoveredE);
+    if (elapsedSec >= 90) {
+      const capped = Math.min(elapsedSec, 8 * 3600);
       const rate = getIncomePerSec(app.state);
-      const jelly = Math.max(8, Math.floor(rate * capped * 0.85));
-      const hearts = Math.max(1, Math.floor(capped / 900) * Math.max(1, app.state.ownedCats.length));
-      const stars = Math.max(1, Math.floor(capped / 1200));
-      app.modal = { type: 'offline', elapsedSec: capped, jelly, hearts, stars };
+      const jelly = Math.max(10, Math.floor(rate * capped * 0.55));
+      const hearts = Math.max(1, Math.floor(capped / 1200) * Math.max(1, app.state.ownedCats.length));
+      app.modal = { type: 'offline', elapsedSec: capped, jelly, hearts, recoveredEnergy: Math.min(recoveredE, maxE) };
       renderModal();
     }
-    updateHeaderOnly();
+    if (rolledOver) {
+      app.activeHiddenId = null;
+      app.activeDiffId = null;
+      render();
+    } else {
+      updateHeaderOnly();
+    }
   }
 });
 

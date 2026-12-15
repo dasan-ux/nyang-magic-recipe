@@ -1,6 +1,6 @@
-// 냥이네 마법의 레시피 - 오프라인 완벽 지원 Service Worker (프로덕션 배포용)
+// 냥이네 마법의 레시피 - 오프라인 지원 & 최신 버전 자동 반영 Service Worker (v5)
 
-const CACHE_NAME = 'nyang-magic-recipe-v4';
+const CACHE_NAME = 'nyang-magic-recipe-v5';
 const ASSETS = [
   './',
   './index.html',
@@ -75,18 +75,36 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
-  event.respondWith(
-    caches.match(event.request).then((cached) => {
-      const networkFetch = fetch(event.request)
-        .then((res) => {
+  const url = new URL(event.request.url);
+  const isStaticImg = /\.(png|jpg|jpeg|svg|webp)$/i.test(url.pathname);
+
+  if (isStaticImg) {
+    // 이미지는 캐시 우선 (빠른 로딩)
+    event.respondWith(
+      caches.match(event.request).then((cached) => {
+        if (cached) return cached;
+        return fetch(event.request).then((res) => {
           if (res && res.status === 200 && res.type === 'basic') {
             const copy = res.clone();
             caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
           }
           return res;
-        })
-        .catch(() => cached);
-      return cached || networkFetch;
-    })
+        });
+      })
+    );
+    return;
+  }
+
+  // HTML/JS/CSS는 네트워크 우선 + 오프라인 시 캐시 폴백 (업데이트 즉시 반영!)
+  event.respondWith(
+    fetch(event.request)
+      .then((res) => {
+        if (res && res.status === 200 && res.type === 'basic') {
+          const copy = res.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+        }
+        return res;
+      })
+      .catch(() => caches.match(event.request))
   );
 });

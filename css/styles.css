@@ -1669,38 +1669,46 @@ html, body {
 .merge-grid {
   display: grid;
   grid-template-columns: repeat(5, 1fr);
-  gap: 6px;
-  background: #F9EFE4;
-  padding: 7px;
+  gap: 5px;
+  background: linear-gradient(180deg, #F4E6D6 0%, #EFE0CE 100%);
+  border: 1.5px solid #E4CEB8;
+  padding: 6px;
   border-radius: 16px;
-  touch-action: none;
+  touch-action: pan-y;
   user-select: none;
+  box-shadow: inset 0 2px 6px rgba(120, 86, 56, 0.12);
 }
 
 .merge-cell {
   aspect-ratio: 1 / 1;
-  border-radius: 13px;
+  border-radius: 12px;
   background: #FFFBF6;
-  border: 1.5px solid #EFE0D1;
+  border: 1.5px solid #EDE0D2;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   position: relative;
   cursor: pointer;
+  touch-action: pan-y;
   transition: transform 0.14s ease, box-shadow 0.14s ease, border-color 0.14s ease;
+}
+
+.merge-cell.alt-tile {
+  background: #FAF2E8;
 }
 
 .merge-cell.filled {
   background: var(--cell-tint, #FFF4E4);
-  border-color: rgba(91, 70, 54, 0.16);
-  box-shadow: 0 3px 6px rgba(91, 70, 54, 0.08);
+  border-color: rgba(91, 70, 54, 0.18);
+  box-shadow: 0 3px 0 rgba(120, 86, 56, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.7);
 }
 
 .merge-cell.selected {
-  transform: scale(1.07);
+  transform: scale(1.06);
   border: 2.5px solid #FF6B94;
   box-shadow: 0 0 0 3px rgba(255, 107, 148, 0.25);
+  touch-action: none;
   z-index: 3;
 }
 
@@ -2210,7 +2218,7 @@ html, body {
   pointer-events: none;
 }
 
-/* 카드 & 주문서용 수채화 고양이 아바타 + 코스튬 */
+/* 카드 & 주문서 & 옷장 프리뷰용 수채화 고양이 아바타 + 정밀 맞춤 코스튬 */
 .anime-cat-avatar {
   position: relative;
   width: 100%;
@@ -2218,32 +2226,31 @@ html, body {
   display: flex;
   align-items: center;
   justify-content: center;
+  padding: 4px;
+}
+
+.cat-sprite-frame {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  aspect-ratio: 1 / 1;
+  display: block;
 }
 
 .anime-cat-img {
-  width: 92%;
-  height: 92%;
+  width: 100%;
+  height: 100%;
   object-fit: contain;
   display: block;
 }
 
-.cat-costume-svg {
+.cat-costume-overlay {
   position: absolute;
-  left: 50%;
-  transform: translateX(-50%);
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
   pointer-events: none;
-}
-
-.cat-costume-svg.costume-hat {
-  top: -12%;
-  width: 66%;
-  height: auto;
-}
-
-.cat-costume-svg.costume-glasses {
-  top: 23%;
-  width: 58%;
-  height: auto;
 }
 
 /* 수채화 머지 아이템 & 생성기 & 도감 이미지 */
@@ -2331,4 +2338,798 @@ html, body {
 
 .room-canvas-wrap {
   aspect-ratio: 1 / 1;
+}
+
+
+/* ===== v3 게임 앱 감성 UI 고도화 · 일일 미션 · 중급 퍼즐 · 맞춤 옷장 ===== */
+
+.app-shell {
+  background: linear-gradient(180deg, #FFF7EC 0%, #FFFBF5 100%);
+}
+
+/* 게임 HUD 상단 바 */
+.app-header {
+  padding: calc(9px + env(safe-area-inset-top)) 12px 9px;
+  background: linear-gradient(180deg, #FCEAD9 0%, #FFF5EA 100%);
+  border-bottom: 2px solid #EBD3BC;
+  box-shadow: 0 3px 10px rgba(135, 98, 70, 0.08);
+  z-index: 10;
+}
+
+.brand-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 12px;
+  border: 2px solid #E5B98E;
+  box-shadow: 0 2px 0 #D8A97C, 0 4px 8px rgba(91, 70, 54, 0.14);
+}
+
+.brand-text h1 {
+  font-size: 15.5px;
+  letter-spacing: -0.2px;
+}
+
+.brand-sub {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #A67346;
+}
+
+.hud-right {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.currency-bar {
+  gap: 4px;
+}
+
+.curr-pill {
+  padding: 4px 7px;
+  font-size: 11.5px;
+  border-width: 1.5px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 2px 0 rgba(135, 98, 70, 0.12);
+}
+
+.curr-ico {
+  font-size: 12px;
+  line-height: 1;
+}
+
+.hud-quest-btn {
+  position: relative;
+  width: 32px;
+  height: 30px;
+  border-radius: 11px;
+  border: 1.5px solid #F0BE98;
+  border-bottom: 3px solid #E09F72;
+  background: linear-gradient(180deg, #FFF7E8 0%, #FFE4C4 100%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 15px;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: transform 0.1s ease;
+}
+
+.hud-quest-btn:active {
+  transform: translateY(1.5px);
+}
+
+.hud-quest-badge {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: #FF4D79;
+  color: #FFFFFF;
+  font-size: 9.5px;
+  font-weight: 700;
+  border: 1.5px solid #FFFFFF;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  animation: badgeBounce 1.8s ease-in-out infinite;
+}
+
+@keyframes badgeBounce {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.14); }
+}
+
+/* 메인 스크롤 영역 (모바일 부드러운 스크롤 보장) */
+.main-content {
+  padding: 10px 12px calc(26px + env(safe-area-inset-bottom));
+  touch-action: pan-y;
+  overscroll-behavior-y: contain;
+}
+
+/* 3D 게임 버튼 눌림감 통일 */
+.action-pill {
+  border-width: 1.5px;
+  border-bottom-width: 3.5px;
+  box-shadow: 0 3px 8px rgba(91, 70, 54, 0.09);
+  transition: transform 0.1s ease, box-shadow 0.1s ease;
+}
+
+.action-pill:active {
+  transform: translateY(2px);
+}
+
+.action-pill.primary { background: linear-gradient(180deg, #FFEBF1, #FFDCE7); border-color: #F4A9C0; }
+.action-pill.secondary { background: linear-gradient(180deg, #FFF6D8, #FFE9B2); border-color: #EBC36F; }
+.action-pill.lilac { background: linear-gradient(180deg, #F5EEFF, #E8DCFA); border-color: #C4AEE8; }
+.action-pill.accent { background: linear-gradient(180deg, #E7F8EC, #D3F0DC); border-color: #96D4AA; }
+
+.floor-tab {
+  border-bottom-width: 3px;
+  transition: transform 0.1s ease;
+}
+.floor-tab:active { transform: translateY(1.5px); }
+.floor-tab.active {
+  background: linear-gradient(180deg, #FFF6EC 0%, #FFE8D4 100%);
+  border-color: #E9A878;
+}
+
+.mini-btn {
+  border-bottom: 3px solid rgba(91, 70, 54, 0.14);
+  transition: transform 0.1s ease;
+}
+.mini-btn:active:not(:disabled) { transform: translateY(1.5px); }
+.mini-btn.adopt {
+  background: linear-gradient(180deg, #FFB5A0 0%, #FF8DA8 100%);
+  border-bottom-color: #D86A84;
+  text-shadow: 0 1px 1px rgba(130, 45, 65, 0.25);
+}
+.mini-btn.outline.active-outline {
+  background: #FFF0DF;
+  border-color: #E2B88E;
+}
+
+.gen-btn {
+  border: 1.5px solid rgba(91, 70, 54, 0.16);
+  border-bottom: 3.5px solid rgba(91, 70, 54, 0.22);
+  padding: 8px 5px;
+}
+.gen-btn:active { transform: translateY(2px); }
+
+.order-deliver-btn {
+  border-bottom: 3px solid #35894F;
+  transition: transform 0.1s ease;
+}
+.order-deliver-btn:active { transform: translateY(1.5px); }
+
+.auto-merge-btn {
+  border-bottom: 3px solid #D9963A;
+  transition: transform 0.1s ease;
+}
+.auto-merge-btn:active { transform: translateY(1.5px); }
+
+.stage-play-btn {
+  border-bottom: 3px solid #D86A84;
+  transition: transform 0.1s ease;
+}
+.stage-play-btn:active { transform: translateY(1.5px); }
+.stage-play-btn.replay {
+  background: linear-gradient(180deg, #B9E4C5, #89CE9E);
+  border-bottom-color: #5CA873;
+  color: #265936;
+}
+
+.modal-primary-btn {
+  border-bottom: 4px solid #D66984;
+  box-shadow: 0 6px 16px rgba(255, 130, 160, 0.28);
+  transition: transform 0.1s ease;
+}
+.modal-primary-btn:active { transform: translateY(2px); }
+
+/* 하단 게임 독 네비게이션 */
+.bottom-nav {
+  background: linear-gradient(180deg, #FFFFFF 0%, #FFF7EE 100%);
+  border-top: 2px solid #EBD4BE;
+  box-shadow: 0 -4px 16px rgba(135, 98, 70, 0.08);
+  padding: 5px 6px calc(7px + env(safe-area-inset-bottom));
+}
+
+.nav-btn {
+  transition: transform 0.12s ease, background 0.15s ease;
+}
+
+.nav-btn.active {
+  background: linear-gradient(180deg, #FFF2F6 0%, #FFE3EC 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 2px 0 #F4B4C6;
+  color: #C9486D;
+}
+
+.nav-btn.active .nav-ico {
+  transform: translateY(-1px) scale(1.08);
+}
+
+/* 하우스 탭: 오늘의 일일 미션 바로가기 위젯 */
+.daily-shortcut-card {
+  width: 100%;
+  border: 1.8px solid #EFD5BE;
+  border-bottom: 3.5px solid #E2BE9F;
+  background: linear-gradient(135deg, #FFFDF8 0%, #FFF3E4 100%);
+  border-radius: 18px;
+  padding: 10px 12px;
+  margin-bottom: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-family: inherit;
+  color: var(--ink);
+  cursor: pointer;
+  text-align: left;
+  box-shadow: var(--shadow);
+  transition: transform 0.1s ease;
+}
+
+.daily-shortcut-card:active {
+  transform: translateY(1.5px);
+}
+
+.daily-shortcut-card.has-reward {
+  border-color: #FF9EB5;
+  border-bottom-color: #E27592;
+  background: linear-gradient(135deg, #FFF8FA 0%, #FFEAF0 100%);
+}
+
+.dsc-left {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex: 1;
+  min-width: 0;
+}
+
+.dsc-ico {
+  font-size: 23px;
+  flex-shrink: 0;
+}
+
+.dsc-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.dsc-title {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+  margin-bottom: 5px;
+  flex-wrap: wrap;
+}
+
+.dsc-count {
+  font-size: 11px;
+  font-weight: 700;
+  color: #C27438;
+  background: #FFF0D4;
+  padding: 1px 6px;
+  border-radius: 999px;
+}
+
+.streak-pill {
+  font-size: 10px;
+  font-weight: 700;
+  color: #C94D2B;
+  background: #FFE5DA;
+  padding: 1px 6px;
+  border-radius: 999px;
+}
+
+.dsc-bar-bg {
+  height: 7px;
+  background: #EFE0D1;
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.dsc-bar-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #FFB76B, #FF82A0);
+  border-radius: 999px;
+  transition: width 0.3s ease;
+}
+
+.dsc-cta {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #C74B6E;
+  background: #FFFFFF;
+  border: 1.5px solid #F4C4D2;
+  padding: 5px 9px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+/* 마법요리 탭: 레벨별 색상 배지 & 컴팩트 배치 */
+.view-merge .orders-strip {
+  margin-bottom: 8px;
+}
+
+.view-merge .order-card {
+  padding: 7px 5px;
+  gap: 4px;
+}
+
+.view-merge .order-cat-mini {
+  overflow: visible;
+  width: 44px;
+  height: 44px;
+}
+
+.view-merge .merge-board-card {
+  padding: 9px;
+  margin-bottom: 8px;
+}
+
+.view-merge .merge-board-head {
+  margin-bottom: 7px;
+}
+
+.merge-cell .cell-lv.lv-1 { background: rgba(255, 255, 255, 0.88); color: #7C6352; }
+.merge-cell .cell-lv.lv-2 { background: #FFF2CC; color: #9E6810; }
+.merge-cell .cell-lv.lv-3 { background: #E3F6E9; color: #2D7A47; }
+.merge-cell .cell-lv.lv-4 { background: #E7ECFF; color: #3D5BB8; }
+.merge-cell .cell-lv.lv-5 { background: #F4E6FF; color: #7D3FB5; }
+.merge-cell .cell-lv.lv-6 { background: linear-gradient(90deg, #FFE48A, #FFB8D0); color: #7A3818; }
+
+.view-merge .generators-bar {
+  margin-bottom: 8px;
+}
+
+/* 고양이 옷장: 맞춤 코디 대형 프리뷰 스테이지 */
+.cat-avatar-box {
+  overflow: visible;
+}
+
+.cat-costume-pill {
+  color: #B85A77;
+  font-weight: 700;
+}
+
+.wardrobe-preview-stage {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: radial-gradient(circle at 26% 52%, #FFFDF8 0%, #FFEEDB 100%);
+  border: 1.5px solid #EED6BC;
+  border-radius: 16px;
+  padding: 10px 12px;
+  margin-bottom: 10px;
+}
+
+.wardrobe-preview-cat {
+  width: 104px;
+  height: 104px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: visible;
+}
+
+.wardrobe-preview-meta {
+  flex: 1;
+  min-width: 0;
+}
+
+.wp-title {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--ink-soft);
+}
+
+.wp-wearing {
+  font-size: 15px;
+  margin-top: 3px;
+}
+
+.wp-bonus {
+  display: inline-block;
+  margin-top: 5px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #367B4C;
+  background: #E5F6EB;
+  padding: 3px 8px;
+  border-radius: 999px;
+}
+
+.co-bonus {
+  font-size: 9px;
+  font-weight: 700;
+  color: #3C8251;
+  background: #E6F6EB;
+  padding: 0 5px;
+  border-radius: 999px;
+}
+
+.co-bonus.muted {
+  color: var(--ink-soft);
+  background: #F4EAE0;
+}
+
+/* 그림찾기 탭: 일일 퍼즐 배너 & 중급 난이도 UI */
+.daily-puzzle-banner {
+  background: linear-gradient(135deg, #FFF6E8 0%, #FFEBF2 100%);
+  border: 1.8px solid #F2D3C0;
+  border-radius: 20px;
+  padding: 12px 14px;
+  margin-bottom: 11px;
+  box-shadow: var(--shadow);
+}
+
+.dpb-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 5px;
+  flex-wrap: wrap;
+}
+
+.dpb-date {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #B45471;
+  background: #FFFFFF;
+  padding: 3px 9px;
+  border-radius: 999px;
+  border: 1px solid #F4CAD8;
+}
+
+.dpb-timer {
+  font-size: 11px;
+  font-weight: 700;
+  color: #8F6132;
+  background: #FFF2D2;
+  padding: 3px 8px;
+  border-radius: 999px;
+}
+
+.daily-puzzle-banner h2 {
+  margin: 0 0 3px;
+  font-family: 'Jua', 'Gowun Dodum', sans-serif;
+  font-size: 18px;
+  font-weight: 400;
+}
+
+.daily-puzzle-banner p {
+  margin: 0 0 8px;
+  font-size: 12px;
+  color: var(--ink-soft);
+  line-height: 1.4;
+}
+
+.dpb-progress-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.dpb-bar-bg {
+  flex: 1;
+  height: 8px;
+  background: rgba(255, 255, 255, 0.85);
+  border: 1px solid #ECD2C0;
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.dpb-bar-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #FFB86C, #FF7DA3);
+  border-radius: 999px;
+  transition: width 0.3s ease;
+}
+
+.dpb-bar-txt {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #B85272;
+}
+
+.diff-badge {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+}
+
+.diff-badge.tier-1 { background: #E6F6EA; color: #367B4C; }
+.diff-badge.tier-2 { background: #FFF0CC; color: #A66A12; }
+.diff-badge.tier-3 { background: #FFE3EC; color: #C24468; }
+
+.stage-card.is-done {
+  border-color: #BCE3C6;
+  background: linear-gradient(180deg, #FFFFFF 0%, #F5FCF7 100%);
+}
+
+.play-sub-stats {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.play-miss {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--ink-soft);
+}
+
+.play-miss.perfect {
+  color: #3C8653;
+}
+
+.chip-thumb-img.silhouette-clue {
+  filter: brightness(0) opacity(0.65);
+}
+
+/* 미션 · 도감 탭: 4분할 탭, 일일 보물상자, 업적 진행바 */
+.segmented-tabs.quad {
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+}
+
+.segmented-tabs.quad .seg-btn {
+  font-size: 11.5px;
+  padding: 8px 3px;
+}
+
+.daily-header-card {
+  background: linear-gradient(135deg, #FFFDF8 0%, #FFF2E4 100%);
+  border-color: #EFD2B8;
+}
+
+.dh-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.dh-date {
+  font-weight: 700;
+  font-size: 14.5px;
+}
+
+.dh-sub {
+  font-size: 11.5px;
+  color: var(--ink-soft);
+  margin-top: 2px;
+}
+
+.dh-streak {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: #FFFFFF;
+  border: 1.5px solid #F4D2BE;
+  border-radius: 14px;
+  padding: 5px 10px;
+}
+
+.streak-fire { font-size: 20px; }
+.dh-streak strong { display: block; font-size: 12.5px; color: #C9512A; }
+.dh-streak small { display: block; font-size: 10px; color: var(--ink-soft); }
+
+.milestone-bar-bg {
+  height: 9px;
+  background: #EFE0D1;
+  border-radius: 999px;
+  overflow: hidden;
+  margin-bottom: 10px;
+}
+
+.milestone-bar-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #FFD06B, #FF8CA8);
+  border-radius: 999px;
+  transition: width 0.35s ease;
+}
+
+.milestone-chests {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 7px;
+}
+
+.chest-btn {
+  border: 1.8px solid var(--border);
+  border-bottom: 3px solid #DFCBB7;
+  background: #FFFFFF;
+  border-radius: 15px;
+  padding: 8px 4px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  font-family: inherit;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.chest-btn.locked {
+  opacity: 0.72;
+  background: #FAF3EB;
+  cursor: default;
+}
+
+.chest-btn.ready {
+  border-color: #FF8DA8;
+  border-bottom-color: #D96884;
+  background: linear-gradient(180deg, #FFF7FA, #FFE6EE);
+  animation: chestWiggle 1.4s ease-in-out infinite;
+}
+
+.chest-btn.claimed {
+  border-color: #B4E0C0;
+  background: #EEF9F1;
+  opacity: 0.85;
+  cursor: default;
+}
+
+@keyframes chestWiggle {
+  0%, 100% { transform: scale(1) rotate(0deg); }
+  25% { transform: scale(1.04) rotate(-2deg); }
+  75% { transform: scale(1.04) rotate(2deg); }
+}
+
+.chest-ico { font-size: 22px; line-height: 1.1; }
+.chest-need { font-size: 10.5px; font-weight: 700; color: var(--ink-soft); }
+.chest-rew { font-size: 11px; font-weight: 700; color: #C25272; }
+
+.ach-summary-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: #FFF4E6;
+  border: 1.5px solid #EED5BC;
+  border-radius: 14px;
+  padding: 8px 12px;
+  margin-bottom: 10px;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.ach-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.ach-action-col {
+  flex-shrink: 0;
+}
+
+.ach-prog-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 6px;
+}
+
+.ach-prog-bg {
+  flex: 1;
+  height: 7px;
+  background: #F1E3D4;
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.ach-prog-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #FFB88C, #FF8FA8);
+  border-radius: 999px;
+  transition: width 0.3s ease;
+}
+
+.ach-prog-fill.silver { background: linear-gradient(90deg, #9AC5F4, #7E9CE0); }
+.ach-prog-fill.gold { background: linear-gradient(90deg, #FFD36E, #F2A53B); }
+
+.ach-prog-txt {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--ink-soft);
+  min-width: 38px;
+  text-align: right;
+}
+
+.tier-pill {
+  display: inline-block;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 999px;
+  margin-right: 4px;
+  vertical-align: middle;
+}
+
+.tier-pill.bronze { background: #F5E3D3; color: #8E5629; }
+.tier-pill.silver { background: #E6EFFA; color: #476899; }
+.tier-pill.gold { background: #FFF0BE; color: #9E6B0C; }
+
+.pulse-btn {
+  animation: orderReadyPulse 1.5s ease-in-out infinite;
+}
+
+.rank-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: linear-gradient(135deg, #FFF5E5, #FFEDF2);
+  border: 1.5px solid #F2D3C0;
+  border-radius: 14px;
+  padding: 10px 12px;
+  margin-bottom: 10px;
+}
+
+.rank-lv {
+  background: linear-gradient(135deg, #FFB47B, #FF87A4);
+  color: #FFFFFF;
+  font-weight: 700;
+  font-size: 13px;
+  padding: 5px 10px;
+  border-radius: 12px;
+  flex-shrink: 0;
+}
+
+.rank-sub {
+  font-size: 11.5px;
+  color: var(--ink-soft);
+  margin-top: 2px;
+}
+
+/* 보상 모달 애니메이션 & 디테일 */
+.modal-card.modal-pop {
+  position: relative;
+  animation: modalSpring 0.28s cubic-bezier(0.22, 1.25, 0.36, 1);
+  border: 2.5px solid #F0CFAF;
+}
+
+@keyframes modalSpring {
+  0% { opacity: 0; transform: scale(0.86) translateY(14px); }
+  100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+.modal-sparkles {
+  position: absolute;
+  top: 10px;
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: space-around;
+  pointer-events: none;
+  color: #F5B841;
+  font-size: 16px;
+  animation: twinkle 1.6s ease-in-out infinite;
+}
+
+.modal-top-badge {
+  display: inline-block;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #B85272;
+  background: #FFE8F0;
+  border: 1px solid #F7C1D4;
+  padding: 3px 11px;
+  border-radius: 999px;
+  margin-bottom: 8px;
+}
+
+.reward-pill-row {
+  flex-wrap: wrap;
+  gap: 7px;
 }

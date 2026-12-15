@@ -131,7 +131,7 @@ export function renderRoomSVG(state, happyCatIds = new Set(), floorId = 'kitchen
         <div class="room-cat-shadow"></div>
         <div class="room-cat-body">
           <img src="${getCatImgPath(cat.id)}" alt="${cat.name}" class="room-cat-img" draggable="false" />
-          ${renderCostumeOverlay(costume)}
+          ${renderCostumeOverlay(costume, cat.id)}
         </div>
         ${isHappy ? `<div class="cat-happy-hearts">💕</div>` : ''}
         ${isSleep ? `<div class="cat-sleep-zzz">zZ</div>` : ''}

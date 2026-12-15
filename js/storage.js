@@ -1,56 +1,115 @@
-// 냥이네 마법의 레시피 - 영구 저장, 오프라인 방치/에너지 회복, 머지 보드 초기화, 백업 코드
+// 냥이네 마법의 레시피 - 영구 저장, 일일 퀘스트/퍼즐 날짜 리셋, 오프라인 보상, 머지 주문 생성, 백업 코드
 
 import { CATS, MERGE_CHAINS, getIncomePerSec, getMaxEnergy } from './data.js';
+import { getTodayKey } from './art/hiddenStages.js';
 
 const SAVE_KEY = 'nyang_attic_save_v1';
-const MAX_OFFLINE_SEC = 12 * 3600; // 최대 12시간 누적
-export const BOARD_SIZE = 25; // 5x5 모바일 한 손 최적화 머지 보드!
+const MAX_OFFLINE_SEC = 8 * 3600; // 최대 8시간 누적
+export const BOARD_SIZE = 25;     // 5x5 모바일 한 손 최적화 머지 보드
+
+export function createDailyState(dateKey = getTodayKey()) {
+  return {
+    dateKey,
+    merges: 0,
+    orders: 0,
+    pets: 0,
+    snacks: 0,
+    completedHidden: [],        // 오늘 클리어한 숨은그림 stageId 목록
+    completedDiff: [],          // 오늘 클리어한 틀린그림 stageId 목록
+    inProgressHidden: {},       // { [stageId]: foundIds[] }
+    inProgressDiff: {},         // { [stageId]: foundIds[] }
+    stageHintsUsed: {},         // { [stageId]: number }
+    stageMistakes: {},          // { [stageId]: number }
+    claimedQuests: [],          // 오늘 수령한 일일 퀘스트 ID 목록
+    claimedMilestones: []       // 오늘 수령한 마일스톤 상자 ID 목록 ('ms_2', 'ms_4', 'ms_6')
+  };
+}
+
+export function ensureDailyState(state) {
+  const today = getTodayKey();
+  if (!state.daily || state.daily.dateKey !== today) {
+    // 날짜가 바뀌었으면 일일 퀘스트 & 오늘의 그림찾기 초기화!
+    const prevDate = state.daily?.dateKey;
+    const prevAllCleared = (state.daily?.claimedMilestones || []).includes('ms_6');
+    if (prevDate && !prevAllCleared) {
+      // 어제 올클리어를 놓쳤으면 연속 스트릭은 유지/초기화 체크
+      const dPrev = new Date(prevDate + 'T00:00:00');
+      const dNow = new Date(today + 'T00:00:00');
+      const gapDays = Math.round((dNow - dPrev) / (1000 * 3600 * 24));
+      if (gapDays > 1 && state.stats) {
+        state.stats.dailyStreak = 0;
+      }
+    }
+    state.daily = createDailyState(today);
+    return true;
+  }
+  // 누락 필드 보정
+  const baseDaily = createDailyState(today);
+  state.daily = {
+    ...baseDaily,
+    ...state.daily,
+    completedHidden: Array.isArray(state.daily.completedHidden) ? state.daily.completedHidden : [],
+    completedDiff: Array.isArray(state.daily.completedDiff) ? state.daily.completedDiff : [],
+    inProgressHidden: state.daily.inProgressHidden || {},
+    inProgressDiff: state.daily.inProgressDiff || {},
+    stageHintsUsed: state.daily.stageHintsUsed || {},
+    stageMistakes: state.daily.stageMistakes || {},
+    claimedQuests: Array.isArray(state.daily.claimedQuests) ? state.daily.claimedQuests : [],
+    claimedMilestones: Array.isArray(state.daily.claimedMilestones) ? state.daily.claimedMilestones : []
+  };
+  return false;
+}
 
 export function generateOrder(state, idxSeed = 0) {
   const catPool = CATS;
   const cat = catPool[(Math.floor(Math.random() * catPool.length) + idxSeed) % catPool.length];
   const completedCount = state?.stats?.ordersCompleted || 0;
 
-  // 초반에는 쉽고 친근한 Lv.2~3 주문, 진행될수록 Lv.3~5 + 2개 조합 주문 등장!
   const chains = ['soup', 'bakery', 'tea'];
   const pickChain = () => chains[Math.floor(Math.random() * chains.length)];
 
   const reqs = [];
   const c1 = pickChain();
-  const maxLv1 = Math.min(MERGE_CHAINS[c1].items.length, completedCount < 2 ? 2 : (completedCount < 6 ? 3 : 4));
-  const minLv1 = completedCount < 2 ? 2 : 2;
-  const lv1 = minLv1 + Math.floor(Math.random() * (maxLv1 - minLv1 + 1));
+  const chainMax = MERGE_CHAINS[c1].items.length;
+  // 진행도에 따라 자연스럽게 중급~고급 레시피 주문 등장!
+  const maxLv1 = Math.min(chainMax, completedCount < 2 ? 2 : (completedCount < 6 ? 3 : (completedCount < 14 ? 4 : 5)));
+  const minLv1 = completedCount < 5 ? 2 : 3;
+  const lv1 = minLv1 + Math.floor(Math.random() * (Math.max(minLv1, maxLv1) - minLv1 + 1));
   reqs.push(`${c1}_${lv1}`);
 
-  // 2개짜리 주문 (3번 완료 이후 55% 확률)
-  if (completedCount >= 2 && Math.random() < 0.55) {
+  // 2개 조합 주문 (3건 완료 이후 65% 확률)
+  if (completedCount >= 3 && Math.random() < 0.65) {
     let c2 = pickChain();
     if (c2 === c1) c2 = chains[(chains.indexOf(c1) + 1) % chains.length];
-    const lv2 = 2 + Math.floor(Math.random() * Math.min(2, completedCount < 6 ? 1 : 2));
+    const maxLv2 = Math.min(MERGE_CHAINS[c2].items.length, completedCount < 10 ? 3 : 4);
+    const lv2 = 2 + Math.floor(Math.random() * (maxLv2 - 2 + 1));
     reqs.push(`${c2}_${lv2}`);
   }
 
-  // 보상 계산
+  // 고도화된 균형 보상 계산
   let starSum = 0;
   let jellySum = 0;
   for (const id of reqs) {
     const lv = Number(id.split('_')[1]) || 2;
-    starSum += Math.round(4 * Math.pow(1.9, lv - 1));
-    jellySum += Math.round(18 * Math.pow(2.0, lv - 1));
+    starSum += Math.round(2.5 * Math.pow(1.78, lv - 1));
+    jellySum += Math.round(14 * Math.pow(1.92, lv - 1));
+  }
+  if (reqs.length >= 2) {
+    starSum = Math.round(starSum * 1.12);
+    jellySum = Math.round(jellySum * 1.15);
   }
 
   return {
     id: 'ord_' + Date.now() + '_' + Math.floor(Math.random() * 9999),
     catId: cat.id,
     reqs,
-    rewardStars: starSum,
-    rewardJelly: jellySum
+    rewardStars: Math.max(4, starSum),
+    rewardJelly: Math.max(25, jellySum)
   };
 }
 
 export function createInitialBoard() {
   const board = Array(BOARD_SIZE).fill(null);
-  // 처음 열었을 때 바로 머지 손맛을 느낄 수 있도록 귀여운 시작 재료 배치!
   board[6] = 'soup_1';
   board[7] = 'soup_1';
   board[11] = 'bakery_1';
@@ -62,14 +121,14 @@ export function createInitialBoard() {
 
 export function createInitialState() {
   const base = {
-    version: 2,
-    jelly: 50,
+    version: 3,
+    jelly: 40,
     hearts: 5,
-    stars: 10,          // 소망 별 ⭐
-    energy: 60,         // 마법 에너지 ⚡
+    stars: 8,
+    energy: 50,
     ownedCats: ['mochi'],
     catExp: { mochi: 0 },
-    catCostumes: { mochi: 'chef' }, // 기본으로 모찌에게 귀염 셰프 모자!
+    catCostumes: { mochi: 'chef' },
     ownedCostumes: ['none', 'chef'],
     unlockedFloors: ['kitchen'],
     ownedFurniture: [
@@ -95,6 +154,7 @@ export function createInitialState() {
     completedDiff: [],
     inProgressHidden: {},
     inProgressDiff: {},
+    daily: createDailyState(),
     claimedAchievements: [],
     settings: {
       sound: true,
@@ -104,9 +164,12 @@ export function createInitialState() {
     stats: {
       totalPets: 0,
       snacksGiven: 0,
-      totalJellyEarned: 50,
+      totalJellyEarned: 40,
       hiddenClearedCount: 0,
       diffClearedCount: 0,
+      perfectPuzzleCount: 0,
+      dailyAllClearCount: 0,
+      dailyStreak: 0,
       totalMerges: 0,
       ordersCompleted: 0,
       firstPlayedAt: Date.now()
@@ -115,11 +178,15 @@ export function createInitialState() {
   };
 
   base.orders = [
-    { id: 'ord_init_1', catId: 'mochi', reqs: ['soup_2'], rewardStars: 8, rewardJelly: 35 },
-    { id: 'ord_init_2', catId: 'oreo', reqs: ['bakery_2'], rewardStars: 8, rewardJelly: 35 },
-    { id: 'ord_init_3', catId: 'kong', reqs: ['tea_2'], rewardStars: 9, rewardJelly: 40 }
+    { id: 'ord_init_1', catId: 'mochi', reqs: ['soup_2'], rewardStars: 5, rewardJelly: 28 },
+    { id: 'ord_init_2', catId: 'oreo', reqs: ['bakery_2'], rewardStars: 5, rewardJelly: 28 },
+    { id: 'ord_init_3', catId: 'kong', reqs: ['tea_2'], rewardStars: 6, rewardJelly: 32 }
   ];
   return base;
+}
+
+export function getEnergyRecoverIntervalSec(state) {
+  return state.ownedCats.includes('peach') ? 6 : 8;
 }
 
 export function loadState() {
@@ -131,11 +198,11 @@ export function loadState() {
     const parsed = JSON.parse(raw);
     const base = createInitialState();
 
-    // v1 -> v2 기존 세이브 안전 마이그레이션!
+    // v1/v2 -> v3 안전 마이그레이션
     const state = {
       ...base,
       ...parsed,
-      version: 2,
+      version: 3,
       stars: typeof parsed.stars === 'number' ? parsed.stars : base.stars,
       energy: typeof parsed.energy === 'number' ? parsed.energy : base.energy,
       catCostumes: { ...base.catCostumes, ...(parsed.catCostumes || {}) },
@@ -148,29 +215,30 @@ export function loadState() {
       settings: { ...base.settings, ...(parsed.settings || {}) },
       stats: { ...base.stats, ...(parsed.stats || {}) },
       catExp: { ...base.catExp, ...(parsed.catExp || {}) },
-      inProgressHidden: parsed.inProgressHidden || {},
-      inProgressDiff: parsed.inProgressDiff || {}
+      daily: parsed.daily || createDailyState()
     };
+
+    ensureDailyState(state);
 
     // 오프라인 방치 보상 + 에너지 자동 충전
     const now = Date.now();
     const elapsedSec = Math.max(0, Math.floor((now - (state.lastSavedAt || now)) / 1000));
     const maxE = getMaxEnergy(state);
-    const recoveredE = Math.floor(elapsedSec / 3);
+    const recInterval = getEnergyRecoverIntervalSec(state);
+    const recoveredE = Math.floor(elapsedSec / recInterval);
     state.energy = Math.min(maxE, (state.energy || 0) + recoveredE);
 
     let offlineReward = null;
-    if (elapsedSec >= 60) {
+    if (elapsedSec >= 90) {
       const cappedSec = Math.min(elapsedSec, MAX_OFFLINE_SEC);
       const rate = getIncomePerSec(state);
-      const earnedJelly = Math.max(8, Math.floor(rate * cappedSec * 0.85));
-      const earnedHearts = Math.max(1, Math.floor(cappedSec / 900) * Math.max(1, state.ownedCats.length));
-      const earnedStars = Math.max(1, Math.floor(cappedSec / 1200));
+      const earnedJelly = Math.max(10, Math.floor(rate * cappedSec * 0.55));
+      const earnedHearts = Math.max(1, Math.floor(cappedSec / 1200) * Math.max(1, state.ownedCats.length));
       offlineReward = {
         elapsedSec: cappedSec,
         jelly: earnedJelly,
         hearts: earnedHearts,
-        stars: earnedStars
+        recoveredEnergy: Math.min(recoveredE, maxE)
       };
     }
     state.lastSavedAt = now;
@@ -216,7 +284,7 @@ export function importSaveCode(code) {
     const merged = {
       ...base,
       ...parsed,
-      version: 2,
+      version: 3,
       catCostumes: { ...base.catCostumes, ...(parsed.catCostumes || {}) },
       ownedCostumes: Array.isArray(parsed.ownedCostumes) ? parsed.ownedCostumes : base.ownedCostumes,
       unlockedFloors: Array.isArray(parsed.unlockedFloors) ? parsed.unlockedFloors : base.unlockedFloors,
@@ -225,8 +293,10 @@ export function importSaveCode(code) {
       equipped: { ...base.equipped, ...(parsed.equipped || {}) },
       settings: { ...base.settings, ...(parsed.settings || {}) },
       stats: { ...base.stats, ...(parsed.stats || {}) },
+      daily: parsed.daily || createDailyState(),
       lastSavedAt: Date.now()
     };
+    ensureDailyState(merged);
     saveState(merged);
     return merged;
   } catch (e) {

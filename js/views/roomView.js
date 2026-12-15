@@ -1,7 +1,7 @@
 // 냥이네 마법의 레시피 - 3층 셰어하우스 & 실시간 꾸미기 뷰
 
 import {
-  CATS, SNACKS, HOUSE_FLOORS, FURNITURE_CATEGORIES, FURNITURE,
+  CATS, SNACKS, HOUSE_FLOORS, FURNITURE_CATEGORIES, FURNITURE, DAILY_QUESTS, DAILY_MILESTONES,
   getIncomePerSec, formatNum
 } from '../data.js';
 import { renderRoomSVG, getTimePeriod, getTimeLabel } from '../art/room.js';
@@ -9,10 +9,10 @@ import { canFulfillOrder } from './mergeView.js';
 
 const WARM_MESSAGES = [
   '두 아이 돌보느라 오늘도 애썼어요. 마법 스프 한 그릇으로 쉬어가요 🍲💛',
-  '광고도, 시간 제한도 없어요. 언제든 켜고 언제든 꺼도 괜찮아요 🌿',
-  '마법요리 탭에서 재료를 톡톡 합치면 셰어하우스를 넓히는 소망 별이 쌓여요 ⭐',
-  '고양이 탭에서 모자와 리본 코스튬을 씌워줄 수 있어요 🎀',
-  '잠시 짬이 날 때 숨은그림·틀린그림 찾기로 에너지와 소망 별을 채워보세요 🔍'
+  '광고도, 스트레스도 없어요. 하루에 잠깐씩 일일 미션과 그림찾기로 힐링해요 🌿',
+  '매일 자정마다 새로운 숨은그림·틀린그림 문제가 도착해요! 오늘도 도전해 볼까요? 🔍',
+  '고양이 옷장에서 모자·리본·안경을 씌워주면 수익 보너스도 함께 올라가요 🎀',
+  '마법요리 주문 배달과 일일 보물상자로 소망 별을 모아 2층·3층을 열어보세요 ⭐'
 ];
 
 export function renderRoomView(ctx) {
@@ -31,6 +31,13 @@ export function renderRoomView(ctx) {
   const currentFloorObj = HOUSE_FLOORS.find(f => f.id === activeFloor) || HOUSE_FLOORS[0];
   const isFloorUnlocked = unlockedFloors.includes(currentFloorObj.id);
   const readyOrdersCount = state.orders.filter(o => canFulfillOrder(state.mergeBoard, o)).length;
+
+  // 일일 퀘스트 진행 요약
+  const dailyClaimed = state.daily?.claimedQuests || [];
+  const dailyDoneCount = DAILY_QUESTS.filter(q => q.getVal(state) >= q.target).length;
+  const dailyReadyClaim = DAILY_QUESTS.filter(q => q.getVal(state) >= q.target && !dailyClaimed.includes(q.id)).length
+    + DAILY_MILESTONES.filter(ms => dailyClaimed.length >= ms.need && !(state.daily?.claimedMilestones || []).includes(ms.id)).length;
+  const dailyPct = Math.round((dailyDoneCount / DAILY_QUESTS.length) * 100);
 
   // 3층 셰어하우스 탭
   const floorTabsHtml = `
@@ -63,10 +70,10 @@ export function renderRoomView(ctx) {
         <div class="floor-unlock-ico">${currentFloorObj.icon}</div>
         <h3>${currentFloorObj.name}</h3>
         <p>${currentFloorObj.desc}</p>
-        <div class="floor-unlock-bonus">해금 시 방치 수익 🐾 +4.5/초 추가!</div>
+        <div class="floor-unlock-bonus">해금 시 방치 수익 🐾 +3.0/초 추가!</div>
         <button class="modal-primary-btn ${state.stars >= currentFloorObj.unlockStars ? '' : 'disabled'}"
                 data-action="unlock-floor" data-floor="${currentFloorObj.id}">
-          ⭐ ${currentFloorObj.unlockStars} 소망 별로 공간 확장하기
+          ⭐ ${currentFloorObj.unlockStars} 소망 별로 확장하기
         </button>
       </div>
     </div>
@@ -145,7 +152,7 @@ export function renderRoomView(ctx) {
         <div class="room-overlay-top">
           <span class="pill-badge time-badge">${getTimeLabel(period)}</span>
           <span class="pill-badge rate-badge">🐾 +${income}/초</span>
-          <span class="pill-badge noad-badge">✨ 무광고</span>
+          <span class="pill-badge noad-badge">❤️ ${formatNum(state.hearts || 0)}</span>
         </div>
 
         <div class="room-canvas-wrap" id="roomCanvasWrap">
@@ -157,7 +164,7 @@ export function renderRoomView(ctx) {
 
         <div class="room-hint-strip">
           ${activeFloor === 'kitchen'
-            ? `🍲 가운데 <strong>마법 가마솥</strong>을 누르면 머지 요리를 할 수 있어요! · 고양이 (${state.ownedCats.length}/${CATS.length})`
+            ? `🍲 가운데 <strong>마법 가마솥</strong>을 눌러 요리하거나 고양이를 쓰다듬어 보세요! (${state.ownedCats.length}/${CATS.length})`
             : `👆 고양이를 톡톡 쓰다듬어 주세요! · ${currentFloorObj.name}`}
         </div>
       </div>
@@ -183,6 +190,24 @@ export function renderRoomView(ctx) {
 
       ${snacksDrawer}
       ${decorPanelHtml}
+
+      <!-- 오늘의 일일 퀘스트 바로가기 위젯 -->
+      <button class="daily-shortcut-card ${dailyReadyClaim > 0 ? 'has-reward' : ''}" data-action="open-daily-quests">
+        <div class="dsc-left">
+          <div class="dsc-ico">${dailyReadyClaim > 0 ? '🎁' : '📋'}</div>
+          <div class="dsc-info">
+            <div class="dsc-title">
+              <strong>오늘의 일일 미션</strong>
+              <span class="dsc-count">${dailyDoneCount}/${DAILY_QUESTS.length}</span>
+              ${state.stats?.dailyStreak > 0 ? `<span class="streak-pill">🔥 ${state.stats.dailyStreak}일 연속</span>` : ''}
+            </div>
+            <div class="dsc-bar-bg">
+              <div class="dsc-bar-fill" style="width:${dailyPct}%"></div>
+            </div>
+          </div>
+        </div>
+        <span class="dsc-cta">${dailyReadyClaim > 0 ? `보상 ${dailyReadyClaim}개!` : '보기 →'}</span>
+      </button>
 
       <div class="warm-note-card">
         <div class="warm-note-icon">💌</div>

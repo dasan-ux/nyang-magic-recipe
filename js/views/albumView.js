@@ -1,28 +1,52 @@
-// 냥이네 마법의 레시피 - 레시피 도감 · 업적 · 아이폰 설치 가이드 · 데이터 백업 뷰
+// 냥이네 마법의 레시피 - 일일 미션 · 단계별 업적 · 레시피 도감 · 설정/백업 뷰
 
-import { ACHIEVEMENTS, CATS, FURNITURE, MERGE_CHAINS, formatNum } from '../data.js';
-import { HIDDEN_STAGES } from '../art/hiddenStages.js';
-import { DIFF_STAGES } from '../art/diffStages.js';
+import {
+  ACHIEVEMENTS, DAILY_QUESTS, DAILY_MILESTONES, CATS, FURNITURE, MERGE_CHAINS,
+  getChefRank, formatNum
+} from '../data.js';
+import { getTodayDisplayLabel, getTimeUntilMidnightLabel } from '../art/hiddenStages.js';
+
+export function getReadyMissionCounts(state) {
+  const dailyClaimed = state.daily?.claimedQuests || [];
+  const msClaimed = state.daily?.claimedMilestones || [];
+  const readyDailyQuests = DAILY_QUESTS.filter(
+    q => q.getVal(state) >= q.target && !dailyClaimed.includes(q.id)
+  ).length;
+  const readyMilestones = DAILY_MILESTONES.filter(
+    ms => dailyClaimed.length >= ms.need && !msClaimed.includes(ms.id)
+  ).length;
+  const readyAchievements = ACHIEVEMENTS.filter(
+    a => a.check(state) && !state.claimedAchievements.includes(a.id)
+  ).length;
+  return {
+    readyDaily: readyDailyQuests + readyMilestones,
+    readyAchievements,
+    totalReady: readyDailyQuests + readyMilestones + readyAchievements
+  };
+}
 
 export function renderAlbumView(ctx) {
   const { state, albumSubTab } = ctx;
-
-  const claimableCount = ACHIEVEMENTS.filter(a => a.check(state) && !state.claimedAchievements.includes(a.id)).length;
+  const counts = getReadyMissionCounts(state);
 
   return `
     <section class="view-album">
-      <div class="segmented-tabs tri">
+      <div class="segmented-tabs quad">
+        <button class="seg-btn ${albumSubTab === 'daily' ? 'active' : ''}" data-action="set-album-tab" data-tab="daily">
+          📋 일일 ${counts.readyDaily > 0 ? `<span class="dot-badge">${counts.readyDaily}</span>` : ''}
+        </button>
         <button class="seg-btn ${albumSubTab === 'achievements' ? 'active' : ''}" data-action="set-album-tab" data-tab="achievements">
-          🏆 업적 ${claimableCount > 0 ? `<span class="dot-badge">${claimableCount}</span>` : ''}
+          🏆 업적 ${counts.readyAchievements > 0 ? `<span class="dot-badge">${counts.readyAchievements}</span>` : ''}
         </button>
         <button class="seg-btn ${albumSubTab === 'stamps' ? 'active' : ''}" data-action="set-album-tab" data-tab="stamps">
-          📖 레시피·도감
+          📖 도감
         </button>
         <button class="seg-btn ${albumSubTab === 'settings' ? 'active' : ''}" data-action="set-album-tab" data-tab="settings">
-          ⚙️ 설정·백업
+          ⚙️ 설정
         </button>
       </div>
 
+      ${albumSubTab === 'daily' ? renderDailyQuests(state) : ''}
       ${albumSubTab === 'achievements' ? renderAchievements(state) : ''}
       ${albumSubTab === 'stamps' ? renderStamps(state) : ''}
       ${albumSubTab === 'settings' ? renderSettings(state) : ''}
@@ -30,7 +54,101 @@ export function renderAlbumView(ctx) {
   `;
 }
 
+function renderDailyQuests(state) {
+  const dailyClaimed = state.daily?.claimedQuests || [];
+  const msClaimed = state.daily?.claimedMilestones || [];
+  const claimedCount = dailyClaimed.length;
+  const pct = Math.min(100, Math.round((claimedCount / DAILY_QUESTS.length) * 100));
+
+  const sorted = [...DAILY_QUESTS].sort((a, b) => {
+    const aC = dailyClaimed.includes(a.id);
+    const bC = dailyClaimed.includes(b.id);
+    const aR = a.getVal(state) >= a.target && !aC;
+    const bR = b.getVal(state) >= b.target && !bC;
+    if (aR !== bR) return aR ? -1 : 1;
+    if (aC !== bC) return aC ? 1 : -1;
+    return 0;
+  });
+
+  return `
+    <div class="card daily-header-card">
+      <div class="dh-top">
+        <div>
+          <div class="dh-date">📅 ${getTodayDisplayLabel()} 일일 미션</div>
+          <div class="dh-sub">자정 초기화까지 ${getTimeUntilMidnightLabel()}</div>
+        </div>
+        <div class="dh-streak">
+          <span class="streak-fire">🔥</span>
+          <div>
+            <strong>${state.stats?.dailyStreak || 0}일 연속</strong>
+            <small>올클리어 ${state.stats?.dailyAllClearCount || 0}회</small>
+          </div>
+        </div>
+      </div>
+
+      <div class="milestone-track-wrap">
+        <div class="milestone-bar-bg">
+          <div class="milestone-bar-fill" style="width:${pct}%"></div>
+        </div>
+        <div class="milestone-chests">
+          ${DAILY_MILESTONES.map(ms => {
+            const unlocked = claimedCount >= ms.need;
+            const claimed = msClaimed.includes(ms.id);
+            const ready = unlocked && !claimed;
+            return `
+              <button class="chest-btn ${claimed ? 'claimed' : (ready ? 'ready' : 'locked')}"
+                      data-action="claim-daily-milestone" data-ms-id="${ms.id}"
+                      ${!ready ? 'disabled' : ''}>
+                <span class="chest-ico">${claimed ? '✅' : ms.icon}</span>
+                <span class="chest-need">${ms.need}개 완료</span>
+                <span class="chest-rew">${claimed ? '수령됨' : (ready ? '열기!' : `⭐+${ms.rewardStars}`)}</span>
+              </button>
+            `;
+          }).join('')}
+        </div>
+      </div>
+    </div>
+
+    <div class="ach-list">
+      ${sorted.map(q => {
+        const cur = Math.min(q.target, q.getVal(state));
+        const done = cur >= q.target;
+        const claimed = dailyClaimed.includes(q.id);
+        const qPct = Math.round((cur / q.target) * 100);
+
+        return `
+          <div class="ach-card ${claimed ? 'claimed' : (done ? 'ready' : '')}">
+            <div class="ach-info">
+              <div class="ach-title">${q.icon} ${q.title}</div>
+              <div class="ach-desc">${q.desc}</div>
+              <div class="ach-prog-row">
+                <div class="ach-prog-bg"><div class="ach-prog-fill" style="width:${qPct}%"></div></div>
+                <span class="ach-prog-txt">${cur}/${q.target}</span>
+              </div>
+              <div class="ach-rew">보상: ⭐+${q.rewardStars} · 🐾+${formatNum(q.rewardJelly)} · ⚡+${q.rewardEnergy}</div>
+            </div>
+            <div class="ach-action-col">
+              ${claimed
+                ? `<span class="ach-done-txt">✓ 완료</span>`
+                : (done
+                    ? `<button class="mini-btn adopt pulse-btn" data-action="claim-daily-quest" data-quest-id="${q.id}">받기!</button>`
+                    : `<span class="ach-lock-txt">${qPct}%</span>`)
+              }
+            </div>
+          </div>
+        `;
+      }).join('')}
+    </div>
+  `;
+}
+
 function renderAchievements(state) {
+  const tierMap = {
+    bronze: { label: '브론즈', ico: '🥉' },
+    silver: { label: '실버', ico: '🥈' },
+    gold: { label: '골드', ico: '🥇' }
+  };
+
   const sorted = [...ACHIEVEMENTS].sort((a, b) => {
     const aClaimed = state.claimedAchievements.includes(a.id);
     const bClaimed = state.claimedAchievements.includes(b.id);
@@ -41,24 +159,41 @@ function renderAchievements(state) {
     return 0;
   });
 
+  const claimedTotal = state.claimedAchievements.filter(id => ACHIEVEMENTS.some(a => a.id === id)).length;
+
   return `
+    <div class="ach-summary-bar">
+      <span>🏆 달성한 마스터 업적</span>
+      <strong>${claimedTotal} / ${ACHIEVEMENTS.length}</strong>
+    </div>
     <div class="ach-list">
       ${sorted.map(a => {
-        const done = a.check(state);
+        const cur = Math.min(a.target, a.getVal(state));
+        const done = cur >= a.target;
         const claimed = state.claimedAchievements.includes(a.id);
+        const pct = Math.round((cur / a.target) * 100);
+        const tm = tierMap[a.tier] || tierMap.bronze;
+
         return `
           <div class="ach-card ${claimed ? 'claimed' : (done ? 'ready' : '')}">
             <div class="ach-info">
-              <div class="ach-title">${claimed ? '✅' : (done ? '🎁' : '🌱')} ${a.title}</div>
+              <div class="ach-title">
+                <span class="tier-pill ${a.tier || 'bronze'}">${tm.ico} ${tm.label}</span>
+                ${a.title}
+              </div>
               <div class="ach-desc">${a.desc}</div>
+              <div class="ach-prog-row">
+                <div class="ach-prog-bg"><div class="ach-prog-fill ${a.tier || 'bronze'}" style="width:${pct}%"></div></div>
+                <span class="ach-prog-txt">${formatNum(cur)}/${formatNum(a.target)}</span>
+              </div>
               <div class="ach-rew">보상: ⭐+${a.rewardStars || 10} · 🐾+${formatNum(a.rewardJelly)} · ❤️+${a.rewardHearts}</div>
             </div>
-            <div>
+            <div class="ach-action-col">
               ${claimed
-                ? `<span class="ach-done-txt">수령 완료</span>`
+                ? `<span class="ach-done-txt">✓ 수령</span>`
                 : (done
-                    ? `<button class="mini-btn adopt" data-action="claim-ach" data-ach-id="${a.id}">보상 받기</button>`
-                    : `<span class="ach-lock-txt">진행 중</span>`)
+                    ? `<button class="mini-btn adopt pulse-btn" data-action="claim-ach" data-ach-id="${a.id}">보상 받기</button>`
+                    : `<span class="ach-lock-txt">${pct}%</span>`)
               }
             </div>
           </div>
@@ -72,15 +207,24 @@ function renderStamps(state) {
   const days = Math.max(1, Math.floor((Date.now() - (state.stats.firstPlayedAt || Date.now())) / (1000 * 3600 * 24)) + 1);
   const discovered = state.discoveredRecipes || [];
   const totalRecipes = Object.values(MERGE_CHAINS).reduce((acc, c) => acc + c.items.length, 0);
+  const rank = getChefRank(state);
 
   return `
     <div class="card stats-card">
-      <h3>🏡 셰어하우스 발자국</h3>
+      <div class="rank-banner">
+        <span class="rank-lv">Lv.${rank.lv}</span>
+        <div>
+          <strong>${state.settings.nickname || '엄마'} · ${rank.title}</strong>
+          <div class="rank-sub">함께한 지 ${days}일째 · 연속 올클리어 ${state.stats.dailyStreak || 0}일 🔥</div>
+        </div>
+      </div>
       <div class="stats-grid">
-        <div class="stat-box"><span>함께한 날</span><strong>${days}일째</strong></div>
         <div class="stat-box"><span>배달한 주문</span><strong>${formatNum(state.stats.ordersCompleted || 0)}건</strong></div>
         <div class="stat-box"><span>고양이 가족</span><strong>${state.ownedCats.length} / ${CATS.length}</strong></div>
+        <div class="stat-box"><span>숨은·틀린 클리어</span><strong>${formatNum((state.stats.hiddenClearedCount || 0) + (state.stats.diffClearedCount || 0))}회</strong></div>
+        <div class="stat-box"><span>퍼펙트 클리어</span><strong>${formatNum(state.stats.perfectPuzzleCount || 0)}회</strong></div>
         <div class="stat-box"><span>수집한 가구</span><strong>${state.ownedFurniture.length} / ${FURNITURE.length}</strong></div>
+        <div class="stat-box"><span>총 머지 합성</span><strong>${formatNum(state.stats.totalMerges || 0)}회</strong></div>
       </div>
     </div>
 
@@ -105,38 +249,6 @@ function renderStamps(state) {
           </div>
         </div>
       `).join('')}
-    </div>
-
-    <div class="card stamps-card">
-      <h3>🔍 숨은그림 스탬프 (${state.completedHidden.length}/${HIDDEN_STAGES.length})</h3>
-      <div class="stamp-grid">
-        ${HIDDEN_STAGES.map(st => {
-          const ok = state.completedHidden.includes(st.id);
-          return `
-            <div class="stamp-item ${ok ? 'ok' : ''}">
-              <img src="${st.icon}" alt="" class="stamp-thumb-img ${ok ? '' : 'silhouette'}" />
-              <div class="stamp-name">${st.title}</div>
-              <div class="stamp-mark">${ok ? '👑 완료' : '미완료'}</div>
-            </div>
-          `;
-        }).join('')}
-      </div>
-    </div>
-
-    <div class="card stamps-card">
-      <h3>👀 틀린그림 스탬프 (${state.completedDiff.length}/${DIFF_STAGES.length})</h3>
-      <div class="stamp-grid">
-        ${DIFF_STAGES.map(st => {
-          const ok = state.completedDiff.includes(st.id);
-          return `
-            <div class="stamp-item ${ok ? 'ok' : ''}">
-              <img src="${st.icon}" alt="" class="stamp-thumb-img ${ok ? '' : 'silhouette'}" />
-              <div class="stamp-name">${st.title}</div>
-              <div class="stamp-mark">${ok ? '👑 완료' : '미완료'}</div>
-            </div>
-          `;
-        }).join('')}
-      </div>
     </div>
   `;
 }

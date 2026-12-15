@@ -2084,21 +2084,21 @@ html, body {
 
 .fl-dot.delay { animation-delay: 1s; background: #FFD1DC; }
 
-/* 1층 부엌 중앙 마법 가마솥 핫스팟 */
+/* 1층 부엌 중앙 마법 가마솥 핫스팟 (콩이 등 고양이 위로 겹치지 않게 위쪽 배치!) */
 .cauldron-hotspot {
   position: absolute;
   left: 37%;
-  top: 56%;
+  top: 47%;
   width: 26%;
-  height: 24%;
+  height: 22%;
   background: transparent;
   border: none;
   cursor: pointer;
-  z-index: 20;
+  z-index: 3;
   display: flex;
-  align-items: flex-end;
+  align-items: flex-start;
   justify-content: center;
-  padding-bottom: 2px;
+  padding-top: 2px;
 }
 
 .cauldron-spark {

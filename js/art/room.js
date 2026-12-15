@@ -1,7 +1,7 @@
-// 냥이네 마법의 레시피 - 커스텀 인테리어 3층 셰어하우스 씬 렌더러 (126종 가구 풀 반영)
+// 냥이네 마법의 레시피 - 선명한 벽지 · 1/2/3층 고유 건축 · 입체 고양이 씬 렌더러
 
-import { CATS, FURNITURE, getCatDisplayName, getCatCareStatus } from '../data.js';
-import { getCatImgPath, renderCostumeOverlay } from './cats.js';
+import { CATS, FURNITURE, getCatDisplayName, getCatCareStatus, getEquippedForFloor } from '../data.js';
+import { render3DCatActorInner } from './cats.js';
 
 export function getTimePeriod(override = 'auto') {
   if (override && override !== 'auto') return override;
@@ -22,7 +22,6 @@ export function getTimeLabel(period) {
   return map[period] || map.afternoon;
 }
 
-// 초기 기본 고양이 바닥 좌표 (% 좌표)
 export const FLOOR_SPOTS = {
   kitchen: [
     { left: 28, top: 79, size: 25 },
@@ -45,141 +44,179 @@ export const FLOOR_SPOTS = {
   ]
 };
 
-// ===== 1. 벽지 · 테마 전체 벽면 렌더링 =====
+// ===== 1. 벽지 · 테마 전체 벽면 렌더링 (선명한 색감 + 뚜렷한 벽지 패턴) =====
 function renderWallpaperLayer(wallItem, floorId) {
   const id = wallItem?.id || 'wall_cream';
   const base = wallItem?.previewColor || '#FFF3E4';
 
   let patternSvg = '';
-  if (id === 'wall_peach' || id === 'wall_sakura' || id === 'wall_rose') {
+  if (id === 'wall_peach' || id === 'wall_sakura' || id === 'wall_rose' || id === 'wall_coral') {
     patternSvg = `
       <defs>
-        <pattern id="wpPat" width="44" height="44" patternUnits="userSpaceOnUse">
-          <circle cx="12" cy="14" r="3" fill="#FFFFFF" opacity="0.55"/>
-          <circle cx="16" cy="14" r="3" fill="#FFFFFF" opacity="0.55"/>
-          <circle cx="14" cy="11" r="3" fill="#FFFFFF" opacity="0.55"/>
-          <circle cx="14" cy="17" r="3" fill="#FFFFFF" opacity="0.55"/>
-          <circle cx="14" cy="14" r="1.8" fill="#FFD166" opacity="0.85"/>
-          <circle cx="34" cy="34" r="2.2" fill="rgba(255,255,255,0.45)"/>
+        <pattern id="wpPat_${id}" width="38" height="38" patternUnits="userSpaceOnUse">
+          <circle cx="11" cy="12" r="3.4" fill="#FFFFFF" opacity="0.72"/>
+          <circle cx="16" cy="12" r="3.4" fill="#FFFFFF" opacity="0.72"/>
+          <circle cx="13.5" cy="9" r="3.4" fill="#FFFFFF" opacity="0.72"/>
+          <circle cx="13.5" cy="15" r="3.4" fill="#FFFFFF" opacity="0.72"/>
+          <circle cx="13.5" cy="12" r="2.1" fill="#FFCE54"/>
+          <circle cx="31" cy="29" r="2.6" fill="#FFFFFF" opacity="0.6"/>
         </pattern>
       </defs>
-      <rect width="100%" height="100%" fill="url(#wpPat)"/>
+      <rect width="100%" height="100%" fill="url(#wpPat_${id})"/>
     `;
-  } else if (id === 'wall_mint' || id === 'wall_vanilla' || id === 'wall_milktea') {
+  } else if (id === 'wall_mint' || id === 'wall_vanilla' || id === 'wall_milktea' || id === 'wall_lemon') {
     patternSvg = `
       <defs>
-        <pattern id="wpPat" width="28" height="28" patternUnits="userSpaceOnUse">
-          <rect x="0" y="0" width="14" height="28" fill="rgba(255,255,255,0.28)"/>
+        <pattern id="wpPat_${id}" width="24" height="24" patternUnits="userSpaceOnUse">
+          <rect x="0" y="0" width="12" height="24" fill="rgba(255,255,255,0.42)"/>
+          <line x1="12" y1="0" x2="12" y2="24" stroke="rgba(120,95,70,0.12)" stroke-width="1"/>
         </pattern>
       </defs>
-      <rect width="100%" height="100%" fill="url(#wpPat)"/>
+      <rect width="100%" height="100%" fill="url(#wpPat_${id})"/>
     `;
-  } else if (id === 'wall_strawberry' || id === 'wall_pistachio' || id === 'wall_coral') {
+  } else if (id === 'wall_strawberry' || id === 'wall_pistachio') {
     patternSvg = `
       <defs>
-        <pattern id="wpPat" width="32" height="32" patternUnits="userSpaceOnUse">
-          <rect x="0" y="0" width="16" height="32" fill="rgba(255,255,255,0.25)"/>
-          <rect x="0" y="0" width="32" height="16" fill="rgba(255,255,255,0.25)"/>
+        <pattern id="wpPat_${id}" width="28" height="28" patternUnits="userSpaceOnUse">
+          <rect x="0" y="0" width="14" height="28" fill="rgba(255,255,255,0.38)"/>
+          <rect x="0" y="0" width="28" height="14" fill="rgba(255,255,255,0.38)"/>
         </pattern>
       </defs>
-      <rect width="100%" height="100%" fill="url(#wpPat)"/>
+      <rect width="100%" height="100%" fill="url(#wpPat_${id})"/>
     `;
   } else if (id === 'wall_lavender' || id === 'wall_midnight' || id === 'wall_champagne' || id.includes('aurora')) {
+    const isDarkNight = id === 'wall_midnight';
     patternSvg = `
       <defs>
-        <pattern id="wpPat" width="56" height="56" patternUnits="userSpaceOnUse">
-          <polygon points="16,8 18,13 23,14 19,17 20,22 16,19 12,22 13,17 9,14 14,13" fill="#FFF2A6" opacity="0.7"/>
-          <circle cx="42" cy="38" r="2" fill="#FFFFFF" opacity="0.65"/>
-          <circle cx="10" cy="44" r="1.5" fill="#FFF2A6" opacity="0.6"/>
+        <pattern id="wpPat_${id}" width="46" height="46" patternUnits="userSpaceOnUse">
+          <polygon points="15,6 17.5,12 24,13 19,17 20.5,23 15,19.5 9.5,23 11,17 6,13 12.5,12" fill="#FFE066" opacity="0.88"/>
+          <circle cx="36" cy="34" r="2.6" fill="#FFFFFF" opacity="0.82"/>
+          <circle cx="9" cy="38" r="1.8" fill="#FFE066" opacity="0.75"/>
         </pattern>
       </defs>
-      <rect width="100%" height="100%" fill="url(#wpPat)"/>
+      ${isDarkNight ? `<rect width="100%" height="100%" fill="rgba(55,74,135,0.32)"/>` : ''}
+      <rect width="100%" height="100%" fill="url(#wpPat_${id})"/>
     `;
   } else if (id === 'wall_wood' || id === 'wall_forest') {
     patternSvg = `
       <defs>
-        <pattern id="wpPat" width="60" height="24" patternUnits="userSpaceOnUse">
-          <line x1="0" y1="23" x2="60" y2="23" stroke="rgba(120,82,48,0.14)" stroke-width="1.5"/>
-          <line x1="30" y1="0" x2="30" y2="24" stroke="rgba(120,82,48,0.08)" stroke-width="1"/>
+        <pattern id="wpPat_${id}" width="54" height="20" patternUnits="userSpaceOnUse">
+          <line x1="0" y1="19" x2="54" y2="19" stroke="rgba(110,72,38,0.26)" stroke-width="1.8"/>
+          <line x1="27" y1="0" x2="27" y2="20" stroke="rgba(110,72,38,0.16)" stroke-width="1.2"/>
+          <circle cx="14" cy="10" r="1.4" fill="rgba(110,72,38,0.18)"/>
         </pattern>
       </defs>
-      <rect width="100%" height="100%" fill="url(#wpPat)"/>
+      <rect width="100%" height="100%" fill="url(#wpPat_${id})"/>
     `;
   } else if (id === 'wall_castle') {
     patternSvg = `
       <defs>
-        <pattern id="wpPat" width="48" height="28" patternUnits="userSpaceOnUse">
-          <rect x="2" y="2" width="20" height="10" rx="2" fill="rgba(255,255,255,0.24)"/>
-          <rect x="26" y="2" width="20" height="10" rx="2" fill="rgba(255,255,255,0.16)"/>
-          <rect x="14" y="16" width="20" height="10" rx="2" fill="rgba(255,255,255,0.22)"/>
+        <pattern id="wpPat_${id}" width="44" height="26" patternUnits="userSpaceOnUse">
+          <rect x="2" y="2" width="18" height="9" rx="2" fill="rgba(255,255,255,0.42)" stroke="rgba(130,105,165,0.22)" stroke-width="1"/>
+          <rect x="24" y="2" width="18" height="9" rx="2" fill="rgba(255,255,255,0.32)" stroke="rgba(130,105,165,0.22)" stroke-width="1"/>
+          <rect x="13" y="14" width="18" height="9" rx="2" fill="rgba(255,255,255,0.38)" stroke="rgba(130,105,165,0.22)" stroke-width="1"/>
         </pattern>
       </defs>
-      <rect width="100%" height="100%" fill="url(#wpPat)"/>
+      <rect width="100%" height="100%" fill="url(#wpPat_${id})"/>
     `;
   } else if (id === 'wall_snow') {
     patternSvg = `
       <defs>
-        <pattern id="wpPat" width="48" height="48" patternUnits="userSpaceOnUse">
-          <circle cx="14" cy="14" r="2.6" fill="#FFFFFF" opacity="0.8"/>
-          <circle cx="36" cy="30" r="2" fill="#FFFFFF" opacity="0.65"/>
-          <circle cx="24" cy="42" r="1.5" fill="#FFFFFF" opacity="0.7"/>
+        <pattern id="wpPat_${id}" width="40" height="40" patternUnits="userSpaceOnUse">
+          <circle cx="12" cy="12" r="3" fill="#FFFFFF" opacity="0.95"/>
+          <circle cx="30" cy="26" r="2.4" fill="#FFFFFF" opacity="0.85"/>
+          <circle cx="20" cy="35" r="2" fill="#BCE0FF"/>
         </pattern>
       </defs>
-      <rect width="100%" height="100%" fill="url(#wpPat)"/>
+      <rect width="100%" height="100%" fill="url(#wpPat_${id})"/>
     `;
   } else {
     patternSvg = `
       <defs>
-        <pattern id="wpPat" width="36" height="36" patternUnits="userSpaceOnUse">
-          <circle cx="18" cy="18" r="1.8" fill="rgba(255,255,255,0.5)"/>
+        <pattern id="wpPat_${id}" width="32" height="32" patternUnits="userSpaceOnUse">
+          <circle cx="16" cy="16" r="2.4" fill="rgba(215,175,130,0.28)"/>
         </pattern>
       </defs>
-      <rect width="100%" height="100%" fill="url(#wpPat)"/>
+      <rect width="100%" height="100%" fill="url(#wpPat_${id})"/>
     `;
   }
 
-  // 층별 바닥 색감 & 몰딩
   const floorPalette = floorId === 'terrace'
-    ? { top: '#E9C89E', bot: '#D6AE7E', rail: '#C59A68', wainscot: 'rgba(255,252,246,0.52)' }
+    ? { top: '#E8C59B', bot: '#D2A675', rail: '#B88958', wainscot: 'rgba(255,252,246,0.42)' }
     : floorId === 'study'
-      ? { top: '#DFB68C', bot: '#C7986A', rail: '#A8784C', wainscot: 'rgba(245,232,216,0.55)' }
-      : { top: '#E8C49A', bot: '#D2A676', rail: '#B58556', wainscot: 'rgba(255,250,242,0.52)' };
+      ? { top: '#DCB286', bot: '#C29262', rail: '#9E6E42', wainscot: 'rgba(245,230,210,0.45)' }
+      : { top: '#E6C094', bot: '#CFA06E', rail: '#B07E4E', wainscot: 'rgba(255,248,238,0.42)' };
 
-  const atticBeams = floorId === 'study' ? `
-    <svg viewBox="0 0 360 220" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;">
-      <polygon points="0,0 78,0 0,68" fill="#B58458" opacity="0.85"/>
-      <polygon points="360,0 282,0 360,68" fill="#B58458" opacity="0.85"/>
-      <rect x="0" y="0" width="360" height="9" fill="#9E6E44"/>
-    </svg>
-  ` : '';
-
-  const terraceRail = floorId === 'terrace' ? `
-    <div style="position:absolute;left:0;right:0;top:52%;height:13%;pointer-events:none;">
-      <svg viewBox="0 0 360 44" preserveAspectRatio="none" style="width:100%;height:100%;display:block;">
-        <rect x="0" y="4" width="360" height="5" fill="#FFFDF9" stroke="#C8B49E" stroke-width="1"/>
-        <rect x="0" y="36" width="360" height="6" fill="#E8D8C5"/>
-        ${Array.from({ length: 18 }, (_, i) => `<rect x="${10 + i * 20}" y="9" width="4" height="27" fill="#FFFDF9" stroke="#D5C4B0" stroke-width="0.8"/>`).join('')}
+  // ===== 1·2·3층 고유 건축 특징 (배치 아이템을 가리지 않는 상단/테두리 포인트) =====
+  let floorArchDecor = '';
+  if (floorId === 'kitchen') {
+    // 1층 부엌: 좌측 상단 미니 양념 선반 + 우측 상단 걸이형 조리도구
+    floorArchDecor = `
+      <svg viewBox="0 0 360 160" preserveAspectRatio="none" style="position:absolute;left:0;right:0;top:0;height:46%;width:100%;pointer-events:none;">
+        <!-- 좌측 상단 원목 양념 선반 -->
+        <rect x="14" y="42" width="64" height="5" rx="2.5" fill="#B58254" stroke="#7D5430" stroke-width="1.2"/>
+        <rect x="22" y="27" width="11" height="15" rx="3" fill="#FF9EB5" stroke="#7D5430" stroke-width="1.1"/>
+        <rect x="37" y="29" width="10" height="13" rx="2.5" fill="#FFE07D" stroke="#7D5430" stroke-width="1.1"/>
+        <rect x="52" y="25" width="12" height="17" rx="3" fill="#A8E2C2" stroke="#7D5430" stroke-width="1.1"/>
+        <!-- 우측 상단 걸이형 미니 냄비·국자 -->
+        <line x1="286" y1="24" x2="344" y2="24" stroke="#9E6E44" stroke-width="3" stroke-linecap="round"/>
+        <line x1="300" y1="24" x2="300" y2="38" stroke="#7D5430" stroke-width="1.8"/>
+        <circle cx="300" cy="44" r="7" fill="#E88B5A" stroke="#7D5430" stroke-width="1.4"/>
+        <line x1="326" y1="24" x2="326" y2="42" stroke="#7D5430" stroke-width="1.8"/>
+        <path d="M321 42h10a5 5 0 0 1-10 0z" fill="#FFD166" stroke="#7D5430" stroke-width="1.3"/>
       </svg>
-    </div>
-  ` : '';
+    `;
+  } else if (floorId === 'study') {
+    // 2층 독서실: 다락 서까래 들보 + 좌측 벽걸이 책 선반 + 우측 빈티지 벽시계
+    floorArchDecor = `
+      <svg viewBox="0 0 360 160" preserveAspectRatio="none" style="position:absolute;left:0;right:0;top:0;height:46%;width:100%;pointer-events:none;">
+        <!-- 다락방 나무 서까래 -->
+        <polygon points="0,0 74,0 0,62" fill="#A8764A"/>
+        <polygon points="360,0 286,0 360,62" fill="#A8764A"/>
+        <rect x="0" y="0" width="360" height="8" fill="#8C5E36"/>
+        <!-- 좌측 벽걸이 책 선반 -->
+        <rect x="16" y="66" width="62" height="5" rx="2" fill="#9E6E44"/>
+        <rect x="22" y="48" width="8" height="18" rx="1.5" fill="#E87A90"/>
+        <rect x="31" y="50" width="8" height="16" rx="1.5" fill="#6BA4E8"/>
+        <rect x="40" y="47" width="8" height="19" rx="1.5" fill="#F2B84B"/>
+        <rect x="49" y="51" width="8" height="15" rx="1.5" fill="#68B888"/>
+        <!-- 우측 빈티지 원형 벽시계 -->
+        <circle cx="316" cy="52" r="15" fill="#FFFDF8" stroke="#9E6E44" stroke-width="2.5"/>
+        <line x1="316" y1="52" x2="316" y2="43" stroke="#5E4130" stroke-width="2" stroke-linecap="round"/>
+        <line x1="316" y1="52" x2="323" y2="52" stroke="#DF6347" stroke-width="1.8" stroke-linecap="round"/>
+      </svg>
+    `;
+  } else if (floorId === 'terrace') {
+    // 3층 테라스: 상단 파스텔 어닝 천막 테두리 + 화이트 발코니 난간
+    floorArchDecor = `
+      <svg viewBox="0 0 360 220" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;">
+        <!-- 상단 테라스 어닝 -->
+        <rect x="0" y="0" width="360" height="14" fill="#FF9EB5" opacity="0.72"/>
+        ${Array.from({ length: 12 }, (_, i) => `<circle cx="${15 + i * 30}" cy="14" r="15" fill="${i % 2 === 0 ? '#FF9EB5' : '#FFFDF9'}" opacity="0.78"/>`).join('')}
+        <!-- 중간 테라스 화이트 난간 -->
+        <rect x="0" y="114" width="360" height="5" fill="#FFFDF9" stroke="#C5B09A" stroke-width="1"/>
+        <rect x="0" y="140" width="360" height="5" fill="#E6D5C3"/>
+        ${Array.from({ length: 18 }, (_, i) => `<rect x="${10 + i * 20}" y="119" width="3.8" height="21" fill="#FFFDF9" stroke="#D2C0AC" stroke-width="0.7"/>`).join('')}
+      </svg>
+    `;
+  }
 
   return `
     <div class="custom-room-shell" style="position:absolute;inset:0;pointer-events:none;z-index:1;">
-      <!-- 상단 벽면 -->
-      <div style="position:absolute;left:0;right:0;top:0;height:65%;background:linear-gradient(180deg, ${base} 0%, #FFFDF9 135%);">
+      <!-- 상단 벽면 (선택한 벽지 색감 100% 선명 반영) -->
+      <div style="position:absolute;left:0;right:0;top:0;height:65%;background-color:${base};background-image:linear-gradient(180deg, rgba(255,255,255,0.12) 0%, rgba(0,0,0,0.03) 100%);">
         <svg width="100%" height="100%" style="display:block;">${patternSvg}</svg>
         <!-- 허리벽 웨인스코팅 패널 -->
-        <div style="position:absolute;left:0;right:0;bottom:0;height:24%;background:${floorPalette.wainscot};border-top:2.5px solid rgba(165,130,98,0.34);"></div>
-        ${atticBeams}
-        ${terraceRail}
+        <div style="position:absolute;left:0;right:0;bottom:0;height:21%;background:${floorPalette.wainscot};border-top:2.5px solid rgba(155,118,86,0.38);"></div>
+        ${floorArchDecor}
       </div>
 
       <!-- 걸레받이 몰딩 경계선 -->
-      <div style="position:absolute;left:0;right:0;top:64.5%;height:2%;background:${floorPalette.rail};box-shadow:0 2px 4px rgba(70,45,25,0.14);"></div>
+      <div style="position:absolute;left:0;right:0;top:64.5%;height:2%;background:${floorPalette.rail};box-shadow:0 2px 4px rgba(70,45,25,0.16);"></div>
 
       <!-- 하단 원목 마루 바닥 -->
       <div style="position:absolute;left:0;right:0;top:66%;bottom:0;background:linear-gradient(180deg, ${floorPalette.top} 0%, ${floorPalette.bot} 100%);">
-        <svg viewBox="0 0 360 120" preserveAspectRatio="none" style="width:100%;height:100%;display:block;opacity:0.32;">
+        <svg viewBox="0 0 360 120" preserveAspectRatio="none" style="width:100%;height:100%;display:block;opacity:0.34;">
           <line x1="0" y1="24" x2="360" y2="24" stroke="#8C5A30" stroke-width="1.2"/>
           <line x1="0" y1="52" x2="360" y2="52" stroke="#8C5A30" stroke-width="1.3"/>
           <line x1="0" y1="84" x2="360" y2="84" stroke="#8C5A30" stroke-width="1.4"/>
@@ -192,11 +229,12 @@ function renderWallpaperLayer(wallItem, floorId) {
   `;
 }
 
-// ===== 2. 창문 · 커튼 (시간대별 하늘 창밖 뷰 + 커튼 스타일) =====
-function renderWindowSection(winItem, period) {
+// ===== 2. 창문 · 커튼 =====
+function renderWindowSection(winItem, period, floorId) {
   const id = winItem?.id || 'win_basic';
   const c = winItem?.previewColor || '#FFD6E0';
   const v = winItem?.visual || '';
+  const uid = `${floorId}_${id}`;
 
   const skyGrad = period === 'night'
     ? ['#34467A', '#5E72B5']
@@ -212,8 +250,8 @@ function renderWindowSection(winItem, period) {
 
   const isArch = id === 'win_arch' || id === 'win_canopy' || id === 'hidden_furn_moon_window';
   const windowClip = isArch
-    ? `<path d="M26 96V46a54 42 0 0 1 108 0v50z" fill="url(#winSky)"/>`
-    : `<rect x="26" y="12" width="108" height="84" rx="6" fill="url(#winSky)"/>`;
+    ? `<path d="M26 96V46a54 42 0 0 1 108 0v50z" fill="url(#winSky_${uid})"/>`
+    : `<rect x="26" y="12" width="108" height="84" rx="6" fill="url(#winSky_${uid})"/>`;
 
   const windowMullions = isArch
     ? `<path d="M26 96V46a54 42 0 0 1 108 0v50z" fill="none" stroke="#B8865B" stroke-width="5"/><line x1="80" y1="6" x2="80" y2="96" stroke="#B8865B" stroke-width="3.2"/><line x1="26" y1="54" x2="134" y2="54" stroke="#B8865B" stroke-width="3.2"/>`
@@ -222,10 +260,10 @@ function renderWindowSection(winItem, period) {
   let extraWindowArt = '';
   if (id === 'win_stained') {
     extraWindowArt = `
-      <polygon points="80,14 48,54 80,54" fill="rgba(255,158,185,0.42)"/>
-      <polygon points="80,14 112,54 80,54" fill="rgba(158,224,255,0.42)"/>
-      <polygon points="80,94 48,54 80,54" fill="rgba(255,228,140,0.42)"/>
-      <polygon points="80,94 112,54 80,54" fill="rgba(182,238,198,0.42)"/>
+      <polygon points="80,14 48,54 80,54" fill="rgba(255,158,185,0.45)"/>
+      <polygon points="80,14 112,54 80,54" fill="rgba(158,224,255,0.45)"/>
+      <polygon points="80,94 48,54 80,54" fill="rgba(255,228,140,0.45)"/>
+      <polygon points="80,94 112,54 80,54" fill="rgba(182,238,198,0.45)"/>
     `;
   } else if (id === 'win_blind') {
     extraWindowArt = Array.from({ length: 7 }, (_, i) =>
@@ -273,7 +311,7 @@ function renderWindowSection(winItem, period) {
     <div style="position:absolute;left:50%;top:31%;transform:translate(-50%,-50%);width:45%;pointer-events:none;z-index:2;">
       <svg viewBox="0 0 160 106" style="width:100%;height:auto;display:block;filter:drop-shadow(0 3px 6px rgba(70,45,25,0.12));">
         <defs>
-          <linearGradient id="winSky" x1="0" y1="0" x2="0" y2="1">
+          <linearGradient id="winSky_${uid}" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%" stop-color="${skyGrad[0]}"/>
             <stop offset="100%" stop-color="${skyGrad[1]}"/>
           </linearGradient>
@@ -401,7 +439,7 @@ function renderPlantDecor(item) {
         <svg viewBox="0 0 80 135" style="width:100%;height:auto;display:block;filter:drop-shadow(0 4px 8px rgba(255,210,100,0.42));">
           <ellipse cx="40" cy="122" rx="19" ry="5.5" fill="#8C6244"/>
           <rect x="37" y="48" width="6" height="74" rx="3" fill="#A67B5B"/>
-          <circle cx="40" cy="36" r="25" fill="${c}" opacity="0.5"/>
+          <circle cx="40" cy="36" r="25" fill="${c}" opacity="0.55"/>
           <path d="M18 47h44l-8-25H26z" fill="${c}" stroke="#8C6244" stroke-width="2" stroke-linejoin="round"/>
           <circle cx="40" cy="36" r="7.5" fill="#FFF9D8"/>
         </svg>
@@ -477,11 +515,9 @@ function renderSmallPropDecor(item) {
   return `
     <div style="position:absolute;left:72%;top:66%;transform:translate(-50%,-50%);width:17%;pointer-events:none;z-index:3;">
       <svg viewBox="0 0 80 96" style="width:100%;height:auto;display:block;filter:drop-shadow(0 4px 6px rgba(60,40,25,0.18));">
-        <!-- 협탁 다리 & 상판 -->
         <rect x="20" y="61" width="5" height="27" rx="2" fill="#A67449"/>
         <rect x="55" y="61" width="5" height="27" rx="2" fill="#A67449"/>
         <ellipse cx="40" cy="60" rx="34" ry="8" fill="#DFB58C" stroke="#8C5D34" stroke-width="2"/>
-        <!-- 테이블 위 소품 -->
         ${propGraphic}
       </svg>
     </div>
@@ -494,26 +530,21 @@ function renderKitchenCauldronArt() {
     <div style="position:absolute;left:50%;top:57%;transform:translate(-50%,-50%);width:22%;pointer-events:none;z-index:3;">
       <svg viewBox="0 0 110 92" style="width:100%;height:auto;display:block;filter:drop-shadow(0 4px 7px rgba(55,35,20,0.22));">
         <ellipse cx="55" cy="82" rx="36" ry="7" fill="rgba(55,35,20,0.18)"/>
-        <!-- 가마솥 다리 -->
         <rect x="32" y="70" width="7" height="12" rx="3" fill="#463E4A"/>
         <rect x="71" y="70" width="7" height="12" rx="3" fill="#463E4A"/>
-        <!-- 가마솥 본체 -->
         <path d="M22 42c0 22 14 34 33 34s33-12 33-34z" fill="#584E5E" stroke="#332C38" stroke-width="2.2"/>
-        <!-- 마법 스프 수면 -->
         <ellipse cx="55" cy="41" rx="31" ry="9" fill="#FF9E7D" stroke="#332C38" stroke-width="2"/>
         <ellipse cx="55" cy="41" rx="24" ry="5.5" fill="#FFD68A"/>
-        <!-- 솥 테두리 & 손잡이 -->
         <ellipse cx="55" cy="40" rx="33" ry="8.5" fill="none" stroke="#6E6275" stroke-width="3.5"/>
         <circle cx="20" cy="50" r="5" fill="none" stroke="#463E4A" stroke-width="2.5"/>
         <circle cx="90" cy="50" r="5" fill="none" stroke="#463E4A" stroke-width="2.5"/>
-        <!-- 국자 -->
         <line x1="66" y1="40" x2="82" y2="18" stroke="#C99666" stroke-width="3.5" stroke-linecap="round"/>
       </svg>
     </div>
   `;
 }
 
-// 배치된 가구에 따라 방 전체를 꾸며주는 레이어
+// 해당 층의 배치 가구만 읽어 렌더링
 function renderEquippedDecorProps(equipped = {}, floorId, period) {
   const wallItem = FURNITURE.find(f => f.id === equipped.wallpaper);
   const winItem = FURNITURE.find(f => f.id === equipped.window);
@@ -524,7 +555,7 @@ function renderEquippedDecorProps(equipped = {}, floorId, period) {
 
   let html = '';
   html += renderWallpaperLayer(wallItem, floorId);
-  html += renderWindowSection(winItem, period);
+  html += renderWindowSection(winItem, period, floorId);
   html += renderRugDecor(rugItem);
   html += renderCatTowerDecor(towerItem);
   html += renderPlantDecor(plantItem);
@@ -534,7 +565,6 @@ function renderEquippedDecorProps(equipped = {}, floorId, period) {
     html += renderKitchenCauldronArt();
   }
 
-  // 조명/화분 또는 창문 별빛 효과
   if (plantItem?.visual === 'lights' || winItem?.visual === 'stars') {
     html += `
       <div class="fairy-lights-layer" style="pointer-events:none;z-index:4;">
@@ -546,7 +576,6 @@ function renderEquippedDecorProps(equipped = {}, floorId, period) {
     `;
   }
 
-  // 히든 전설 가구 착용 시 은은한 오로라 반짝임 추가
   const hasHiddenEquipped = Object.values(equipped).some(id => id && id.startsWith('hidden_'));
   if (hasHiddenEquipped) {
     html += `<div class="room-legendary-aurora" aria-hidden="true" style="pointer-events:none;z-index:4;"></div>`;
@@ -558,6 +587,7 @@ function renderEquippedDecorProps(equipped = {}, floorId, period) {
 export function renderRoomSVG(state, happyCatIds = new Set(), floorId = 'kitchen') {
   const period = getTimePeriod(state.settings.timeOverride);
   const unlockedFloors = state.unlockedFloors || ['kitchen'];
+  const floorEquipped = getEquippedForFloor(state, floorId);
 
   const catsToDraw = state.ownedCats
     .map(id => CATS.find(c => c.id === id))
@@ -589,8 +619,7 @@ export function renderRoomSVG(state, happyCatIds = new Set(), floorId = 'kitchen
         <div class="room-cat-shadow"></div>
         <div class="room-cat-body">
           <div class="room-cat-flip">
-            <img src="${getCatImgPath(cat.id)}" alt="${dispName}" class="room-cat-img" draggable="false" />
-            ${renderCostumeOverlay(costume, cat.id)}
+            ${render3DCatActorInner(cat.id, dispName, costume)}
           </div>
         </div>
         <div class="cat-emote-pop">${isHappy ? '💕' : (!isHappy && care.cls === 'hungry' ? '🐟' : (isSleep ? 'zZ' : ''))}</div>
@@ -599,7 +628,6 @@ export function renderRoomSVG(state, happyCatIds = new Set(), floorId = 'kitchen
     `;
   }).join('');
 
-  // 1층 부엌 중앙의 마법 가마솥 클릭 핫스팟 + 비밀 이스터에그 반짝이
   const cauldronHotspot = floorId === 'kitchen' ? `
     <button type="button" class="cauldron-hotspot" data-action="goto-tab" data-tab="merge" aria-label="마법 가마솥 열기 (머지 요리)">
       <span class="cauldron-spark s1">✦</span>
@@ -614,7 +642,7 @@ export function renderRoomSVG(state, happyCatIds = new Set(), floorId = 'kitchen
 
   return `
     <div class="anime-room-stage period-${period}" id="roomSvg">
-      ${renderEquippedDecorProps(state.equipped, floorId, period)}
+      ${renderEquippedDecorProps(floorEquipped, floorId, period)}
       <div class="room-atmosphere-layer period-${period}"></div>
       <div class="sunmotes-layer">
         <span class="mote m1"></span>

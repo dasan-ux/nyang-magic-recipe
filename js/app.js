@@ -64,6 +64,8 @@ const app = {
 };
 
 audio.setEnabled(app.state.settings.sound);
+audio.setEnabled(app.state.settings.sound);
+audio.setTheme(app.state.settings.soundTheme || 'cozy');
 
 const mainEl = document.getElementById('mainContent');
 const jellyNumEl = document.getElementById('headerJelly');

@@ -1602,6 +1602,18 @@ document.addEventListener('click', (e) => {
         render();
         return;
 
+      case 'set-sound-theme': {
+        const theme = btn.dataset.soundTheme || 'cozy';
+        app.state.settings.soundTheme = theme;
+        audio.setTheme(theme);
+        if (app.state.settings.sound) audio.chime();
+        saveState(app.state);
+        const labelMap = { cozy: '포근한 느낌', dynamic: '역동적인 느낌', lively: '활기찬 느낌' };
+        showToast(`사운드를 '${labelMap[theme]}'으로 변경했어요!`);
+        render();
+        return;
+      }
+
       case 'set-time':
         audio.pop();
         app.state.settings.timeOverride = btn.dataset.time;

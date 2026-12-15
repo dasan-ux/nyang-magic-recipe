@@ -2,7 +2,7 @@
 
 import {
   ACHIEVEMENTS, DAILY_QUESTS, DAILY_MILESTONES, CATS, FURNITURE, COSTUMES,
-  MERGE_CHAINS, HIDDEN_REWARD_POOL,
+  MERGE_CHAINS, HIDDEN_REWARD_POOL, FAMILY_COUPONS,
   getChefRank, getDailyHiddenProgress, formatNum
 } from '../data.js';
 import { getTodayDisplayLabel, getTimeUntilMidnightLabel } from '../art/hiddenStages.js';
@@ -251,6 +251,25 @@ function renderStamps(state) {
         <div class="stat-box"><span>퍼펙트 클리어</span><strong>${formatNum(state.stats.perfectPuzzleCount || 0)}회</strong></div>
         <div class="stat-box"><span>수집한 가구</span><strong>${state.ownedFurniture.length} / ${FURNITURE.length}</strong></div>
         <div class="stat-box"><span>수집한 코스튬</span><strong>${Math.max(0, (state.ownedCostumes || []).filter(c => c !== 'none').length)} / ${COSTUMES.length - 1}</strong></div>
+      </div>
+    </div>
+
+    <div class="card stamps-card hidden-col-card">
+      <h3>💝 가족 전용 깜짝 응원 쿠폰함 (${(state.unlockedCoupons || []).length}/${FAMILY_COUPONS.length})</h3>
+      <p class="setting-sub" style="margin:0 0 10px;">육아로 지친 하루, 그림찾기나 하우스 비밀 반짝이를 찾으면 남편의 깜짝 쿠폰이 열려요!</p>
+      <div class="coupon-list">
+        ${FAMILY_COUPONS.map(cp => {
+          const ok = (state.unlockedCoupons || []).includes(cp.id);
+          return `
+            <div class="coupon-card ${ok ? 'ok' : ''}">
+              <div class="cp-ico">${ok ? cp.icon : '🔒'}</div>
+              <div class="cp-body">
+                <div class="cp-title">${ok ? cp.title : '비밀 응원 쿠폰'}</div>
+                <div class="cp-desc">${ok ? cp.desc : `해금 조건: ${cp.triggerLabel}`}</div>
+              </div>
+            </div>
+          `;
+        }).join('')}
       </div>
     </div>
 

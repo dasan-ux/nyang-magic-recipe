@@ -146,13 +146,16 @@ export function renderRoomSVG(state, happyCatIds = new Set(), floorId = 'kitchen
     `;
   }).join('');
 
-  // 1층 부엌 중앙의 마법 가마솥 클릭 핫스팟
+  // 1층 부엌 중앙의 마법 가마솥 클릭 핫스팟 + 다락방 비밀 이스터에그 반짝이
   const cauldronHotspot = floorId === 'kitchen' ? `
     <button class="cauldron-hotspot" data-action="goto-tab" data-tab="merge" aria-label="마법 가마솥 열기 (머지 요리)">
       <span class="cauldron-spark s1">✦</span>
       <span class="cauldron-spark s2">✨</span>
       <span class="cauldron-spark s3">✦</span>
       <span class="cauldron-label">🍲 마법요리</span>
+    </button>
+    <button type="button" class="secret-easter-egg" data-action="trigger-secret-cat" title="반짝이는 무언가가 숨어있어요!" aria-label="비밀 반짝이">
+      <span>✦</span>
     </button>
   ` : '';
 

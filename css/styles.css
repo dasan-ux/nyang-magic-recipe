@@ -3533,3 +3533,215 @@ html, body {
 .hc-ico { font-size: 22px; line-height: 1.2; }
 .hc-name { font-size: 10.5px; font-weight: 700; margin-top: 3px; line-height: 1.2; }
 .hc-sub { font-size: 9.5px; color: #8A5DB0; margin-top: 2px; font-weight: 700; }
+
+
+/* ===== v5: 고양이-배경 톤 매칭 · 앞발 힌트 · 핀치 줌 · 오늘의 손님 · 가족 쿠폰 ===== */
+
+/* 배경과 고양이가 자연스럽게 녹아드는 시간대별 색감/그림자 톤 매칭 */
+.anime-room-stage.period-morning .room-cat-img {
+  filter: drop-shadow(0 3px 5px rgba(85, 62, 40, 0.22)) brightness(1.03) saturate(1.04);
+}
+.anime-room-stage.period-afternoon .room-cat-img {
+  filter: drop-shadow(0 3px 5px rgba(70, 48, 32, 0.24)) sepia(0.04);
+}
+.anime-room-stage.period-sunset .room-cat-img {
+  filter: drop-shadow(0 3px 6px rgba(90, 45, 30, 0.28)) sepia(0.14) saturate(1.12) brightness(0.96);
+}
+.anime-room-stage.period-night .room-cat-img {
+  filter: drop-shadow(0 4px 8px rgba(20, 22, 52, 0.45)) brightness(0.84) saturate(0.92) hue-rotate(-5deg);
+}
+
+.room-cat-shadow {
+  bottom: 6%;
+  width: 72%;
+  height: 17%;
+  background: radial-gradient(ellipse at center, rgba(58, 38, 24, 0.38) 0%, rgba(58, 38, 24, 0) 72%);
+  filter: blur(1px);
+}
+
+/* 다락방 비밀 이스터에그 반짝이 */
+.secret-easter-egg {
+  position: absolute;
+  right: 12%;
+  top: 12%;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: none;
+  background: radial-gradient(circle, rgba(255, 245, 175, 0.72) 0%, rgba(255, 245, 175, 0) 70%);
+  color: #FFF7B8;
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  z-index: 18;
+  animation: twinkle 2.2s ease-in-out infinite;
+}
+
+/* 오늘의 손님 카드 */
+.daily-guest-card {
+  background: linear-gradient(135deg, #FFFDF9 0%, #FFF4EA 100%);
+  border: 1.8px solid #F0D6BE;
+  border-bottom: 3.5px solid #E2BE9F;
+  border-radius: 18px;
+  padding: 10px 11px;
+  margin-bottom: 10px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  box-shadow: var(--shadow);
+}
+
+.daily-guest-card.ready {
+  border-color: #72C88C;
+  border-bottom-color: #4EA668;
+  background: linear-gradient(135deg, #F6FDF8 0%, #E9F8EE 100%);
+}
+
+.daily-guest-card.done {
+  opacity: 0.78;
+}
+
+.dg-avatar {
+  width: 50px;
+  height: 50px;
+  border-radius: 15px;
+  background: #FFF3E4;
+  border: 1.5px solid #EED6BE;
+  flex-shrink: 0;
+  overflow: visible;
+}
+
+.dg-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.dg-tag {
+  font-size: 11px;
+  font-weight: 700;
+  color: #C45D78;
+}
+
+.dg-msg {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--ink);
+  margin-top: 2px;
+  line-height: 1.35;
+}
+
+.dg-rew {
+  font-size: 11px;
+  font-weight: 700;
+  color: #B67432;
+  margin-top: 3px;
+}
+
+.dg-action {
+  flex-shrink: 0;
+}
+
+.dg-done-badge {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #36804D;
+  background: #E4F6EA;
+  padding: 5px 9px;
+  border-radius: 999px;
+}
+
+/* 고양이 앞발 힌트 애니메이션 */
+.cat-paw-tapper {
+  animation: pawTap 0.75s ease-in-out infinite;
+  transform-origin: 0px 0px;
+}
+
+@keyframes pawTap {
+  0%, 100% { transform: translate(12px, 14px) rotate(-10deg) scale(1); }
+  50% { transform: translate(4px, 4px) rotate(-2deg) scale(0.94); }
+}
+
+/* 그림찾기 핀치 줌 컨트롤 */
+.puzzle-zoom-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--ink-soft);
+}
+
+.zoom-reset-btn {
+  border: 1.2px solid #E4CEB8;
+  background: #FFFDF8;
+  color: var(--ink);
+  border-radius: 999px;
+  padding: 3px 9px;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.puzzle-zoom-viewport {
+  overflow: hidden;
+  touch-action: pan-y;
+}
+
+.zoomable-svg {
+  transform-origin: center center;
+  transition: transform 0.06s linear;
+}
+
+/* 가족 전용 깜짝 응원 쿠폰함 */
+.coupon-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.coupon-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: #FAF3EB;
+  border: 1.5px dashed #E0C8B4;
+  border-radius: 15px;
+  padding: 10px 11px;
+  opacity: 0.72;
+}
+
+.coupon-card.ok {
+  background: linear-gradient(135deg, #FFFDF8 0%, #FFF0F5 100%);
+  border-style: solid;
+  border-color: #F4A6BE;
+  opacity: 1;
+  box-shadow: 0 3px 10px rgba(215, 110, 145, 0.12);
+}
+
+.cp-ico {
+  font-size: 26px;
+  flex-shrink: 0;
+}
+
+.cp-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.cp-title {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.cp-desc {
+  font-size: 11.5px;
+  color: var(--ink-soft);
+  margin-top: 2px;
+  line-height: 1.4;
+}

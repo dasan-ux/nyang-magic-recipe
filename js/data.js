@@ -463,6 +463,56 @@ export const ACHIEVEMENTS = [
   { id: 'ach_streak_3', tier: 'silver', title: '꾸준한 힐링 루틴', desc: '일일 퀘스트 올클리어 3회 달성', target: 3, getVal: s => s.stats.dailyAllClearCount || 0, rewardJelly: 700, rewardStars: 40, rewardHearts: 40 }
 ].map(a => ({ ...a, check: s => a.getVal(s) >= a.target }));
 
+// 오늘의 손님 (매일 자정 바뀌는 특별한 냥이 손님 부탁!)
+export const DAILY_GUESTS = [
+  { catId: 'mochi', item: 'soup_3', itemName: '송이 버섯', msg: '오늘은 모찌가 따끈한 버섯 스프 재료를 찾고 있어요! 🍄', rewardStars: 12, rewardJelly: 160 },
+  { catId: 'oreo', item: 'bakery_3', itemName: '딸기 머핀', msg: '오레오가 달콤한 딸기 머핀을 먹고 싶대요! 🧁', rewardStars: 14, rewardJelly: 180 },
+  { catId: 'kong', item: 'tea_3', itemName: '꿀 레몬에이드', msg: '콩이가 상큼한 꿀 레몬에이드 한 잔을 기다려요! 🍋', rewardStars: 14, rewardJelly: 180 },
+  { catId: 'cloud', item: 'tea_2', itemName: '캐모마일 티', msg: '구름이가 독서하며 마실 따뜻한 꽃차를 찾고 있어요! 🫖', rewardStars: 10, rewardJelly: 140 },
+  { catId: 'latte', item: 'bakery_2', itemName: '버터 크루아상', msg: '라떼가 갓 구운 버터 크루아상 냄새를 맡았대요! 🥐', rewardStars: 10, rewardJelly: 140 },
+  { catId: 'snow', item: 'soup_4', itemName: '달콤 단호박', msg: '눈송이가 포슬포슬한 꿀단호박을 구해달래요! 🎃', rewardStars: 16, rewardJelly: 220 },
+  { catId: 'bori', item: 'tea_4', itemName: '딸기 밀크티', msg: '보리가 테라스에서 마실 딸기 밀크티를 찾고 있어요! 🧋', rewardStars: 18, rewardJelly: 240 },
+  { catId: 'peach', item: 'bakery_4', itemName: '생크림 케이크', msg: '막내 복숭아가 달콤한 생크림 케이크를 먹고 싶대요! 🍰', rewardStars: 18, rewardJelly: 250 }
+];
+
+export function getTodayGuest(dateKey) {
+  let sum = 0;
+  for (let i = 0; i < dateKey.length; i++) sum += dateKey.charCodeAt(i) * (i + 1);
+  return DAILY_GUESTS[sum % DAILY_GUESTS.length];
+}
+
+// 가족 전용 이스터에그 쿠폰 (남편만의 깜짝 응원!)
+export const FAMILY_COUPONS = [
+  {
+    id: 'coupon_free_1h',
+    title: '자유시간 1시간 쿠폰',
+    icon: '🎟️',
+    desc: '오늘도 육아 고생 많았어! 이 쿠폰을 남편에게 보여주면 1시간 동안 온전한 자유시간을 선물할게 💛',
+    triggerLabel: '그림찾기 누적 3판 클리어'
+  },
+  {
+    id: 'coupon_dish_bed',
+    title: '설거지 + 아이 재우기 당번권',
+    icon: '🌙',
+    desc: '오늘 밤 설거지랑 아이들 재우기는 남편이 전담할게! 여보는 푹 쉬어요 ✨',
+    triggerLabel: '그림찾기 누적 5판 클리어'
+  },
+  {
+    id: 'coupon_coffee_chicken',
+    title: '최애 간식/커피 자유이용권',
+    icon: '🍗',
+    desc: '두 아이 돌보느라 진짜 고생했어! 오늘 먹고 싶은 치킨이나 달달한 커피 바로 시켜줄게 ☕',
+    triggerLabel: '그림찾기 누적 10판 클리어'
+  },
+  {
+    id: 'coupon_secret_cat',
+    title: '우리 가족 사랑해 깜짝 쿠폰',
+    icon: '💝',
+    desc: '하우스에 숨겨진 반짝이를 찾았구나! 세상에서 제일 멋진 우리 와이프, 언제나 고맙고 사랑해 💕',
+    triggerLabel: '하우스 비밀 반짝이 터치'
+  }
+];
+
 // 오늘의 히든 보물 상자 해금 진행도 (오늘 그림찾기 6/6 + 일일 미션 6/6 모두 완료!)
 export function getDailyHiddenProgress(state) {
   const hiddenDone = (state.daily?.completedHidden || []).length;

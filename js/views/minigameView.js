@@ -190,7 +190,17 @@ function renderHiddenPlay(state, stageId, dateKey, hintTarget, missMarker) {
           <path d="M${item.x - 5} ${item.y} L${item.x - 1} ${item.y + 4.5} L${item.x + 6.5} ${item.y - 4.5}" fill="none" stroke="#FFFFFF" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
         ` : ''}
         ${isHint ? `
-          <circle cx="${item.x}" cy="${item.y}" r="22" fill="none" stroke="#FFD000" stroke-width="3.6" stroke-dasharray="6 4" class="hint-ring"/>
+          <g class="paw-hint-group" transform="translate(${item.x}, ${item.y})">
+            <circle cx="0" cy="0" r="22" fill="rgba(255, 215, 70, 0.16)" stroke="#FFD000" stroke-width="3.2" stroke-dasharray="6 4" class="hint-ring"/>
+            <g class="cat-paw-tapper" transform="translate(8, 8)">
+              <path d="M-8 6 C-12 24 -8 46 0 48 C8 46 12 24 8 6 Z" fill="#FFE6CC" stroke="#6B4F3E" stroke-width="2"/>
+              <ellipse cx="0" cy="2" rx="11" ry="9.5" fill="#FFE6CC" stroke="#6B4F3E" stroke-width="2"/>
+              <ellipse cx="0" cy="4" rx="5.2" ry="4" fill="#FF9EB5"/>
+              <circle cx="-5.5" cy="-3.5" r="2.3" fill="#FF9EB5"/>
+              <circle cx="0" cy="-5.2" r="2.3" fill="#FF9EB5"/>
+              <circle cx="5.5" cy="-3.5" r="2.3" fill="#FF9EB5"/>
+            </g>
+          </g>
         ` : ''}
       </g>
     `;
@@ -219,9 +229,14 @@ function renderHiddenPlay(state, stageId, dateKey, hintTarget, missMarker) {
         </button>
       </div>
 
-      <div class="puzzle-frame hidden-frame">
+      <div class="puzzle-zoom-bar">
+        <span>🔍 두 손가락으로 확대/이동할 수 있어요</span>
+        <button type="button" class="zoom-reset-btn" data-action="reset-puzzle-zoom">1.0x 초기화</button>
+      </div>
+
+      <div class="puzzle-frame hidden-frame puzzle-zoom-viewport">
         <span class="diff-tag">${stage.diffLabel}</span>
-        <svg viewBox="0 0 380 300" class="puzzle-svg" id="hiddenSvg" data-stage-id="${stage.id}">
+        <svg viewBox="0 0 380 300" class="puzzle-svg zoomable-svg" id="hiddenSvg" data-stage-id="${stage.id}">
           <defs>
             <filter id="camoShadow" x="-20%" y="-20%" width="140%" height="140%">
               <feDropShadow dx="0" dy="1.4" stdDeviation="1.1" flood-color="#4A3423" flood-opacity="0.28"/>
@@ -317,7 +332,17 @@ function renderDiffPlay(state, stageId, dateKey, hintTarget, missMarker) {
           <circle cx="${d.x}" cy="${d.y}" r="18" fill="rgba(255, 115, 150, 0.22)" stroke="#FF4D7D" stroke-width="3"/>
         ` : ''}
         ${isHint ? `
-          <circle cx="${d.x}" cy="${d.y}" r="23" fill="none" stroke="#FFD000" stroke-width="3.6" stroke-dasharray="6 4" class="hint-ring"/>
+          <g class="paw-hint-group" transform="translate(${d.x}, ${d.y})">
+            <circle cx="0" cy="0" r="22" fill="rgba(255, 215, 70, 0.16)" stroke="#FFD000" stroke-width="3.2" stroke-dasharray="6 4" class="hint-ring"/>
+            <g class="cat-paw-tapper" transform="translate(8, 8)">
+              <path d="M-8 6 C-12 24 -8 46 0 48 C8 46 12 24 8 6 Z" fill="#FFE6CC" stroke="#6B4F3E" stroke-width="2"/>
+              <ellipse cx="0" cy="2" rx="11" ry="9.5" fill="#FFE6CC" stroke="#6B4F3E" stroke-width="2"/>
+              <ellipse cx="0" cy="4" rx="5.2" ry="4" fill="#FF9EB5"/>
+              <circle cx="-5.5" cy="-3.5" r="2.3" fill="#FF9EB5"/>
+              <circle cx="0" cy="-5.2" r="2.3" fill="#FF9EB5"/>
+              <circle cx="5.5" cy="-3.5" r="2.3" fill="#FF9EB5"/>
+            </g>
+          </g>
         ` : ''}
       `;
     }).join('');
@@ -348,18 +373,23 @@ function renderDiffPlay(state, stageId, dateKey, hintTarget, missMarker) {
         </button>
       </div>
 
+      <div class="puzzle-zoom-bar">
+        <span>🔍 두 손가락으로 확대/이동할 수 있어요</span>
+        <button type="button" class="zoom-reset-btn" data-action="reset-puzzle-zoom">1.0x 초기화</button>
+      </div>
+
       <div class="diff-stack">
-        <div class="puzzle-frame diff-frame">
+        <div class="puzzle-frame diff-frame puzzle-zoom-viewport">
           <span class="diff-tag">위 그림 · ${stage.diffLabel}</span>
-          <svg viewBox="0 0 380 215" class="puzzle-svg diff-svg" data-diff-panel="top" data-stage-id="${stage.id}">
+          <svg viewBox="0 0 380 215" class="puzzle-svg diff-svg zoomable-svg" data-diff-panel="top" data-stage-id="${stage.id}">
             ${renderDiffPanelScene(stage, false)}
             ${renderMarkers('top')}
           </svg>
         </div>
 
-        <div class="puzzle-frame diff-frame">
+        <div class="puzzle-frame diff-frame puzzle-zoom-viewport">
           <span class="diff-tag alt">아래 그림 (다른 곳 ${stage.diffs.length}개!)</span>
-          <svg viewBox="0 0 380 215" class="puzzle-svg diff-svg" data-diff-panel="bottom" data-stage-id="${stage.id}">
+          <svg viewBox="0 0 380 215" class="puzzle-svg diff-svg zoomable-svg" data-diff-panel="bottom" data-stage-id="${stage.id}">
             ${renderDiffPanelScene(stage, true)}
             ${renderMarkers('bottom')}
           </svg>

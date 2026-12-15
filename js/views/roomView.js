@@ -3,8 +3,10 @@
 import {
   CATS, SNACKS, HOUSE_FLOORS, FURNITURE_CATEGORIES, FURNITURE,
   DAILY_QUESTS, DAILY_MILESTONES,
-  getIncomePerSec, getDailyHiddenProgress, formatNum
+  getIncomePerSec, getDailyHiddenProgress, getTodayGuest, formatNum
 } from '../data.js';
+import { getTodayKey } from '../art/hiddenStages.js';
+import { renderCatSVG } from '../art/cats.js';
 import { renderRoomSVG, getTimePeriod, getTimeLabel } from '../art/room.js';
 import { canFulfillOrder } from './mergeView.js';
 
@@ -41,6 +43,31 @@ export function renderRoomView(ctx) {
     + DAILY_MILESTONES.filter(ms => dailyClaimed.length >= ms.need && !(state.daily?.claimedMilestones || []).includes(ms.id)).length
     + (hiddenProg.ready ? 1 : 0);
   const dailyPct = Math.round((dailyDoneCount / DAILY_QUESTS.length) * 100);
+
+  // 오늘의 손님 (데일리 특별 미션)
+  const dateKey = state.daily?.dateKey || getTodayKey();
+  const guest = getTodayGuest(dateKey);
+  const guestCat = CATS.find(c => c.id === guest.catId) || CATS[0];
+  const guestDone = !!state.daily?.guestClaimed;
+  const hasGuestItem = (state.mergeBoard || []).includes(guest.item);
+  const guestHtml = `
+    <div class="daily-guest-card ${guestDone ? 'done' : (hasGuestItem ? 'ready' : '')}">
+      <div class="dg-avatar">${renderCatSVG(guestCat.id, { mood: guestDone || hasGuestItem ? 'happy' : 'idle', costume: state.catCostumes?.[guestCat.id] || 'none' })}</div>
+      <div class="dg-body">
+        <div class="dg-tag">💌 오늘의 손님 · ${guestCat.name}</div>
+        <div class="dg-msg">${guest.msg}</div>
+        <div class="dg-rew">보상: ⭐+${guest.rewardStars} · 🐾+${guest.rewardJelly}</div>
+      </div>
+      <div class="dg-action">
+        ${guestDone
+          ? `<span class="dg-done-badge">✓ 완료</span>`
+          : (hasGuestItem
+              ? `<button type="button" class="mini-btn adopt pulse-btn" data-action="deliver-daily-guest">선물하기</button>`
+              : `<button type="button" class="mini-btn outline" data-action="goto-tab" data-tab="merge">만들기 →</button>`)
+        }
+      </div>
+    </div>
+  `;
 
   // 3층 셰어하우스 탭
   const floorTabsHtml = `
@@ -203,6 +230,8 @@ export function renderRoomView(ctx) {
 
       ${snacksDrawer}
       ${decorPanelHtml}
+
+      ${guestHtml}
 
       <!-- 오늘의 일일 미션 & 히든 보물 바로가기 -->
       <button type="button" class="daily-shortcut-card ${dailyReadyClaim > 0 ? 'has-reward' : ''}" data-action="open-daily-quests">

@@ -2,9 +2,9 @@
 
 import {
   CATS, COSTUMES, HOUSE_FLOORS, FURNITURE, SNACKS, ACHIEVEMENTS,
-  DAILY_QUESTS, DAILY_MILESTONES, MERGE_CHAINS, HIDDEN_REWARD_POOL,
+  DAILY_QUESTS, DAILY_MILESTONES, MERGE_CHAINS, HIDDEN_REWARD_POOL, FAMILY_COUPONS,
   getMergeItemMeta, getMaxEnergy, getIncomePerSec, getChefRank,
-  getDailyHiddenProgress, formatNum
+  getDailyHiddenProgress, getTodayGuest, formatNum
 } from './data.js';
 import {
   loadState, saveState, exportSaveCode, importSaveCode, formatDuration,
@@ -69,6 +69,7 @@ const starNumEl = document.getElementById('headerStars');
 const energyNumEl = document.getElementById('headerEnergy');
 const rateNumEl = document.getElementById('headerRate');
 const headerQuestBadge = document.getElementById('headerQuestBadge');
+const headerSoundIcon = document.getElementById('headerSoundIcon');
 const modalRoot = document.getElementById('modalRoot');
 const toastEl = document.getElementById('toastBox');
 
@@ -111,6 +112,9 @@ function updateHeaderOnly() {
   energyNumEl.textContent = `${app.state.energy || 0}`;
   const rank = getChefRank(app.state);
   rateNumEl.textContent = `Lv.${rank.lv} · +${getIncomePerSec(app.state)}/초`;
+  if (headerSoundIcon) {
+    headerSoundIcon.textContent = app.state.settings.sound ? '🔊' : '🔇';
+  }
 
   const missionCounts = getReadyMissionCounts(app.state);
   const albumBadge = document.getElementById('albumNavBadge');
@@ -313,7 +317,7 @@ function spawnMergeItem(chainId) {
   app.lastMergedCell = targetIdx;
   app.selectedCell = null;
   recordRecipe(newItemId);
-  audio.pop();
+  audio.soupBubble();
   saveState(app.state);
   render();
 }
@@ -570,6 +574,24 @@ function handleSvgPoint(svgEl, clientX, clientY, vbW, vbH) {
   return { x, y };
 }
 
+function checkFamilyCoupons() {
+  if (!Array.isArray(app.state.unlockedCoupons)) app.state.unlockedCoupons = [];
+  const totalPuzzles = (app.state.stats.hiddenClearedCount || 0) + (app.state.stats.diffClearedCount || 0);
+  const rules = [
+    { count: 3, id: 'coupon_free_1h' },
+    { count: 5, id: 'coupon_dish_bed' },
+    { count: 10, id: 'coupon_coffee_chicken' }
+  ];
+  for (const r of rules) {
+    if (totalPuzzles >= r.count && !app.state.unlockedCoupons.includes(r.id)) {
+      app.state.unlockedCoupons.push(r.id);
+      const cp = FAMILY_COUPONS.find(c => c.id === r.id);
+      if (cp) return cp;
+    }
+  }
+  return null;
+}
+
 function handleHiddenTap(svgEl, clientX, clientY) {
   const dateKey = app.state.daily?.dateKey || getTodayKey();
   const stage = getHiddenStageById(app.activeHiddenId, dateKey);
@@ -615,13 +637,16 @@ function handleHiddenTap(svgEl, clientX, clientY) {
 
       audio.fanfare();
       app.activeHiddenId = null;
+      const newCoupon = checkFamilyCoupons();
       openRewardModal({
-        hero: isPerfect ? '👑' : '🎉',
-        badge: isPerfect ? '✨ 퍼펙트 클리어 보너스 ⭐+4 포함!' : stage.diffLabel,
-        title: `${stage.title} 완료!`,
-        desc: isFirst
-          ? `오답 ${mistakes}회로 숨은 보물 ${stage.items.length}개를 모두 찾았어요! 일일 미션 진행도도 올라갔어요 💛`
-          : '다시 도전해도 눈썰미가 대단해요! 연습 보너스 선물을 드려요 🐾',
+        hero: newCoupon ? newCoupon.icon : (isPerfect ? '👑' : '🎉'),
+        badge: newCoupon ? `💝 깜짝 가족 쿠폰 획득! (${newCoupon.triggerLabel})` : (isPerfect ? '✨ 퍼펙트 클리어 보너스 ⭐+4 포함!' : stage.diffLabel),
+        title: newCoupon ? newCoupon.title : `${stage.title} 완료!`,
+        desc: newCoupon
+          ? newCoupon.desc
+          : (isFirst
+              ? `오답 ${mistakes}회로 숨은 보물 ${stage.items.length}개를 모두 찾았어요! 일일 미션 진행도도 올라갔어요 💛`
+              : '다시 도전해도 눈썰미가 대단해요! 연습 보너스 선물을 드려요 🐾'),
         stars: rewardS,
         jelly: rewardJ,
         energy: rewardE,
@@ -690,13 +715,16 @@ function handleDiffTap(svgEl, clientX, clientY) {
 
       audio.fanfare();
       app.activeDiffId = null;
+      const newCoupon = checkFamilyCoupons();
       openRewardModal({
-        hero: isPerfect ? '👑' : '🎉',
-        badge: isPerfect ? '✨ 퍼펙트 클리어 보너스 ⭐+4 포함!' : stage.diffLabel,
-        title: `${stage.title} 완료!`,
-        desc: isFirst
-          ? `오답 ${mistakes}회로 미묘한 차이 ${stage.diffs.length}곳을 모두 찾아냈어요! 정말 멋진 눈썰미예요 👀💛`
-          : '다시 찾아도 매의 눈 그대로예요! 연습 보너스 선물을 드려요 🐾',
+        hero: newCoupon ? newCoupon.icon : (isPerfect ? '👑' : '🎉'),
+        badge: newCoupon ? `💝 깜짝 가족 쿠폰 획득! (${newCoupon.triggerLabel})` : (isPerfect ? '✨ 퍼펙트 클리어 보너스 ⭐+4 포함!' : stage.diffLabel),
+        title: newCoupon ? newCoupon.title : `${stage.title} 완료!`,
+        desc: newCoupon
+          ? newCoupon.desc
+          : (isFirst
+              ? `오답 ${mistakes}회로 미묘한 차이 ${stage.diffs.length}곳을 모두 찾아냈어요! 정말 멋진 눈썰미예요 👀💛`
+              : '다시 찾아도 매의 눈 그대로예요! 연습 보너스 선물을 드려요 🐾'),
         stars: rewardS,
         jelly: rewardJ,
         energy: rewardE,
@@ -825,6 +853,10 @@ function closeActiveModal() {
 
 // ===== 글로벌 클릭 이벤트 위임 =====
 document.addEventListener('click', (e) => {
+  // 첫 사용자 터치 시 오르골 BGM 자동 시작 (소리 켜짐 상태일 때)
+  if (app.state.settings.sound && !audio.bgmPlaying) {
+    audio.startBgm();
+  }
   // -1. 모달 바깥쪽 배경 직접 클릭 시 닫기
   if (e.target && e.target.dataset && e.target.dataset.modalBackdrop === 'true') {
     audio.pop();
@@ -938,6 +970,67 @@ document.addEventListener('click', (e) => {
         audio.pop();
         app.activeWardrobeCat = btn.dataset.wcat || 'all';
         render();
+        return;
+
+      case 'deliver-daily-guest': {
+        const dateKey = app.state.daily?.dateKey || getTodayKey();
+        const guest = getTodayGuest(dateKey);
+        if (app.state.daily.guestClaimed) return;
+        const pos = (app.state.mergeBoard || []).indexOf(guest.item);
+        if (pos === -1) {
+          audio.miss();
+          showToast(`마법요리 보드에 '${guest.itemName}'이(가) 필요해요!`);
+          return;
+        }
+        app.state.mergeBoard[pos] = null;
+        app.state.daily.guestClaimed = true;
+        app.state.stars += guest.rewardStars;
+        app.state.jelly += guest.rewardJelly;
+        app.state.hearts += 5;
+        app.state.stats.totalJellyEarned += guest.rewardJelly;
+        audio.fanfare();
+        saveState(app.state);
+        openRewardModal({
+          hero: '💌',
+          badge: '오늘의 손님 감사 선물',
+          title: `${guest.itemName} 전달 완료!`,
+          desc: '오늘의 손님 냥이가 너무 행복해하며 특별 선물을 남겼어요 💛',
+          stars: guest.rewardStars,
+          jelly: guest.rewardJelly,
+          hearts: 5,
+          btnText: '확인 💛'
+        });
+        render();
+        return;
+      }
+
+      case 'trigger-secret-cat': {
+        if (!Array.isArray(app.state.unlockedCoupons)) app.state.unlockedCoupons = [];
+        const cp = FAMILY_COUPONS.find(c => c.id === 'coupon_secret_cat');
+        const isFirst = !app.state.unlockedCoupons.includes('coupon_secret_cat');
+        if (isFirst) {
+          app.state.unlockedCoupons.push('coupon_secret_cat');
+          app.state.stars += 15;
+          app.state.jelly += 300;
+          saveState(app.state);
+        }
+        audio.fanfare();
+        openRewardModal({
+          hero: cp?.icon || '💝',
+          badge: isFirst ? '✨ 가족 전용 이스터에그 발견!' : '💝 언제나 간직하는 쿠폰',
+          title: cp?.title || '우리 가족 사랑해 깜짝 쿠폰',
+          desc: cp?.desc || '세상에서 제일 멋진 우리 와이프, 언제나 고맙고 사랑해 💕',
+          stars: isFirst ? 15 : 0,
+          jelly: isFirst ? 300 : 0,
+          btnText: '고마워, 힘낼게! 💛'
+        });
+        render();
+        return;
+      }
+
+      case 'reset-puzzle-zoom':
+        audio.pop();
+        resetPuzzleZoom();
         return;
 
       case 'hidden-item-hint':
@@ -1435,6 +1528,78 @@ function endTabSwipe() {
 
 mainEl.addEventListener('touchend', endTabSwipe, { passive: true });
 mainEl.addEventListener('touchcancel', endTabSwipe, { passive: true });
+
+// ===== 그림찾기 부드러운 핀치 줌 & 드래그 팬 =====
+const puzzleZoom = { scale: 1, x: 0, y: 0, mode: null, startDist: 0, startScale: 1, startX: 0, startY: 0, origX: 0, origY: 0, moved: false };
+
+function applyPuzzleZoom() {
+  document.querySelectorAll('.zoomable-svg').forEach(svg => {
+    svg.style.transform = `translate(${puzzleZoom.x}px, ${puzzleZoom.y}px) scale(${puzzleZoom.scale})`;
+  });
+}
+
+function resetPuzzleZoom() {
+  puzzleZoom.scale = 1;
+  puzzleZoom.x = 0;
+  puzzleZoom.y = 0;
+  applyPuzzleZoom();
+}
+
+mainEl.addEventListener('touchstart', (e) => {
+  const vp = e.target.closest('.puzzle-zoom-viewport');
+  if (!vp) return;
+  if (e.touches.length === 2) {
+    e.preventDefault();
+    const t1 = e.touches[0], t2 = e.touches[1];
+    puzzleZoom.mode = 'pinch';
+    puzzleZoom.startDist = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+    puzzleZoom.startScale = puzzleZoom.scale;
+    puzzleZoom.moved = true;
+  } else if (e.touches.length === 1 && puzzleZoom.scale > 1.02) {
+    puzzleZoom.mode = 'pan';
+    puzzleZoom.startX = e.touches[0].clientX;
+    puzzleZoom.startY = e.touches[0].clientY;
+    puzzleZoom.origX = puzzleZoom.x;
+    puzzleZoom.origY = puzzleZoom.y;
+    puzzleZoom.moved = false;
+  }
+}, { passive: false });
+
+mainEl.addEventListener('touchmove', (e) => {
+  if (!puzzleZoom.mode) return;
+  if (puzzleZoom.mode === 'pinch' && e.touches.length === 2) {
+    e.preventDefault();
+    const t1 = e.touches[0], t2 = e.touches[1];
+    const dist = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+    const nextScale = Math.max(1, Math.min(2.6, puzzleZoom.startScale * (dist / Math.max(10, puzzleZoom.startDist))));
+    puzzleZoom.scale = nextScale;
+    if (nextScale <= 1.02) {
+      puzzleZoom.scale = 1;
+      puzzleZoom.x = 0;
+      puzzleZoom.y = 0;
+    }
+    applyPuzzleZoom();
+  } else if (puzzleZoom.mode === 'pan' && e.touches.length === 1) {
+    const dx = e.touches[0].clientX - puzzleZoom.startX;
+    const dy = e.touches[0].clientY - puzzleZoom.startY;
+    if (Math.hypot(dx, dy) > 8) puzzleZoom.moved = true;
+    if (puzzleZoom.moved) {
+      e.preventDefault();
+      const maxPan = (puzzleZoom.scale - 1) * 140;
+      puzzleZoom.x = Math.max(-maxPan, Math.min(maxPan, puzzleZoom.origX + dx));
+      puzzleZoom.y = Math.max(-maxPan, Math.min(maxPan, puzzleZoom.origY + dy));
+      applyPuzzleZoom();
+    }
+  }
+}, { passive: false });
+
+mainEl.addEventListener('touchend', () => {
+  if (puzzleZoom.moved) {
+    app.justDragged = true;
+    setTimeout(() => { app.justDragged = false; }, 140);
+  }
+  puzzleZoom.mode = null;
+});
 
 // 방치형 1초 틱 루프 (자동 젤리 수익 + 자동 에너지 회복 + 자정 리셋 감지 + 쿨다운)
 let tickCount = 0;

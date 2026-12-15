@@ -22,7 +22,8 @@ export function createDailyState(dateKey = getTodayKey()) {
     stageMistakes: {},          // { [stageId]: number }
     claimedQuests: [],          // 오늘 수령한 일일 퀘스트 ID 목록
     claimedMilestones: [],      // 오늘 수령한 마일스톤 상자 ID 목록 ('ms_2', 'ms_4', 'ms_6')
-    hiddenClaimed: false        // 오늘의 완벽한 하루 히든 보물상자 수령 여부
+    hiddenClaimed: false,       // 오늘의 완벽한 하루 히든 보물상자 수령 여부
+    guestClaimed: false         // 오늘의 손님 특별 주문 완료 여부
   };
 }
 
@@ -57,7 +58,8 @@ export function ensureDailyState(state) {
     stageMistakes: state.daily.stageMistakes || {},
     claimedQuests: Array.isArray(state.daily.claimedQuests) ? state.daily.claimedQuests : [],
     claimedMilestones: Array.isArray(state.daily.claimedMilestones) ? state.daily.claimedMilestones : [],
-    hiddenClaimed: !!state.daily.hiddenClaimed
+    hiddenClaimed: !!state.daily.hiddenClaimed,
+    guestClaimed: !!state.daily.guestClaimed
   };
   return false;
 }
@@ -158,6 +160,7 @@ export function createInitialState() {
     inProgressDiff: {},
     daily: createDailyState(),
     unlockedHiddenItems: [],
+    unlockedCoupons: [],
     claimedAchievements: [],
     settings: {
       sound: true,
@@ -219,6 +222,7 @@ export function loadState() {
       stats: { ...base.stats, ...(parsed.stats || {}) },
       catExp: { ...base.catExp, ...(parsed.catExp || {}) },
       unlockedHiddenItems: Array.isArray(parsed.unlockedHiddenItems) ? parsed.unlockedHiddenItems : [],
+      unlockedCoupons: Array.isArray(parsed.unlockedCoupons) ? parsed.unlockedCoupons : [],
       daily: parsed.daily || createDailyState()
     };
 
@@ -298,6 +302,7 @@ export function importSaveCode(code) {
       settings: { ...base.settings, ...(parsed.settings || {}) },
       stats: { ...base.stats, ...(parsed.stats || {}) },
       unlockedHiddenItems: Array.isArray(parsed.unlockedHiddenItems) ? parsed.unlockedHiddenItems : [],
+      unlockedCoupons: Array.isArray(parsed.unlockedCoupons) ? parsed.unlockedCoupons : [],
       daily: parsed.daily || createDailyState(),
       lastSavedAt: Date.now()
     };

@@ -577,3 +577,63 @@ export function renderCatSVG(catId, options = {}) {
     </div>
   `;
 }
+
+const CAT_PALETTE = {
+  mochi: { fur: '#FFCB9A', dark: '#E29054', paw: '#FFF6EB', pad: '#FFA4B6' },
+  oreo:  { fur: '#4E4643', dark: '#2E2826', paw: '#FFFFFF', pad: '#FFA4B6' },
+  kong:  { fur: '#FFF5E8', dark: '#E89B62', paw: '#FFFFFF', pad: '#FFA4B6' },
+  cloud: { fur: '#A7B5C4', dark: '#7C8D9E', paw: '#CBD6E2', pad: '#F4A6B8' },
+  latte: { fur: '#F6E8D7', dark: '#8C6A54', paw: '#7E5E49', pad: '#E89AB0' },
+  snow:  { fur: '#FFFFFF', dark: '#E2D8D5', paw: '#FFFFFF', pad: '#FFACC0' },
+  bori:  { fur: '#C2C6CC', dark: '#6E7480', paw: '#EEF1F5', pad: '#F4A4B6' },
+  peach: { fur: '#FFE5EC', dark: '#F2A4B8', paw: '#FFF8FA', pad: '#FF98B0' }
+};
+
+// 하우스 씬용 입체 관절 고양이 파츠 (살랑이는 입체 꼬리 + 교차 움직임 앞발·뒷발 + 입체 광택)
+export function render3DCatActorInner(catId, dispName, costume = 'none') {
+  const pal = CAT_PALETTE[catId] || CAT_PALETTE.mochi;
+  return `
+    <!-- 뒤 레이어: 입체적으로 살랑이는 꼬리 -->
+    <svg viewBox="0 0 100 100" class="cat-3d-tail-svg" aria-hidden="true">
+      <path d="M72 72 C92 68, 96 44, 83 38 C76 35, 74 44, 81 48 C87 52, 82 63, 70 64 Z"
+            fill="${pal.fur}" stroke="#5F4334" stroke-width="2.2" stroke-linejoin="round"/>
+      <circle cx="83" cy="40" r="3.6" fill="${pal.dark}" opacity="0.75"/>
+    </svg>
+
+    <!-- 본체 + 입체 스페큘러 볼륨 광택 + 코스튬 -->
+    <div class="cat-3d-torso">
+      <img src="${getCatImgPath(catId)}" alt="${dispName}" class="room-cat-img" draggable="false" />
+      <div class="cat-3d-rimlight"></div>
+      ${renderCostumeOverlay(costume, catId)}
+    </div>
+
+    <!-- 앞 레이어: 교차로 움직이는 입체 앞발·뒷발 (핑크 젤리 패드) -->
+    <svg viewBox="0 0 100 100" class="cat-3d-paws-svg" aria-hidden="true">
+      <!-- 왼쪽 뒷발 -->
+      <g class="paw-back-l">
+        <ellipse cx="30" cy="88" rx="7.5" ry="5" fill="${pal.dark}" stroke="#5F4334" stroke-width="1.8"/>
+      </g>
+      <!-- 오른쪽 뒷발 -->
+      <g class="paw-back-r">
+        <ellipse cx="70" cy="88" rx="7.5" ry="5" fill="${pal.dark}" stroke="#5F4334" stroke-width="1.8"/>
+      </g>
+      <!-- 왼쪽 앞발 (꾹꾹이·손 흔들기·걷기) -->
+      <g class="paw-front-l">
+        <ellipse cx="38" cy="89" rx="7.2" ry="5.6" fill="${pal.paw}" stroke="#5F4334" stroke-width="1.9"/>
+        <circle cx="38" cy="89.5" r="2.2" fill="${pal.pad}"/>
+        <circle cx="35.3" cy="86.8" r="1.1" fill="${pal.pad}"/>
+        <circle cx="38" cy="86.2" r="1.1" fill="${pal.pad}"/>
+        <circle cx="40.7" cy="86.8" r="1.1" fill="${pal.pad}"/>
+      </g>
+      <!-- 오른쪽 앞발 -->
+      <g class="paw-front-r">
+        <ellipse cx="62" cy="89" rx="7.2" ry="5.6" fill="${pal.paw}" stroke="#5F4334" stroke-width="1.9"/>
+        <circle cx="62" cy="89.5" r="2.2" fill="${pal.pad}"/>
+        <circle cx="59.3" cy="86.8" r="1.1" fill="${pal.pad}"/>
+        <circle cx="62" cy="86.2" r="1.1" fill="${pal.pad}"/>
+        <circle cx="64.7" cy="86.8" r="1.1" fill="${pal.pad}"/>
+      </g>
+    </svg>
+  `;
+}
+

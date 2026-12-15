@@ -1,9 +1,10 @@
-// 냥이네 마법의 레시피 - 하우스 뷰 (스튜디오 감성 클린 UI · 한 화면 모바일 최적화)
+// 냥이네 마법의 레시피 - 하우스 뷰 (층별 독립 인테리어 & 스튜디오 감성 UI)
 
 import {
   CATS, SNACKS, HOUSE_FLOORS, FURNITURE_CATEGORIES, FURNITURE,
   DAILY_QUESTS, DAILY_MILESTONES,
-  getIncomePerSec, getDailyHiddenProgress, getTodayGuest, getCatDisplayName, formatNum
+  getIncomePerSec, getDailyHiddenProgress, getTodayGuest, getCatDisplayName,
+  getEquippedForFloor, formatNum
 } from '../data.js';
 import { getTodayKey } from '../art/hiddenStages.js';
 import { renderCatSVG } from '../art/cats.js';
@@ -24,6 +25,7 @@ export function renderRoomView(ctx) {
   const unlockedFloors = state.unlockedFloors || ['kitchen'];
   const currentFloorObj = HOUSE_FLOORS.find(f => f.id === activeFloor) || HOUSE_FLOORS[0];
   const isFloorUnlocked = unlockedFloors.includes(currentFloorObj.id);
+  const floorEquipped = getEquippedForFloor(state, activeFloor);
   const readyOrdersCount = state.orders.filter(o => canFulfillOrder(state.mergeBoard, o)).length;
 
   const dailyClaimed = state.daily?.claimedQuests || [];
@@ -34,7 +36,6 @@ export function renderRoomView(ctx) {
     + (hiddenProg.ready ? 1 : 0);
   const dailyPct = Math.round((dailyDoneCount / DAILY_QUESTS.length) * 100);
 
-  // 오늘의 손님
   const dateKey = state.daily?.dateKey || getTodayKey();
   const guest = getTodayGuest(dateKey);
   const guestCat = CATS.find(c => c.id === guest.catId) || CATS[0];
@@ -107,7 +108,7 @@ export function renderRoomView(ctx) {
     return `
       <div class="card decor-inline-panel">
         <div class="snack-drawer-header">
-          <span>${icon('decor')} 하우스 인테리어 <small>${state.ownedFurniture.length}/${FURNITURE.length}</small></span>
+          <span>${icon('decor')} <strong>${currentFloorObj.shortName}</strong> 인테리어 <small>${state.ownedFurniture.length}/${FURNITURE.length}</small></span>
           <button type="button" class="icon-close-btn" data-action="toggle-decor" aria-label="닫기">${icon('close')}</button>
         </div>
         <div class="cat-pills-scroll" role="tablist">
@@ -118,12 +119,12 @@ export function renderRoomView(ctx) {
           `).join('')}
         </div>
         <div class="decor-cat-summary">
-          <span>보유 ${ownedInCat} / ${catItems.length}종</span>
+          <span>${currentFloorObj.shortName} 전용 배치 · 보유 ${ownedInCat} / ${catItems.length}종</span>
         </div>
         <div class="decor-grid">
           ${catItems.map(item => {
             const isOwned = state.ownedFurniture.includes(item.id);
-            const isEquipped = state.equipped[item.category] === item.id;
+            const isEquipped = floorEquipped[item.category] === item.id;
             const isHiddenLocked = item.isHidden && !isOwned;
             const canBuy = !isHiddenLocked && state.jelly >= item.cost;
 

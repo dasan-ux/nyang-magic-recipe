@@ -78,27 +78,53 @@ export function drawFishTreat(ctx, x, y, r = 11, color = '#FF8C61') {
   ctx.restore();
 }
 
-export function drawLivesHUD(ctx, lives, maxLives = 3, x = 14, y = 20) {
+export function drawLivesHUD(ctx, lives, maxLives = 3, x = 16, y = 21) {
   for (let i = 0; i < maxLives; i++) {
+    const active = i < lives;
     ctx.save();
-    ctx.translate(x + i * 20, y);
-    ctx.fillStyle = i < lives ? '#EF5D6C' : 'rgba(60,45,35,0.16)';
+    ctx.translate(x + i * 22, y);
+    // 하단 그림자
+    ctx.fillStyle = active ? 'rgba(155, 35, 55, 0.35)' : 'rgba(60, 45, 35, 0.08)';
     ctx.beginPath();
-    ctx.moveTo(0, 5);
-    ctx.bezierCurveTo(-8, -1, -7, -8, -3, -8);
-    ctx.bezierCurveTo(-1, -8, 0, -5.5, 0, -5.5);
-    ctx.bezierCurveTo(0, -5.5, 1, -8, 3, -8);
-    ctx.bezierCurveTo(7, -8, 8, -1, 0, 5);
+    ctx.moveTo(0, 6.5);
+    ctx.bezierCurveTo(-8.5, 0, -7.5, -7, -3.2, -7);
+    ctx.bezierCurveTo(-1, -7, 0, -4.5, 0, -4.5);
+    ctx.bezierCurveTo(0, -4.5, 1, -7, 3.2, -7);
+    ctx.bezierCurveTo(7.5, -7, 8.5, 0, 0, 6.5);
     ctx.fill();
+
+    // 메인 하트
+    ctx.fillStyle = active ? '#F2576B' : 'rgba(60, 45, 35, 0.15)';
+    ctx.strokeStyle = active ? '#FFFFFF' : 'rgba(255, 255, 255, 0.45)';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(0, 5.2);
+    ctx.bezierCurveTo(-8.5, -1, -7.5, -8.2, -3.2, -8.2);
+    ctx.bezierCurveTo(-1, -8.2, 0, -5.5, 0, -5.5);
+    ctx.bezierCurveTo(0, -5.5, 1, -8.2, 3.2, -8.2);
+    ctx.bezierCurveTo(7.5, -8.2, 8.5, -1, 0, 5.2);
+    ctx.fill();
+    ctx.stroke();
+
+    if (active) {
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.65)';
+      ctx.beginPath();
+      ctx.arc(-3.2, -5.2, 1.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
     ctx.restore();
   }
 }
 
 export function drawTimeBar(ctx, ratio, color = '#4CB07A') {
   const clamped = Math.max(0, Math.min(1, ratio));
-  roundRect(ctx, 14, 12, CW - 28, 9, 4.5, 'rgba(60,45,35,0.10)');
-  if (clamped > 0) {
-    roundRect(ctx, 14, 12, (CW - 28) * clamped, 9, 4.5, clamped < 0.25 ? '#EF5D6C' : color);
+  const barW = CW - 28;
+  roundRect(ctx, 14, 11, barW, 11, 5.5, 'rgba(45, 35, 28, 0.14)', 'rgba(255, 255, 255, 0.7)', 1.2);
+  if (clamped > 0.01) {
+    const fillCol = clamped < 0.25 ? '#EF5D6C' : color;
+    const w = Math.max(10, barW * clamped);
+    roundRect(ctx, 14, 11, w, 11, 5.5, fillCol);
+    roundRect(ctx, 17, 12.5, Math.max(4, w - 6), 3.2, 1.6, 'rgba(255, 255, 255, 0.45)');
   }
 }
 

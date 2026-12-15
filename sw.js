@@ -1,6 +1,6 @@
 // 냥이네 마법의 레시피 - 오프라인 지원 & 최신 버전 자동 반영 Service Worker (v11)
 
-const CACHE_NAME = 'nyang-magic-recipe-v11';
+const CACHE_NAME = 'nyang-magic-recipe-v12';
 const ASSETS = [
   './',
   './index.html',
@@ -18,6 +18,7 @@ const ASSETS = [
   './js/art/room.js',
   './js/art/hiddenStages.js',
   './js/games/arcadeCatalog.js',
+  './js/games/arcadeArt.js',
   './js/games/arcadeEngine.js',
   './js/games/gamesAction.js',
   './js/games/gamesPuzzle.js',

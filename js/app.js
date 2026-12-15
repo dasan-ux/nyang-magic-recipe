@@ -1481,7 +1481,10 @@ document.addEventListener('click', (e) => {
         audio.chime();
         app.state.jelly -= item.cost;
         app.state.ownedFurniture.push(item.id);
-        app.state.equipped[item.category] = item.id;
+        if (!app.state.equippedByFloor) app.state.equippedByFloor = { kitchen: { ...app.state.equipped }, study: {}, terrace: {} };
+        if (!app.state.equippedByFloor[app.activeFloor]) app.state.equippedByFloor[app.activeFloor] = {};
+        app.state.equippedByFloor[app.activeFloor][item.category] = item.id;
+        if (app.activeFloor === 'kitchen') app.state.equipped[item.category] = item.id;
         saveState(app.state);
         showToast(`'${item.name}' 구매 및 배치 완료!`);
         render();
@@ -1492,12 +1495,16 @@ document.addEventListener('click', (e) => {
         const item = FURNITURE.find(f => f.id === btn.dataset.furnId);
         if (!item || !app.state.ownedFurniture.includes(item.id)) return;
         audio.pop();
-        app.state.equipped[item.category] = item.id;
+        if (!app.state.equippedByFloor) app.state.equippedByFloor = { kitchen: { ...app.state.equipped }, study: {}, terrace: {} };
+        if (!app.state.equippedByFloor[app.activeFloor]) app.state.equippedByFloor[app.activeFloor] = {};
+        app.state.equippedByFloor[app.activeFloor][item.category] = item.id;
+        if (app.activeFloor === 'kitchen') app.state.equipped[item.category] = item.id;
         saveState(app.state);
         showToast(`'${item.name}' 배치 완료!`);
         render();
         return;
       }
+
 
       case 'set-album-tab':
         audio.pop();

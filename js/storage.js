@@ -14,14 +14,8 @@ export function createDailyState(dateKey = getTodayKey()) {
     orders: 0,
     pets: 0,
     snacks: 0,
-    completedHidden: [],        // 오늘 클리어한 숨은그림 stageId 목록
-    completedDiff: [],          // 오늘 클리어한 틀린그림 stageId 목록
-    inProgressHidden: {},       // { [stageId]: foundIds[] }
-    inProgressDiff: {},         // { [stageId]: foundIds[] }
-    stageHintsUsed: {},         // { [stageId]: number }
-    stageMistakes: {},          // { [stageId]: number }
-    stageLives: {},             // { [stageId]: number } (집중력 하트 5개)
-    stageCombo: {},             // { [stageId]: number } (연속 정답 콤보)
+    arcadePlays: 0,             // 오늘 오락실 총 플레이 횟수
+    arcadeUnique: [],           // 오늘 플레이한 서로 다른 미니게임 ID 목록
     claimedQuests: [],          // 오늘 수령한 일일 퀘스트 ID 목록
     claimedMilestones: [],      // 오늘 수령한 마일스톤 상자 ID 목록 ('ms_2', 'ms_4', 'ms_6')
     hiddenClaimed: false,       // 오늘의 완벽한 하루 히든 보물상자 수령 여부
@@ -52,14 +46,8 @@ export function ensureDailyState(state) {
   state.daily = {
     ...baseDaily,
     ...state.daily,
-    completedHidden: Array.isArray(state.daily.completedHidden) ? state.daily.completedHidden : [],
-    completedDiff: Array.isArray(state.daily.completedDiff) ? state.daily.completedDiff : [],
-    inProgressHidden: state.daily.inProgressHidden || {},
-    inProgressDiff: state.daily.inProgressDiff || {},
-    stageHintsUsed: state.daily.stageHintsUsed || {},
-    stageMistakes: state.daily.stageMistakes || {},
-    stageLives: state.daily.stageLives || {},
-    stageCombo: state.daily.stageCombo || {},
+    arcadePlays: typeof state.daily.arcadePlays === 'number' ? state.daily.arcadePlays : 0,
+    arcadeUnique: Array.isArray(state.daily.arcadeUnique) ? state.daily.arcadeUnique : [],
     claimedQuests: Array.isArray(state.daily.claimedQuests) ? state.daily.claimedQuests : [],
     claimedMilestones: Array.isArray(state.daily.claimedMilestones) ? state.daily.claimedMilestones : [],
     hiddenClaimed: !!state.daily.hiddenClaimed,
@@ -195,10 +183,8 @@ export function createInitialState() {
     mergeBoard: createInitialBoard(),
     discoveredRecipes: ['soup_1', 'bakery_1', 'tea_1'],
     orders: [],
-    completedHidden: [],
-    completedDiff: [],
-    inProgressHidden: {},
-    inProgressDiff: {},
+    arcadeHighScores: {},
+    arcadeSelectedCat: 'mochi',
     daily: createDailyState(),
     unlockedHiddenItems: [],
     unlockedCoupons: [],
@@ -212,6 +198,8 @@ export function createInitialState() {
       totalPets: 0,
       snacksGiven: 0,
       totalJellyEarned: 40,
+      arcadePlays: 0,
+      arcadeSGrades: 0,
       hiddenClearedCount: 0,
       diffClearedCount: 0,
       perfectPuzzleCount: 0,
@@ -266,6 +254,8 @@ export function loadState() {
       settings: { ...base.settings, ...(parsed.settings || {}) },
       stats: { ...base.stats, ...(parsed.stats || {}) },
       catExp: { ...base.catExp, ...(parsed.catExp || {}) },
+      arcadeHighScores: { ...(parsed.arcadeHighScores || {}) },
+      arcadeSelectedCat: parsed.arcadeSelectedCat || 'mochi',
       unlockedHiddenItems: Array.isArray(parsed.unlockedHiddenItems) ? parsed.unlockedHiddenItems : [],
       unlockedCoupons: Array.isArray(parsed.unlockedCoupons) ? parsed.unlockedCoupons : [],
       daily: parsed.daily || createDailyState()
@@ -350,6 +340,8 @@ export function importSaveCode(code) {
       equipped: { ...base.equipped, ...(parsed.equipped || {}) },
       settings: { ...base.settings, ...(parsed.settings || {}) },
       stats: { ...base.stats, ...(parsed.stats || {}) },
+      arcadeHighScores: { ...(parsed.arcadeHighScores || {}) },
+      arcadeSelectedCat: parsed.arcadeSelectedCat || 'mochi',
       unlockedHiddenItems: Array.isArray(parsed.unlockedHiddenItems) ? parsed.unlockedHiddenItems : [],
       unlockedCoupons: Array.isArray(parsed.unlockedCoupons) ? parsed.unlockedCoupons : [],
       daily: parsed.daily || createDailyState(),

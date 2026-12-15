@@ -1,4 +1,4 @@
-// 냥이네 마법의 레시피 - 하우스 뷰 (비주얼 우선 · 큰 아이콘 · 깔끔한 꾸미기 & 오늘의 손님)
+// 냥이네 마법의 레시피 - 하우스 뷰 (스튜디오 감성 클린 UI · 한 화면 모바일 최적화)
 
 import {
   CATS, SNACKS, HOUSE_FLOORS, FURNITURE_CATEGORIES, FURNITURE,
@@ -8,6 +8,7 @@ import {
 import { getTodayKey } from '../art/hiddenStages.js';
 import { renderCatSVG } from '../art/cats.js';
 import { renderRoomSVG, getTimePeriod, getTimeLabel } from '../art/room.js';
+import { icon } from '../art/icons.js';
 import { canFulfillOrder } from './mergeView.js';
 
 export function renderRoomView(ctx) {
@@ -45,19 +46,19 @@ export function renderRoomView(ctx) {
     <div class="daily-guest-card ${guestDone ? 'done' : (hasGuestItem ? 'ready' : '')}">
       <div class="dg-avatar">${renderCatSVG(guestCat.id, { mood: guestDone || hasGuestItem ? 'happy' : 'idle', costume: state.catCostumes?.[guestCat.id] || 'none' })}</div>
       <div class="dg-body">
-        <div class="dg-tag">💌 오늘의 손님 · ${guestName}</div>
+        <div class="dg-tag">오늘의 손님 · <strong>${guestName}</strong></div>
         <div class="dg-item-row">
           <img src="./assets/items/${guest.item}.png" alt="${guest.itemName}" class="dg-item-img" />
-          <strong>${guest.itemName}</strong>
-          <span class="dg-rew-chip">⭐+${guest.rewardStars} 🐾+${guest.rewardJelly}</span>
+          <strong class="dg-item-name">${guest.itemName}</strong>
+          <span class="dg-rew-chip">${icon('star')}+${guest.rewardStars} · ${icon('paw')}+${guest.rewardJelly}</span>
         </div>
       </div>
       <div class="dg-action">
         ${guestDone
-          ? `<span class="dg-done-badge">✓ 완료</span>`
+          ? `<span class="dg-done-badge">${icon('check')} 완료</span>`
           : (hasGuestItem
-              ? `<button type="button" class="mini-btn adopt pulse-btn" data-action="deliver-daily-guest">선물!</button>`
-              : `<button type="button" class="mini-btn outline" data-action="goto-tab" data-tab="merge">요리 →</button>`)
+              ? `<button type="button" class="mini-btn adopt pulse-btn" data-action="deliver-daily-guest">선물하기</button>`
+              : `<button type="button" class="mini-btn outline" data-action="goto-tab" data-tab="merge">요리하기</button>`)
         }
       </div>
     </div>
@@ -71,8 +72,8 @@ export function renderRoomView(ctx) {
         return `
           <button type="button" class="floor-tab ${isActive ? 'active' : ''} ${unlocked ? '' : 'locked'}"
                   data-action="select-floor" data-floor="${f.id}">
-            <span>${f.icon} ${f.shortName}</span>
-            ${unlocked ? '' : `<span class="floor-lock-star">🔒⭐${f.unlockStars}</span>`}
+            <span class="ft-label">${f.shortName}</span>
+            ${unlocked ? '' : `<span class="floor-lock-star">${icon('lock')}${f.unlockStars}</span>`}
           </button>
         `;
       }).join('')}
@@ -89,12 +90,12 @@ export function renderRoomView(ctx) {
   const lockedOverlayHtml = !isFloorUnlocked ? `
     <div class="floor-unlock-overlay">
       <div class="floor-unlock-card">
-        <div class="floor-unlock-ico">${currentFloorObj.icon}</div>
+        <div class="floor-unlock-ico">${icon('lock')}</div>
         <h3>${currentFloorObj.name}</h3>
-        <div class="floor-unlock-bonus">🐾 +2.0/초 · 새 고양이 해금!</div>
+        <div class="floor-unlock-bonus">초당 젤리 +2.0/s · 새 고양이 해금</div>
         <button type="button" class="modal-primary-btn ${state.stars >= currentFloorObj.unlockStars ? '' : 'disabled'}"
                 data-action="unlock-floor" data-floor="${currentFloorObj.id}">
-          ⭐ ${currentFloorObj.unlockStars} 확장하기
+          ${icon('star')} ${currentFloorObj.unlockStars} 확장하기
         </button>
       </div>
     </div>
@@ -106,13 +107,13 @@ export function renderRoomView(ctx) {
     return `
       <div class="card decor-inline-panel">
         <div class="snack-drawer-header">
-          <span>🎀 인테리어 (${state.ownedFurniture.length}/${FURNITURE.length})</span>
-          <button type="button" class="icon-close-btn" data-action="toggle-decor" aria-label="닫기">✕</button>
+          <span>${icon('decor')} 하우스 인테리어 <small>${state.ownedFurniture.length}/${FURNITURE.length}</small></span>
+          <button type="button" class="icon-close-btn" data-action="toggle-decor" aria-label="닫기">${icon('close')}</button>
         </div>
         <div class="cat-pills-scroll" role="tablist">
           ${FURNITURE_CATEGORIES.map(c => `
             <button type="button" class="cat-pill ${activeDecorCat === c.id ? 'active' : ''}" data-action="select-decor-cat" data-cat="${c.id}">
-              <span>${c.icon}</span> ${c.label}
+              ${c.label}
             </button>
           `).join('')}
         </div>
@@ -127,20 +128,20 @@ export function renderRoomView(ctx) {
             const canBuy = !isHiddenLocked && state.jelly >= item.cost;
 
             let btnHtml = '';
-            if (isEquipped) btnHtml = `<button type="button" class="decor-btn equipped" disabled>✓ 배치중</button>`;
+            if (isEquipped) btnHtml = `<button type="button" class="decor-btn equipped" disabled>배치중</button>`;
             else if (isOwned) btnHtml = `<button type="button" class="decor-btn equip" data-action="equip-furn" data-furn-id="${item.id}">배치</button>`;
-            else if (isHiddenLocked) btnHtml = `<button type="button" class="decor-btn hidden-lock" data-action="hidden-item-hint">💎 히든</button>`;
-            else btnHtml = `<button type="button" class="decor-btn buy ${canBuy ? '' : 'disabled'}" data-action="buy-furn" data-furn-id="${item.id}">🐾 ${formatNum(item.cost)}</button>`;
+            else if (isHiddenLocked) btnHtml = `<button type="button" class="decor-btn hidden-lock" data-action="hidden-item-hint">히든 전설</button>`;
+            else btnHtml = `<button type="button" class="decor-btn buy ${canBuy ? '' : 'disabled'}" data-action="buy-furn" data-furn-id="${item.id}">${icon('paw')} ${formatNum(item.cost)}</button>`;
 
             return `
               <div class="decor-card compact ${isEquipped ? 'is-equipped' : ''} ${item.isHidden ? 'is-legendary' : ''}">
                 <div class="decor-swatch big" style="background:${item.previewColor}">
-                  <span class="decor-swatch-icon">${item.icon || '✨'}</span>
-                  ${item.isHidden ? '<span class="legendary-mini-tag">히든</span>' : ''}
+                  <span class="decor-swatch-icon">${item.icon || '✦'}</span>
+                  ${item.isHidden ? '<span class="legendary-mini-tag">전설</span>' : ''}
                 </div>
                 <div class="decor-body">
                   <div class="decor-name">${isHiddenLocked ? '???' : item.name}</div>
-                  <div class="decor-bonus">${item.jellyPerSec > 0 ? `🐾 +${(item.jellyPerSec * 0.65).toFixed(1)}/s` : '기본'}</div>
+                  <div class="decor-bonus">${item.jellyPerSec > 0 ? `+${(item.jellyPerSec * 0.65).toFixed(1)}/s` : '기본 테마'}</div>
                 </div>
                 <div class="decor-foot">${btnHtml}</div>
               </div>
@@ -154,8 +155,8 @@ export function renderRoomView(ctx) {
   const snacksDrawer = showSnacks ? `
     <div class="snack-drawer card">
       <div class="snack-drawer-header">
-        <span>🍬 간식 주기 (포만감 100% 충전!)</span>
-        <button type="button" class="icon-close-btn" data-action="toggle-snacks" aria-label="닫기">✕</button>
+        <span>${icon('fish')} 간식 챙겨주기 <small>포만감 100% 회복</small></span>
+        <button type="button" class="icon-close-btn" data-action="toggle-snacks" aria-label="닫기">${icon('close')}</button>
       </div>
       <div class="snack-grid">
         ${SNACKS.map(sn => {
@@ -164,8 +165,8 @@ export function renderRoomView(ctx) {
             <button type="button" class="snack-card ${canAfford ? '' : 'disabled'}" data-action="give-snack" data-snack-id="${sn.id}">
               <div class="snack-emoji">${sn.icon}</div>
               <div class="snack-name">${sn.name}</div>
-              <div class="snack-desc">EXP +${sn.exp} · ❤️+${sn.hearts}</div>
-              <div class="snack-cost">🐾 ${formatNum(sn.cost)}</div>
+              <div class="snack-desc">EXP +${sn.exp} · ♥+${sn.hearts}</div>
+              <div class="snack-cost">${icon('paw')} ${formatNum(sn.cost)}</div>
             </button>
           `;
         }).join('')}
@@ -180,8 +181,8 @@ export function renderRoomView(ctx) {
       <div class="room-stage-card">
         <div class="room-overlay-top">
           <span class="pill-badge time-badge">${getTimeLabel(period)}</span>
-          <span class="pill-badge rate-badge">🐾 +${income}/s</span>
-          <span class="pill-badge noad-badge">❤️ ${formatNum(state.hearts || 0)}</span>
+          <span class="pill-badge rate-badge">${icon('paw')} +${income}/s</span>
+          <span class="pill-badge heart-badge">${icon('heart')} ${formatNum(state.hearts || 0)}</span>
         </div>
 
         <div class="room-canvas-wrap" id="roomCanvasWrap">
@@ -192,22 +193,22 @@ export function renderRoomView(ctx) {
         </div>
       </div>
 
-      <div class="quick-actions four big-icons">
-        <button type="button" class="action-pill primary ${allPetCooldown > 0 ? 'cooldown' : ''}" data-action="pet-all">
-          <span class="act-ico">💕</span>
+      <div class="quick-actions">
+        <button type="button" class="action-pill tone-rose ${allPetCooldown > 0 ? 'cooldown' : ''}" data-action="pet-all">
+          <span class="act-ico">${icon('heart')}</span>
           <span class="act-txt">${allPetCooldown > 0 ? `${allPetCooldown}s` : '쓰담'}</span>
         </button>
-        <button type="button" class="action-pill secondary ${showSnacks ? 'active' : ''}" data-action="toggle-snacks">
-          <span class="act-ico">🐟</span>
+        <button type="button" class="action-pill tone-amber ${showSnacks ? 'active' : ''}" data-action="toggle-snacks">
+          <span class="act-ico">${icon('fish')}</span>
           <span class="act-txt">간식</span>
         </button>
-        <button type="button" class="action-pill lilac ${showDecorPanel ? 'active' : ''}" data-action="toggle-decor">
-          <span class="act-ico">🎀</span>
+        <button type="button" class="action-pill tone-violet ${showDecorPanel ? 'active' : ''}" data-action="toggle-decor">
+          <span class="act-ico">${icon('decor')}</span>
           <span class="act-txt">꾸미기</span>
         </button>
-        <button type="button" class="action-pill accent" data-action="goto-tab" data-tab="merge">
-          <span class="act-ico">🍲</span>
-          <span class="act-txt">요리${readyOrdersCount > 0 ? `(${readyOrdersCount})` : ''}</span>
+        <button type="button" class="action-pill tone-mint" data-action="goto-tab" data-tab="merge">
+          <span class="act-ico">${icon('pot')}</span>
+          <span class="act-txt">요리${readyOrdersCount > 0 ? ` · ${readyOrdersCount}` : ''}</span>
         </button>
       </div>
 
@@ -218,19 +219,19 @@ export function renderRoomView(ctx) {
 
       <button type="button" class="daily-shortcut-card ${dailyReadyClaim > 0 ? 'has-reward' : ''}" data-action="open-daily-quests">
         <div class="dsc-left">
-          <div class="dsc-ico">${hiddenProg.ready ? '💎' : (dailyReadyClaim > 0 ? '🎁' : '📋')}</div>
+          <div class="dsc-ico">${hiddenProg.ready || dailyReadyClaim > 0 ? icon('gift') : icon('mission')}</div>
           <div class="dsc-info">
             <div class="dsc-title">
-              <strong>${hiddenProg.ready ? '히든 전설 오픈!' : '일일 미션'}</strong>
+              <strong>${hiddenProg.ready ? '히든 전설 보물 오픈!' : '오늘의 미션'}</strong>
               <span class="dsc-count">${dailyDoneCount}/${DAILY_QUESTS.length}</span>
-              ${state.stats?.dailyStreak > 0 ? `<span class="streak-pill">🔥 ${state.stats.dailyStreak}일</span>` : ''}
+              ${state.stats?.dailyStreak > 0 ? `<span class="streak-pill">${state.stats.dailyStreak}일 연속</span>` : ''}
             </div>
             <div class="dsc-bar-bg">
               <div class="dsc-bar-fill" style="width:${dailyPct}%"></div>
             </div>
           </div>
         </div>
-        <span class="dsc-cta">${hiddenProg.ready ? '열기!' : (dailyReadyClaim > 0 ? `🎁 ${dailyReadyClaim}` : '→')}</span>
+        <span class="dsc-cta">${hiddenProg.ready ? '보상 받기' : (dailyReadyClaim > 0 ? `보상 ${dailyReadyClaim}` : '보기')}</span>
       </button>
     </section>
   `;

@@ -219,9 +219,9 @@ export const CATS = [
     spot: { x: 118, y: 272 },
     favSnack: '바삭 멸치 붕어빵',
     quotes: [
-      '수상하다… 방금 그림찾기에서 매의 눈이 발동한 걸 목격했다옹! 🔍',
+      '수상하다… 방금 오락실에서 신기록 세운 걸 목격했다옹! 🎮',
       '창밖에 비둘기가 날 쳐다봤다. 내일 결투 신청할 거다옹.',
-      '숨은그림 못 찾겠으면 내 앞발을 불러라옹. 젤리로 콕 찍어줌 🐾',
+      '스카이 점프에서 날 고르면 구름 위까지 날아간다옹 ☁️',
       '테라스 화분에 몰래 캣닢 심어뒀다. 비밀이다옹 🌿',
       '나비 잡으려다 화분 넘어뜨릴 뻔… 아무도 못 봤지? 🦋',
       '명탐정의 촉이 말한다! 오늘 히든 보물 상자 열 각이다옹!'
@@ -387,24 +387,24 @@ export const DAILY_QUESTS = [
   },
   {
     id: 'dq_hidden',
-    icon: '🔍',
-    title: '오늘의 숨은그림 1판 클리어',
-    desc: '매일 바뀌는 숨은그림 퍼즐에 도전해요',
-    target: 1,
-    getVal: s => (s.daily?.completedHidden || []).length,
+    icon: '🎮',
+    title: '오락실 미니게임 2판 플레이',
+    desc: '22종 미니게임 중 원하는 게임을 즐겨보세요',
+    target: 2,
+    getVal: s => s.daily?.arcadePlays || 0,
     rewardStars: 10,
     rewardJelly: 140,
     rewardEnergy: 12
   },
   {
     id: 'dq_diff',
-    icon: '👀',
-    title: '오늘의 틀린그림 1판 클리어',
-    desc: '매의 눈으로 미묘한 차이를 찾아내요',
-    target: 1,
-    getVal: s => (s.daily?.completedDiff || []).length,
-    rewardStars: 10,
-    rewardJelly: 140,
+    icon: '🎲',
+    title: '서로 다른 미니게임 3종 도전',
+    desc: '오늘 다양한 장르의 미니게임을 플레이해요',
+    target: 3,
+    getVal: s => (s.daily?.arcadeUnique || []).length,
+    rewardStars: 12,
+    rewardJelly: 160,
     rewardEnergy: 12
   },
   {
@@ -420,11 +420,11 @@ export const DAILY_QUESTS = [
   },
   {
     id: 'dq_puzzle_master',
-    icon: '🌟',
-    title: '오늘의 그림찾기 총 3판 클리어',
-    desc: '숨은그림·틀린그림 합쳐서 3스테이지 정복!',
-    target: 3,
-    getVal: s => (s.daily?.completedHidden || []).length + (s.daily?.completedDiff || []).length,
+    icon: '🏆',
+    title: '오락실 미니게임 총 5판 완주',
+    desc: '오늘 오락실에서 신나게 5판 플레이!',
+    target: 5,
+    getVal: s => s.daily?.arcadePlays || 0,
     rewardStars: 16,
     rewardJelly: 240,
     rewardEnergy: 15
@@ -450,12 +450,12 @@ export const ACHIEVEMENTS = [
   { id: 'ach_order_35', tier: 'silver', title: '소문난 마법 식당', desc: '고양이 주문 35번 배달하기', target: 35, getVal: s => s.stats.ordersCompleted || 0, rewardJelly: 680, rewardStars: 32, rewardHearts: 30 },
   { id: 'ach_order_100', tier: 'gold', title: '미슐랭 냥이 레스토랑', desc: '고양이 주문 100번 배달하기', target: 100, getVal: s => s.stats.ordersCompleted || 0, rewardJelly: 1800, rewardStars: 70, rewardHearts: 65 },
 
-  // 그림찾기 시리즈
-  { id: 'ach_hidden_3', tier: 'bronze', title: '숨바꼭질 수습 탐정', desc: '숨은그림 찾기 3회 클리어', target: 3, getVal: s => s.stats.hiddenClearedCount || 0, rewardJelly: 180, rewardStars: 14, rewardHearts: 12 },
-  { id: 'ach_hidden_12', tier: 'silver', title: '보물찾기 베테랑', desc: '숨은그림 찾기 12회 클리어', target: 12, getVal: s => s.stats.hiddenClearedCount || 0, rewardJelly: 620, rewardStars: 36, rewardHearts: 35 },
-  { id: 'ach_diff_3', tier: 'bronze', title: '매의 눈 입문', desc: '틀린그림 찾기 3회 클리어', target: 3, getVal: s => s.stats.diffClearedCount || 0, rewardJelly: 180, rewardStars: 14, rewardHearts: 12 },
-  { id: 'ach_diff_12', tier: 'silver', title: '꼼꼼함의 끝판왕', desc: '틀린그림 찾기 12회 클리어', target: 12, getVal: s => s.stats.diffClearedCount || 0, rewardJelly: 650, rewardStars: 38, rewardHearts: 38 },
-  { id: 'ach_perfect_5', tier: 'gold', title: '퍼펙트 명탐정', desc: '오답 3회 이하 퍼펙트 클리어 5회', target: 5, getVal: s => s.stats.perfectPuzzleCount || 0, rewardJelly: 780, rewardStars: 45, rewardHearts: 40 },
+  // 오락실 미니게임 시리즈
+  { id: 'ach_hidden_3', tier: 'bronze', title: '오락실 새내기', desc: '미니게임 5판 플레이하기', target: 5, getVal: s => (s.stats.arcadePlays || 0) + (s.stats.hiddenClearedCount || 0), rewardJelly: 180, rewardStars: 14, rewardHearts: 12 },
+  { id: 'ach_hidden_12', tier: 'silver', title: '오락실 단골 냥이', desc: '미니게임 25판 플레이하기', target: 25, getVal: s => (s.stats.arcadePlays || 0) + (s.stats.hiddenClearedCount || 0), rewardJelly: 620, rewardStars: 36, rewardHearts: 35 },
+  { id: 'ach_diff_3', tier: 'bronze', title: '다재다능 게이머', desc: '서로 다른 미니게임 8종 기록 세우기', target: 8, getVal: s => Object.keys(s.arcadeHighScores || {}).length, rewardJelly: 220, rewardStars: 16, rewardHearts: 14 },
+  { id: 'ach_diff_12', tier: 'silver', title: '22종 올마스터', desc: '모든 미니게임(22종) 기록 달성하기', target: 22, getVal: s => Object.keys(s.arcadeHighScores || {}).length, rewardJelly: 950, rewardStars: 48, rewardHearts: 42 },
+  { id: 'ach_perfect_5', tier: 'gold', title: 'S등급 하이스코어러', desc: '미니게임 S등급 10회 달성', target: 10, getVal: s => (s.stats.arcadeSGrades || 0) + (s.stats.perfectPuzzleCount || 0), rewardJelly: 820, rewardStars: 45, rewardHearts: 40 },
 
   // 하우스 & 가족 & 꾸미기
   { id: 'ach_floor_2', tier: 'silver', title: '2층 독서실 오픈', desc: '셰어하우스 2층 해금하기', target: 1, getVal: s => (s.unlockedFloors || []).includes('study') ? 1 : 0, rewardJelly: 480, rewardStars: 15, rewardHearts: 25 },
@@ -495,46 +495,46 @@ export const FAMILY_COUPONS = [
     id: 'coupon_free_1h',
     title: '자유시간 1시간 쿠폰',
     icon: '🎟️',
-    desc: '오늘도 육아 고생 많았어! 이 쿠폰을 남편에게 보여주면 1시간 동안 온전한 자유시간을 선물할게 💛',
-    triggerLabel: '그림찾기 누적 3판 클리어'
+    desc: '오늘도 육아 고생 많았어! 이 쿠폰을 남편에게 보여주면 1시간 동안 온전한 자유시간을 선물할게!',
+    triggerLabel: '오락실 누적 3판 플레이'
   },
   {
     id: 'coupon_dish_bed',
     title: '설거지 + 아이 재우기 당번권',
     icon: '🌙',
-    desc: '오늘 밤 설거지랑 아이들 재우기는 남편이 전담할게! 여보는 푹 쉬어요 ✨',
-    triggerLabel: '그림찾기 누적 5판 클리어'
+    desc: '오늘 밤 설거지랑 아이들 재우기는 남편이 전담할게! 여보는 푹 쉬어요.',
+    triggerLabel: '오락실 누적 7판 플레이'
   },
   {
     id: 'coupon_coffee_chicken',
     title: '최애 간식/커피 자유이용권',
     icon: '🍗',
-    desc: '두 아이 돌보느라 진짜 고생했어! 오늘 먹고 싶은 치킨이나 달달한 커피 바로 시켜줄게 ☕',
-    triggerLabel: '그림찾기 누적 10판 클리어'
+    desc: '두 아이 돌보느라 진짜 고생했어! 오늘 먹고 싶은 치킨이나 달달한 커피 바로 시켜줄게.',
+    triggerLabel: '오락실 누적 15판 플레이'
   },
   {
     id: 'coupon_secret_cat',
     title: '우리 가족 사랑해 깜짝 쿠폰',
     icon: '💝',
-    desc: '하우스에 숨겨진 반짝이를 찾았구나! 세상에서 제일 멋진 우리 와이프, 언제나 고맙고 사랑해 💕',
+    desc: '하우스에 숨겨진 반짝이를 찾았구나! 세상에서 제일 멋진 우리 와이프, 언제나 고맙고 사랑해!',
     triggerLabel: '하우스 비밀 반짝이 터치'
   }
 ];
 
-// 오늘의 히든 보물 상자 해금 진행도 (오늘 그림찾기 6/6 + 일일 미션 6/6 모두 완료!)
+// 오늘의 히든 보물 상자 해금 진행도 (오늘 오락실 서로 다른 게임 4종 + 일일 미션 6/6 모두 완료!)
 export function getDailyHiddenProgress(state) {
-  const hiddenDone = (state.daily?.completedHidden || []).length;
-  const diffDone = (state.daily?.completedDiff || []).length;
-  const puzzlesDone = hiddenDone + diffDone;
-  const puzzlesTotal = 6;
+  const gamesDone = (state.daily?.arcadeUnique || []).length;
+  const gamesTotal = 4;
   const missionsDone = DAILY_QUESTS.filter(q => q.getVal(state) >= q.target).length;
   const missionsTotal = DAILY_QUESTS.length;
   const claimed = !!(state.daily?.hiddenClaimed);
-  const ready = puzzlesDone >= puzzlesTotal && missionsDone >= missionsTotal && !claimed;
+  const ready = gamesDone >= gamesTotal && missionsDone >= missionsTotal && !claimed;
   const collectedCount = (state.unlockedHiddenItems || []).length;
   return {
-    puzzlesDone,
-    puzzlesTotal,
+    puzzlesDone: gamesDone,
+    puzzlesTotal: gamesTotal,
+    gamesDone,
+    gamesTotal,
     missionsDone,
     missionsTotal,
     claimed,
@@ -549,7 +549,7 @@ export function getChefRank(state) {
     (state.ownedCats?.length || 1) * 18 +
     ((state.unlockedFloors?.length || 1) - 1) * 35 +
     (state.stats?.ordersCompleted || 0) * 3 +
-    ((state.stats?.hiddenClearedCount || 0) + (state.stats?.diffClearedCount || 0)) * 5 +
+    ((state.stats?.arcadePlays || 0) + (state.stats?.hiddenClearedCount || 0) + (state.stats?.diffClearedCount || 0)) * 4 +
     (state.discoveredRecipes?.length || 0) * 4 +
     (state.ownedFurniture?.length || 0) * 3;
 

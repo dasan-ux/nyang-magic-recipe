@@ -1,427 +1,153 @@
-// 냥이네 마법의 레시피 - 정통 일러스트 숨은그림 찾기 (그림책·실루엣·수수께끼) & 틀린그림 찾기 (시계·액자·전구·화분·창밖) 뷰
+// 냥이네 마법의 레시피 - 냥이 오락실 뷰 (Pou 스타일 22종 미니게임 로비 & 플레이 화면)
 
-import {
-  getDailyHiddenStages, getHiddenStageById,
-  getTodayKey, getTodayDisplayLabel, getTimeUntilMidnightLabel
-} from '../art/hiddenStages.js';
-import { getDailyDiffStages, getDiffStageById } from '../art/diffStages.js';
-import { renderHiddenIconSvg, renderDiffFeatureSvg } from '../art/puzzleArt.js';
-import { getDailyHiddenProgress } from '../data.js';
+import { CATS, getCatDisplayName, formatNum } from '../data.js';
+import { ARCADE_CATEGORIES, ARCADE_GAMES, getTodayBonusGameIds } from '../games/arcadeCatalog.js';
+import { getTodayKey } from '../art/hiddenStages.js';
+import { icon } from '../art/icons.js';
 
 export function renderMinigameView(ctx) {
-  const { state, minigameTab, activeHiddenId, activeDiffId, hintTarget, missMarker, hitBurst } = ctx;
+  const { state, activeArcadeId, arcadeCatFilter = 'all' } = ctx;
   const dateKey = state.daily?.dateKey || getTodayKey();
+  const bonusIds = getTodayBonusGameIds(dateKey);
+  const ownedIds = state.ownedCats?.length ? state.ownedCats : ['mochi'];
+  const playerCatId = ownedIds.includes(state.arcadeSelectedCat) ? state.arcadeSelectedCat : ownedIds[0];
+  const playerCat = CATS.find(c => c.id === playerCatId) || CATS[0];
+  const playerCatName = getCatDisplayName(playerCat, state);
 
-  if (activeHiddenId) return renderHiddenPlay(state, activeHiddenId, dateKey, hintTarget, missMarker, hitBurst);
-  if (activeDiffId) return renderDiffPlay(state, activeDiffId, dateKey, hintTarget, missMarker, hitBurst);
+  // === 미니게임 실행 모드 ===
+  if (activeArcadeId) {
+    const game = ARCADE_GAMES.find(g => g.id === activeArcadeId) || ARCADE_GAMES[0];
+    const isBonus = bonusIds.includes(game.id);
+    const best = state.arcadeHighScores?.[game.id] || 0;
 
-  const hiddenStages = getDailyHiddenStages(dateKey);
-  const diffStages = getDailyDiffStages(dateKey);
-  const hiddenDone = (state.daily?.completedHidden || []).length;
-  const diffDone = (state.daily?.completedDiff || []).length;
-  const totalToday = hiddenStages.length + diffStages.length;
-  const totalDoneToday = hiddenDone + diffDone;
-  const hp = getDailyHiddenProgress(state);
-
-  const hiddenBoxHtml = `
-    <div class="hidden-treasure-card ${hp.ready ? 'is-ready' : (hp.claimed ? 'is-claimed' : '')}">
-      <div class="htc-top">
-        <div class="htc-ico">${hp.claimed ? '👑' : (hp.ready ? '💎' : '🎁')}</div>
-        <div class="htc-meta">
-          <div class="htc-title">
-            <strong>히든 전설 보물</strong>
-            <span class="htc-col-chip">${hp.collectedCount}/${hp.totalHiddenItems}</span>
-          </div>
-          <div class="htc-conds">
-            <span class="htc-cond ${hp.puzzlesDone >= hp.puzzlesTotal ? 'ok' : ''}">🔍 ${hp.puzzlesDone}/${hp.puzzlesTotal}</span>
-            <span class="htc-cond ${hp.missionsDone >= hp.missionsTotal ? 'ok' : ''}">📋 ${hp.missionsDone}/${hp.missionsTotal}</span>
-          </div>
-        </div>
-        ${hp.ready
-          ? `<button type="button" class="htc-claim-btn" data-action="claim-daily-hidden">열기 ✨</button>`
-          : (hp.claimed
-              ? `<span class="htc-done-tag">✓ 완료</span>`
-              : `<span class="htc-lock-tag">???</span>`)
-        }
-      </div>
-    </div>
-  `;
-
-  return `
-    <section class="view-minigame">
-      <div class="daily-puzzle-banner compact">
-        <div class="dpb-top">
-          <span class="dpb-date">📅 ${getTodayDisplayLabel()}</span>
-          <span class="dpb-timer">⏰ ${getTimeUntilMidnightLabel()}</span>
-        </div>
-        <div class="dpb-progress-row">
-          <div class="dpb-bar-bg">
-            <div class="dpb-bar-fill" style="width:${Math.round((totalDoneToday / totalToday) * 100)}%"></div>
-          </div>
-          <span class="dpb-bar-txt">오늘 ${totalDoneToday}/${totalToday}</span>
-        </div>
-      </div>
-
-      ${hiddenBoxHtml}
-
-      <div class="segmented-tabs">
-        <button type="button" class="seg-btn ${minigameTab === 'hidden' ? 'active' : ''}" data-action="set-minigame-tab" data-tab="hidden">
-          🔍 숨은그림 (${hiddenDone}/${hiddenStages.length})
-        </button>
-        <button type="button" class="seg-btn ${minigameTab === 'diff' ? 'active' : ''}" data-action="set-minigame-tab" data-tab="diff">
-          👀 틀린그림 (${diffDone}/${diffStages.length})
-        </button>
-      </div>
-
-      ${minigameTab === 'hidden' ? renderHiddenLobby(state, hiddenStages) : renderDiffLobby(state, diffStages)}
-    </section>
-  `;
-}
-
-function renderHiddenLobby(state, stages) {
-  const completed = state.daily?.completedHidden || [];
-  const inProg = state.daily?.inProgressHidden || {};
-
-  return `
-    <div class="stage-list">
-      ${stages.map((st) => {
-        const done = completed.includes(st.id);
-        const prog = (inProg[st.id] || []).length;
-        return `
-          <div class="stage-card ${done ? 'is-done' : ''}" style="--stage-tint:${st.themeColor}">
-            <div class="stage-thumb big-emoji">${st.icon}</div>
-            <div class="stage-meta">
-              <div class="stage-title-row">
-                <span class="diff-badge ${st.diffClass}">${st.diffLabel}</span>
-                <strong>${st.title}</strong>
-              </div>
-              <div class="stage-sub">${st.modeLabel} · ${st.items.length}개</div>
-              <div class="stage-rewards">
-                ${done
-                  ? `<span class="stamp-done">👑 완료</span> <span class="rew-chip">⭐+${st.replayStars} ⚡+${st.replayEnergy}</span>`
-                  : `<span class="rew-chip">⭐+${st.rewardStars} · ⚡+${st.rewardEnergy} · 🐾+${st.rewardJelly}</span>`
-                }
-                ${prog > 0 ? `<span class="prog-chip">${prog}/${st.items.length}</span>` : ''}
-              </div>
-            </div>
-            <button type="button" class="stage-play-btn ${done ? 'replay' : ''}" data-action="start-hidden" data-stage-id="${st.id}">
-              ${prog > 0 ? '이어서' : (done ? '재도전' : '도전!')}
-            </button>
-          </div>
-        `;
-      }).join('')}
-    </div>
-  `;
-}
-
-function renderDiffLobby(state, stages) {
-  const completed = state.daily?.completedDiff || [];
-  const inProg = state.daily?.inProgressDiff || {};
-
-  return `
-    <div class="stage-list">
-      ${stages.map((st) => {
-        const done = completed.includes(st.id);
-        const prog = (inProg[st.id] || []).length;
-        return `
-          <div class="stage-card ${done ? 'is-done' : ''}" style="--stage-tint:${st.themeColor}">
-            <div class="stage-thumb big-emoji">${st.icon}</div>
-            <div class="stage-meta">
-              <div class="stage-title-row">
-                <span class="diff-badge ${st.diffClass}">${st.diffLabel}</span>
-                <strong>${st.title}</strong>
-              </div>
-              <div class="stage-sub">${st.subtitle}</div>
-              <div class="stage-rewards">
-                ${done
-                  ? `<span class="stamp-done">👑 완료</span> <span class="rew-chip">⭐+${st.replayStars} ⚡+${st.replayEnergy}</span>`
-                  : `<span class="rew-chip">⭐+${st.rewardStars} · ⚡+${st.rewardEnergy} · 🐾+${st.rewardJelly}</span>`
-                }
-                ${prog > 0 ? `<span class="prog-chip">${prog}/${st.diffs.length}</span>` : ''}
-              </div>
-            </div>
-            <button type="button" class="stage-play-btn ${done ? 'replay' : ''}" data-action="start-diff" data-stage-id="${st.id}">
-              ${prog > 0 ? '이어서' : (done ? '재도전' : '도전!')}
-            </button>
-          </div>
-        `;
-      }).join('')}
-    </div>
-  `;
-}
-
-function renderLivesHearts(lives, maxLives = 5) {
-  let out = '';
-  for (let i = 0; i < maxLives; i++) {
-    out += `<span class="life-heart ${i < lives ? 'on' : 'off'}">${i < lives ? '❤️' : '🤍'}</span>`;
-  }
-  return out;
-}
-
-function renderPawHintSvg(x, y) {
-  return `
-    <g class="paw-hint-group" transform="translate(${x}, ${y})">
-      <circle cx="0" cy="0" r="21" fill="rgba(255, 215, 70, 0.16)" stroke="#FFD000" stroke-width="3.2" stroke-dasharray="6 4" class="hint-ring"/>
-      <g class="cat-paw-tapper" transform="translate(8, 8)">
-        <path d="M-8 6 C-12 24 -8 46 0 48 C8 46 12 24 8 6 Z" fill="#FFE6CC" stroke="#6B4F3E" stroke-width="2"/>
-        <ellipse cx="0" cy="2" rx="11" ry="9.5" fill="#FFE6CC" stroke="#6B4F3E" stroke-width="2"/>
-        <ellipse cx="0" cy="4" rx="5.2" ry="4" fill="#FF9EB5"/>
-        <circle cx="-5.5" cy="-3.5" r="2.3" fill="#FF9EB5"/>
-        <circle cx="0" cy="-5.2" r="2.3" fill="#FF9EB5"/>
-        <circle cx="5.5" cy="-3.5" r="2.3" fill="#FF9EB5"/>
-      </g>
-    </g>
-  `;
-}
-
-function renderHitBurstSvg(burst) {
-  if (!burst) return '';
-  return `
-    <g class="hit-sparkle-burst" transform="translate(${burst.x}, ${burst.y})">
-      <circle cx="0" cy="0" r="22" fill="none" stroke="#FFE066" stroke-width="3"/>
-      <text x="-16" y="-12" font-size="13">✨</text>
-      <text x="10" y="-14" font-size="11">⭐</text>
-      <text x="12" y="14" font-size="13">✨</text>
-      <text x="-16" y="14" font-size="11">💛</text>
-    </g>
-  `;
-}
-
-function renderHiddenPlay(state, stageId, dateKey, hintTarget, missMarker, hitBurst) {
-  const stage = getHiddenStageById(stageId, dateKey);
-  if (!stage) return '';
-  const foundIds = state.daily?.inProgressHidden?.[stageId] || [];
-  const hintsUsed = state.daily?.stageHintsUsed?.[stageId] || 0;
-  const maxLives = stage.maxLives || 5;
-  const lives = typeof state.daily?.stageLives?.[stageId] === 'number' ? state.daily.stageLives[stageId] : maxLives;
-  const combo = state.daily?.stageCombo?.[stageId] || 0;
-  const freeLeft = Math.max(0, (stage.freeHints || 2) - hintsUsed);
-
-  const decoysSvg = (stage.decoys || []).map(dec => `
-    <g transform="translate(${dec.x}, ${dec.y}) rotate(${dec.rot || 0}) scale(${dec.scale || 0.65})"
-       filter="url(#camoShadow)" opacity="${dec.opacity || 0.84}">
-      ${dec.svg}
-    </g>
-  `).join('');
-
-  const itemsSvg = stage.items.map(item => {
-    const isFound = foundIds.includes(item.id);
-    const isHint = hintTarget && hintTarget.type === 'hidden' && hintTarget.id === item.id;
     return `
-      <g class="hidden-item ${isFound ? 'is-found' : ''}" data-item-id="${item.id}">
-        <g transform="translate(${item.x}, ${item.y}) rotate(${item.rot || 0}) scale(${item.scale || 0.68})"
-           filter="url(#camoShadow)" opacity="${isFound ? 0.45 : (item.opacity || 0.88)}">
-          ${item.svg}
-        </g>
-        ${isFound ? `
-          <circle cx="${item.x}" cy="${item.y}" r="14" fill="rgba(110, 200, 130, 0.28)" stroke="#3FA354" stroke-width="2.6"/>
-          <path d="M${item.x - 5} ${item.y} L${item.x - 1} ${item.y + 4.5} L${item.x + 6.5} ${item.y - 4.5}" fill="none" stroke="#FFFFFF" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
-        ` : ''}
-        ${isHint ? renderPawHintSvg(item.x, item.y) : ''}
-      </g>
-    `;
-  }).join('');
+      <section class="view-arcade-play">
+        <div class="arcade-play-bar">
+          <button type="button" class="arc-nav-btn" data-action="exit-arcade">
+            ${icon('back')}
+            <span>오락실</span>
+          </button>
 
-  const missSvg = (missMarker && missMarker.type === 'hidden') ? `
-    <g class="miss-ring">
-      <circle cx="${missMarker.x}" cy="${missMarker.y}" r="12" fill="none" stroke="#FF6B8B" stroke-width="2.4"/>
-      <path d="M${missMarker.x - 4} ${missMarker.y - 4} L${missMarker.x + 4} ${missMarker.y + 4} M${missMarker.x + 4} ${missMarker.y - 4} L${missMarker.x - 4} ${missMarker.y + 4}" stroke="#FF6B8B" stroke-width="2.2" stroke-linecap="round"/>
-    </g>
-  ` : '';
+          <div class="arc-play-title">
+            <strong>${game.title}</strong>
+            ${isBonus ? '<span class="arc-2x-tag">2× 보너스</span>' : ''}
+          </div>
 
-  const burstSvg = (hitBurst && hitBurst.type === 'hidden') ? renderHitBurstSvg(hitBurst) : '';
-
-  const checklistHtml = stage.mode === 'riddle'
-    ? `
-      <div class="riddle-list">
-        ${stage.items.map(item => {
-          const done = foundIds.includes(item.id);
-          return `
-            <div class="riddle-chip ${done ? 'done' : ''}">
-              ${done
-                ? `${renderHiddenIconSvg(item.svg, 'chip-svg-icon')} <strong>${item.name}</strong> <span class="chip-check">✓</span>`
-                : `<span class="riddle-q">❓</span> <span>${item.riddle}</span>`
-              }
+          <div class="arc-play-right">
+            <div class="arc-score-pill">
+              <small>SCORE</small>
+              <strong id="arcadeLiveScore">0</strong>
             </div>
-          `;
-        }).join('')}
-      </div>
-    `
-    : `
-      <div class="target-chips">
-        ${stage.items.map(item => {
-          const done = foundIds.includes(item.id);
-          const useSil = stage.mode === 'silhouette' && !done;
-          return `
-            <div class="target-chip ${done ? 'done' : ''}">
-              ${renderHiddenIconSvg(item.svg, `chip-svg-icon ${useSil ? 'silhouette-clue' : ''}`)}
-              <span>${item.name}</span>
-              ${done ? '<span class="chip-check">✓</span>' : ''}
-            </div>
-          `;
-        }).join('')}
-      </div>
-    `;
-
-  return `
-    <section class="minigame-play">
-      <div class="play-topbar">
-        <button type="button" class="back-btn" data-action="exit-minigame">←</button>
-        <div class="play-title">
-          <div class="play-lives-row">
-            ${renderLivesHearts(lives, maxLives)}
-            <span class="play-count">${foundIds.length}/${stage.items.length}</span>
-            ${combo >= 2 ? `<span class="play-combo-chip">🔥${combo}</span>` : ''}
+            <button type="button" class="arc-icon-only" data-action="restart-arcade" title="다시 시작" aria-label="다시 시작">
+              ${icon('refresh')}
+            </button>
           </div>
         </div>
-        <button type="button" class="hint-btn" data-action="use-hint">
-          🐾 ${freeLeft > 0 ? freeLeft : '40'}
+
+        <div class="arcade-canvas-card">
+          <canvas id="arcadeCanvas" width="340" height="400"></canvas>
+        </div>
+
+        <div class="arcade-play-foot">
+          <span class="arc-foot-player">
+            <img src="./assets/cats/${playerCat.id}.png" alt="${playerCatName}" />
+            <span>${playerCatName} 출전 중</span>
+          </span>
+          <span class="arc-foot-ctrl">${game.control}</span>
+          <span class="arc-foot-best">최고 ${formatNum(best)}</span>
+        </div>
+      </section>
+    `;
+  }
+
+  // === 오락실 로비 모드 ===
+  const highScores = state.arcadeHighScores || {};
+  const playedToday = state.daily?.arcadeUnique || [];
+  const filtered = arcadeCatFilter === 'all'
+    ? ARCADE_GAMES
+    : ARCADE_GAMES.filter(g => g.cat === arcadeCatFilter);
+
+  const bonusGames = bonusIds
+    .map(id => ARCADE_GAMES.find(g => g.id === id))
+    .filter(Boolean);
+
+  return `
+    <section class="view-arcade">
+      <!-- 상단 플레이어 냥이 선택 & 랜덤 플레이 바 -->
+      <div class="arcade-top-row">
+        <button type="button" class="arcade-cat-picker" data-action="cycle-arcade-player-cat" title="터치하여 출전 고양이 변경">
+          <img src="./assets/cats/${playerCat.id}.png" alt="${playerCatName}" class="acp-img" />
+          <div class="acp-text">
+            <small>출전 고양이 ${ownedIds.length > 1 ? '· 탭하여 변경' : ''}</small>
+            <strong>${playerCatName}</strong>
+          </div>
+        </button>
+
+        <button type="button" class="arcade-random-btn" data-action="random-arcade">
+          ${icon('dice')}
+          <span>랜덤 게임</span>
         </button>
       </div>
 
-      <div class="puzzle-zoom-bar">
-        <span class="mode-pill ${stage.diffClass}">${stage.modeLabel}</span>
-        <button type="button" class="zoom-reset-btn" data-action="reset-puzzle-zoom">🔍 1.0x</button>
-      </div>
-
-      <div class="puzzle-frame hidden-frame puzzle-zoom-viewport">
-        <svg viewBox="0 0 380 300" class="puzzle-svg zoomable-svg" id="hiddenSvg" data-stage-id="${stage.id}">
-          <defs>
-            <filter id="camoShadow" x="-25%" y="-25%" width="150%" height="150%">
-              <feDropShadow dx="0" dy="1.4" stdDeviation="1.1" flood-color="#4A3423" flood-opacity="0.32"/>
-            </filter>
-          </defs>
-          <image href="${stage.bgImg}" x="0" y="0" width="380" height="300" preserveAspectRatio="xMidYMid slice"/>
-          ${decoysSvg}
-          ${itemsSvg}
-          ${missSvg}
-          ${burstSvg}
-        </svg>
-      </div>
-
-      <div class="target-checklist">
-        ${checklistHtml}
-      </div>
-    </section>
-  `;
-}
-
-function renderCatDiffObj(x, y, obj) {
-  if (!obj) return '';
-  const half = obj.size / 2;
-  const tf = obj.flipX ? `transform="translate(${x}, ${y}) scale(-1, 1) translate(${-x}, ${-y})"` : '';
-  return `
-    <g ${tf}>
-      <image href="${obj.img}" x="${x - half}" y="${y - half}"
-             width="${obj.size}" height="${obj.size}" filter="url(#diffShadow)" />
-    </g>
-  `;
-}
-
-function renderDiffPanelScene(stage, isBottom) {
-  const catsMarkup = (stage.baseCats || []).map(c => renderCatDiffObj(c.x, c.y, c)).join('')
-    + (stage.diffCats || []).map(dc => renderCatDiffObj(dc.x, dc.y, isBottom ? dc.botObj : dc.topObj)).join('');
-
-  const featuresMarkup = (stage.features || []).map(feat => {
-    const variant = (isBottom && feat.isDiff) ? 1 : 0;
-    return renderDiffFeatureSvg(feat, variant);
-  }).join('');
-
-  return `
-    <defs>
-      <filter id="diffShadow" x="-25%" y="-25%" width="150%" height="150%">
-        <feDropShadow dx="0" dy="1.5" stdDeviation="1.3" flood-color="#3E2B1E" flood-opacity="0.30"/>
-      </filter>
-    </defs>
-    <image href="${stage.bgImg}" x="0" y="0" width="380" height="215" preserveAspectRatio="xMidYMid slice"/>
-    ${featuresMarkup}
-    ${catsMarkup}
-  `;
-}
-
-function renderDiffPlay(state, stageId, dateKey, hintTarget, missMarker, hitBurst) {
-  const stage = getDiffStageById(stageId, dateKey);
-  if (!stage) return '';
-  const foundIds = state.daily?.inProgressDiff?.[stageId] || [];
-  const hintsUsed = state.daily?.stageHintsUsed?.[stageId] || 0;
-  const maxLives = stage.maxLives || 5;
-  const lives = typeof state.daily?.stageLives?.[stageId] === 'number' ? state.daily.stageLives[stageId] : maxLives;
-  const combo = state.daily?.stageCombo?.[stageId] || 0;
-  const freeLeft = Math.max(0, (stage.freeHints || 2) - hintsUsed);
-
-  const renderMarkers = (panelKey) => {
-    const foundCircles = stage.diffs.map(d => {
-      const isFound = foundIds.includes(d.id);
-      const isHint = hintTarget && hintTarget.type === 'diff' && hintTarget.id === d.id;
-      return `
-        ${isFound ? `<circle cx="${d.x}" cy="${d.y}" r="17" fill="rgba(255, 115, 150, 0.22)" stroke="#FF4D7D" stroke-width="3"/>` : ''}
-        ${isHint ? renderPawHintSvg(d.x, d.y) : ''}
-      `;
-    }).join('');
-
-    const missSvg = (missMarker && missMarker.type === 'diff' && missMarker.panel === panelKey) ? `
-      <g class="miss-ring">
-        <circle cx="${missMarker.x}" cy="${missMarker.y}" r="12" fill="none" stroke="#FF6B8B" stroke-width="2.4"/>
-        <path d="M${missMarker.x - 4} ${missMarker.y - 4} L${missMarker.x + 4} ${missMarker.y + 4} M${missMarker.x + 4} ${missMarker.y - 4} L${missMarker.x - 4} ${missMarker.y + 4}" stroke="#FF6B8B" stroke-width="2.2" stroke-linecap="round"/>
-      </g>
-    ` : '';
-
-    const burstSvg = (hitBurst && hitBurst.type === 'diff') ? renderHitBurstSvg(hitBurst) : '';
-
-    return foundCircles + missSvg + burstSvg;
-  };
-
-  return `
-    <section class="minigame-play">
-      <div class="play-topbar">
-        <button type="button" class="back-btn" data-action="exit-minigame">←</button>
-        <div class="play-title">
-          <div class="play-lives-row">
-            ${renderLivesHearts(lives, maxLives)}
-            <span class="play-count">${foundIds.length}/${stage.diffs.length}</span>
-            ${combo >= 2 ? `<span class="play-combo-chip">🔥${combo}</span>` : ''}
-          </div>
+      <!-- 오늘의 2배 보너스 게임 3종 & 일일 히든 진행도 -->
+      <div class="arcade-bonus-strip">
+        <div class="abs-head">
+          <span class="abs-title">${icon('star')} 오늘의 2× 보상 게임</span>
+          <span class="abs-prog ${playedToday.length >= 4 ? 'done' : ''}">
+            오늘 ${Math.min(4, playedToday.length)}/4종 플레이
+          </span>
         </div>
-        <button type="button" class="hint-btn" data-action="use-hint">
-          🐾 ${freeLeft > 0 ? freeLeft : '40'}
-        </button>
-      </div>
-
-      <div class="puzzle-zoom-bar">
-        <span class="mode-pill ${stage.diffClass}">${stage.diffLabel} · ${stage.diffs.length}곳</span>
-        <button type="button" class="zoom-reset-btn" data-action="reset-puzzle-zoom">🔍 1.0x</button>
-      </div>
-
-      <div class="diff-stack">
-        <div class="puzzle-frame diff-frame puzzle-zoom-viewport">
-          <span class="diff-tag">A</span>
-          <svg viewBox="0 0 380 215" class="puzzle-svg diff-svg zoomable-svg" data-diff-panel="top" data-stage-id="${stage.id}">
-            ${renderDiffPanelScene(stage, false)}
-            ${renderMarkers('top')}
-          </svg>
-        </div>
-
-        <div class="puzzle-frame diff-frame puzzle-zoom-viewport">
-          <span class="diff-tag alt">B</span>
-          <svg viewBox="0 0 380 215" class="puzzle-svg diff-svg zoomable-svg" data-diff-panel="bottom" data-stage-id="${stage.id}">
-            ${renderDiffPanelScene(stage, true)}
-            ${renderMarkers('bottom')}
-          </svg>
+        <div class="abs-chips">
+          ${bonusGames.map(bg => `
+            <button type="button" class="abs-game-chip" data-action="start-arcade" data-game-id="${bg.id}">
+              <span class="abs-emblem" style="background:${bg.bg}">
+                <svg viewBox="0 0 36 36" aria-hidden="true">${bg.svg}</svg>
+              </span>
+              <span class="abs-name">${bg.title}</span>
+              <span class="arc-2x-tag">2×</span>
+            </button>
+          `).join('')}
         </div>
       </div>
 
-      <div class="target-checklist">
-        <div class="target-chips">
-          ${stage.diffs.map((d, i) => {
-            const done = foundIds.includes(d.id);
-            return `
-              <div class="target-chip ${done ? 'done' : ''}">
-                <span>${done ? '✓' : `${i + 1}`}</span>
-                <span>${done ? d.label : '???'}</span>
+      <!-- 카테고리 필터 탭 -->
+      <div class="arcade-filter-tabs" role="tablist">
+        ${ARCADE_CATEGORIES.map(c => `
+          <button type="button"
+                  class="af-tab ${arcadeCatFilter === c.id ? 'active' : ''}"
+                  data-action="select-arcade-cat"
+                  data-acat="${c.id}">
+            ${c.label}
+          </button>
+        `).join('')}
+      </div>
+
+      <!-- 22종 미니게임 2열 그리드 -->
+      <div class="arcade-grid">
+        ${filtered.map(g => {
+          const best = highScores[g.id] || 0;
+          const isBonus = bonusIds.includes(g.id);
+          const isPlayedToday = playedToday.includes(g.id);
+          return `
+            <button type="button" class="arcade-card ${isBonus ? 'is-bonus' : ''}" data-action="start-arcade" data-game-id="${g.id}">
+              <div class="ac-top">
+                <div class="ac-emblem" style="background:${g.bg}">
+                  <svg viewBox="0 0 36 36" aria-hidden="true">${g.svg}</svg>
+                </div>
+                <div class="ac-badges">
+                  ${isBonus ? '<span class="arc-2x-tag">2×</span>' : ''}
+                  ${isPlayedToday ? '<span class="ac-done-dot" title="오늘 플레이 완료">✓</span>' : ''}
+                </div>
               </div>
-            `;
-          }).join('')}
-        </div>
+              <div class="ac-title">${g.title}</div>
+              <div class="ac-sub">${g.sub}</div>
+              <div class="ac-foot">
+                <span class="ac-ctrl">${g.control}</span>
+                <span class="ac-best ${best > 0 ? 'has' : ''}">${best > 0 ? `${icon('trophy')} ${formatNum(best)}` : 'NEW'}</span>
+              </div>
+            </button>
+          `;
+        }).join('')}
       </div>
     </section>
   `;

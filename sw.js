@@ -1,6 +1,6 @@
-// 냥이네 마법의 레시피 - 오프라인 지원 & 최신 버전 자동 반영 Service Worker (v5)
+// 냥이네 마법의 레시피 - 오프라인 지원 & 최신 버전 자동 반영 Service Worker (v11)
 
-const CACHE_NAME = 'nyang-magic-recipe-v10';
+const CACHE_NAME = 'nyang-magic-recipe-v11';
 const ASSETS = [
   './',
   './index.html',
@@ -13,11 +13,14 @@ const ASSETS = [
   './js/data.js',
   './js/storage.js',
   './js/audio.js',
+  './js/art/icons.js',
   './js/art/cats.js',
   './js/art/room.js',
-  './js/art/puzzleArt.js',
   './js/art/hiddenStages.js',
-  './js/art/diffStages.js',
+  './js/games/arcadeCatalog.js',
+  './js/games/arcadeEngine.js',
+  './js/games/gamesAction.js',
+  './js/games/gamesPuzzle.js',
   './js/views/roomView.js',
   './js/views/mergeView.js',
   './js/views/catsView.js',
@@ -81,7 +84,6 @@ self.addEventListener('fetch', (event) => {
   const isStaticImg = /\.(png|jpg|jpeg|svg|webp)$/i.test(url.pathname);
 
   if (isStaticImg) {
-    // 이미지는 캐시 우선 (빠른 로딩)
     event.respondWith(
       caches.match(event.request).then((cached) => {
         if (cached) return cached;
@@ -97,7 +99,6 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // HTML/JS/CSS는 네트워크 우선 + 오프라인 시 캐시 폴백 (업데이트 즉시 반영!)
   event.respondWith(
     fetch(event.request)
       .then((res) => {

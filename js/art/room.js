@@ -14,10 +14,10 @@ export function getTimePeriod(override = 'auto') {
 
 export function getTimeLabel(period) {
   const map = {
-    morning: '☀️ 상쾌한 아침',
-    afternoon: '🌤️ 포근한 오후',
-    sunset: '🌇 노을빛 저녁',
-    night: '🌙 반짝이는 밤'
+    morning: '상쾌한 아침',
+    afternoon: '포근한 오후',
+    sunset: '노을빛 저녁',
+    night: '반짝이는 밤'
   };
   return map[period] || map.afternoon;
 }
@@ -155,7 +155,7 @@ export function renderRoomSVG(state, happyCatIds = new Set(), floorId = 'kitchen
       <span class="cauldron-spark s1">✦</span>
       <span class="cauldron-spark s2">✨</span>
       <span class="cauldron-spark s3">✦</span>
-      <span class="cauldron-label">🍲 마법요리</span>
+      <span class="cauldron-label">마법요리</span>
     </button>
     <button type="button" class="secret-easter-egg" data-action="trigger-secret-cat" title="반짝이는 무언가가 숨어있어요!" aria-label="비밀 반짝이">
       <span>✦</span>

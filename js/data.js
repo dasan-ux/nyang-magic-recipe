@@ -652,20 +652,31 @@ export function getCatEffectiveRate(cat, state) {
   return Number((cat.jellyPerSec * (1 + (lv - 1) * 0.14) * costumeMult * careMult).toFixed(1));
 }
 
+export function getEquippedForFloor(state, floorId = 'kitchen') {
+  return state?.equippedByFloor?.[floorId] || state?.equipped || {};
+}
+
 export function getIncomePerSec(state) {
   let total = 0;
   for (const catId of state.ownedCats) {
     const cat = CATS.find(c => c.id === catId);
     if (cat) total += getCatEffectiveRate(cat, state);
   }
-  for (const furnId of Object.values(state.equipped || {})) {
-    const f = FURNITURE.find(item => item.id === furnId);
-    if (f) total += f.jellyPerSec * 0.65;
+  const byFloor = state.equippedByFloor || { kitchen: state.equipped || {} };
+  const countedFurnIds = new Set();
+  for (const floorEq of Object.values(byFloor)) {
+    for (const furnId of Object.values(floorEq || {})) {
+      if (!furnId || countedFurnIds.has(furnId)) continue;
+      countedFurnIds.add(furnId);
+      const f = FURNITURE.find(item => item.id === furnId);
+      if (f) total += f.jellyPerSec * 0.65;
+    }
   }
   const extraFloors = Math.max(0, (state.unlockedFloors?.length || 1) - 1);
   total += extraFloors * 2.0;
   return Number(total.toFixed(1));
 }
+
 
 export function formatNum(n) {
   const num = Math.floor(n);

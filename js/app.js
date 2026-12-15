@@ -1,4 +1,4 @@
-// 냥이네 마법의 레시피 - 메인 앱 컨트롤러 (v5: Pou 스타일 22종 미니게임 오락실 & 스튜디오 클린 UI)
+// 냥이네 마법의 레시피 - 메인 앱 컨트롤러 (v6: 커스텀 인테리어 룸 & 고양이 자유 이동/애교 AI)
 
 import {
   CATS, COSTUMES, HOUSE_FLOORS, FURNITURE, SNACKS, ACHIEVEMENTS,
@@ -13,6 +13,7 @@ import {
 } from './storage.js';
 import { audio } from './audio.js';
 import { renderCatSVG } from './art/cats.js';
+import { FLOOR_SPOTS, getTimePeriod } from './art/room.js';
 import { getTodayKey } from './art/hiddenStages.js';
 import { icon } from './art/icons.js';
 import { ARCADE_GAMES, getTodayBonusGameIds, calcArcadeRewards } from './games/arcadeCatalog.js';
@@ -46,6 +47,7 @@ const app = {
   happyCats: new Set(),
   happyTimers: {},
   catPetCooldowns: {},
+  catMotion: {},             // 고양이 실시간 위치·상태·방향·애교 맵
   speechBubble: null,
   speechTimer: null,
   allPetCooldown: 0,
@@ -105,6 +107,200 @@ function openRewardModal({ hero = '✦', title, desc, stars = 0, jelly = 0, ener
     btnText
   };
 }
+
+// ===== 고양이 자유 이동 · 우다다 달리기 · 애교 AI 컨트롤러 =====
+function ensureCatMotion(catId, idx = 0, floorId = 'kitchen') {
+  const key = `${floorId}_${catId}`;
+  if (!app.catMotion[key]) {
+    const spots = FLOOR_SPOTS[floorId] || FLOOR_SPOTS.kitchen;
+    const base = spots[idx % spots.length];
+    app.catMotion[key] = {
+      x: base.left,
+      y: base.top,
+      tx: base.left,
+      ty: base.top,
+      facing: idx % 2 === 0 ? 1 : -1,
+      state: 'idle',
+      until: performance.now() + 900 + idx * 450,
+      emote: ''
+    };
+  }
+  return app.catMotion[key];
+}
+
+function triggerCatAffection(catId, mode = 'jump', durationMs = 1800) {
+  const key = `${app.activeFloor}_${catId}`;
+  const m = app.catMotion[key];
+  if (!m) return;
+  m.state = mode;
+  m.until = performance.now() + durationMs;
+  m.emote = mode === 'nuzzle' ? '💕' : '✨';
+  syncSingleCatDOM(catId, m);
+}
+
+function callNearestCatTo(xPct, yPct) {
+  if (app.activeTab !== 'room') return;
+  const unlockedFloors = app.state.unlockedFloors || ['kitchen'];
+  const catsOnFloor = app.state.ownedCats
+    .map(id => CATS.find(c => c.id === id))
+    .filter(Boolean)
+    .filter(cat => app.activeFloor === 'kitchen'
+      ? (cat.floor === 'kitchen' || !unlockedFloors.includes(cat.floor))
+      : cat.floor === app.activeFloor);
+
+  if (!catsOnFloor.length) return;
+  const clampedX = Math.max(15, Math.min(85, xPct));
+  const clampedY = Math.max(73, Math.min(91, yPct));
+
+  let nearest = null;
+  let bestDist = Infinity;
+  catsOnFloor.forEach((cat, idx) => {
+    const m = ensureCatMotion(cat.id, idx, app.activeFloor);
+    const d = Math.hypot(m.x - clampedX, m.y - clampedY);
+    if (d < bestDist) {
+      bestDist = d;
+      nearest = { cat, m };
+    }
+  });
+
+  if (nearest) {
+    const { cat, m } = nearest;
+    m.tx = clampedX;
+    m.ty = clampedY;
+    m.facing = clampedX >= m.x ? 1 : -1;
+    m.state = 'run';
+    m.emote = '💕';
+    m.until = performance.now() + 4500;
+    audio.pop();
+    spawnParticle('🐾 이리와!', clampedX, clampedY - 4);
+    syncSingleCatDOM(cat.id, m);
+  }
+}
+
+function syncSingleCatDOM(catId, m) {
+  const el = document.querySelector(`.room-cat-actor[data-cat-id="${catId}"]`);
+  if (!el) return;
+  el.style.left = `${m.x.toFixed(2)}%`;
+  el.style.top = `${m.y.toFixed(2)}%`;
+  el.style.zIndex = `${Math.round(m.y)}`;
+
+  const states = ['state-idle', 'state-walk', 'state-run', 'state-jump', 'state-nuzzle', 'state-sleep'];
+  const targetCls = `state-${m.state}`;
+  if (!el.classList.contains(targetCls)) {
+    el.classList.remove(...states);
+    el.classList.add(targetCls);
+  }
+
+  const flipEl = el.querySelector('.room-cat-flip');
+  if (flipEl) {
+    flipEl.classList.toggle('face-left', m.facing < 0);
+  }
+
+  const emoteEl = el.querySelector('.cat-emote-pop');
+  if (emoteEl && emoteEl.textContent !== (m.emote || '')) {
+    emoteEl.textContent = m.emote || '';
+  }
+}
+
+function syncAllCatsDOM() {
+  if (app.activeTab !== 'room') return;
+  const unlockedFloors = app.state.unlockedFloors || ['kitchen'];
+  const catsOnFloor = app.state.ownedCats
+    .map(id => CATS.find(c => c.id === id))
+    .filter(Boolean)
+    .filter(cat => app.activeFloor === 'kitchen'
+      ? (cat.floor === 'kitchen' || !unlockedFloors.includes(cat.floor))
+      : cat.floor === app.activeFloor);
+
+  catsOnFloor.forEach((cat, idx) => {
+    const m = ensureCatMotion(cat.id, idx, app.activeFloor);
+    syncSingleCatDOM(cat.id, m);
+  });
+}
+
+let lastAnimTs = performance.now();
+function runCatMotionLoop(now) {
+  const dt = Math.min(0.05, Math.max(0.001, (now - lastAnimTs) / 1000));
+  lastAnimTs = now;
+
+  if (app.activeTab === 'room' && !app.modal) {
+    const period = getTimePeriod(app.state.settings.timeOverride);
+    const unlockedFloors = app.state.unlockedFloors || ['kitchen'];
+    const catsOnFloor = app.state.ownedCats
+      .map(id => CATS.find(c => c.id === id))
+      .filter(Boolean)
+      .filter(cat => app.activeFloor === 'kitchen'
+        ? (cat.floor === 'kitchen' || !unlockedFloors.includes(cat.floor))
+        : cat.floor === app.activeFloor);
+
+    catsOnFloor.forEach((cat, idx) => {
+      const m = ensureCatMotion(cat.id, idx, app.activeFloor);
+      const isHappy = app.happyCats.has(cat.id);
+
+      if (isHappy) {
+        m.state = 'jump';
+        m.emote = '💕';
+        syncSingleCatDOM(cat.id, m);
+        return;
+      }
+
+      if (m.state === 'walk' || m.state === 'run') {
+        const dx = m.tx - m.x;
+        const dy = m.ty - m.y;
+        const dist = Math.hypot(dx, dy);
+        const speed = m.state === 'run' ? 16.5 : 6.2;
+
+        if (dist < 1.0 || now >= m.until) {
+          m.x = dist < 1.0 ? m.tx : m.x;
+          m.y = dist < 1.0 ? m.ty : m.y;
+          // 도착 직후 애교 모션!
+          m.state = Math.random() < 0.55 ? 'nuzzle' : 'jump';
+          m.emote = m.state === 'nuzzle' ? '💕' : '♪';
+          m.until = now + 1300 + Math.random() * 900;
+        } else {
+          m.x += (dx / dist) * speed * dt;
+          m.y += (dy / dist) * speed * dt;
+          if (Math.abs(dx) > 0.25) m.facing = dx >= 0 ? 1 : -1;
+        }
+      } else if (now >= m.until) {
+        // 다음 행동 랜덤 결정 (산책 / 우다다 달리기 / 깡충 점프 / 애교 / 밤에는 낮잠)
+        const r = Math.random();
+        if (period === 'night' && r < 0.28) {
+          m.state = 'sleep';
+          m.emote = 'zZ';
+          m.until = now + 4500 + Math.random() * 3500;
+        } else if (r < 0.52) {
+          m.tx = 16 + Math.random() * 68;
+          m.ty = 74 + Math.random() * 17;
+          m.facing = m.tx >= m.x ? 1 : -1;
+          m.state = 'walk';
+          m.emote = '';
+          m.until = now + 6000;
+        } else if (r < 0.72) {
+          m.tx = 16 + Math.random() * 68;
+          m.ty = 74 + Math.random() * 17;
+          m.facing = m.tx >= m.x ? 1 : -1;
+          m.state = 'run';
+          m.emote = '✨';
+          m.until = now + 3500;
+        } else if (r < 0.88) {
+          m.state = 'nuzzle';
+          m.emote = '💕';
+          m.until = now + 1800 + Math.random() * 1000;
+        } else {
+          m.state = 'idle';
+          m.emote = '';
+          m.until = now + 1400 + Math.random() * 1600;
+        }
+      }
+
+      syncSingleCatDOM(cat.id, m);
+    });
+  }
+
+  requestAnimationFrame(runCatMotionLoop);
+}
+requestAnimationFrame(runCatMotionLoop);
 
 function updateHeaderOnly() {
   jellyNumEl.textContent = formatNum(app.state.jelly);
@@ -293,7 +489,6 @@ function handleArcadeGameOver(gameId, { score, reason }) {
   app.state.hearts += rewards.hearts;
   app.state.stats.totalJellyEarned += rewards.jelly;
 
-  // 출전 고양이 친밀도 및 행복도 상승
   const ownedIds = app.state.ownedCats?.length ? app.state.ownedCats : ['mochi'];
   const playerCatId = ownedIds.includes(app.state.arcadeSelectedCat) ? app.state.arcadeSelectedCat : ownedIds[0];
   app.state.catExp[playerCatId] = (app.state.catExp[playerCatId] || 0) + 6;
@@ -417,6 +612,7 @@ function render() {
     app.tabTransition = null;
   }
 
+  syncAllCatsDOM();
   renderModal();
   mountArcadeIfNeeded();
 }
@@ -649,15 +845,17 @@ function petCat(catId, fromRoom = true, posPct = null) {
   }
 
   app.happyCats.add(catId);
+  triggerCatAffection(catId, 'jump', 1600);
   clearTimeout(app.happyTimers[catId]);
   app.happyTimers[catId] = setTimeout(() => {
     app.happyCats.delete(catId);
-    if (app.activeTab === 'room') render();
-  }, 1400);
+    triggerCatAffection(catId, 'nuzzle', 1400);
+  }, 1500);
 
   if (fromRoom) {
-    const xPct = posPct ? posPct.xPct : 50;
-    const yPct = posPct ? posPct.yPct : 74;
+    const liveM = app.catMotion[`${app.activeFloor}_${catId}`];
+    const xPct = liveM ? liveM.x : (posPct ? posPct.xPct : 50);
+    const yPct = liveM ? liveM.y : (posPct ? posPct.yPct : 76);
     const quote = cat.quotes[Math.floor(Math.random() * cat.quotes.length)];
     app.speechBubble = { name: dispName, text: quote, xPct, yPct };
     clearTimeout(app.speechTimer);
@@ -693,6 +891,7 @@ function petAllCats() {
     app.state.stats.totalPets += 1;
     app.state.daily.pets = (app.state.daily.pets || 0) + 1;
     app.happyCats.add(catId);
+    triggerCatAffection(catId, 'jump', 2200);
   });
   app.state.jelly += totalJ;
   app.state.hearts += totalH;
@@ -731,6 +930,7 @@ function giveSnack(snackId) {
     app.state.catExp[id] = (app.state.catExp[id] || 0) + sn.exp;
     app.state.catCare[id] = { lastFedAt: now, lastPetAt: now };
     app.happyCats.add(id);
+    triggerCatAffection(id, 'jump', 2200);
   });
   app.showSnacks = false;
   app.speechBubble = { name: '냥이들', text: `${sn.name} 최고다옹! 수익 ×1.4 컨디션 발동!`, xPct: 50, yPct: 68 };
@@ -795,7 +995,6 @@ function closeActiveModal() {
     stopArcadeGame();
     app.activeArcadeId = null;
   } else if (app.activeTab === 'minigame' && app.activeArcadeId) {
-    // 쿠폰 모달 등 닫을 때도 로비로 자연스럽게 복귀
     stopArcadeGame();
     app.activeArcadeId = null;
   }
@@ -1044,7 +1243,7 @@ document.addEventListener('click', (e) => {
         return;
       }
 
-      // ===== 오락실(22종 미니게임) 액션 핸들러 =====
+      // ===== 오락실 액션 핸들러 =====
       case 'start-arcade':
         audio.pop();
         app.activeArcadeId = btn.dataset.gameId;
@@ -1475,12 +1674,24 @@ document.addEventListener('click', (e) => {
   const catSprite = e.target.closest('.cat-interactive');
   if (catSprite && catSprite.dataset.catId) {
     const xPct = parseFloat(catSprite.style.left) || 50;
-    const yPct = parseFloat(catSprite.style.top) || 74;
+    const yPct = parseFloat(catSprite.style.top) || 76;
     petCat(catSprite.dataset.catId, true, { xPct, yPct });
     return;
   }
 
-  // 3. 하단 네비게이션 탭
+  // 3. 방 마루 바닥 빈 곳 탭 -> 가까운 고양이가 달려와 애교!
+  const roomStage = e.target.closest('#roomSvg');
+  if (roomStage && !e.target.closest('button')) {
+    const rect = roomStage.getBoundingClientRect();
+    const xPct = ((e.clientX - rect.left) / rect.width) * 100;
+    const yPct = ((e.clientY - rect.top) / rect.height) * 100;
+    if (yPct >= 66) {
+      callNearestCatTo(xPct, yPct);
+    }
+    return;
+  }
+
+  // 4. 하단 네비게이션 탭
   const navBtn = e.target.closest('.nav-btn');
   if (navBtn) {
     audio.pop();
@@ -1489,7 +1700,7 @@ document.addEventListener('click', (e) => {
   }
 });
 
-// ===== 탭 좌우 스와이프 제스처 (미니게임 플레이 중에는 자동 비활성화) =====
+// ===== 탭 좌우 스와이프 제스처 =====
 let tabSwipe = null;
 
 mainEl.addEventListener('touchstart', (e) => {
@@ -1572,7 +1783,6 @@ setInterval(() => {
     if (ep) ep.textContent = `${app.state.energy}/${maxE}`;
   }
 
-  // 자정 넘김 체크 (30초마다, 미니게임 플레이 중이 아닐 때만 리프레시)
   if (tickCount % 30 === 0 && !app.activeArcadeId) {
     if (ensureDailyState(app.state)) {
       saveState(app.state);

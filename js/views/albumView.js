@@ -314,6 +314,13 @@ function renderSettings(state) {
     { id: 'night', label: '밤하늘' }
   ];
 
+  const soundThemes = [
+    { id: 'cozy', label: '포근한 느낌' },
+    { id: 'dynamic', label: '역동적인 느낌' },
+    { id: 'lively', label: '활기찬 느낌' }
+  ];
+  const curTheme = state.settings.soundTheme || 'cozy';
+
   return `
     <div class="card setting-card">
       <h3>환경 설정</h3>
@@ -330,6 +337,17 @@ function renderSettings(state) {
         <button type="button" class="toggle-pill ${state.settings.sound ? 'on' : ''}" data-action="toggle-sound">
           ${state.settings.sound ? `${icon('soundOn')} 켜짐` : `${icon('soundOff')} 꺼짐`}
         </button>
+      </div>
+
+      <div class="setting-col">
+        <strong>사운드 분위기 선택</strong>
+        <div class="time-pills">
+          ${soundThemes.map(st => `
+            <button type="button" class="time-chip ${curTheme === st.id ? 'active' : ''}" data-action="set-sound-theme" data-sound-theme="${st.id}">
+              ${st.label}
+            </button>
+          `).join('')}
+        </div>
       </div>
 
       <div class="setting-col">
@@ -361,3 +379,4 @@ function renderSettings(state) {
     </div>
   `;
 }
+

@@ -1,9 +1,10 @@
-// 냥이네 마법의 레시피 - Web Audio API 기반 오감 힐링 사운드 (오르골 BGM · 스프 ASMR · 골골송 · 햅틱)
+// 냥이네 마법의 레시피 - Web Audio API 기반 3종 테마 사운드 (포근한 / 역동적인 / 활기찬)
 
 class CozyAudio {
   constructor() {
     this.ctx = null;
     this.enabled = true;
+    this.theme = 'cozy'; // 'cozy' | 'dynamic' | 'lively'
     this.bgmPlaying = false;
     this.bgmTimer = null;
     this.bgmStep = 0;
@@ -13,6 +14,15 @@ class CozyAudio {
     this.enabled = !!val;
     if (!this.enabled) {
       this.stopBgm();
+    }
+  }
+
+  setTheme(theme) {
+    const valid = ['cozy', 'dynamic', 'lively'];
+    this.theme = valid.includes(theme) ? theme : 'cozy';
+    if (this.bgmPlaying) {
+      this.stopBgm();
+      this.startBgm();
     }
   }
 
@@ -46,7 +56,7 @@ class CozyAudio {
     osc.type = type;
     osc.frequency.setValueAtTime(freq, t);
     gain.gain.setValueAtTime(0.001, t);
-    gain.gain.exponentialRampToValueAtTime(gainVal, t + 0.02);
+    gain.gain.exponentialRampToValueAtTime(gainVal, t + 0.018);
     gain.gain.exponentialRampToValueAtTime(0.0008, t + duration);
     osc.connect(gain);
     gain.connect(ctx.destination);
@@ -54,26 +64,74 @@ class CozyAudio {
     osc.stop(t + duration + 0.02);
   }
 
-  // 잔잔한 오르골 BGM (자장가풍 펜타토닉 멜로디)
+  // 3가지 테마별 BGM 재생
   startBgm() {
     if (!this.enabled || this.bgmPlaying) return;
     const ctx = this.ensureCtx();
     if (!ctx) return;
     this.bgmPlaying = true;
-    // C5, D5, E5, G5, A5, C6 기반 포근한 오르골 멜로디
-    const melody = [523.25, 659.25, 783.99, 659.25, 880.0, 783.99, 659.25, 587.33,
-                    523.25, 587.33, 659.25, 783.99, 1046.5, 880.0, 783.99, 659.25];
-    const playStep = () => {
-      if (!this.enabled || !this.bgmPlaying) return;
-      const freq = melody[this.bgmStep % melody.length];
-      this.playTone(freq, 0.55, 'sine', 0.026, 0);
-      if (this.bgmStep % 4 === 0) {
-        this.playTone(freq / 2, 0.9, 'triangle', 0.018, 0);
+    this.bgmStep = 0;
+
+    const configs = {
+      // 1. 포근한 느낌: 느긋한 자장가풍 오르골
+      cozy: {
+        interval: 680,
+        melody: [523.25, 659.25, 783.99, 659.25, 880.0, 783.99, 659.25, 587.33,
+                 523.25, 587.33, 659.25, 783.99, 1046.5, 880.0, 783.99, 659.25],
+        bass: [261.63, 220.0, 174.61, 196.0],
+        play: (step, cfg) => {
+          const freq = cfg.melody[step % cfg.melody.length];
+          this.playTone(freq, 0.56, 'sine', 0.026, 0);
+          if (step % 4 === 0) {
+            const b = cfg.bass[Math.floor(step / 4) % cfg.bass.length];
+            this.playTone(b, 0.95, 'triangle', 0.018, 0);
+          }
+        }
+      },
+      // 2. 역동적인 느낌: 리드미컬한 모험 아르페지오 & 펄스
+      dynamic: {
+        interval: 340,
+        melody: [440.0, 523.25, 659.25, 880.0, 783.99, 659.25, 587.33, 659.25,
+                 392.0, 493.88, 587.33, 783.99, 698.46, 587.33, 523.25, 659.25],
+        bass: [110.0, 110.0, 98.0, 98.0],
+        play: (step, cfg) => {
+          const freq = cfg.melody[step % cfg.melody.length];
+          this.playTone(freq, 0.24, 'triangle', 0.025, 0);
+          if (step % 2 === 0) {
+            const b = cfg.bass[Math.floor(step / 4) % cfg.bass.length];
+            this.playTone(b, 0.22, 'sawtooth', 0.011, 0);
+          }
+          if (step % 4 === 2) {
+            this.playTone(freq * 1.5, 0.14, 'sine', 0.012, 0.06);
+          }
+        }
+      },
+      // 3. 활기찬 느낌: 통통 튀는 밝고 경쾌한 업템포 벨
+      lively: {
+        interval: 270,
+        melody: [523.25, 659.25, 783.99, 1046.5, 880.0, 1046.5, 783.99, 659.25,
+                 587.33, 783.99, 880.0, 1174.66, 1046.5, 880.0, 783.99, 987.77],
+        bass: [261.63, 329.63, 293.66, 392.0],
+        play: (step, cfg) => {
+          const freq = cfg.melody[step % cfg.melody.length];
+          this.playTone(freq, 0.17, 'sine', 0.028, 0);
+          this.playTone(freq * 2, 0.10, 'sine', 0.008, 0.02);
+          if (step % 2 === 0) {
+            const b = cfg.bass[Math.floor(step / 4) % cfg.bass.length];
+            this.playTone(b, 0.18, 'triangle', 0.016, 0);
+          }
+        }
       }
+    };
+
+    const cfg = configs[this.theme] || configs.cozy;
+    const tick = () => {
+      if (!this.enabled || !this.bgmPlaying) return;
+      cfg.play(this.bgmStep, cfg);
       this.bgmStep++;
     };
-    playStep();
-    this.bgmTimer = setInterval(playStep, 680);
+    tick();
+    this.bgmTimer = setInterval(tick, cfg.interval);
   }
 
   stopBgm() {
@@ -84,13 +142,27 @@ class CozyAudio {
     }
   }
 
-  // 고양이 쓰다듬기 + 골골송 (Purr ASMR)
+  // 테마별 고양이 쓰다듬기 효과음
   pet() {
     this.vibrate(16);
     const ctx = this.ensureCtx();
     if (!ctx) return;
     const t = ctx.currentTime;
-    // 냐옹 멜로디
+
+    if (this.theme === 'dynamic') {
+      this.playTone(587.33, 0.11, 'triangle', 0.08, 0);
+      this.playTone(880.0, 0.16, 'triangle', 0.08, 0.07);
+      this.playTone(1174.66, 0.2, 'sine', 0.05, 0.13);
+      return;
+    }
+    if (this.theme === 'lively') {
+      this.playTone(659.25, 0.09, 'sine', 0.08, 0);
+      this.playTone(987.77, 0.09, 'sine', 0.08, 0.06);
+      this.playTone(1318.5, 0.15, 'triangle', 0.07, 0.12);
+      return;
+    }
+
+    // cozy 기본: 냐옹 + 골골송
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     osc.type = 'triangle';
@@ -105,7 +177,6 @@ class CozyAudio {
     osc.start(t);
     osc.stop(t + 0.24);
 
-    // 부드러운 저주파 골골송 (Purr)
     const purr = ctx.createOscillator();
     const purrGain = ctx.createGain();
     purr.type = 'sine';
@@ -119,54 +190,71 @@ class CozyAudio {
     purr.stop(t + 0.68);
   }
 
-  // 보글보글 스프 끓는 소리 ASMR (머지 생성 시)
   soupBubble() {
     this.vibrate(12);
     const ctx = this.ensureCtx();
     if (!ctx) return;
+    const base = this.theme === 'lively' ? 420 : (this.theme === 'dynamic' ? 370 : 320);
+    const wave = this.theme === 'dynamic' ? 'triangle' : 'sine';
     [0, 0.07, 0.15].forEach((d, idx) => {
-      const f = 320 + idx * 90 + Math.random() * 60;
-      this.playTone(f, 0.08, 'sine', 0.045, d);
+      const f = base + idx * 95 + Math.random() * 55;
+      this.playTone(f, 0.08, wave, 0.048, d);
     });
   }
 
-  // 버튼 클릭
   pop() {
-    this.playTone(540, 0.08, 'sine', 0.055, 0);
+    if (this.theme === 'dynamic') {
+      this.playTone(620, 0.07, 'triangle', 0.06, 0);
+    } else if (this.theme === 'lively') {
+      this.playTone(720, 0.06, 'sine', 0.06, 0);
+      this.playTone(960, 0.06, 'sine', 0.04, 0.03);
+    } else {
+      this.playTone(540, 0.08, 'sine', 0.055, 0);
+    }
   }
 
-  // 구매 / 배치 / 보상 획득
   chime() {
     this.vibrate([15, 30, 20]);
-    this.playTone(523.25, 0.16, 'triangle', 0.08, 0);
-    this.playTone(659.25, 0.16, 'triangle', 0.08, 0.08);
-    this.playTone(783.99, 0.24, 'triangle', 0.09, 0.16);
+    if (this.theme === 'dynamic') {
+      this.playTone(440, 0.14, 'triangle', 0.08, 0);
+      this.playTone(659.25, 0.14, 'triangle', 0.08, 0.07);
+      this.playTone(880, 0.22, 'triangle', 0.09, 0.14);
+    } else if (this.theme === 'lively') {
+      this.playTone(587.33, 0.12, 'sine', 0.08, 0);
+      this.playTone(783.99, 0.12, 'sine', 0.08, 0.06);
+      this.playTone(1046.5, 0.2, 'sine', 0.09, 0.12);
+    } else {
+      this.playTone(523.25, 0.16, 'triangle', 0.08, 0);
+      this.playTone(659.25, 0.16, 'triangle', 0.08, 0.08);
+      this.playTone(783.99, 0.24, 'triangle', 0.09, 0.16);
+    }
   }
 
-  // 숨은그림/틀린그림 정답 발견!
   found() {
     this.vibrate([20, 25, 30]);
-    this.playTone(659.25, 0.12, 'sine', 0.09, 0);
-    this.playTone(880.0, 0.18, 'sine', 0.09, 0.07);
-    this.playTone(1046.5, 0.22, 'triangle', 0.07, 0.14);
+    const shift = this.theme === 'lively' ? 1.12 : (this.theme === 'dynamic' ? 1.06 : 1);
+    this.playTone(659.25 * shift, 0.12, 'sine', 0.09, 0);
+    this.playTone(880.0 * shift, 0.18, 'sine', 0.09, 0.07);
+    this.playTone(1046.5 * shift, 0.22, 'triangle', 0.07, 0.14);
   }
 
-  // 스테이지 클리어 팡파르
   fanfare() {
     this.vibrate([25, 40, 25, 40, 45]);
-    const notes = [523.25, 659.25, 783.99, 1046.5];
+    const notes = this.theme === 'dynamic'
+      ? [440, 554.37, 659.25, 880, 1108.73]
+      : this.theme === 'lively'
+        ? [587.33, 739.99, 880, 1174.66]
+        : [523.25, 659.25, 783.99, 1046.5];
     notes.forEach((f, i) => {
-      this.playTone(f, 0.26, 'triangle', 0.09, i * 0.09);
+      this.playTone(f, 0.24, 'triangle', 0.09, i * 0.08);
     });
   }
 
-  // 오답
   miss() {
     this.playTone(260, 0.12, 'sine', 0.05, 0);
     this.playTone(220, 0.14, 'sine', 0.04, 0.07);
   }
 
-  // 힌트 반짝임
   hint() {
     this.vibrate(15);
     this.playTone(880, 0.15, 'sine', 0.06, 0);

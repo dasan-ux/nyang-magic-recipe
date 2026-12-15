@@ -1,8 +1,9 @@
-// 냥이네 마법의 레시피 - 고양이 가족 · 100+ 맞춤 피팅 코스튬 옷장 · 마법 능력 · 일기장 뷰
+// 냥이네 마법의 레시피 - 고양이 탭 (비주얼 우선 게임 UI · 이름 변경 · 1개=1마리 인벤토리 옷장 · POU 컨디션)
 
 import {
   CATS, COSTUMES, COSTUME_CATEGORIES, HOUSE_FLOORS,
-  getCatLevelInfo, getCatEffectiveRate, formatNum
+  getCatLevelInfo, getCatEffectiveRate, getCatDisplayName,
+  getCostumeInventoryInfo, getCatCareStatus, formatNum
 } from '../data.js';
 import { renderCatSVG } from '../art/cats.js';
 
@@ -10,20 +11,20 @@ export function renderCatsView(ctx) {
   const { state, selectedDiaryCatId, selectedWardrobeCatId, activeWardrobeCat = 'all' } = ctx;
   const nickname = state.settings.nickname || '엄마';
   const unlockedFloors = state.unlockedFloors || ['kitchen'];
-  const ownedCostumes = state.ownedCostumes || ['none'];
-  const ownedCount = ownedCostumes.filter(id => id !== 'none').length;
   const totalCostumes = COSTUMES.length - 1;
+  const ownedTypesCount = COSTUMES.filter(c => c.id !== 'none' && getCostumeInventoryInfo(c.id, state).owned > 0).length;
 
   const ownedList = CATS.filter(c => state.ownedCats.includes(c.id));
   const lockedList = CATS.filter(c => !state.ownedCats.includes(c.id));
 
   const ownedHtml = ownedList.map(cat => {
+    const dispName = getCatDisplayName(cat, state);
     const exp = state.catExp[cat.id] || 0;
     const lvInfo = getCatLevelInfo(exp);
     const actualRate = getCatEffectiveRate(cat, state).toFixed(1);
+    const care = getCatCareStatus(cat.id, state);
     const costumeId = (state.catCostumes && state.catCostumes[cat.id]) || 'none';
     const costumeObj = COSTUMES.find(c => c.id === costumeId) || COSTUMES[0];
-    const floorObj = HOUSE_FLOORS.find(f => f.id === cat.floor);
     const isDiaryOpen = selectedDiaryCatId === cat.id;
     const isWardrobeOpen = selectedWardrobeCatId === cat.id;
 
@@ -35,15 +36,14 @@ export function renderCatsView(ctx) {
         return co.category === activeWardrobeCat;
       });
 
-      // 착용중 -> 보유중 -> 일반 -> 히든 순으로 보기 좋게 정렬
       const sorted = [...filtered].sort((a, b) => {
         if (a.id === 'none') return -1;
         if (b.id === 'none') return 1;
         const aW = a.id === costumeId ? 1 : 0;
         const bW = b.id === costumeId ? 1 : 0;
         if (aW !== bW) return bW - aW;
-        const aO = ownedCostumes.includes(a.id) ? 1 : 0;
-        const bO = ownedCostumes.includes(b.id) ? 1 : 0;
+        const aO = getCostumeInventoryInfo(a.id, state).owned > 0 ? 1 : 0;
+        const bO = getCostumeInventoryInfo(b.id, state).owned > 0 ? 1 : 0;
         if (aO !== bO) return bO - aO;
         return 0;
       });
@@ -55,9 +55,9 @@ export function renderCatsView(ctx) {
               ${renderCatSVG(cat.id, { mood: 'happy', costume: costumeId, sizeClass: 'preview-xl' })}
             </div>
             <div class="wardrobe-preview-meta">
-              <div class="wp-title">👒 ${cat.name} 맞춤 코디 (${ownedCount}/${totalCostumes}종 보유)</div>
               <div class="wp-wearing">${costumeObj.icon} <strong>${costumeObj.name}</strong></div>
-              <div class="wp-bonus">${costumeObj.bonusPct > 0 ? `✨ 수익 +${costumeObj.bonusPct}% 적용 중` : '코스튬 착용 시 젤리 수익 보너스!'}</div>
+              <div class="wp-bonus">${costumeObj.bonusPct > 0 ? `🐾 +${costumeObj.bonusPct}%` : '기본 모습'}</div>
+              <div class="wp-stock-note">보유 1개당 1마리만 착용 · ${ownedTypesCount}/${totalCostumes}종</div>
             </div>
           </div>
 
@@ -70,28 +70,63 @@ export function renderCatsView(ctx) {
             `).join('')}
           </div>
 
-          <div class="wardrobe-grid">
+          <div class="wardrobe-grid three-col">
             ${sorted.map(co => {
-              const isOwned = ownedCostumes.includes(co.id);
+              const inv = getCostumeInventoryInfo(co.id, state);
               const isWearing = costumeId === co.id;
+              const isNone = co.id === 'none';
+              const isOwned = isNone || inv.owned > 0;
               const isHiddenLocked = co.isHidden && !isOwned;
-              const canBuy = !isHiddenLocked && (co.costType === 'stars' ? state.stars >= co.cost : state.jelly >= co.cost);
-              const priceLabel = isHiddenLocked
-                ? '🔒 히든'
-                : (co.costType === 'stars' ? `⭐${co.cost}` : `🐾${formatNum(co.cost)}`);
+              const wornByOtherIds = inv.wornBy.filter(cid => cid !== cat.id);
+              const busyByOther = !isNone && !isWearing && isOwned && inv.free <= 0 && wornByOtherIds.length > 0;
+              const firstWearerName = wornByOtherIds.length > 0 ? getCatDisplayName(wornByOtherIds[0], state) : '';
+              const canBuy = !co.isHidden && (co.costType === 'stars' ? state.stars >= co.cost : state.jelly >= co.cost);
+              const priceLabel = co.costType === 'stars' ? `⭐${co.cost}` : `🐾${formatNum(co.cost)}`;
+
+              let actionAttr = 'equip-costume';
+              let stateText = '입히기';
+              let extraBuyBtn = '';
+
+              if (isWearing) {
+                actionAttr = 'equip-costume';
+                stateText = '✓ 착용중';
+              } else if (isHiddenLocked) {
+                actionAttr = 'hidden-item-hint';
+                stateText = '🔒 히든';
+              } else if (!isOwned) {
+                actionAttr = 'buy-costume';
+                stateText = priceLabel;
+              } else if (busyByOther) {
+                actionAttr = 'swap-costume';
+                stateText = `🔄 ${firstWearerName}→이동`;
+              }
+
+              // 일반 상점 코스튬을 이미 보유했지만 여분이 없을 때 +1 추가 구매 버튼 제공!
+              if (!isNone && !co.isHidden && isOwned && (busyByOther || isWearing)) {
+                extraBuyBtn = `
+                  <button type="button" class="co-add-btn ${canBuy ? '' : 'dim'}"
+                          data-action="buy-costume-extra" data-cat-id="${cat.id}" data-costume-id="${co.id}">
+                    +1 (${priceLabel})
+                  </button>
+                `;
+              }
 
               return `
-                <button type="button"
-                        class="costume-tile ${isWearing ? 'wearing' : ''} ${co.isHidden ? 'legendary' : ''} ${!isOwned && !canBuy ? 'dim' : ''}"
-                        data-action="${isOwned ? 'equip-costume' : (isHiddenLocked ? 'hidden-item-hint' : 'buy-costume')}"
-                        data-cat-id="${cat.id}"
-                        data-costume-id="${co.id}"
-                        title="${co.desc}">
-                  <span class="co-swatch" style="background:${co.primary || '#FFF4E8'}">${co.icon}</span>
-                  <span class="co-name">${isHiddenLocked ? '???' : co.name}</span>
-                  ${co.bonusPct > 0 ? `<span class="co-bonus ${co.isHidden ? 'leg' : ''}">+${co.bonusPct}%</span>` : '<span class="co-bonus muted">기본</span>'}
-                  <span class="co-state">${isWearing ? '✓ 착용' : (isOwned ? '입히기' : priceLabel)}</span>
-                </button>
+                <div class="costume-tile-wrap">
+                  <button type="button"
+                          class="costume-tile big ${isWearing ? 'wearing' : ''} ${busyByOther ? 'busy' : ''} ${co.isHidden ? 'legendary' : ''} ${!isOwned && !canBuy ? 'dim' : ''}"
+                          data-action="${actionAttr}"
+                          data-cat-id="${cat.id}"
+                          data-costume-id="${co.id}"
+                          data-from-cat="${wornByOtherIds[0] || ''}">
+                    ${!isNone && inv.owned > 0 ? `<span class="co-qty-badge">×${inv.owned}</span>` : ''}
+                    <span class="co-swatch big" style="background:${co.primary || '#FFF4E8'}">${co.icon}</span>
+                    <span class="co-name">${isHiddenLocked ? '???' : co.name}</span>
+                    ${co.bonusPct > 0 ? `<span class="co-bonus ${co.isHidden ? 'leg' : ''}">+${co.bonusPct}%</span>` : ''}
+                    <span class="co-state">${stateText}</span>
+                  </button>
+                  ${extraBuyBtn}
+                </div>
               `;
             }).join('')}
           </div>
@@ -101,14 +136,14 @@ export function renderCatsView(ctx) {
 
     const diaryHtml = isDiaryOpen ? `
       <div class="cat-diary-box">
-        <div class="diary-box-title">📔 ${cat.name}의 비밀 일기장</div>
+        <div class="diary-box-title">📔 ${dispName}의 일기장</div>
         ${cat.diaries.map(d => {
           const unlocked = lvInfo.lv >= d.lv;
           return `
             <div class="diary-entry ${unlocked ? 'unlocked' : 'locked'}">
               <div class="diary-entry-head">
                 <span class="diary-lv">Lv.${d.lv}</span>
-                <span class="diary-title">${unlocked ? d.title : '친밀도를 높이면 열려요 🔒'}</span>
+                <span class="diary-title">${unlocked ? d.title : '친밀도 Lv.' + d.lv + ' 해금 🔒'}</span>
               </div>
               ${unlocked ? `<p class="diary-text">${d.text.replace(/엄마/g, nickname)}</p>` : ''}
             </div>
@@ -120,31 +155,32 @@ export function renderCatsView(ctx) {
     return `
       <div class="cat-card owned">
         <div class="cat-card-top">
-          <div class="cat-avatar-box">${renderCatSVG(cat.id, { mood: 'happy', costume: costumeId })}</div>
+          <div class="cat-avatar-box big">${renderCatSVG(cat.id, { mood: 'happy', costume: costumeId })}</div>
           <div class="cat-info">
             <div class="cat-name-row">
-              <strong>${cat.name}</strong>
-              <span class="cat-tag">${cat.personality}</span>
+              <strong>${dispName}</strong>
+              <button type="button" class="rename-ico-btn" data-action="open-rename-cat" data-cat-id="${cat.id}" title="이름 바꾸기" aria-label="이름 바꾸기">✏️</button>
+              <span class="care-pill ${care.cls}">${care.tag}</span>
               <span class="lv-badge">Lv.${lvInfo.lv}</span>
             </div>
-            <div class="cat-breed">
-              ${cat.breed} · ${floorObj ? floorObj.shortName : '1층'}
-              ${costumeObj.bonusPct > 0 ? ` · <span class="cat-costume-pill">${costumeObj.icon} +${costumeObj.bonusPct}%</span>` : ''}
+            <div class="cat-stat-chips">
+              <span class="cstat-chip rate">🐾 +${actualRate}/s</span>
+              <span class="cstat-chip magic">🪄 ${cat.magicTitle}</span>
+              ${costumeObj.bonusPct > 0 ? `<span class="cstat-chip wear">${costumeObj.icon} +${costumeObj.bonusPct}%</span>` : ''}
             </div>
-            <div class="cat-magic-badge">🪄 <strong>${cat.magicTitle}</strong>: ${cat.magicDesc}</div>
-            <div class="cat-rate">🐾 +${actualRate}/초 · 쓰다듬기 ❤️+${cat.heartPerPet}</div>
-            <div class="exp-bar-wrap">
-              <div class="exp-bar-fill" style="width:${lvInfo.pct}%"></div>
+            <div class="care-mini-bars">
+              <div class="cm-row"><span>🐟</span><div class="cm-bg"><div class="cm-fill food" style="width:${care.fullness}%"></div></div></div>
+              <div class="cm-row"><span>💕</span><div class="cm-bg"><div class="cm-fill mood" style="width:${care.mood}%"></div></div></div>
             </div>
           </div>
         </div>
         <div class="cat-card-actions">
           <button type="button" class="mini-btn soft" data-action="pet-cat-card" data-cat-id="${cat.id}">💕 쓰담</button>
           <button type="button" class="mini-btn warm ${isWardrobeOpen ? 'active' : ''}" data-action="toggle-wardrobe" data-cat-id="${cat.id}">
-            👒 꾸미기 (${totalCostumes}종)
+            👒 옷장
           </button>
           <button type="button" class="mini-btn outline ${isDiaryOpen ? 'active-outline' : ''}" data-action="toggle-diary" data-cat-id="${cat.id}">
-            📔 일기장
+            📔 일기
           </button>
         </div>
         ${wardrobeHtml}
@@ -161,22 +197,23 @@ export function renderCatsView(ctx) {
     return `
       <div class="cat-card locked">
         <div class="cat-card-top">
-          <div class="cat-avatar-box locked-avatar">${renderCatSVG(cat.id, { mood: 'idle' })}</div>
+          <div class="cat-avatar-box big locked-avatar">${renderCatSVG(cat.id, { mood: 'idle' })}</div>
           <div class="cat-info">
             <div class="cat-name-row">
               <strong>${cat.name}</strong>
-              <span class="cat-tag muted">${cat.personality}</span>
+              <span class="cat-tag muted">${cat.breed}</span>
             </div>
-            <div class="cat-breed">${cat.breed} · ${HOUSE_FLOORS.find(f => f.id === cat.floor)?.shortName || '1층'}</div>
-            <div class="cat-magic-badge muted">🪄 ${cat.magicTitle}: ${cat.magicDesc}</div>
-            <div class="cat-rate">입양 시 🐾 +${cat.jellyPerSec}/초 · ❤️+${cat.heartPerPet}</div>
+            <div class="cat-stat-chips">
+              <span class="cstat-chip rate">🐾 +${cat.jellyPerSec}/s</span>
+              <span class="cstat-chip magic">🪄 ${cat.magicTitle}</span>
+            </div>
           </div>
         </div>
         <div class="cat-card-actions">
           ${needFloor
-            ? `<button type="button" class="mini-btn outline disabled" disabled>🔒 ${floorObj?.shortName || '상위 층'} 확장 후 입양 가능</button>`
+            ? `<button type="button" class="mini-btn outline disabled" disabled>🔒 ${floorObj?.shortName || '상위 층'} 필요</button>`
             : `<button type="button" class="mini-btn adopt ${canAdopt ? '' : 'disabled'}" data-action="adopt-cat" data-cat-id="${cat.id}">
-                 🐾 ${formatNum(cat.cost)} 젤리로 가족 맞이하기
+                 🐾 ${formatNum(cat.cost)} 입양하기
                </button>`
           }
         </div>
@@ -186,9 +223,9 @@ export function renderCatsView(ctx) {
 
   return `
     <section class="view-cats">
-      <div class="section-intro">
-        <h2>🐱 셰어하우스 고양이 (${ownedList.length}/${CATS.length})</h2>
-        <p>리본·모자·왕관·화관·안경·목도리·오라·히든 전설까지 <strong>${totalCostumes}종</strong>의 맞춤 코스튬을 입혀보세요!</p>
+      <div class="compact-view-head">
+        <h2>🐱 내 고양이 <span>${ownedList.length}/${CATS.length}</span></h2>
+        <span class="cvh-pill">👒 옷장 ${ownedTypesCount}/${totalCostumes}</span>
       </div>
 
       <div class="cat-list">
@@ -196,12 +233,12 @@ export function renderCatsView(ctx) {
       </div>
 
       ${lockedList.length > 0 ? `
-        <div class="section-subhead">✨ 새로 만날 수 있는 마법 고양이 친구들</div>
+        <div class="section-subhead">✨ 새 친구 입양</div>
         <div class="cat-list">
           ${lockedHtml}
         </div>
       ` : `
-        <div class="all-done-banner">🎉 8마리 모든 고양이 가족이 셰어하우스에 모였어요!</div>
+        <div class="all-done-banner">🎉 8마리 대가족 완성!</div>
       `}
     </section>
   `;

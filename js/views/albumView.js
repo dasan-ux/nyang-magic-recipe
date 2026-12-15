@@ -1,9 +1,9 @@
-// 냥이네 마법의 레시피 - 일일 미션 · 단계별 업적 · 레시피 도감 · 설정/백업 뷰
+// 냥이네 마법의 레시피 - 일일 미션 · 업적 · 도감 · 쿠폰함 · 설정 뷰 (간결한 게임 UI)
 
 import {
   ACHIEVEMENTS, DAILY_QUESTS, DAILY_MILESTONES, CATS, FURNITURE, COSTUMES,
   MERGE_CHAINS, HIDDEN_REWARD_POOL, FAMILY_COUPONS,
-  getChefRank, getDailyHiddenProgress, formatNum
+  getChefRank, getDailyHiddenProgress, getCostumeInventoryInfo, formatNum
 } from '../data.js';
 import { getTodayDisplayLabel, getTimeUntilMidnightLabel } from '../art/hiddenStages.js';
 
@@ -34,16 +34,16 @@ export function renderAlbumView(ctx) {
   return `
     <section class="view-album">
       <div class="segmented-tabs quad">
-        <button class="seg-btn ${albumSubTab === 'daily' ? 'active' : ''}" data-action="set-album-tab" data-tab="daily">
+        <button type="button" class="seg-btn ${albumSubTab === 'daily' ? 'active' : ''}" data-action="set-album-tab" data-tab="daily">
           📋 일일 ${counts.readyDaily > 0 ? `<span class="dot-badge">${counts.readyDaily}</span>` : ''}
         </button>
-        <button class="seg-btn ${albumSubTab === 'achievements' ? 'active' : ''}" data-action="set-album-tab" data-tab="achievements">
+        <button type="button" class="seg-btn ${albumSubTab === 'achievements' ? 'active' : ''}" data-action="set-album-tab" data-tab="achievements">
           🏆 업적 ${counts.readyAchievements > 0 ? `<span class="dot-badge">${counts.readyAchievements}</span>` : ''}
         </button>
-        <button class="seg-btn ${albumSubTab === 'stamps' ? 'active' : ''}" data-action="set-album-tab" data-tab="stamps">
+        <button type="button" class="seg-btn ${albumSubTab === 'stamps' ? 'active' : ''}" data-action="set-album-tab" data-tab="stamps">
           📖 도감
         </button>
-        <button class="seg-btn ${albumSubTab === 'settings' ? 'active' : ''}" data-action="set-album-tab" data-tab="settings">
+        <button type="button" class="seg-btn ${albumSubTab === 'settings' ? 'active' : ''}" data-action="set-album-tab" data-tab="settings">
           ⚙️ 설정
         </button>
       </div>
@@ -79,35 +79,32 @@ function renderDailyQuests(state) {
         <div class="htc-ico">${hp.claimed ? '👑' : (hp.ready ? '💎' : '🎁')}</div>
         <div class="htc-meta">
           <div class="htc-title">
-            <strong>✨ 오늘의 히든 전설 보상</strong>
+            <strong>히든 전설 보물</strong>
             <span class="htc-col-chip">${hp.collectedCount}/${hp.totalHiddenItems}</span>
           </div>
-          <div class="htc-desc">오늘의 그림찾기 6판 + 일일 미션 6개 모두 달성 시 상점에서 살 수 없는 <strong>히든 전설 아이템</strong> 해금!</div>
           <div class="htc-conds">
-            <span class="htc-cond ${hp.puzzlesDone >= hp.puzzlesTotal ? 'ok' : ''}">🔍 그림찾기 ${hp.puzzlesDone}/${hp.puzzlesTotal}</span>
-            <span class="htc-cond ${hp.missionsDone >= hp.missionsTotal ? 'ok' : ''}">📋 일일미션 ${hp.missionsDone}/${hp.missionsTotal}</span>
+            <span class="htc-cond ${hp.puzzlesDone >= hp.puzzlesTotal ? 'ok' : ''}">🔍 그림 ${hp.puzzlesDone}/${hp.puzzlesTotal}</span>
+            <span class="htc-cond ${hp.missionsDone >= hp.missionsTotal ? 'ok' : ''}">📋 미션 ${hp.missionsDone}/${hp.missionsTotal}</span>
           </div>
         </div>
       </div>
       ${hp.ready
-        ? `<button type="button" class="htc-claim-full-btn" data-action="claim-daily-hidden">💎 오늘의 히든 전설 아이템 받기! ✨</button>`
-        : (hp.claimed
-            ? `<div class="htc-claimed-banner">👑 오늘의 히든 전설 보상을 획득했어요! 내일 자정에 새로운 도전이 열려요</div>`
-            : '')
+        ? `<button type="button" class="htc-claim-full-btn" data-action="claim-daily-hidden">💎 히든 전설 받기! ✨</button>`
+        : (hp.claimed ? `<div class="htc-claimed-banner">👑 오늘의 히든 전설 획득 완료!</div>` : '')
       }
     </div>
 
     <div class="card daily-header-card">
       <div class="dh-top">
         <div>
-          <div class="dh-date">📅 ${getTodayDisplayLabel()} 일일 미션</div>
-          <div class="dh-sub">자정 초기화까지 ${getTimeUntilMidnightLabel()}</div>
+          <div class="dh-date">📅 ${getTodayDisplayLabel()}</div>
+          <div class="dh-sub">⏰ ${getTimeUntilMidnightLabel()}</div>
         </div>
         <div class="dh-streak">
           <span class="streak-fire">🔥</span>
           <div>
             <strong>${state.stats?.dailyStreak || 0}일 연속</strong>
-            <small>올클리어 ${state.stats?.dailyAllClearCount || 0}회</small>
+            <small>올클 ${state.stats?.dailyAllClearCount || 0}회</small>
           </div>
         </div>
       </div>
@@ -122,12 +119,12 @@ function renderDailyQuests(state) {
             const claimed = msClaimed.includes(ms.id);
             const ready = unlocked && !claimed;
             return `
-              <button class="chest-btn ${claimed ? 'claimed' : (ready ? 'ready' : 'locked')}"
+              <button type="button" class="chest-btn ${claimed ? 'claimed' : (ready ? 'ready' : 'locked')}"
                       data-action="claim-daily-milestone" data-ms-id="${ms.id}"
                       ${!ready ? 'disabled' : ''}>
                 <span class="chest-ico">${claimed ? '✅' : ms.icon}</span>
-                <span class="chest-need">${ms.need}개 완료</span>
-                <span class="chest-rew">${claimed ? '수령됨' : (ready ? '열기!' : `⭐+${ms.rewardStars}`)}</span>
+                <span class="chest-need">${ms.need}개</span>
+                <span class="chest-rew">${claimed ? '완료' : (ready ? '열기!' : `⭐+${ms.rewardStars}`)}</span>
               </button>
             `;
           }).join('')}
@@ -143,21 +140,21 @@ function renderDailyQuests(state) {
         const qPct = Math.round((cur / q.target) * 100);
 
         return `
-          <div class="ach-card ${claimed ? 'claimed' : (done ? 'ready' : '')}">
+          <div class="ach-card compact ${claimed ? 'claimed' : (done ? 'ready' : '')}">
+            <div class="ach-big-ico">${q.icon}</div>
             <div class="ach-info">
-              <div class="ach-title">${q.icon} ${q.title}</div>
-              <div class="ach-desc">${q.desc}</div>
+              <div class="ach-title">${q.title}</div>
               <div class="ach-prog-row">
                 <div class="ach-prog-bg"><div class="ach-prog-fill" style="width:${qPct}%"></div></div>
                 <span class="ach-prog-txt">${cur}/${q.target}</span>
               </div>
-              <div class="ach-rew">보상: ⭐+${q.rewardStars} · 🐾+${formatNum(q.rewardJelly)} · ⚡+${q.rewardEnergy}</div>
+              <div class="ach-rew">⭐+${q.rewardStars} · 🐾+${formatNum(q.rewardJelly)} · ⚡+${q.rewardEnergy}</div>
             </div>
             <div class="ach-action-col">
               ${claimed
-                ? `<span class="ach-done-txt">✓ 완료</span>`
+                ? `<span class="ach-done-txt">✓</span>`
                 : (done
-                    ? `<button class="mini-btn adopt pulse-btn" data-action="claim-daily-quest" data-quest-id="${q.id}">받기!</button>`
+                    ? `<button type="button" class="mini-btn adopt pulse-btn" data-action="claim-daily-quest" data-quest-id="${q.id}">받기</button>`
                     : `<span class="ach-lock-txt">${qPct}%</span>`)
               }
             </div>
@@ -170,9 +167,9 @@ function renderDailyQuests(state) {
 
 function renderAchievements(state) {
   const tierMap = {
-    bronze: { label: '브론즈', ico: '🥉' },
-    silver: { label: '실버', ico: '🥈' },
-    gold: { label: '골드', ico: '🥇' }
+    bronze: { ico: '🥉' },
+    silver: { ico: '🥈' },
+    gold: { ico: '🥇' }
   };
 
   const sorted = [...ACHIEVEMENTS].sort((a, b) => {
@@ -189,7 +186,7 @@ function renderAchievements(state) {
 
   return `
     <div class="ach-summary-bar">
-      <span>🏆 달성한 마스터 업적</span>
+      <span>🏆 마스터 업적</span>
       <strong>${claimedTotal} / ${ACHIEVEMENTS.length}</strong>
     </div>
     <div class="ach-list">
@@ -201,24 +198,22 @@ function renderAchievements(state) {
         const tm = tierMap[a.tier] || tierMap.bronze;
 
         return `
-          <div class="ach-card ${claimed ? 'claimed' : (done ? 'ready' : '')}">
+          <div class="ach-card compact ${claimed ? 'claimed' : (done ? 'ready' : '')}">
+            <div class="ach-big-ico">${tm.ico}</div>
             <div class="ach-info">
-              <div class="ach-title">
-                <span class="tier-pill ${a.tier || 'bronze'}">${tm.ico} ${tm.label}</span>
-                ${a.title}
-              </div>
+              <div class="ach-title">${a.title}</div>
               <div class="ach-desc">${a.desc}</div>
               <div class="ach-prog-row">
                 <div class="ach-prog-bg"><div class="ach-prog-fill ${a.tier || 'bronze'}" style="width:${pct}%"></div></div>
                 <span class="ach-prog-txt">${formatNum(cur)}/${formatNum(a.target)}</span>
               </div>
-              <div class="ach-rew">보상: ⭐+${a.rewardStars || 10} · 🐾+${formatNum(a.rewardJelly)} · ❤️+${a.rewardHearts}</div>
+              <div class="ach-rew">⭐+${a.rewardStars || 10} · 🐾+${formatNum(a.rewardJelly)} · ❤️+${a.rewardHearts}</div>
             </div>
             <div class="ach-action-col">
               ${claimed
-                ? `<span class="ach-done-txt">✓ 수령</span>`
+                ? `<span class="ach-done-txt">✓</span>`
                 : (done
-                    ? `<button class="mini-btn adopt pulse-btn" data-action="claim-ach" data-ach-id="${a.id}">보상 받기</button>`
+                    ? `<button type="button" class="mini-btn adopt pulse-btn" data-action="claim-ach" data-ach-id="${a.id}">받기</button>`
                     : `<span class="ach-lock-txt">${pct}%</span>`)
               }
             </div>
@@ -234,6 +229,7 @@ function renderStamps(state) {
   const discovered = state.discoveredRecipes || [];
   const totalRecipes = Object.values(MERGE_CHAINS).reduce((acc, c) => acc + c.items.length, 0);
   const rank = getChefRank(state);
+  const ownedCostumeTypes = COSTUMES.filter(c => c.id !== 'none' && getCostumeInventoryInfo(c.id, state).owned > 0).length;
 
   return `
     <div class="card stats-card">
@@ -241,22 +237,21 @@ function renderStamps(state) {
         <span class="rank-lv">Lv.${rank.lv}</span>
         <div>
           <strong>${state.settings.nickname || '엄마'} · ${rank.title}</strong>
-          <div class="rank-sub">함께한 지 ${days}일째 · 연속 올클리어 ${state.stats.dailyStreak || 0}일 🔥</div>
+          <div class="rank-sub">${days}일째 · 연속 ${state.stats.dailyStreak || 0}일 🔥</div>
         </div>
       </div>
       <div class="stats-grid">
-        <div class="stat-box"><span>배달한 주문</span><strong>${formatNum(state.stats.ordersCompleted || 0)}건</strong></div>
-        <div class="stat-box"><span>고양이 가족</span><strong>${state.ownedCats.length} / ${CATS.length}</strong></div>
-        <div class="stat-box"><span>숨은·틀린 클리어</span><strong>${formatNum((state.stats.hiddenClearedCount || 0) + (state.stats.diffClearedCount || 0))}회</strong></div>
-        <div class="stat-box"><span>퍼펙트 클리어</span><strong>${formatNum(state.stats.perfectPuzzleCount || 0)}회</strong></div>
-        <div class="stat-box"><span>수집한 가구</span><strong>${state.ownedFurniture.length} / ${FURNITURE.length}</strong></div>
-        <div class="stat-box"><span>수집한 코스튬</span><strong>${Math.max(0, (state.ownedCostumes || []).filter(c => c !== 'none').length)} / ${COSTUMES.length - 1}</strong></div>
+        <div class="stat-box"><span>📦 배달</span><strong>${formatNum(state.stats.ordersCompleted || 0)}</strong></div>
+        <div class="stat-box"><span>🐱 고양이</span><strong>${state.ownedCats.length}/${CATS.length}</strong></div>
+        <div class="stat-box"><span>🔍 퍼즐</span><strong>${formatNum((state.stats.hiddenClearedCount || 0) + (state.stats.diffClearedCount || 0))}</strong></div>
+        <div class="stat-box"><span>👑 퍼펙트</span><strong>${formatNum(state.stats.perfectPuzzleCount || 0)}</strong></div>
+        <div class="stat-box"><span>🏠 가구</span><strong>${state.ownedFurniture.length}/${FURNITURE.length}</strong></div>
+        <div class="stat-box"><span>👒 코스튬</span><strong>${ownedCostumeTypes}/${COSTUMES.length - 1}</strong></div>
       </div>
     </div>
 
     <div class="card stamps-card hidden-col-card">
-      <h3>💝 가족 전용 깜짝 응원 쿠폰함 (${(state.unlockedCoupons || []).length}/${FAMILY_COUPONS.length})</h3>
-      <p class="setting-sub" style="margin:0 0 10px;">육아로 지친 하루, 그림찾기나 하우스 비밀 반짝이를 찾으면 남편의 깜짝 쿠폰이 열려요!</p>
+      <h3>💝 가족 깜짝 쿠폰 (${(state.unlockedCoupons || []).length}/${FAMILY_COUPONS.length})</h3>
       <div class="coupon-list">
         ${FAMILY_COUPONS.map(cp => {
           const ok = (state.unlockedCoupons || []).includes(cp.id);
@@ -265,7 +260,7 @@ function renderStamps(state) {
               <div class="cp-ico">${ok ? cp.icon : '🔒'}</div>
               <div class="cp-body">
                 <div class="cp-title">${ok ? cp.title : '비밀 응원 쿠폰'}</div>
-                <div class="cp-desc">${ok ? cp.desc : `해금 조건: ${cp.triggerLabel}`}</div>
+                <div class="cp-desc">${ok ? cp.desc : cp.triggerLabel}</div>
               </div>
             </div>
           `;
@@ -274,16 +269,16 @@ function renderStamps(state) {
     </div>
 
     <div class="card stamps-card hidden-col-card">
-      <h3>💎 히든 전설 컬렉션 (${(state.unlockedHiddenItems || []).length}/${HIDDEN_REWARD_POOL.length})</h3>
-      <p class="setting-sub" style="margin:0 0 10px;">오늘의 그림찾기(6판) + 일일 미션(6개)을 모두 완수하면 상점에서 살 수 없는 전설 아이템을 하나씩 획득할 수 있어요!</p>
+      <h3>💎 히든 전설 (${(state.unlockedHiddenItems || []).length}/${HIDDEN_REWARD_POOL.length})</h3>
       <div class="hidden-col-grid">
         ${HIDDEN_REWARD_POOL.map(h => {
           const ok = (state.unlockedHiddenItems || []).includes(h.id);
+          const qty = h.kind === 'costume' ? getCostumeInventoryInfo(h.id, state).owned : (ok ? 1 : 0);
           return `
             <div class="hidden-col-slot ${ok ? 'ok' : ''}">
               <div class="hc-ico">${ok ? h.icon : '🔒'}</div>
-              <div class="hc-name">${ok ? h.name : '???'}</div>
-              <div class="hc-sub">${ok ? h.sub : (h.kind === 'costume' ? '히든 코스튬' : '히든 가구')}</div>
+              <div class="hc-name">${ok ? `${h.name}${qty > 1 ? ` ×${qty}` : ''}` : '???'}</div>
+              <div class="hc-sub">${ok ? h.sub : (h.kind === 'costume' ? '코스튬' : '가구')}</div>
             </div>
           `;
         }).join('')}
@@ -291,7 +286,7 @@ function renderStamps(state) {
     </div>
 
     <div class="card stamps-card">
-      <h3>🍲 마법의 레시피 도감 (${discovered.length}/${totalRecipes})</h3>
+      <h3>🍲 레시피 도감 (${discovered.length}/${totalRecipes})</h3>
       ${Object.values(MERGE_CHAINS).map(ch => `
         <div class="recipe-chain-block">
           <div class="recipe-chain-title">
@@ -317,7 +312,7 @@ function renderStamps(state) {
 
 function renderSettings(state) {
   const times = [
-    { id: 'auto', label: '실제 시간' },
+    { id: 'auto', label: '자동' },
     { id: 'morning', label: '☀️ 아침' },
     { id: 'afternoon', label: '🌤️ 오후' },
     { id: 'sunset', label: '🌇 노을' },
@@ -326,33 +321,27 @@ function renderSettings(state) {
 
   return `
     <div class="card setting-card">
-      <h3>🎀 나만의 셰어하우스 설정</h3>
+      <h3>🎀 게임 설정</h3>
       <div class="setting-row">
-        <div>
-          <strong>호칭 설정</strong>
-          <div class="setting-sub">고양이들이 불러주는 이름</div>
-        </div>
+        <strong>호칭</strong>
         <div class="nickname-input-wrap">
           <input type="text" id="nicknameInput" maxlength="10" value="${state.settings.nickname || '엄마'}" class="text-input"/>
-          <button class="mini-btn soft" data-action="save-nickname">저장</button>
+          <button type="button" class="mini-btn soft" data-action="save-nickname">저장</button>
         </div>
       </div>
 
       <div class="setting-row">
-        <div>
-          <strong>힐링 효과음</strong>
-          <div class="setting-sub">아기 잘 때는 꺼둘 수 있어요</div>
-        </div>
-        <button class="toggle-pill ${state.settings.sound ? 'on' : ''}" data-action="toggle-sound">
+        <strong>BGM · 효과음</strong>
+        <button type="button" class="toggle-pill ${state.settings.sound ? 'on' : ''}" data-action="toggle-sound">
           ${state.settings.sound ? '🔊 켜짐' : '🔇 꺼짐'}
         </button>
       </div>
 
       <div class="setting-col">
-        <strong>창밖 하늘 분위기</strong>
+        <strong>창밖 하늘</strong>
         <div class="time-pills">
           ${times.map(t => `
-            <button class="time-chip ${state.settings.timeOverride === t.id ? 'active' : ''}" data-action="set-time" data-time="${t.id}">
+            <button type="button" class="time-chip ${state.settings.timeOverride === t.id ? 'active' : ''}" data-action="set-time" data-time="${t.id}">
               ${t.label}
             </button>
           `).join('')}
@@ -360,24 +349,20 @@ function renderSettings(state) {
       </div>
     </div>
 
-    <div class="card ios-guide-card">
-      <h3>📱 아이폰 홈 화면에 앱처럼 설치하기</h3>
-      <p class="ios-sub">APK 설치 없이 사파리(Safari)에서 바로 앱 아이콘을 만들 수 있어요!</p>
-      <ol class="ios-steps">
-        <li>아이폰 <strong>Safari 브라우저</strong>로 이 게임 주소에 접속해요.</li>
-        <li>화면 맨 아래 가운데 <strong>공유 버튼(⬆️ 네모 위 화살표)</strong>을 눌러요.</li>
-        <li>아래로 내려 <strong>[홈 화면에 추가]</strong>를 누르고 <strong>[추가]</strong>를 터치!</li>
-        <li>바탕화면에 냥이 아이콘이 생겨요. 누르면 <strong>전체화면 앱</strong>으로 실행되고 데이터도 계속 누적 저장돼요!</li>
-      </ol>
+    <div class="card backup-card">
+      <h3>💾 데이터 백업 · 복원</h3>
+      <div class="backup-actions">
+        <button type="button" class="mini-btn adopt" data-action="copy-backup">📋 백업 복사</button>
+        <button type="button" class="mini-btn outline" data-action="open-restore">📥 코드 복원</button>
+      </div>
     </div>
 
-    <div class="card backup-card">
-      <h3>💾 게임 데이터 안전 백업 · 복원</h3>
-      <p class="setting-sub">게임 데이터는 자동 누적 저장되지만, 핸드폰을 바꾸거나 기록을 안전하게 보관하고 싶을 때 백업 코드를 복사해 메모장에 저장해 두세요!</p>
-      <div class="backup-actions">
-        <button class="mini-btn adopt" data-action="copy-backup">📋 백업 코드 복사하기</button>
-        <button class="mini-btn outline" data-action="open-restore">📥 코드로 복원하기</button>
-      </div>
+    <div class="card ios-guide-card">
+      <h3>📱 아이폰 앱처럼 설치</h3>
+      <ol class="ios-steps">
+        <li>Safari로 접속 → 아래 <strong>공유(⬆️)</strong> 클릭</li>
+        <li><strong>[홈 화면에 추가]</strong> → <strong>[추가]</strong> 완료!</li>
+      </ol>
     </div>
   `;
 }

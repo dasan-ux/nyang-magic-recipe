@@ -21,7 +21,7 @@ export const CATS = [
     magicDesc: '스프 재료 생성 시 15% 확률로 Lv.2 바로 등장',
     magicType: 'soup_boost',
     cost: 0,
-    jellyPerSec: 0.8,
+    jellyPerSec: 0.5,
     heartPerPet: 1,
     color: '#FFCB9A',
     accent: '#E08B52',
@@ -29,11 +29,12 @@ export const CATS = [
     spot: { x: 112, y: 274 },
     favSnack: '바삭 멸치 붕어빵',
     quotes: [
-      '오늘도 정말 수고했어 냥 💛',
-      '보글보글 마법 스프 끓이는 중이야~',
-      '잠깐 숨 돌려도 괜찮아 냥!',
-      '꾹꾹이 마사지 해줄게!',
-      '엄마 웃는 얼굴이 제일 예뻐 냥'
+      '스프 끓이다 내 꼬리도 말려들어갈 뻔했다옹 🍲',
+      '엄마, 애들 재우고 몰래 먹는 라면이 국룰 아니냐옹?',
+      '방금 꾹꾹이 프로급이었다. 팁은 츄르로 받겠다옹!',
+      '오늘 저녁 메뉴 고민돼? 그냥 시켜 먹어라옹. 내가 허락함!',
+      '가마솥 불 조절은 나한테 맡기고 발이나 뻗으라옹 🐾',
+      '내가 스프에 엄마 피로 회복 마법 두 스푼 몰래 넣었다냥 ✨'
     ],
     diaries: [
       { lv: 1, title: '마법 가마솥의 첫날', text: '보글보글 맛있는 냄새가 퍼지는 셰어하우스 부엌에 자리 잡았다 냥. 엄마가 머리를 쓰다듬어 줄 때 제일 따뜻했다.' },
@@ -50,8 +51,8 @@ export const CATS = [
     magicTitle: '달콤 오븐 마법',
     magicDesc: '베이커리 재료 생성 시 18% 확률로 Lv.2 바로 등장',
     magicType: 'bakery_boost',
-    cost: 380,
-    jellyPerSec: 1.8,
+    cost: 520,
+    jellyPerSec: 1.2,
     heartPerPet: 2,
     color: '#4E4643',
     accent: '#FFFDF9',
@@ -59,11 +60,12 @@ export const CATS = [
     spot: { x: 266, y: 272 },
     favSnack: '따뜻한 캣밀크',
     quotes: [
-      '갓 구운 크루아상 냄새 어때 냥? 🥐',
-      '하얀 앞발 반짝반짝 닦았어!',
-      '오늘 하루도 100점 만점이야 냥',
-      '조용한 티타임, 나랑 함께하자 ☕',
-      '엄마가 최고야, 진심이야 냥!'
+      '방금 세수 47분 했는데 또 만지면… 아, 엄마니까 봐줌 🎀',
+      '내 턱시도 털 빠진 거 아니다. 행운의 깃털이 떨어진 거다옹!',
+      '육아 퇴근까지 몇 분 남았냐옹? 카운트다운 같이 해줄까?',
+      '크루아상 굽다가 내 앞발 젤리랑 헷갈렸다옹 🥐',
+      '장난감 치워도 3분 뒤 원상복구되는 마법, 나도 안다옹…',
+      '나비넥타이 각도 1도만 틀어져도 못 참는다냥. 완벽주의라옹!'
     ],
     diaries: [
       { lv: 1, title: '나비넥타이 파티시에', text: '턱시도를 단정하게 차려입고 셰어하우스에 입주했다 냥. 여기선 광고 소리도 안 나고 너무 평화롭다.' },
@@ -80,8 +82,8 @@ export const CATS = [
     magicTitle: '에너지 충전 마법',
     magicDesc: '아이템 머지 시 16% 확률로 에너지 ⚡+2 회복',
     magicType: 'energy_refund',
-    cost: 950,
-    jellyPerSec: 3.4,
+    cost: 1350,
+    jellyPerSec: 2.2,
     heartPerPet: 2,
     color: '#FFF8F0',
     accent: '#F29F67',
@@ -89,11 +91,12 @@ export const CATS = [
     spot: { x: 188, y: 306 },
     favSnack: '특제 연어 츄르',
     quotes: [
-      '엄마 옆이 제일 포근해 냥 💕',
-      '내가 소망 별을 잔뜩 물어왔어 ⭐',
-      '볼따구 콕콕 눌러봐 냥~',
-      '아이들이랑 놀다 힘들면 여기로 와!',
-      '방글방글 웃는 날이 될 거야 🌸'
+      '방금 먼지 뭉치랑 눈싸움해서 이겼다옹! 3초 만에! 👀',
+      '아기들 낮잠 10분 더 자게 내가 발끝으로 걷는 중 🐾',
+      '혹시 냉장고 열었는데 뭐 꺼내려 했는지 까먹었냐옹? 나도 그래!',
+      '엄마 핸드폰 볼 자유시간 5분 확보! 지금이다 냥! ⚡',
+      '털실 굴리다 침대 밑에 숨겼다… 못 본 척해달라옹 🧶',
+      '삼색 고양이 만지면 오늘 택배가 빨리 온다는 전설이 있다옹!'
     ],
     diaries: [
       { lv: 1, title: '행운의 삼색이', text: '삼색 고양이는 복을 부른대 냥! 엄마랑 두 아이에게 매일 작은 행복이 찾아오게 빌었어.' },
@@ -110,9 +113,9 @@ export const CATS = [
     magicTitle: '티타임 향기 마법',
     magicDesc: '티타임 재료 생성 시 18% 확률로 Lv.2 바로 등장',
     magicType: 'tea_boost',
-    cost: 2200,
+    cost: 3000,
     requireFloor: 'study',
-    jellyPerSec: 6.0,
+    jellyPerSec: 3.8,
     heartPerPet: 3,
     color: '#A7B5C4',
     accent: '#7F91A3',
@@ -120,11 +123,12 @@ export const CATS = [
     spot: { x: 120, y: 266 },
     favSnack: '따뜻한 캣밀크',
     quotes: [
-      '천천히 쉬어가도 괜찮아 냥 ☁️',
-      '레시피 책을 읽고 있었어 📖',
-      '창밖 하늘 한번 쳐다볼래?',
-      '마음이 복잡할 땐 내 털을 만져봐',
-      '엄마는 이미 충분히 잘하고 있어 🌙'
+      '아무것도 안 하는 것도 엄청난 생산 활동이다냥. 내가 증명함 📖',
+      '비 오는 날엔 원래 집안일 파업하는 날이라고 책에 적혀있었다옹.',
+      '완벽한 엄마는 없지만, 완벽한 식빵 자세는 여기 있다옹 🍞',
+      '지금 커피 식고 있다냥. 얼른 한 모금 마셔라옹 ☕',
+      '생각이 많을 땐 내 배에 얼굴을 묻어봐라. 해결은 안 돼도 기분은 풀린다옹.',
+      '내가 조용한 건 도도해서가 아니라 그냥 졸려서다냥 ☁️'
     ],
     diaries: [
       { lv: 1, title: '2층 독서실의 발견', text: '햇빛이 드는 책장 옆이 내 지정석이야 냥. 조용히 레시피 책을 넘기는 시간이 제일 좋아.' },
@@ -141,9 +145,9 @@ export const CATS = [
     magicTitle: '소망 별 보너스',
     magicDesc: '주문 배달 시 소망 별 ⭐ 보상 +20% 추가',
     magicType: 'star_bonus',
-    cost: 4200,
+    cost: 5600,
     requireFloor: 'study',
-    jellyPerSec: 9.5,
+    jellyPerSec: 6.0,
     heartPerPet: 4,
     color: '#F6E8D7',
     accent: '#8C6A54',
@@ -151,11 +155,12 @@ export const CATS = [
     spot: { x: 248, y: 274 },
     favSnack: '특제 연어 츄르',
     quotes: [
-      '바닐라 라떼처럼 달콤한 휴식 🍮',
-      '달달한 디저트 하나 어때 냥?',
-      '파란 눈으로 엄마만 보고 있어!',
-      '오늘의 피로는 내가 다 가져갈게',
-      '포근한 쿠션 위가 최고지 냥~'
+      '아이스 아메리카노 샷 추가에 젤리 2스푼 넣어드릴까요? ☕',
+      '오후 3시는 합법적 당 충전 타임이다냥. 초콜릿 어딨냐옹?',
+      '손님, 여기서 한숨 쉬시면 서비스로 갸르릉 리필해 드립니다 🍮',
+      '내 귀 끝이 탄 게 아니라 에스프레소 로스팅 컬러라옹!',
+      '파란 눈에 비친 엄마… 오늘따라 좀 멋지다옹 ✨',
+      '디저트는 영 칼로리라고 메뉴판 맨 밑에 내가 적어놨다냥!'
     ],
     diaries: [
       { lv: 1, title: '커피 향기 나는 냥이', text: '내 귀랑 발끝이 꼭 에스프레소 거품 같대 냥. 엄마한테 달콤한 휴식을 선물하고 싶어.' },
@@ -172,9 +177,9 @@ export const CATS = [
     magicTitle: '반짝 젤리 보너스',
     magicDesc: '주문 배달 시 발바닥 젤리 🐾 보상 +25% 추가',
     magicType: 'jelly_bonus',
-    cost: 7500,
+    cost: 9500,
     requireFloor: 'study',
-    jellyPerSec: 15.0,
+    jellyPerSec: 9.5,
     heartPerPet: 5,
     color: '#FFFFFF',
     accent: '#FFD4DC',
@@ -182,11 +187,12 @@ export const CATS = [
     spot: { x: 185, y: 308 },
     favSnack: '따뜻한 캣밀크',
     quotes: [
-      '복실복실 내 털에 얼굴 묻어봐 ❄️',
-      '새 모자나 리본 씌워줄래 냥? 🎀',
-      '공주님 대접 해줄게, 이리 와~',
-      '오늘은 맛있는 거 먹기로 약속!',
-      '하얗고 포근한 꿈만 꾸길 바래 냥'
+      '방금 빗질 안 했는데도 이 미모라니 좀 무섭다옹 ❄️',
+      '새 모자 안 사주면 오늘 밤 이불 한가운데 대자로 뻗는다옹 🎀',
+      '나 살찐 거 아니다! 겨울이라 공기를 머금은 거다옹!',
+      '거울아 거울아, 이 집에서 제일 수고한 사람이 누구니? 바로 엄마라옹!',
+      '다른 냥이한테 내 왕관 빌려주지 마라옹. 내 전용이다냥 👑',
+      '폭신한 털 한 번 만질 때마다 스트레스 -30% 효과 보장함!'
     ],
     diaries: [
       { lv: 1, title: '솜사탕이 아니야 냥!', text: '자꾸 친구들이 나를 푹신한 쿠션으로 착각하고 기대 냥. 그래도 따뜻하니까 봐줄게!' },
@@ -203,9 +209,9 @@ export const CATS = [
     magicTitle: '더블 머지 행운',
     magicDesc: '머지할 때마다 보너스 발바닥 젤리 🐾+6 획득',
     magicType: 'merge_jelly',
-    cost: 12000,
+    cost: 15500,
     requireFloor: 'terrace',
-    jellyPerSec: 23.0,
+    jellyPerSec: 14.5,
     heartPerPet: 6,
     color: '#C7C9CE',
     accent: '#6E7480',
@@ -213,11 +219,12 @@ export const CATS = [
     spot: { x: 118, y: 272 },
     favSnack: '바삭 멸치 붕어빵',
     quotes: [
-      '숨은그림 찾기 같이 할래 냥? 🔍',
-      '테라스에 나비가 날아왔어! 🦋',
-      '우리 엄마 눈썰미가 최고야 ✨',
-      '화분에 물 주고 오는 길이야 🌷',
-      '오늘도 멋진 발견을 해보자 냥!'
+      '수상하다… 방금 그림찾기에서 매의 눈이 발동한 걸 목격했다옹! 🔍',
+      '창밖에 비둘기가 날 쳐다봤다. 내일 결투 신청할 거다옹.',
+      '숨은그림 못 찾겠으면 내 앞발을 불러라옹. 젤리로 콕 찍어줌 🐾',
+      '테라스 화분에 몰래 캣닢 심어뒀다. 비밀이다옹 🌿',
+      '나비 잡으려다 화분 넘어뜨릴 뻔… 아무도 못 봤지? 🦋',
+      '명탐정의 촉이 말한다! 오늘 히든 보물 상자 열 각이다옹!'
     ],
     diaries: [
       { lv: 1, title: '꼬마 명탐정 등장', text: '테라스 구석구석 숨겨진 보물을 찾는 게 내 특기야 냥. 엄마랑 같이 찾으면 더 재밌겠지?' },
@@ -234,9 +241,9 @@ export const CATS = [
     magicTitle: '별빛 에너지 샘',
     magicDesc: '에너지 최대치 +20 증가 & 자동 회복 속도 향상',
     magicType: 'max_energy',
-    cost: 20000,
+    cost: 25000,
     requireFloor: 'terrace',
-    jellyPerSec: 36.0,
+    jellyPerSec: 22.0,
     heartPerPet: 8,
     color: '#FFE5EC',
     accent: '#FFA8B8',
@@ -244,11 +251,12 @@ export const CATS = [
     spot: { x: 248, y: 280 },
     favSnack: '특제 연어 츄르',
     quotes: [
-      '삐약! 엄마 사랑해 냥! 🍑',
-      '별빛 테라스에서 소원 빌었어 ⭐',
-      '안아줘 안아줘~ 포근해 💕',
-      '형아 누나들이 나 엄청 예뻐해줘!',
-      '엄마가 제일 좋아! 우주만큼 냥! 🌟'
+      '엄마! 나 오늘 혼자서 점프 10cm 성공했다옹!! (박수 쳐줘!) 🍑',
+      '형아들이 나보고 아기래… 나 이제 다 컸는데! (입가에 우유 묻음)',
+      '엄마 힘든 거 내가 다 먹어버릴게! 냠냠! 어… 좀 짜다옹!',
+      '내 발바닥 젤리 한 번 만지면 피로 -50% 되는 전설이 있다옹 💕',
+      '별똥별한테 엄마 로또 되게 해달라고 빌었다옹! (반띵하자 냥 ⭐)',
+      '안아줘 안아줘~ 세상에서 엄마 품이 제일 푹신해 냥!'
     ],
     diaries: [
       { lv: 1, title: '아장아장 첫 걸음', text: '셰어하우스 막내로 왔어 냥! 아직 발바닥 젤리가 핑크빛 말랑말랑해.' },
@@ -584,12 +592,64 @@ export function getCatLevelInfo(exp = 0) {
   return { lv: 10, current: 1, needed: 1, pct: 100 };
 }
 
+// 고양이 표시 이름 (사용자가 변경한 이름 우선!)
+export function getCatDisplayName(catOrId, state) {
+  const id = typeof catOrId === 'string' ? catOrId : catOrId?.id;
+  if (!id) return '냥이';
+  const custom = state?.catNames?.[id];
+  if (custom && custom.trim()) return custom.trim();
+  const cat = typeof catOrId === 'string' ? CATS.find(c => c.id === id) : catOrId;
+  return cat ? cat.name : '냥이';
+}
+
+// 코스튬 보유 수량 & 착용 중인 고양이 목록 (1개 보유 = 1마리만 착용!)
+export function getCostumeInventoryInfo(costumeId, state) {
+  if (!costumeId || costumeId === 'none') {
+    return { owned: 99, wornBy: [], free: 99 };
+  }
+  const counts = state?.costumeCounts || {};
+  const owned = typeof counts[costumeId] === 'number'
+    ? counts[costumeId]
+    : ((state?.ownedCostumes || []).includes(costumeId) ? 1 : 0);
+  const wornBy = Object.entries(state?.catCostumes || {})
+    .filter(([cid, coId]) => coId === costumeId && (state?.ownedCats || []).includes(cid))
+    .map(([cid]) => cid);
+  return {
+    owned,
+    wornBy,
+    free: Math.max(0, owned - wornBy.length)
+  };
+}
+
+// POU 스타일 고양이 컨디션 (포만감 · 기분 -> 최상 컨디션 시 수익 ×1.4 보너스!)
+export function getCatCareStatus(catId, state) {
+  const now = Date.now();
+  const care = state?.catCare?.[catId] || {};
+  const lastFed = care.lastFedAt || (now - 1000 * 60 * 45);
+  const lastPet = care.lastPetAt || (now - 1000 * 60 * 30);
+
+  // 포만감: 7시간에 걸쳐 100 -> 15, 기분: 5시간에 걸쳐 100 -> 20
+  const fullness = Math.max(15, Math.min(100, Math.round(100 - ((now - lastFed) / (1000 * 3600 * 7)) * 85)));
+  const mood = Math.max(20, Math.min(100, Math.round(100 - ((now - lastPet) / (1000 * 3600 * 5)) * 80)));
+  const avg = Math.round((fullness + mood) / 2);
+
+  if (avg >= 72) return { fullness, mood, avg, mult: 1.4, tag: '✨ 최상', cls: 'great' };
+  if (avg >= 38) return { fullness, mood, avg, mult: 1.0, tag: '😊 보통', cls: 'normal' };
+  return { fullness, mood, avg, mult: 0.75, tag: '🍽️ 출출', cls: 'hungry' };
+}
+
+export function getOrderComboMult(combo = 0) {
+  const c = Math.max(0, Math.min(4, combo));
+  return Number((1 + c * 0.1).toFixed(2)); // 최대 +40%!
+}
+
 export function getCatEffectiveRate(cat, state) {
   const { lv } = getCatLevelInfo(state.catExp?.[cat.id] || 0);
   const costumeId = state.catCostumes?.[cat.id] || 'none';
   const costume = COSTUMES.find(c => c.id === costumeId);
   const costumeMult = 1 + ((costume?.bonusPct || 0) / 100);
-  return Number((cat.jellyPerSec * (1 + (lv - 1) * 0.14) * costumeMult).toFixed(1));
+  const careMult = getCatCareStatus(cat.id, state).mult;
+  return Number((cat.jellyPerSec * (1 + (lv - 1) * 0.14) * costumeMult * careMult).toFixed(1));
 }
 
 export function getIncomePerSec(state) {
@@ -600,10 +660,10 @@ export function getIncomePerSec(state) {
   }
   for (const furnId of Object.values(state.equipped || {})) {
     const f = FURNITURE.find(item => item.id === furnId);
-    if (f) total += f.jellyPerSec;
+    if (f) total += f.jellyPerSec * 0.65;
   }
   const extraFloors = Math.max(0, (state.unlockedFloors?.length || 1) - 1);
-  total += extraFloors * 3.0;
+  total += extraFloors * 2.0;
   return Number(total.toFixed(1));
 }
 

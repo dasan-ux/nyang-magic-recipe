@@ -1,6 +1,9 @@
-// 냥이네 마법의 레시피 - 5x5 수채화 애니메이션 마법 머지 보드 & 주문서 뷰
+// 냥이네 마법의 레시피 - 5x5 마법요리 머지 보드 (큰 아이콘 · 최소 텍스트 · 연속 배달 콤보)
 
-import { CATS, MERGE_CHAINS, getMergeItemMeta, getMaxEnergy, formatNum } from '../data.js';
+import {
+  CATS, MERGE_CHAINS,
+  getMergeItemMeta, getMaxEnergy, getCatDisplayName, getOrderComboMult, formatNum
+} from '../data.js';
 import { getEnergyRecoverIntervalSec } from '../storage.js';
 import { renderCatSVG } from '../art/cats.js';
 
@@ -19,6 +22,8 @@ export function renderMergeView(ctx) {
   const board = state.mergeBoard;
   const maxE = getMaxEnergy(state);
   const recSec = getEnergyRecoverIntervalSec(state);
+  const combo = state.orderCombo || 0;
+  const comboMult = getOrderComboMult(combo);
 
   const neededSet = new Set();
   state.orders.forEach(o => o.reqs.forEach(r => neededSet.add(r)));
@@ -41,6 +46,7 @@ export function renderMergeView(ctx) {
   const ordersHtml = state.orders.map(order => {
     const ready = canFulfillOrder(board, order);
     const cat = CATS.find(c => c.id === order.catId) || CATS[0];
+    const dispName = getCatDisplayName(cat, state);
     const costume = (state.catCostumes && state.catCostumes[cat.id]) || 'none';
 
     const tempBoard = [...board];
@@ -52,7 +58,7 @@ export function renderMergeView(ctx) {
       return `
         <span class="order-req ${hasIt ? 'have' : ''}" title="${meta?.name || ''}">
           <img src="./assets/items/${reqId}.png" alt="${meta?.name || ''}" class="order-req-img" draggable="false" />
-          <span class="order-req-lv">Lv.${meta?.level || 1}</span>
+          <span class="order-req-lv">${meta?.level || 1}</span>
           ${hasIt ? '<span class="req-ok">✓</span>' : ''}
         </span>
       `;
@@ -64,10 +70,10 @@ export function renderMergeView(ctx) {
           ${renderCatSVG(cat.id, { mood: ready ? 'happy' : 'idle', costume })}
         </div>
         <div class="order-reqs">${reqChips}</div>
-        <div class="order-reward">⭐+${order.rewardStars} · 🐾+${formatNum(order.rewardJelly)}</div>
+        <div class="order-reward">⭐+${order.rewardStars}</div>
         ${ready
-          ? `<button class="order-deliver-btn" data-action="deliver-order" data-order-id="${order.id}">배달하기 ✨</button>`
-          : `<div class="order-wait-txt">${cat.name} 주문</div>`
+          ? `<button type="button" class="order-deliver-btn" data-action="deliver-order" data-order-id="${order.id}">배달 ✨</button>`
+          : `<div class="order-wait-txt">${dispName}</div>`
         }
       </div>
     `;
@@ -86,19 +92,15 @@ export function renderMergeView(ctx) {
            data-cell-idx="${idx}"
            style="${meta ? `--cell-tint:${meta.tint};--cell-accent:${meta.accent}` : ''}">
         ${meta ? `
-          <img src="./assets/items/${itemId}.png" alt="${meta.name}" class="cell-item-img" draggable="false" />
+          <img src="./assets/items/${itemId}.png" alt="${meta.name}" class="cell-item-img big" draggable="false" />
           <span class="cell-lv lv-${meta.level}">Lv.${meta.level}</span>
-          ${isNeeded ? '<span class="cell-star-mark" title="주문서에 필요해요!">⭐</span>' : ''}
+          ${isNeeded ? '<span class="cell-star-mark">⭐</span>' : ''}
         ` : ''}
       </div>
     `;
   }).join('');
 
-  let inspectorHtml = `
-    <div class="merge-inspector muted">
-      ✨ 같은 재료를 <strong>톡톡 두 번 탭</strong>하거나 <strong>가로로 끌어</strong> 합쳐보세요! (상하 스크롤 자유)
-    </div>
-  `;
+  let inspectorHtml = '';
   if (selectedMeta) {
     const nextItem = selectedMeta.level < selectedMeta.maxLevel
       ? MERGE_CHAINS[selectedMeta.chainId].items[selectedMeta.level]
@@ -110,21 +112,15 @@ export function renderMergeView(ctx) {
           <img src="./assets/items/${selectedMeta.id}.png" alt="${selectedMeta.name}" class="insp-item-img" />
           <div>
             <strong>${selectedMeta.name}</strong> <span class="insp-lv">Lv.${selectedMeta.level}</span>
-            <div class="insp-sub">
-              ${nextItem ? `같은 재료와 합치면 → ${nextItem.name}` : '최고 단계 마법 요리 완성! ✨'}
-            </div>
+            <div class="insp-sub">${nextItem ? `→ ${nextItem.name}` : '✨ MAX'}</div>
           </div>
         </div>
-        <button class="insp-sell-btn" data-action="sell-merge-cell" data-cell-idx="${selectedCell}">
+        <button type="button" class="insp-sell-btn" data-action="sell-merge-cell" data-cell-idx="${selectedCell}">
           정리 +🐾${sellPrice}
         </button>
       </div>
     `;
   }
-
-  const activeMagics = state.ownedCats
-    .map(id => CATS.find(c => c.id === id))
-    .filter(Boolean);
 
   return `
     <section class="view-merge">
@@ -136,8 +132,9 @@ export function renderMergeView(ctx) {
 
       <div class="merge-board-card">
         <div class="merge-board-head">
-          <span class="energy-pill">⚡ <strong>${state.energy}/${maxE}</strong> <small>(${recSec}초 +1)</small></span>
-          <button class="auto-merge-btn ${hasMergeablePair ? '' : 'dim'}" data-action="auto-merge">
+          <span class="energy-pill">⚡ <strong>${state.energy}/${maxE}</strong> <small>${recSec}s</small></span>
+          ${combo > 0 ? `<span class="combo-pill">🔥 ${combo}콤보 (×${comboMult})</span>` : ''}
+          <button type="button" class="auto-merge-btn ${hasMergeablePair ? '' : 'dim'}" data-action="auto-merge">
             ✨ 자동합치기
           </button>
         </div>
@@ -151,17 +148,12 @@ export function renderMergeView(ctx) {
 
       <div class="generators-bar">
         ${Object.values(MERGE_CHAINS).map(ch => `
-          <button class="gen-btn" style="--gen-tint:${ch.tint};--gen-accent:${ch.accent}" data-action="spawn-item" data-chain="${ch.id}">
-            <img src="./assets/items/gen_${ch.id}.png" alt="${ch.generatorName}" class="gen-item-img" draggable="false" />
+          <button type="button" class="gen-btn big" style="--gen-tint:${ch.tint};--gen-accent:${ch.accent}" data-action="spawn-item" data-chain="${ch.id}">
+            <img src="./assets/items/gen_${ch.id}.png" alt="${ch.generatorName}" class="gen-item-img big" draggable="false" />
             <span class="gen-name">${ch.generatorName}</span>
             <span class="gen-cost">⚡ -1</span>
           </button>
         `).join('')}
-      </div>
-
-      <div class="magic-buffs-strip">
-        <span class="buff-label">🪄 적용 중인 냥이 마법 (${activeMagics.length}):</span>
-        ${activeMagics.map(c => `<span class="buff-chip">${c.name}·${c.magicTitle}</span>`).join('')}
       </div>
     </section>
   `;

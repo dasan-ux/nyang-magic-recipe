@@ -4,13 +4,15 @@ import {
   CATS, COSTUMES, HOUSE_FLOORS, FURNITURE, SNACKS, ACHIEVEMENTS,
   DAILY_QUESTS, DAILY_MILESTONES, MERGE_CHAINS, HIDDEN_REWARD_POOL, FAMILY_COUPONS,
   getMergeItemMeta, getMaxEnergy, getIncomePerSec, getChefRank,
-  getDailyHiddenProgress, getTodayGuest, formatNum
+  getDailyHiddenProgress, getTodayGuest, getCatDisplayName,
+  getCostumeInventoryInfo, getOrderComboMult, formatNum
 } from './data.js';
 import {
   loadState, saveState, exportSaveCode, importSaveCode, formatDuration,
   generateOrder, ensureDailyState, getEnergyRecoverIntervalSec
 } from './storage.js';
 import { audio } from './audio.js';
+import { renderCatSVG } from './art/cats.js';
 import { getHiddenStageById, getTodayKey } from './art/hiddenStages.js';
 import { getDiffStageById } from './art/diffStages.js';
 import { renderRoomView } from './views/roomView.js';
@@ -56,6 +58,8 @@ const app = {
   hintTimer: null,
   missMarker: null,
   missTimer: null,
+  hitBurst: null,
+  hitBurstTimer: null,
   modal: null,
   toastTimer: null,
   hiddenAt: null
@@ -189,6 +193,39 @@ function renderModal() {
           <p class="modal-desc">${m.desc}</p>
           ${renderRewardPills(m)}
           <button type="button" class="modal-primary-btn" data-action="close-modal">${m.btnText || '확인 💛'}</button>
+        </div>
+      </div>
+    `;
+  } else if (m.type === 'rename-cat') {
+    const cat = CATS.find(c => c.id === m.catId);
+    const curName = getCatDisplayName(m.catId, app.state);
+    const costume = app.state.catCostumes?.[m.catId] || 'none';
+    modalRoot.innerHTML = `
+      <div class="modal-backdrop" data-modal-backdrop="true">
+        <div class="modal-card modal-pop">
+          <div class="rename-cat-avatar">${renderCatSVG(m.catId, { mood: 'happy', costume })}</div>
+          <h3>고양이 이름 짓기</h3>
+          <p class="modal-desc">기본 이름: ${cat?.name || ''}</p>
+          <input type="text" id="renameCatInput" class="rename-input" maxlength="8" value="${curName}" placeholder="새 이름 (최대 8자)" />
+          <div class="modal-btn-row">
+            <button type="button" class="mini-btn outline" data-action="reset-cat-name" data-cat-id="${m.catId}">기본 이름</button>
+            <button type="button" class="mini-btn adopt" data-action="confirm-rename-cat" data-cat-id="${m.catId}">저장 ✨</button>
+          </div>
+        </div>
+      </div>
+    `;
+  } else if (m.type === 'puzzle-fail') {
+    modalRoot.innerHTML = `
+      <div class="modal-backdrop" data-modal-backdrop="true">
+        <div class="modal-card modal-pop">
+          <div class="modal-hero">😿</div>
+          <div class="modal-top-badge">집중력 하트 소진!</div>
+          <h3>아쉽게 놓쳤어요!</h3>
+          <p class="modal-desc">🐾 50 젤리로 하트 3개를 채워 이어서 도전하거나, 처음부터 다시 도전할 수 있어요!</p>
+          <div class="modal-btn-row">
+            <button type="button" class="mini-btn outline" data-action="restart-puzzle">🔄 처음부터</button>
+            <button type="button" class="mini-btn adopt" data-action="revive-puzzle">🐾 50 이어하기</button>
+          </div>
         </div>
       </div>
     `;
@@ -415,8 +452,12 @@ function deliverOrder(orderId) {
 
   const starMult = app.state.ownedCats.includes('latte') ? 1.2 : 1.0;
   const jellyMult = app.state.ownedCats.includes('snow') ? 1.25 : 1.0;
-  const gainedStars = Math.round(order.rewardStars * starMult);
-  const gainedJelly = Math.round(order.rewardJelly * jellyMult);
+  const nextCombo = Math.min(4, (app.state.orderCombo || 0) + 1);
+  app.state.orderCombo = nextCombo;
+  const comboMult = getOrderComboMult(nextCombo);
+
+  const gainedStars = Math.round(order.rewardStars * starMult * comboMult);
+  const gainedJelly = Math.round(order.rewardJelly * jellyMult * comboMult);
 
   app.state.stars += gainedStars;
   app.state.jelly += gainedJelly;
@@ -428,7 +469,7 @@ function deliverOrder(orderId) {
   app.state.orders[idx] = generateOrder(app.state, idx + 1);
   app.selectedCell = null;
   audio.fanfare();
-  showToast(`🎉 주문 배달 완료! ⭐+${gainedStars} · 🐾+${gainedJelly} · ❤️+3`);
+  showToast(`🎉 배달 완료!${nextCombo >= 2 ? ` 🔥${nextCombo}콤보!` : ''} ⭐+${gainedStars} · 🐾+${gainedJelly}`);
   saveState(app.state);
   render();
 }
@@ -441,26 +482,31 @@ function sellMergeCell(cellIdx) {
   app.state.mergeBoard[cellIdx] = null;
   app.state.jelly += price;
   app.state.stats.totalJellyEarned += price;
+  app.state.orderCombo = 0;
   app.selectedCell = null;
   audio.chime();
-  showToast(`🧹 보드 정리 완료! 🐾+${price}`);
+  showToast(`🧹 정리 완료! 🐾+${price}`);
   saveState(app.state);
   render();
 }
 
-// ===== 고양이 쓰다듬기 & 간식 =====
+// ===== 고양이 쓰다듬기 & 간식 (POU 컨디션 연동!) =====
 function petCat(catId, fromRoom = true, posPct = null) {
   const cat = CATS.find(c => c.id === catId);
   if (!cat) return;
 
   audio.pet();
   const now = Date.now();
+  const dispName = getCatDisplayName(cat, app.state);
+  if (!app.state.catCare) app.state.catCare = {};
+  app.state.catCare[catId] = { ...(app.state.catCare[catId] || {}), lastPetAt: now };
+
   const readyForReward = !app.catPetCooldowns[catId] || now >= app.catPetCooldowns[catId];
 
   let bonusJelly = 0;
   let gainedHeart = 0;
   if (readyForReward) {
-    app.catPetCooldowns[catId] = now + 6000; // 6초 쿨다운으로 과도한 연타 파밍 방지
+    app.catPetCooldowns[catId] = now + 6000;
     bonusJelly = Math.max(2, Math.round(cat.jellyPerSec * 1.4));
     gainedHeart = cat.heartPerPet;
     app.state.jelly += bonusJelly;
@@ -484,18 +530,17 @@ function petCat(catId, fromRoom = true, posPct = null) {
     const xPct = posPct ? posPct.xPct : 50;
     const yPct = posPct ? posPct.yPct : 74;
     const quote = cat.quotes[Math.floor(Math.random() * cat.quotes.length)];
-    app.speechBubble = { name: cat.name, text: quote, xPct, yPct };
+    app.speechBubble = { name: dispName, text: quote, xPct, yPct };
     clearTimeout(app.speechTimer);
     app.speechTimer = setTimeout(() => {
       app.speechBubble = null;
       if (app.activeTab === 'room') render();
-    }, 2800);
+    }, 3200);
     render();
-    spawnParticle(readyForReward ? `❤️+${gainedHeart} 🐾+${bonusJelly}` : '💕 갸르릉~', xPct, yPct - 10);
+    spawnParticle(readyForReward ? `❤️+${gainedHeart} 🐾+${bonusJelly}` : '💕 기분 UP!', xPct, yPct - 10);
   } else {
-    showToast(readyForReward
-      ? `${cat.name}가 갸르릉~ 좋아해요! ❤️+${gainedHeart} 🐾+${bonusJelly}`
-      : `${cat.name}가 기분 좋게 갸르릉거려요 💕 (친밀도 +1)`);
+    const quote = cat.quotes[Math.floor(Math.random() * cat.quotes.length)];
+    showToast(`${dispName}: "${quote}"`);
     render();
   }
   saveState(app.state);
@@ -504,6 +549,8 @@ function petCat(catId, fromRoom = true, posPct = null) {
 function petAllCats() {
   if (app.allPetCooldown > 0) return;
   audio.chime();
+  const now = Date.now();
+  if (!app.state.catCare) app.state.catCare = {};
   let totalJ = 0;
   let totalH = 0;
   app.state.ownedCats.forEach(catId => {
@@ -513,6 +560,7 @@ function petAllCats() {
     totalJ += j;
     totalH += cat.heartPerPet;
     app.state.catExp[catId] = (app.state.catExp[catId] || 0) + 5;
+    app.state.catCare[catId] = { ...(app.state.catCare[catId] || {}), lastPetAt: now };
     app.state.stats.totalPets += 1;
     app.state.daily.pets = (app.state.daily.pets || 0) + 1;
     app.happyCats.add(catId);
@@ -522,7 +570,7 @@ function petAllCats() {
   app.state.stats.totalJellyEarned += totalJ;
   app.allPetCooldown = 12;
 
-  app.speechBubble = { name: '셰어하우스 냥이들', text: '모두 같이 갸르릉~ 행복해 냥! 💕', xPct: 50, yPct: 68 };
+  app.speechBubble = { name: '셰어하우스 냥이들', text: '다 같이 갸르릉~ 컨디션 최고다옹! 💕', xPct: 50, yPct: 68 };
   clearTimeout(app.speechTimer);
   app.speechTimer = setTimeout(() => {
     app.speechBubble = null;
@@ -540,20 +588,23 @@ function giveSnack(snackId) {
   if (!sn) return;
   if (app.state.jelly < sn.cost) {
     audio.miss();
-    showToast('젤리가 조금 부족해요 🐾 마법요리나 그림찾기로 모아보세요!');
+    showToast('젤리가 조금 부족해요 🐾');
     return;
   }
   audio.chime();
+  const now = Date.now();
+  if (!app.state.catCare) app.state.catCare = {};
   app.state.jelly -= sn.cost;
   app.state.hearts += sn.hearts;
   app.state.stats.snacksGiven += 1;
   app.state.daily.snacks = (app.state.daily.snacks || 0) + 1;
   app.state.ownedCats.forEach(id => {
     app.state.catExp[id] = (app.state.catExp[id] || 0) + sn.exp;
+    app.state.catCare[id] = { lastFedAt: now, lastPetAt: now };
     app.happyCats.add(id);
   });
   app.showSnacks = false;
-  app.speechBubble = { name: '냥이들', text: `${sn.icon} ${sn.name} 너무 맛있어 냥!!`, xPct: 50, yPct: 68 };
+  app.speechBubble = { name: '냥이들', text: `${sn.icon} 배부르다옹! 수익 ×1.4 최상 컨디션 ✨`, xPct: 50, yPct: 68 };
   clearTimeout(app.speechTimer);
   app.speechTimer = setTimeout(() => {
     app.speechBubble = null;
@@ -561,7 +612,7 @@ function giveSnack(snackId) {
     if (app.activeTab === 'room') render();
   }, 2400);
 
-  showToast(`${sn.icon} 간식 선물 완료! 모든 고양이 친밀도 +${sn.exp}, ❤️+${sn.hearts}`);
+  showToast(`${sn.icon} 포만감 100%! EXP +${sn.exp} · ❤️+${sn.hearts}`);
   saveState(app.state);
   render();
 }
@@ -592,12 +643,23 @@ function checkFamilyCoupons() {
   return null;
 }
 
+function triggerHitBurst(type, x, y) {
+  app.hitBurst = { type, x, y };
+  clearTimeout(app.hitBurstTimer);
+  app.hitBurstTimer = setTimeout(() => {
+    app.hitBurst = null;
+    if (app.activeHiddenId || app.activeDiffId) render();
+  }, 560);
+}
+
 function handleHiddenTap(svgEl, clientX, clientY) {
+  if (app.justDragged) return;
   const dateKey = app.state.daily?.dateKey || getTodayKey();
   const stage = getHiddenStageById(app.activeHiddenId, dateKey);
   if (!stage) return;
   const { x, y } = handleSvgPoint(svgEl, clientX, clientY, 380, 300);
   const found = app.state.daily.inProgressHidden[stage.id] || [];
+  const maxLives = stage.maxLives || 5;
 
   const hit = stage.items.find(item => {
     if (found.includes(item.id)) return false;
@@ -608,22 +670,35 @@ function handleHiddenTap(svgEl, clientX, clientY) {
     audio.found();
     const nextFound = [...found, hit.id];
     app.state.daily.inProgressHidden[stage.id] = nextFound;
+    const nextCombo = (app.state.daily.stageCombo[stage.id] || 0) + 1;
+    app.state.daily.stageCombo[stage.id] = nextCombo;
     app.hintTarget = null;
     app.missMarker = null;
-    showToast(`✨ '${hit.name}' 발견! (${nextFound.length}/${stage.items.length})`);
+    triggerHitBurst('hidden', hit.x, hit.y);
+
+    if (nextCombo >= 2) {
+      const cBonus = nextCombo * 4;
+      app.state.jelly += cBonus;
+      app.state.stats.totalJellyEarned += cBonus;
+      showToast(`✨ '${hit.name}'! 🔥${nextCombo}콤보 (+🐾${cBonus})`);
+    } else {
+      showToast(`✨ '${hit.name}' 발견! (${nextFound.length}/${stage.items.length})`);
+    }
 
     if (nextFound.length >= stage.items.length) {
       const isFirst = !app.state.daily.completedHidden.includes(stage.id);
       const mistakes = app.state.daily.stageMistakes[stage.id] || 0;
-      const isPerfect = isFirst && mistakes <= 3;
+      const isPerfect = isFirst && mistakes <= 2;
 
       if (isFirst) app.state.daily.completedHidden.push(stage.id);
       delete app.state.daily.inProgressHidden[stage.id];
       delete app.state.daily.stageHintsUsed[stage.id];
       delete app.state.daily.stageMistakes[stage.id];
+      delete app.state.daily.stageLives[stage.id];
+      delete app.state.daily.stageCombo[stage.id];
 
       const rewardJ = isFirst ? stage.rewardJelly : stage.replayJelly;
-      const rewardS = (isFirst ? stage.rewardStars : stage.replayStars) + (isPerfect ? 4 : 0);
+      const rewardS = (isFirst ? stage.rewardStars : stage.replayStars) + (isPerfect ? 5 : 0);
       const rewardE = isFirst ? stage.rewardEnergy : stage.replayEnergy;
       const rewardH = isFirst ? stage.rewardHearts : 2;
 
@@ -637,21 +712,18 @@ function handleHiddenTap(svgEl, clientX, clientY) {
 
       audio.fanfare();
       app.activeHiddenId = null;
+      resetPuzzleZoom();
       const newCoupon = checkFamilyCoupons();
       openRewardModal({
         hero: newCoupon ? newCoupon.icon : (isPerfect ? '👑' : '🎉'),
-        badge: newCoupon ? `💝 깜짝 가족 쿠폰 획득! (${newCoupon.triggerLabel})` : (isPerfect ? '✨ 퍼펙트 클리어 보너스 ⭐+4 포함!' : stage.diffLabel),
-        title: newCoupon ? newCoupon.title : `${stage.title} 완료!`,
-        desc: newCoupon
-          ? newCoupon.desc
-          : (isFirst
-              ? `오답 ${mistakes}회로 숨은 보물 ${stage.items.length}개를 모두 찾았어요! 일일 미션 진행도도 올라갔어요 💛`
-              : '다시 도전해도 눈썰미가 대단해요! 연습 보너스 선물을 드려요 🐾'),
+        badge: newCoupon ? `💝 깜짝 가족 쿠폰! (${newCoupon.triggerLabel})` : (isPerfect ? '✨ 퍼펙트 보너스 ⭐+5!' : stage.modeLabel),
+        title: newCoupon ? newCoupon.title : `${stage.title} 클리어!`,
+        desc: newCoupon ? newCoupon.desc : `오답 ${mistakes}회로 ${stage.items.length}개를 모두 찾았어요!`,
         stars: rewardS,
         jelly: rewardJ,
         energy: rewardE,
         hearts: rewardH,
-        btnText: '확인 · 목록으로 돌아가기'
+        btnText: '확인 💛'
       });
     }
     saveState(app.state);
@@ -659,23 +731,32 @@ function handleHiddenTap(svgEl, clientX, clientY) {
   } else {
     audio.miss();
     app.state.daily.stageMistakes[stage.id] = (app.state.daily.stageMistakes[stage.id] || 0) + 1;
+    app.state.daily.stageCombo[stage.id] = 0;
+    const curLives = typeof app.state.daily.stageLives[stage.id] === 'number' ? app.state.daily.stageLives[stage.id] : maxLives;
+    const nextLives = Math.max(0, curLives - 1);
+    app.state.daily.stageLives[stage.id] = nextLives;
     app.missMarker = { type: 'hidden', x, y };
     clearTimeout(app.missTimer);
     app.missTimer = setTimeout(() => {
       app.missMarker = null;
       if (app.activeHiddenId) render();
     }, 550);
+    if (nextLives <= 0) {
+      app.modal = { type: 'puzzle-fail', kind: 'hidden', stageId: stage.id };
+    }
     saveState(app.state);
     render();
   }
 }
 
 function handleDiffTap(svgEl, clientX, clientY) {
+  if (app.justDragged) return;
   const dateKey = app.state.daily?.dateKey || getTodayKey();
   const stage = getDiffStageById(app.activeDiffId, dateKey);
   if (!stage) return;
   const { x, y } = handleSvgPoint(svgEl, clientX, clientY, 380, 215);
   const found = app.state.daily.inProgressDiff[stage.id] || [];
+  const maxLives = stage.maxLives || 5;
 
   const hit = stage.diffs.find(d => {
     if (found.includes(d.id)) return false;
@@ -686,22 +767,35 @@ function handleDiffTap(svgEl, clientX, clientY) {
     audio.found();
     const nextFound = [...found, hit.id];
     app.state.daily.inProgressDiff[stage.id] = nextFound;
+    const nextCombo = (app.state.daily.stageCombo[stage.id] || 0) + 1;
+    app.state.daily.stageCombo[stage.id] = nextCombo;
     app.hintTarget = null;
     app.missMarker = null;
-    showToast(`✨ 발견! "${hit.label}" (${nextFound.length}/${stage.diffs.length})`);
+    triggerHitBurst('diff', hit.x, hit.y);
+
+    if (nextCombo >= 2) {
+      const cBonus = nextCombo * 5;
+      app.state.jelly += cBonus;
+      app.state.stats.totalJellyEarned += cBonus;
+      showToast(`✨ "${hit.label}"! 🔥${nextCombo}콤보 (+🐾${cBonus})`);
+    } else {
+      showToast(`✨ "${hit.label}" (${nextFound.length}/${stage.diffs.length})`);
+    }
 
     if (nextFound.length >= stage.diffs.length) {
       const isFirst = !app.state.daily.completedDiff.includes(stage.id);
       const mistakes = app.state.daily.stageMistakes[stage.id] || 0;
-      const isPerfect = isFirst && mistakes <= 3;
+      const isPerfect = isFirst && mistakes <= 2;
 
       if (isFirst) app.state.daily.completedDiff.push(stage.id);
       delete app.state.daily.inProgressDiff[stage.id];
       delete app.state.daily.stageHintsUsed[stage.id];
       delete app.state.daily.stageMistakes[stage.id];
+      delete app.state.daily.stageLives[stage.id];
+      delete app.state.daily.stageCombo[stage.id];
 
       const rewardJ = isFirst ? stage.rewardJelly : stage.replayJelly;
-      const rewardS = (isFirst ? stage.rewardStars : stage.replayStars) + (isPerfect ? 4 : 0);
+      const rewardS = (isFirst ? stage.rewardStars : stage.replayStars) + (isPerfect ? 5 : 0);
       const rewardE = isFirst ? stage.rewardEnergy : stage.replayEnergy;
       const rewardH = isFirst ? stage.rewardHearts : 2;
 
@@ -715,21 +809,18 @@ function handleDiffTap(svgEl, clientX, clientY) {
 
       audio.fanfare();
       app.activeDiffId = null;
+      resetPuzzleZoom();
       const newCoupon = checkFamilyCoupons();
       openRewardModal({
         hero: newCoupon ? newCoupon.icon : (isPerfect ? '👑' : '🎉'),
-        badge: newCoupon ? `💝 깜짝 가족 쿠폰 획득! (${newCoupon.triggerLabel})` : (isPerfect ? '✨ 퍼펙트 클리어 보너스 ⭐+4 포함!' : stage.diffLabel),
-        title: newCoupon ? newCoupon.title : `${stage.title} 완료!`,
-        desc: newCoupon
-          ? newCoupon.desc
-          : (isFirst
-              ? `오답 ${mistakes}회로 미묘한 차이 ${stage.diffs.length}곳을 모두 찾아냈어요! 정말 멋진 눈썰미예요 👀💛`
-              : '다시 찾아도 매의 눈 그대로예요! 연습 보너스 선물을 드려요 🐾'),
+        badge: newCoupon ? `💝 깜짝 가족 쿠폰! (${newCoupon.triggerLabel})` : (isPerfect ? '✨ 퍼펙트 보너스 ⭐+5!' : stage.diffLabel),
+        title: newCoupon ? newCoupon.title : `${stage.title} 클리어!`,
+        desc: newCoupon ? newCoupon.desc : `오답 ${mistakes}회로 ${stage.diffs.length}곳의 차이를 모두 찾았어요!`,
         stars: rewardS,
         jelly: rewardJ,
         energy: rewardE,
         hearts: rewardH,
-        btnText: '확인 · 목록으로 돌아가기'
+        btnText: '확인 💛'
       });
     }
     saveState(app.state);
@@ -737,12 +828,19 @@ function handleDiffTap(svgEl, clientX, clientY) {
   } else {
     audio.miss();
     app.state.daily.stageMistakes[stage.id] = (app.state.daily.stageMistakes[stage.id] || 0) + 1;
+    app.state.daily.stageCombo[stage.id] = 0;
+    const curLives = typeof app.state.daily.stageLives[stage.id] === 'number' ? app.state.daily.stageLives[stage.id] : maxLives;
+    const nextLives = Math.max(0, curLives - 1);
+    app.state.daily.stageLives[stage.id] = nextLives;
     app.missMarker = { type: 'diff', panel: svgEl.dataset.diffPanel, x, y };
     clearTimeout(app.missTimer);
     app.missTimer = setTimeout(() => {
       app.missMarker = null;
       if (app.activeDiffId) render();
     }, 550);
+    if (nextLives <= 0) {
+      app.modal = { type: 'puzzle-fail', kind: 'diff', stageId: stage.id };
+    }
     saveState(app.state);
     render();
   }
@@ -846,6 +944,10 @@ function closeActiveModal() {
     app.state.hearts += app.modal.hearts;
     app.state.stats.totalJellyEarned += app.modal.jelly;
     saveState(app.state);
+  } else if (app.modal.type === 'puzzle-fail') {
+    app.activeHiddenId = null;
+    app.activeDiffId = null;
+    resetPuzzleZoom();
   }
   app.modal = null;
   render();
@@ -1048,12 +1150,14 @@ document.addEventListener('click', (e) => {
         audio.fanfare();
         app.state.daily.hiddenClaimed = true;
         if (!Array.isArray(app.state.unlockedHiddenItems)) app.state.unlockedHiddenItems = [];
+        if (!app.state.costumeCounts) app.state.costumeCounts = {};
 
         const nextHidden = HIDDEN_REWARD_POOL.find(h => !app.state.unlockedHiddenItems.includes(h.id));
         if (nextHidden) {
           app.state.unlockedHiddenItems.push(nextHidden.id);
           if (nextHidden.kind === 'costume') {
             if (!app.state.ownedCostumes.includes(nextHidden.id)) app.state.ownedCostumes.push(nextHidden.id);
+            app.state.costumeCounts[nextHidden.id] = (app.state.costumeCounts[nextHidden.id] || 0) + 1;
           } else {
             if (!app.state.ownedFurniture.includes(nextHidden.id)) app.state.ownedFurniture.push(nextHidden.id);
           }
@@ -1064,34 +1168,113 @@ document.addEventListener('click', (e) => {
           saveState(app.state);
           openRewardModal({
             hero: nextHidden.icon,
-            badge: `💎 히든 전설 아이템 획득! (${app.state.unlockedHiddenItems.length}/${HIDDEN_REWARD_POOL.length})`,
+            badge: `💎 히든 전설 획득! (${app.state.unlockedHiddenItems.length}/${HIDDEN_REWARD_POOL.length})`,
             title: `${nextHidden.name}`,
-            desc: `오늘 할 수 있는 그림찾기와 일일 미션을 모두 정복했어요! [${nextHidden.sub}]이(가) 옷장/가구에 영구 추가되었습니다 ✨`,
+            desc: `[${nextHidden.sub}]이(가) 추가되었어요! (코스튬은 보유 수량만큼 착용 가능)`,
             stars: 25,
             jelly: 500,
             hearts: 20,
-            btnText: '확인 · 전설 아이템 간직하기 💎'
+            btnText: '확인 💎'
           });
         } else {
-          // 12종 모두 수집 후에는 전설 보너스 복주머니!
-          app.state.stars += 60;
-          app.state.jelly += 1500;
+          // 12종 모두 수집 후에는 히든 전설 코스튬 +1개 추가 증정 (다른 고양이에게도 착용 가능!)
+          const hiddenCostumePool = HIDDEN_REWARD_POOL.filter(h => h.kind === 'costume');
+          const bonusItem = hiddenCostumePool[Math.floor(Math.random() * hiddenCostumePool.length)];
+          app.state.costumeCounts[bonusItem.id] = (app.state.costumeCounts[bonusItem.id] || 1) + 1;
+          app.state.stars += 45;
+          app.state.jelly += 1200;
           app.state.energy = Math.min(getMaxEnergy(app.state) + 30, app.state.energy + 30);
-          app.state.hearts += 40;
-          app.state.stats.totalJellyEarned += 1500;
+          app.state.hearts += 35;
+          app.state.stats.totalJellyEarned += 1200;
           saveState(app.state);
           openRewardModal({
-            hero: '👑',
-            badge: '💎 히든 전설 올컬렉터 보너스!',
-            title: '전설의 황금 복주머니!',
-            desc: '12종의 히든 아이템을 모두 모으신 전설 집사님을 위한 특별 선물을 드려요 💛',
-            stars: 60,
-            jelly: 1500,
+            hero: bonusItem.icon,
+            badge: `💎 히든 코스튬 +1 추가 획득! (총 ×${app.state.costumeCounts[bonusItem.id]})`,
+            title: `${bonusItem.name} ×1 추가!`,
+            desc: `이제 여러 마리 고양이에게 '${bonusItem.name}'을(를) 함께 입혀줄 수 있어요!`,
+            stars: 45,
+            jelly: 1200,
             energy: 30,
-            hearts: 40,
+            hearts: 35,
             btnText: '확인 💛'
           });
         }
+        render();
+        return;
+      }
+
+      case 'open-rename-cat':
+        audio.pop();
+        app.modal = { type: 'rename-cat', catId: btn.dataset.catId };
+        renderModal();
+        setTimeout(() => {
+          const inp = document.getElementById('renameCatInput');
+          if (inp) { inp.focus(); inp.select(); }
+        }, 60);
+        return;
+
+      case 'confirm-rename-cat': {
+        const catId = btn.dataset.catId;
+        const inp = document.getElementById('renameCatInput');
+        const val = (inp?.value || '').trim();
+        if (!val) {
+          audio.miss();
+          showToast('이름을 1자 이상 입력해 주세요!');
+          return;
+        }
+        if (!app.state.catNames) app.state.catNames = {};
+        app.state.catNames[catId] = val;
+        app.modal = null;
+        audio.chime();
+        saveState(app.state);
+        showToast(`✏️ 고양이 이름을 '${val}'(으)로 바꿨어요!`);
+        render();
+        return;
+      }
+
+      case 'reset-cat-name': {
+        const catId = btn.dataset.catId;
+        const cat = CATS.find(c => c.id === catId);
+        if (app.state.catNames) delete app.state.catNames[catId];
+        app.modal = null;
+        audio.pop();
+        saveState(app.state);
+        showToast(`기본 이름 '${cat?.name || ''}'(으)로 되돌렸어요!`);
+        render();
+        return;
+      }
+
+      case 'revive-puzzle': {
+        const m = app.modal;
+        if (!m || m.type !== 'puzzle-fail') return;
+        if (app.state.jelly < 50) {
+          audio.miss();
+          showToast('젤리가 🐾 50개 필요해요!');
+          return;
+        }
+        app.state.jelly -= 50;
+        app.state.daily.stageLives[m.stageId] = 3;
+        app.modal = null;
+        audio.chime();
+        saveState(app.state);
+        showToast('❤️ 집중력 하트 +3 충전! 이어서 찾아보세요!');
+        render();
+        return;
+      }
+
+      case 'restart-puzzle': {
+        const m = app.modal;
+        if (!m || m.type !== 'puzzle-fail') return;
+        if (m.kind === 'hidden') delete app.state.daily.inProgressHidden[m.stageId];
+        else delete app.state.daily.inProgressDiff[m.stageId];
+        delete app.state.daily.stageMistakes[m.stageId];
+        delete app.state.daily.stageLives[m.stageId];
+        delete app.state.daily.stageCombo[m.stageId];
+        app.modal = null;
+        resetPuzzleZoom();
+        audio.pop();
+        saveState(app.state);
+        showToast('🔄 처음부터 다시 도전!');
         render();
         return;
       }
@@ -1114,10 +1297,11 @@ document.addEventListener('click', (e) => {
         render();
         return;
 
-      case 'buy-costume': {
+      case 'buy-costume':
+      case 'buy-costume-extra': {
         const co = COSTUMES.find(c => c.id === btn.dataset.costumeId);
         const catId = btn.dataset.catId;
-        if (!co) return;
+        if (!co || co.isHidden) return;
         if (co.costType === 'stars') {
           if (app.state.stars < co.cost) {
             audio.miss();
@@ -1134,10 +1318,14 @@ document.addEventListener('click', (e) => {
           app.state.jelly -= co.cost;
         }
         audio.fanfare();
+        if (!app.state.costumeCounts) app.state.costumeCounts = {};
+        app.state.costumeCounts[co.id] = (app.state.costumeCounts[co.id] || 0) + 1;
         if (!app.state.ownedCostumes.includes(co.id)) app.state.ownedCostumes.push(co.id);
-        app.state.catCostumes[catId] = co.id;
+        if (app.state.catCostumes[catId] !== co.id) {
+          app.state.catCostumes[catId] = co.id;
+        }
         saveState(app.state);
-        showToast(`🎀 '${co.name}' 구매 및 맞춤 착용 완료! (수익 +${co.bonusPct}%)`);
+        showToast(`🎀 '${co.name}' 구매 완료! (보유 ×${app.state.costumeCounts[co.id]})`);
         render();
         return;
       }
@@ -1146,10 +1334,37 @@ document.addEventListener('click', (e) => {
         const co = COSTUMES.find(c => c.id === btn.dataset.costumeId);
         const catId = btn.dataset.catId;
         if (!co) return;
+        if (co.id !== 'none' && app.state.catCostumes[catId] !== co.id) {
+          const inv = getCostumeInventoryInfo(co.id, app.state);
+          if (inv.free <= 0) {
+            audio.miss();
+            showToast(`보유 수량(${inv.owned}개)을 모두 착용 중이에요! 옮겨 입히거나 추가 구매해 주세요.`);
+            return;
+          }
+        }
         audio.pop();
         app.state.catCostumes[catId] = co.id;
         saveState(app.state);
-        showToast(`👒 '${co.name}'(으)로 갈아입혔어요!`);
+        showToast(`👒 '${co.name}' 착용 완료!`);
+        render();
+        return;
+      }
+
+      case 'swap-costume': {
+        const co = COSTUMES.find(c => c.id === btn.dataset.costumeId);
+        const catId = btn.dataset.catId;
+        const fromCatId = btn.dataset.fromCat;
+        if (!co || !fromCatId) return;
+        const inv = getCostumeInventoryInfo(co.id, app.state);
+        if (inv.owned <= 0) return;
+        // 기존 착용 고양이에게서 벗기고 새 고양이에게 입힘 (1개=1마리 엄격 유지!)
+        app.state.catCostumes[fromCatId] = 'none';
+        app.state.catCostumes[catId] = co.id;
+        audio.pop();
+        saveState(app.state);
+        const fromName = getCatDisplayName(fromCatId, app.state);
+        const toName = getCatDisplayName(catId, app.state);
+        showToast(`🔄 '${co.name}' ${fromName} → ${toName} 옮겨 입혔어요! (보유 ×${inv.owned})`);
         render();
         return;
       }
@@ -1172,6 +1387,8 @@ document.addEventListener('click', (e) => {
         app.state.ownedCats.push(cat.id);
         app.state.catExp[cat.id] = 0;
         app.state.catCostumes[cat.id] = 'none';
+        if (!app.state.catCare) app.state.catCare = {};
+        app.state.catCare[cat.id] = { lastFedAt: Date.now(), lastPetAt: Date.now() };
         saveState(app.state);
         openRewardModal({
           hero: '🐱',
@@ -1230,6 +1447,7 @@ document.addEventListener('click', (e) => {
         app.activeHiddenId = btn.dataset.stageId;
         app.activeDiffId = null;
         app.hintTarget = null;
+        resetPuzzleZoom();
         render();
         mainEl.scrollTop = 0;
         return;
@@ -1239,6 +1457,7 @@ document.addEventListener('click', (e) => {
         app.activeDiffId = btn.dataset.stageId;
         app.activeHiddenId = null;
         app.hintTarget = null;
+        resetPuzzleZoom();
         render();
         mainEl.scrollTop = 0;
         return;
@@ -1248,6 +1467,7 @@ document.addEventListener('click', (e) => {
         app.activeHiddenId = null;
         app.activeDiffId = null;
         app.hintTarget = null;
+        resetPuzzleZoom();
         saveState(app.state);
         render();
         return;

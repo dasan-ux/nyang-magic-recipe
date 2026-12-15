@@ -3745,3 +3745,458 @@ html, body {
   margin-top: 2px;
   line-height: 1.4;
 }
+
+
+/* ===== v6: 진짜 모바일 게임 UI (큰 아이콘 · 텍스트 다이어트 · 1개=1마리 옷장 · 이름변경 · 정통 퍼즐) ===== */
+
+/* 전역 아이콘 확대 & 가독성 업그레이드 */
+.nav-btn .nav-ico {
+  font-size: 24px;
+  line-height: 1.05;
+}
+
+.nav-btn {
+  font-size: 11px;
+  padding: 6px 2px 5px;
+}
+
+.curr-pill {
+  font-size: 12.5px;
+  padding: 4px 8px;
+}
+
+.curr-ico {
+  font-size: 14px;
+}
+
+/* 하우스 4칸 큰 아이콘 액션 버튼 */
+.quick-actions.four.big-icons .action-pill {
+  padding: 10px 4px;
+  gap: 3px;
+  font-size: 12px;
+}
+
+.quick-actions.four.big-icons .act-ico {
+  font-size: 26px;
+}
+
+.cat-hungry-ping {
+  position: absolute;
+  top: -10px;
+  left: 4px;
+  font-size: 15px;
+  background: rgba(255, 250, 235, 0.92);
+  border: 1.5px solid #F4BE7C;
+  border-radius: 50%;
+  width: 24px;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  animation: floatUp 1.8s ease-in-out infinite;
+  pointer-events: none;
+}
+
+/* 오늘의 손님 컴팩트 아이템 행 */
+.dg-item-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 3px;
+  flex-wrap: wrap;
+  font-size: 13px;
+}
+
+.dg-item-img {
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+}
+
+.dg-rew-chip {
+  font-size: 11px;
+  font-weight: 700;
+  color: #B47024;
+  background: #FFF2D0;
+  padding: 2px 7px;
+  border-radius: 999px;
+}
+
+/* 데코 카드 컴팩트 & 큰 스와치 */
+.decor-card.compact {
+  padding: 9px;
+  gap: 6px;
+}
+
+.decor-swatch.big {
+  height: 62px;
+  font-size: 32px;
+}
+
+/* 마법요리 탭: 큰 아이템 · 콤보 뱃지 */
+.cell-item-img.big {
+  width: 84%;
+  height: 84%;
+}
+
+.gen-item-img.big {
+  width: 52px;
+  height: 52px;
+}
+
+.gen-btn.big {
+  padding: 9px 5px;
+  gap: 4px;
+}
+
+.gen-btn.big .gen-name {
+  font-size: 12.5px;
+}
+
+.combo-pill {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #C94520;
+  background: linear-gradient(180deg, #FFF0D4, #FFD8B0);
+  border: 1.2px solid #F2A86B;
+  padding: 4px 8px;
+  border-radius: 999px;
+}
+
+/* 고양이 탭: 컴팩트 헤더 · 큰 아바타 · 이름변경 · POU 컨디션 · 3열 큰 옷장 */
+.compact-view-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+}
+
+.compact-view-head h2 {
+  margin: 0;
+  font-family: 'Jua', 'Gowun Dodum', sans-serif;
+  font-size: 19px;
+  font-weight: 400;
+}
+
+.compact-view-head h2 span {
+  color: #C75B78;
+  font-size: 16px;
+}
+
+.cvh-pill {
+  font-size: 12px;
+  font-weight: 700;
+  background: #FFF0DF;
+  border: 1.5px solid #ECC9A5;
+  color: #8C5B2C;
+  padding: 4px 10px;
+  border-radius: 999px;
+}
+
+.cat-avatar-box.big {
+  width: 78px;
+  height: 78px;
+  border-radius: 20px;
+}
+
+.rename-ico-btn {
+  border: 1.2px solid #EBD3BC;
+  background: #FFF8F0;
+  border-radius: 8px;
+  width: 24px;
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  cursor: pointer;
+  padding: 0;
+}
+
+.rename-ico-btn:active {
+  transform: scale(0.92);
+}
+
+.care-pill {
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+}
+
+.care-pill.great { background: #E4F7EA; color: #2D7D47; }
+.care-pill.normal { background: #FFF3D8; color: #9E6E1E; }
+.care-pill.hungry { background: #FFE4EA; color: #C94568; }
+
+.cat-stat-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 5px;
+}
+
+.cstat-chip {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 8px;
+}
+
+.cstat-chip.rate { background: #FFF2E0; color: #B46628; }
+.cstat-chip.magic { background: #F2ECFC; color: #6B4D9C; }
+.cstat-chip.wear { background: #FFEAF0; color: #C24B6E; }
+
+.care-mini-bars {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.cm-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+}
+
+.cm-bg {
+  flex: 1;
+  height: 6px;
+  background: #F1E3D4;
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.cm-fill {
+  height: 100%;
+  border-radius: 999px;
+}
+
+.cm-fill.food { background: linear-gradient(90deg, #FFB86C, #F28C38); }
+.cm-fill.mood { background: linear-gradient(90deg, #FFB3C6, #FF7597); }
+
+/* 3열 큰 옷장 타일 & 수량 뱃지 (1개=1마리) */
+.wp-stock-note {
+  font-size: 10.5px;
+  color: var(--ink-soft);
+  margin-top: 4px;
+  font-weight: 700;
+}
+
+.wardrobe-grid.three-col {
+  grid-template-columns: repeat(3, 1fr);
+  gap: 7px;
+  max-height: 330px;
+}
+
+.costume-tile-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.costume-tile.big {
+  position: relative;
+  padding: 9px 4px 7px;
+  gap: 3px;
+  border-radius: 14px;
+  width: 100%;
+}
+
+.costume-tile.big.busy {
+  border-style: dashed;
+  border-color: #D8B4C4;
+  background: #FCF6F9;
+}
+
+.co-qty-badge {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  font-size: 9.5px;
+  font-weight: 700;
+  color: #FFFFFF;
+  background: #7A5C48;
+  padding: 1px 5px;
+  border-radius: 999px;
+  line-height: 1.2;
+}
+
+.co-swatch.big {
+  width: 44px;
+  height: 44px;
+  font-size: 24px;
+  border-radius: 13px;
+}
+
+.costume-tile.big .co-name {
+  font-size: 11px;
+}
+
+.costume-tile.big .co-state {
+  font-size: 10px;
+}
+
+.co-add-btn {
+  width: 100%;
+  border: 1.2px solid #E8C5A0;
+  background: #FFF6E8;
+  color: #9C5E1C;
+  border-radius: 9px;
+  padding: 3px 2px;
+  font-family: inherit;
+  font-size: 10px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.co-add-btn.dim {
+  opacity: 0.5;
+}
+
+/* 이름 변경 모달 */
+.rename-cat-avatar {
+  width: 96px;
+  height: 96px;
+  margin: 0 auto 6px;
+}
+
+.rename-input {
+  width: 100%;
+  padding: 11px 12px;
+  border: 2px solid #E8CBB0;
+  border-radius: 14px;
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 700;
+  text-align: center;
+  color: var(--ink);
+  background: #FFFDF9;
+  margin-bottom: 12px;
+}
+
+.rename-input:focus {
+  outline: none;
+  border-color: #FF8DA8;
+}
+
+/* 정통 퍼즐 UI (큰 이모지 · 집중력 하트 · 콤보 · 스파클 버스트 · 수수께끼 카드) */
+.daily-puzzle-banner.compact {
+  padding: 10px 12px;
+  margin-bottom: 9px;
+}
+
+.stage-thumb.big-emoji {
+  width: 58px;
+  height: 58px;
+  font-size: 32px;
+  border-radius: 17px;
+}
+
+.play-lives-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+
+.life-heart {
+  font-size: 14px;
+  line-height: 1;
+}
+
+.life-heart.off {
+  opacity: 0.4;
+}
+
+.play-combo-chip {
+  font-size: 11px;
+  font-weight: 700;
+  color: #C94520;
+  background: #FFE6CC;
+  padding: 1px 6px;
+  border-radius: 999px;
+}
+
+.mode-pill {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 9px;
+  border-radius: 999px;
+}
+
+.mode-pill.tier-1 { background: #E6F6EA; color: #367B4C; }
+.mode-pill.tier-2 { background: #FFF0CC; color: #A66A12; }
+.mode-pill.tier-3 { background: #FFE3EC; color: #C24468; }
+
+.chip-svg-icon {
+  width: 24px;
+  height: 24px;
+  display: block;
+  flex-shrink: 0;
+}
+
+.chip-svg-icon.silhouette-clue {
+  filter: brightness(0) opacity(0.75);
+}
+
+.riddle-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.riddle-chip {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  background: #FFF7EE;
+  border: 1.5px solid #EFE0D1;
+  border-radius: 12px;
+  padding: 7px 10px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.riddle-chip.done {
+  background: #E8F7EC;
+  border-color: #B4E0C0;
+  color: #3E7F50;
+}
+
+.riddle-q {
+  font-size: 14px;
+  flex-shrink: 0;
+}
+
+.hit-sparkle-burst {
+  animation: hitBurstPop 0.55s ease-out forwards;
+  pointer-events: none;
+}
+
+@keyframes hitBurstPop {
+  0% { opacity: 1; transform: scale(0.5); }
+  60% { opacity: 1; transform: scale(1.25); }
+  100% { opacity: 0; transform: scale(1.5); }
+}
+
+/* 미션·업적 컴팩트 큰 아이콘 카드 */
+.ach-card.compact {
+  padding: 10px 11px;
+  gap: 10px;
+}
+
+.ach-big-ico {
+  width: 42px;
+  height: 42px;
+  border-radius: 14px;
+  background: #FFF4E6;
+  border: 1.5px solid #EED5BC;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 24px;
+  flex-shrink: 0;
+}

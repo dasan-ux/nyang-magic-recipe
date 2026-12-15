@@ -4,7 +4,7 @@ import { CATS, MERGE_CHAINS, getIncomePerSec, getMaxEnergy } from './data.js';
 import { getTodayKey } from './art/hiddenStages.js';
 
 const SAVE_KEY = 'nyang_attic_save_v1';
-const MAX_OFFLINE_SEC = 8 * 3600; // 최대 8시간 누적
+const MAX_OFFLINE_SEC = 6 * 3600; // 최대 6시간 누적 (적극적 플레이 유도!)
 export const BOARD_SIZE = 25;     // 5x5 모바일 한 손 최적화 머지 보드
 
 export function createDailyState(dateKey = getTodayKey()) {
@@ -20,6 +20,8 @@ export function createDailyState(dateKey = getTodayKey()) {
     inProgressDiff: {},         // { [stageId]: foundIds[] }
     stageHintsUsed: {},         // { [stageId]: number }
     stageMistakes: {},          // { [stageId]: number }
+    stageLives: {},             // { [stageId]: number } (집중력 하트 5개)
+    stageCombo: {},             // { [stageId]: number } (연속 정답 콤보)
     claimedQuests: [],          // 오늘 수령한 일일 퀘스트 ID 목록
     claimedMilestones: [],      // 오늘 수령한 마일스톤 상자 ID 목록 ('ms_2', 'ms_4', 'ms_6')
     hiddenClaimed: false,       // 오늘의 완벽한 하루 히든 보물상자 수령 여부
@@ -56,6 +58,8 @@ export function ensureDailyState(state) {
     inProgressDiff: state.daily.inProgressDiff || {},
     stageHintsUsed: state.daily.stageHintsUsed || {},
     stageMistakes: state.daily.stageMistakes || {},
+    stageLives: state.daily.stageLives || {},
+    stageCombo: state.daily.stageCombo || {},
     claimedQuests: Array.isArray(state.daily.claimedQuests) ? state.daily.claimedQuests : [],
     claimedMilestones: Array.isArray(state.daily.claimedMilestones) ? state.daily.claimedMilestones : [],
     hiddenClaimed: !!state.daily.hiddenClaimed,
@@ -75,32 +79,32 @@ export function generateOrder(state, idxSeed = 0) {
   const reqs = [];
   const c1 = pickChain();
   const chainMax = MERGE_CHAINS[c1].items.length;
-  // 진행도에 따라 자연스럽게 중급~고급 레시피 주문 등장!
-  const maxLv1 = Math.min(chainMax, completedCount < 2 ? 2 : (completedCount < 6 ? 3 : (completedCount < 14 ? 4 : 5)));
-  const minLv1 = completedCount < 5 ? 2 : 3;
+  // 도전 의욕을 살리는 중·고급 주문 스케일링 (Lv.3~6 VIP 주문 포함!)
+  const maxLv1 = Math.min(chainMax, completedCount < 2 ? 3 : (completedCount < 5 ? 4 : (completedCount < 10 ? 5 : chainMax)));
+  const minLv1 = completedCount < 3 ? 2 : (completedCount < 8 ? 3 : 4);
   const lv1 = minLv1 + Math.floor(Math.random() * (Math.max(minLv1, maxLv1) - minLv1 + 1));
   reqs.push(`${c1}_${lv1}`);
 
-  // 2개 조합 주문 (3건 완료 이후 65% 확률)
-  if (completedCount >= 3 && Math.random() < 0.65) {
+  // 2개 조합 주문 (2건 완료 이후 72% 확률)
+  if (completedCount >= 2 && Math.random() < 0.72) {
     let c2 = pickChain();
     if (c2 === c1) c2 = chains[(chains.indexOf(c1) + 1) % chains.length];
-    const maxLv2 = Math.min(MERGE_CHAINS[c2].items.length, completedCount < 10 ? 3 : 4);
+    const maxLv2 = Math.min(MERGE_CHAINS[c2].items.length, completedCount < 8 ? 3 : 4);
     const lv2 = 2 + Math.floor(Math.random() * (maxLv2 - 2 + 1));
     reqs.push(`${c2}_${lv2}`);
   }
 
-  // 고도화된 균형 보상 계산
+  // 적극적 요리 보상을 푸짐하게! (방치보다 직접 요리가 훨씬 빠르게 성장)
   let starSum = 0;
   let jellySum = 0;
   for (const id of reqs) {
     const lv = Number(id.split('_')[1]) || 2;
-    starSum += Math.round(2.5 * Math.pow(1.78, lv - 1));
-    jellySum += Math.round(14 * Math.pow(1.92, lv - 1));
+    starSum += Math.round(3.0 * Math.pow(1.75, lv - 1));
+    jellySum += Math.round(18 * Math.pow(1.95, lv - 1));
   }
   if (reqs.length >= 2) {
-    starSum = Math.round(starSum * 1.12);
-    jellySum = Math.round(jellySum * 1.15);
+    starSum = Math.round(starSum * 1.18);
+    jellySum = Math.round(jellySum * 1.2);
   }
 
   return {
@@ -123,17 +127,54 @@ export function createInitialBoard() {
   return board;
 }
 
+// 보유 수량 인벤토리 보정 (1개 보유 = 1마리만 착용!)
+export function normalizeCostumeInventory(state) {
+  if (!state.costumeCounts || typeof state.costumeCounts !== 'object') {
+    state.costumeCounts = {};
+  }
+  const owned = Array.isArray(state.ownedCostumes) ? state.ownedCostumes : ['none', 'chef'];
+  for (const coId of owned) {
+    if (coId && coId !== 'none' && (!state.costumeCounts[coId] || state.costumeCounts[coId] < 1)) {
+      state.costumeCounts[coId] = 1;
+    }
+  }
+  // 보유 수량보다 많은 고양이가 같은 코스튬을 중복 착용한 구버전 세이브 정리
+  const usedCounts = {};
+  for (const catId of (state.ownedCats || [])) {
+    const coId = state.catCostumes?.[catId];
+    if (!coId || coId === 'none') continue;
+    const cap = state.costumeCounts[coId] || 0;
+    const cur = usedCounts[coId] || 0;
+    if (cur < cap) {
+      usedCounts[coId] = cur + 1;
+    } else {
+      state.catCostumes[catId] = 'none';
+    }
+  }
+  // ownedCostumes 배열 동기화
+  const nextOwned = new Set(['none']);
+  Object.entries(state.costumeCounts).forEach(([id, cnt]) => {
+    if (cnt > 0) nextOwned.add(id);
+  });
+  state.ownedCostumes = [...nextOwned];
+}
+
 export function createInitialState() {
+  const now = Date.now();
   const base = {
-    version: 3,
+    version: 4,
     jelly: 40,
     hearts: 5,
     stars: 8,
     energy: 50,
     ownedCats: ['mochi'],
     catExp: { mochi: 0 },
+    catNames: {},
+    catCare: { mochi: { lastFedAt: now, lastPetAt: now } },
     catCostumes: { mochi: 'chef' },
     ownedCostumes: ['none', 'chef'],
+    costumeCounts: { chef: 1 },
+    orderCombo: 0,
     unlockedFloors: ['kitchen'],
     ownedFurniture: [
       'wall_cream',
@@ -204,15 +245,19 @@ export function loadState() {
     const parsed = JSON.parse(raw);
     const base = createInitialState();
 
-    // v1/v2 -> v3 안전 마이그레이션
+    // v1/v2/v3 -> v4 안전 마이그레이션
     const state = {
       ...base,
       ...parsed,
-      version: 3,
+      version: 4,
       stars: typeof parsed.stars === 'number' ? parsed.stars : base.stars,
       energy: typeof parsed.energy === 'number' ? parsed.energy : base.energy,
       catCostumes: { ...base.catCostumes, ...(parsed.catCostumes || {}) },
       ownedCostumes: Array.isArray(parsed.ownedCostumes) ? parsed.ownedCostumes : base.ownedCostumes,
+      costumeCounts: { ...(parsed.costumeCounts || {}) },
+      catNames: { ...(parsed.catNames || {}) },
+      catCare: { ...base.catCare, ...(parsed.catCare || {}) },
+      orderCombo: typeof parsed.orderCombo === 'number' ? parsed.orderCombo : 0,
       unlockedFloors: Array.isArray(parsed.unlockedFloors) && parsed.unlockedFloors.length > 0 ? parsed.unlockedFloors : base.unlockedFloors,
       mergeBoard: Array.isArray(parsed.mergeBoard) && parsed.mergeBoard.length === BOARD_SIZE ? parsed.mergeBoard : base.mergeBoard,
       discoveredRecipes: Array.isArray(parsed.discoveredRecipes) ? parsed.discoveredRecipes : base.discoveredRecipes,
@@ -226,9 +271,10 @@ export function loadState() {
       daily: parsed.daily || createDailyState()
     };
 
+    normalizeCostumeInventory(state);
     ensureDailyState(state);
 
-    // 오프라인 방치 보상 + 에너지 자동 충전
+    // 오프라인 방치 보상 (최대 6시간, 40% 효율 — 직접 플레이 보상 중심!)
     const now = Date.now();
     const elapsedSec = Math.max(0, Math.floor((now - (state.lastSavedAt || now)) / 1000));
     const maxE = getMaxEnergy(state);
@@ -240,7 +286,7 @@ export function loadState() {
     if (elapsedSec >= 90) {
       const cappedSec = Math.min(elapsedSec, MAX_OFFLINE_SEC);
       const rate = getIncomePerSec(state);
-      const earnedJelly = Math.max(10, Math.floor(rate * cappedSec * 0.55));
+      const earnedJelly = Math.max(10, Math.floor(rate * cappedSec * 0.40));
       const earnedHearts = Math.max(1, Math.floor(cappedSec / 1200) * Math.max(1, state.ownedCats.length));
       offlineReward = {
         elapsedSec: cappedSec,
@@ -292,9 +338,12 @@ export function importSaveCode(code) {
     const merged = {
       ...base,
       ...parsed,
-      version: 3,
+      version: 4,
       catCostumes: { ...base.catCostumes, ...(parsed.catCostumes || {}) },
       ownedCostumes: Array.isArray(parsed.ownedCostumes) ? parsed.ownedCostumes : base.ownedCostumes,
+      costumeCounts: { ...(parsed.costumeCounts || {}) },
+      catNames: { ...(parsed.catNames || {}) },
+      catCare: { ...base.catCare, ...(parsed.catCare || {}) },
       unlockedFloors: Array.isArray(parsed.unlockedFloors) ? parsed.unlockedFloors : base.unlockedFloors,
       mergeBoard: Array.isArray(parsed.mergeBoard) && parsed.mergeBoard.length === BOARD_SIZE ? parsed.mergeBoard : base.mergeBoard,
       orders: Array.isArray(parsed.orders) && parsed.orders.length === 3 ? parsed.orders : base.orders,
@@ -306,6 +355,7 @@ export function importSaveCode(code) {
       daily: parsed.daily || createDailyState(),
       lastSavedAt: Date.now()
     };
+    normalizeCostumeInventory(merged);
     ensureDailyState(merged);
     saveState(merged);
     return merged;

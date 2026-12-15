@@ -1,6 +1,6 @@
 // 냥이네 마법의 레시피 - 수채화 애니메이션 3층 셰어하우스 씬 렌더러 (126종 가구 실시간 분위기 연동)
 
-import { CATS, FURNITURE } from '../data.js';
+import { CATS, FURNITURE, getCatDisplayName, getCatCareStatus } from '../data.js';
 import { getCatImgPath, renderCostumeOverlay } from './cats.js';
 
 export function getTimePeriod(override = 'auto') {
@@ -128,20 +128,23 @@ export function renderRoomSVG(state, happyCatIds = new Set(), floorId = 'kitchen
     const isSleep = period === 'night' && !isHappy && idx % 2 === 1;
     const costume = (state.catCostumes && state.catCostumes[cat.id]) || 'none';
     const scaleBaby = cat.id === 'peach' ? 0.86 : 1;
+    const dispName = getCatDisplayName(cat, state);
+    const care = getCatCareStatus(cat.id, state);
 
     return `
       <div class="room-cat-actor cat-interactive ${isHappy ? 'is-happy' : ''} ${isSleep ? 'is-sleep' : ''}"
            data-cat-id="${cat.id}"
            style="left:${pos.left}%; top:${pos.top}%; width:${pos.size * scaleBaby}%; z-index:${idx + 1};"
-           title="${cat.name} 쓰다듬기">
+           title="${dispName} 쓰다듬기">
         <div class="room-cat-shadow"></div>
         <div class="room-cat-body">
-          <img src="${getCatImgPath(cat.id)}" alt="${cat.name}" class="room-cat-img" draggable="false" />
+          <img src="${getCatImgPath(cat.id)}" alt="${dispName}" class="room-cat-img" draggable="false" />
           ${renderCostumeOverlay(costume, cat.id)}
         </div>
         ${isHappy ? `<div class="cat-happy-hearts">💕</div>` : ''}
+        ${!isHappy && care.cls === 'hungry' ? `<div class="cat-hungry-ping">🐟</div>` : ''}
         ${isSleep ? `<div class="cat-sleep-zzz">zZ</div>` : ''}
-        <span class="room-cat-nametag">${cat.name}</span>
+        <span class="room-cat-nametag">${dispName}</span>
       </div>
     `;
   }).join('');

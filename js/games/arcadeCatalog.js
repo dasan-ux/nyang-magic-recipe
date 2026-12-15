@@ -1,7 +1,7 @@
-// 냥이네 마법의 레시피 - Pou 스타일 22종 미니게임 카탈로그 (다층 캐주얼 일러스트 엠블럼 업그레이드)
+// 냥이네 마법의 레시피 - 20종 미니게임 카탈로그
 
 export const ARCADE_CATEGORIES = [
-  { id: 'all', label: '전체 22' },
+  { id: 'all', label: '전체 20' },
   { id: 'jump', label: '점프·런' },
   { id: 'action', label: '액션' },
   { id: 'puzzle', label: '퍼즐' },
@@ -10,7 +10,7 @@ export const ARCADE_CATEGORIES = [
 
 // 각 미니게임별 다층 음영·하이라이트가 살아있는 2D 캐주얼 게임 엠블럼 (viewBox 0 0 36 36)
 export const ARCADE_GAMES = [
-  // === 점프 · 런 (6종) ===
+  // === 점프 · 런 (4종) ===
   {
     id: 'sky_jump',
     cat: 'jump',
@@ -21,17 +21,6 @@ export const ARCADE_GAMES = [
     accent: '#4A90D9',
     svg: `<circle cx="27" cy="9" r="4" fill="#FFE07D"/><rect x="7" y="24" width="22" height="6" rx="3" fill="#BBDDF8"/><path d="M8 26c0-2.5 2-4.5 4.5-4.5.6 0 1.2.1 1.7.4a5.2 5.2 0 0 1 9.8.6 3.5 3.5 0 0 1-.5 6.5H10a2.5 2.5 0 0 1-2-3z" fill="#fff" stroke="#6AA9DC" stroke-width="1.2"/><path d="M18 18V7m0 0l-4 4m4-4l4 4" stroke="#3A80C9" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`,
     scoreScale: 12
-  },
-  {
-    id: 'water_hop',
-    cat: 'jump',
-    title: '워터 홉',
-    sub: '왼쪽(1칸) · 오른쪽(2칸) 터치로 연잎 건너기',
-    control: '좌: 1칸 점프 · 우: 2칸 점프',
-    bg: '#E2F6F0',
-    accent: '#2FA884',
-    svg: `<ellipse cx="11" cy="25" rx="7.5" ry="4" fill="none" stroke="#9EE0CA" stroke-width="1.2"/><path d="M11 24l5-2a6.5 3.8 0 1 1-1.5-1.8z" fill="#49BD90" stroke="#267D5C" stroke-width="1.1"/><path d="M25 18l5-2a6.5 3.8 0 1 1-1.5-1.8z" fill="#35A379" stroke="#267D5C" stroke-width="1.1"/><circle cx="22" cy="15" r="2.3" fill="#FF9EB5"/><path d="M11 19c3-7 10-8 14-4" stroke="#2A8F6C" stroke-width="2.2" fill="none" stroke-dasharray="2.2 2.8" stroke-linecap="round"/>`,
-    scoreScale: 3
   },
   {
     id: 'cliff_dash',
@@ -65,17 +54,6 @@ export const ARCADE_GAMES = [
     accent: '#8765C9',
     svg: `<path d="M11 14l4 8m10-8l-4 8" stroke="#7D6B5D" stroke-width="1.3"/><path d="M8 14a10 10 0 0 1 20 0H8z" fill="#FF7E6B" stroke="#B84637" stroke-width="1.2"/><path d="M14 14a4 10 0 0 1 8 0h-8z" fill="#FFF5E4"/><circle cx="18" cy="25" r="4.2" fill="#FFCA45" stroke="#C98316" stroke-width="1.1"/>`,
     scoreScale: 14
-  },
-  {
-    id: 'hill_drive',
-    cat: 'jump',
-    title: '언덕 카트',
-    sub: '출렁이는 언덕 위 카트 균형 잡고 코인 질주',
-    control: '우측 홀드: 가속 · 좌측: 브레이크',
-    bg: '#E9F7E6',
-    accent: '#5CA64B',
-    svg: `<path d="M3 27q8-7 15-2t15-4v11H3z" fill="#C28D62"/><path d="M3 27q8-7 15-2t15-4" stroke="#72BF64" stroke-width="3.2" fill="none" stroke-linecap="round"/><rect x="9" y="15" width="15" height="6.5" rx="3" fill="#E86348" stroke="#8A301E" stroke-width="1.2"/><circle cx="12.5" cy="22.5" r="3" fill="#332C28"/><circle cx="12.5" cy="22.5" r="1.3" fill="#F5E6D3"/><circle cx="20.5" cy="22.5" r="3" fill="#332C28"/><circle cx="20.5" cy="22.5" r="1.3" fill="#F5E6D3"/>`,
-    scoreScale: 15
   },
 
   // === 액션 (6종) ===

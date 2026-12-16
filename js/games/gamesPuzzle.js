@@ -1,4 +1,4 @@
-// 냥이네 마법의 레시피 - Pou 스타일 퍼즐 · 순발력 · 두뇌 10종 미니게임 (캐주얼 2D 일러스트 그래픽 업그레이드)
+// 냥이네 마법의 레시피 - Pou · 미니게임천국 스타일 퍼즐 · 순발력 · 두뇌 10종 미니게임 (dt 물리 · Game Juice · 3단계 난이도)
 
 import {
   roundRect, drawCatSprite, drawStarShape,
@@ -10,9 +10,22 @@ import {
 
 export function createPuzzleGame(id, env) {
   const { CW, CH, catImg, audio } = env;
+  const PIXEL_INK = '#3A2838';
+
+  function triggerShake(power = 7) {
+    if (typeof env.shake === 'function') env.shake(power);
+  }
+
+  function triggerFlash(color = '#FF5964', alpha = 0.24) {
+    if (typeof env.flash === 'function') env.flash(color, alpha);
+  }
+
+  function triggerRing(x, y, color = '#FFCA45', maxR = 32) {
+    if (typeof env.ring === 'function') env.ring(x, y, color, maxR);
+  }
 
   // =========================================================================
-  // 13. 케이크 타워 (Pou Cake Stack - 생크림 드립 시트 · 딸기 토핑 · 도자기 케이크 스탠드)
+  // 13. 케이크 타워 (Pixepal · dt 물리 보정 · 층 착지 스쿼시/파티클 · 3단계 난이도)
   // =========================================================================
   if (id === 'cake_stack') {
     const PALETTE = [
@@ -30,12 +43,21 @@ export function createPuzzleGame(id, env) {
     let combo = 0;
     let camY = 0;
     let targetCamY = 0;
+    let placeAnim = 0;
     let mover = spawnMover(1, 160);
     const debris = [];
 
+    function getStage(lv) {
+      if (lv <= 8) return 1;
+      if (lv <= 18) return 2;
+      return 3;
+    }
+
     function spawnMover(lv, w) {
+      const st = getStage(lv);
       const fromLeft = lv % 2 === 1;
-      const spd = Math.min(280, 125 + lv * 6.5);
+      const baseSpd = st === 1 ? (122 + lv * 5.5) : (st === 2 ? (168 + (lv - 8) * 7.5) : (232 + (lv - 18) * 6));
+      const spd = Math.min(310, baseSpd);
       return {
         x: fromLeft ? 10 : CW - 10 - w,
         w,
@@ -46,14 +68,19 @@ export function createPuzzleGame(id, env) {
 
     function placeLayer() {
       const prev = stack[stack.length - 1];
+      const st = getStage(level);
+      const tol = st === 1 ? 6 : (st === 2 ? 4.5 : 3.5);
       const diff = mover.x - prev.x;
-      if (Math.abs(diff) <= 5) {
+
+      if (Math.abs(diff) <= tol) {
         combo++;
+        placeAnim = 0.16;
         const bonusW = combo >= 3 ? Math.min(160, prev.w + 6) : prev.w;
         const nx = Math.max(16, Math.min(CW - 16 - bonusW, prev.x - (bonusW - prev.w) / 2));
         stack.push({ x: nx, w: bonusW, colorIdx: mover.colorIdx, perfect: true });
         const drawY = baseY - (stack.length - 1) * BH + camY;
-        env.burst(nx + bonusW / 2, drawY, '#F4B740', 13);
+        env.burst(nx + bonusW / 2, drawY, '#FFCA45', 14);
+        triggerRing(nx + bonusW / 2, drawY, '#FF9EB5', 36);
         env.addScore(2 + Math.min(4, combo), nx + bonusW / 2, drawY - 10, '#D95D85');
         env.popup(combo > 1 ? `PERFECT ×${combo}!` : 'PERFECT!', CW / 2, Math.max(76, drawY - 28), '#D95D85');
         audio.playTone(523.25 * Math.pow(1.06, Math.min(12, combo)), 0.14, 'triangle', 0.08, 0);
@@ -63,6 +90,8 @@ export function createPuzzleGame(id, env) {
         const overlap = right - left;
         if (overlap <= 6) {
           audio.miss();
+          triggerShake(8);
+          triggerFlash('#FF5964', 0.24);
           debris.push({
             x: mover.x,
             y: baseY - stack.length * BH,
@@ -75,6 +104,7 @@ export function createPuzzleGame(id, env) {
           return;
         }
         combo = 0;
+        placeAnim = 0.12;
         stack.push({ x: left, w: overlap, colorIdx: mover.colorIdx, perfect: false });
         const cutX = diff > 0 ? right : mover.x;
         const cutW = mover.w - overlap;
@@ -87,6 +117,7 @@ export function createPuzzleGame(id, env) {
           colorIdx: mover.colorIdx
         });
         const drawY = baseY - (stack.length - 1) * BH + camY;
+        env.burst(left + overlap / 2, drawY, '#FFF5F8', 6);
         env.addScore(1, left + overlap / 2, drawY - 8, '#D95D85');
         audio.pop();
       }
@@ -101,34 +132,43 @@ export function createPuzzleGame(id, env) {
 
     function drawStrawberry(ctx, cx, cy) {
       ctx.fillStyle = '#E83F5B';
+      ctx.strokeStyle = PIXEL_INK;
+      ctx.lineWidth = 1.4;
       ctx.beginPath();
       ctx.moveTo(cx, cy + 4);
       ctx.quadraticCurveTo(cx - 5.5, cy - 1, cx - 3.5, cy - 5);
       ctx.quadraticCurveTo(cx, cy - 6.5, cx + 3.5, cy - 5);
       ctx.quadraticCurveTo(cx + 5.5, cy - 1, cx, cy + 4);
       ctx.fill();
-      // 초록 꼭지
+      ctx.stroke();
+
       ctx.fillStyle = '#52B765';
       ctx.beginPath();
       ctx.ellipse(cx, cy - 5.5, 3.8, 1.6, 0, 0, Math.PI * 2);
       ctx.fill();
     }
 
-    function drawCakeTier(ctx, x, y, w, colorIdx, isTop = false) {
+    function drawCakeTier(ctx, x, y, w, colorIdx, isTop = false, scaleX = 1, scaleY = 1) {
       const p = PALETTE[colorIdx % PALETTE.length];
-      // 하단 시트 음영 + 스펀지 본체
-      roundRect(ctx, x, y + 2, w, BH - 2, 6, p.dark);
-      roundRect(ctx, x, y, w, BH - 3, 6, p.sponge, p.dark, 1.3);
+      ctx.save();
+      if (scaleX !== 1 || scaleY !== 1) {
+        const cx = x + w / 2;
+        const cy = y + BH / 2;
+        ctx.translate(cx, cy);
+        ctx.scale(scaleX, scaleY);
+        ctx.translate(-cx, -cy);
+      }
 
-      // 스펀지 케이크 포근한 기공 디테일
+      roundRect(ctx, x, y + 2, w, BH - 2, 6, p.dark, PIXEL_INK, 1.5);
+      roundRect(ctx, x, y, w, BH - 3, 6, p.sponge, PIXEL_INK, 1.5);
+
       if (w > 24) {
-        ctx.fillStyle = 'rgba(255,255,255,0.28)';
+        ctx.fillStyle = 'rgba(255,255,255,0.32)';
         for (let sx = x + 10; sx < x + w - 8; sx += 18) {
           ctx.beginPath(); ctx.arc(sx, y + 16, 1.4, 0, Math.PI * 2); ctx.fill();
         }
       }
 
-      // 윗부분 흘러내리는 생크림 아이싱 물결
       ctx.fillStyle = p.cream;
       roundRect(ctx, x + 1, y + 1, Math.max(4, w - 2), 7.5, 3.5, p.cream);
       const drips = Math.max(1, Math.floor((w - 6) / 13));
@@ -141,7 +181,6 @@ export function createPuzzleGame(id, env) {
         ctx.fill();
       }
 
-      // 딸기 토핑
       if (p.berry && w >= 30 && isTop) {
         drawStrawberry(ctx, x + w / 2, y - 1);
         if (w >= 95) {
@@ -149,13 +188,16 @@ export function createPuzzleGame(id, env) {
           drawStrawberry(ctx, x + w - 24, y - 1);
         }
       }
+      ctx.restore();
     }
 
     return {
       onDown() { placeLayer(); },
       onKey(k) { if (k === ' ' || k === 'ArrowDown') placeLayer(); },
       update(dt) {
-        camY += (targetCamY - camY) * Math.min(1, dt * 8);
+        camY += (targetCamY - camY) * Math.min(1, dt * 10);
+        if (placeAnim > 0) placeAnim = Math.max(0, placeAnim - dt);
+
         mover.x += mover.vx * dt;
         if (mover.x <= 8) { mover.x = 8; mover.vx = Math.abs(mover.vx); }
         if (mover.x + mover.w >= CW - 8) { mover.x = CW - 8 - mover.w; mover.vx = -Math.abs(mover.vx); }
@@ -169,7 +211,6 @@ export function createPuzzleGame(id, env) {
         }
       },
       draw(ctx) {
-        // 파티세리 스트라이프 배경 & 구름
         const g = ctx.createLinearGradient(0, 0, 0, CH);
         g.addColorStop(0, '#FFF1F6');
         g.addColorStop(1, '#FFF9F2');
@@ -183,35 +224,40 @@ export function createPuzzleGame(id, env) {
         drawFluffyCloud(ctx, 275, 76, 68, 20, { stroke: null });
         ctx.globalAlpha = 1;
 
-        // 상단 파티 가랜드 깃발
         const flagCols = ['#FF9BB3', '#FFD275', '#98DFC2', '#B8A9F5'];
         for (let i = 0; i < 10; i++) {
           const fx = i * 36;
           ctx.fillStyle = flagCols[i % flagCols.length];
+          ctx.strokeStyle = PIXEL_INK;
+          ctx.lineWidth = 1.3;
           ctx.beginPath();
           ctx.moveTo(fx, 0);
           ctx.lineTo(fx + 36, 0);
           ctx.lineTo(fx + 18, 15);
           ctx.closePath();
           ctx.fill();
+          ctx.stroke();
         }
 
-        // 도자기 케이크 스탠드 받침대
         const plateY = baseY + BH + camY;
         if (plateY < CH + 45) {
-          // 스탠드 기둥 & 발
           ctx.fillStyle = '#E8D7DE';
           ctx.fillRect(CW / 2 - 16, plateY + 6, 32, 18);
-          roundRect(ctx, CW / 2 - 44, plateY + 20, 88, 10, 5, '#FFFFFF', '#D9C3CC', 1.5);
-          // 상판 접시
-          drawBevelBox(ctx, CW / 2 - 108, plateY - 4, 216, 13, 6.5, '#FFFFFF', '#D9C3CC', '#FFFFFF', '#C9AEB9');
+          roundRect(ctx, CW / 2 - 44, plateY + 20, 88, 10, 5, '#FFFFFF', PIXEL_INK, 1.5);
+          drawBevelBox(ctx, CW / 2 - 108, plateY - 4, 216, 13, 6.5, '#FFFFFF', '#D9C3CC', '#FFFFFF', PIXEL_INK);
         }
 
+        const squash = placeAnim > 0 ? Math.sin((placeAnim / 0.16) * Math.PI) * 0.12 : 0;
         for (let i = 0; i < stack.length; i++) {
           const s = stack[i];
           const y = baseY - i * BH + camY;
           if (y > CH + 35 || y < -35) continue;
-          drawCakeTier(ctx, s.x, y, s.w, s.colorIdx, i === stack.length - 1);
+          const isNewest = i === stack.length - 1;
+          drawCakeTier(
+            ctx, s.x, y, s.w, s.colorIdx, isNewest,
+            isNewest ? 1 + squash : 1,
+            isNewest ? 1 - squash * 0.7 : 1
+          );
         }
 
         for (const d of debris) {
@@ -221,13 +267,12 @@ export function createPuzzleGame(id, env) {
         const curY = baseY - stack.length * BH + camY;
         drawCakeTier(ctx, mover.x, curY, mover.w, mover.colorIdx, true);
 
-        // 좌상단 파티시에 고양이 배지
-        roundRect(ctx, 12, 22, 152, 42, 14, 'rgba(255,255,255,0.9)', '#EBD2DC', 1.5);
+        roundRect(ctx, 12, 22, 168, 42, 14, 'rgba(255,255,255,0.92)', PIXEL_INK, 1.6);
         drawCatSprite(ctx, catImg, 34, 43, 38);
         ctx.fillStyle = '#7D4256';
         ctx.font = '700 13px Jua, sans-serif';
         ctx.textAlign = 'left';
-        ctx.fillText(`${stack.length}단 케이크`, 58, 40);
+        ctx.fillText(`${stack.length}단 · LV.${getStage(level)}`, 58, 40);
         ctx.font = '600 10.5px sans-serif';
         ctx.fillStyle = '#A86E80';
         ctx.fillText('타이밍 맞춰 터치!', 58, 55);
@@ -236,7 +281,7 @@ export function createPuzzleGame(id, env) {
   }
 
   // =========================================================================
-  // 14. 젤리 팝 (Pou Pop - 말랑말랑 표정 있는 3D 푸딩 구미 젤리 7x7)
+  // 14. 젤리 팝 (dt 타이머 보정 · 젤리 팝 링/파티클 · 3단계 난이도)
   // =========================================================================
   if (id === 'jelly_popper') {
     const N = 7;
@@ -254,6 +299,11 @@ export function createPuzzleGame(id, env) {
       Array.from({ length: N }, () => Math.floor(Math.random() * COLORS.length))
     );
     ensurePlayable();
+
+    function getStage() {
+      const sc = env.getScore();
+      return sc < 250 ? 1 : (sc < 650 ? 2 : 3);
+    }
 
     function getGroup(r, c) {
       const target = grid[r][c];
@@ -303,16 +353,23 @@ export function createPuzzleGame(id, env) {
       const grp = getGroup(r, c);
       if (grp.length < 2) {
         audio.miss();
+        triggerShake(4);
         return;
       }
+      const st = getStage();
       const colInfo = COLORS[grid[r][c]];
       for (const [gr, gc] of grp) {
+        const cx = GX + gc * CELL + CELL / 2;
+        const cy = GY + gr * CELL + CELL / 2;
         grid[gr][gc] = -1;
-        env.burst(GX + gc * CELL + CELL / 2, GY + gr * CELL + CELL / 2, colInfo.bg, 5);
+        env.burst(cx, cy, colInfo.bg, 6);
       }
-      const pts = grp.length * grp.length * 3;
+      triggerRing(px, py, colInfo.bg, 30 + grp.length * 3);
+      const mult = st === 1 ? 3 : (st === 2 ? 3.5 : 4);
+      const pts = Math.round(grp.length * grp.length * mult);
       env.addScore(pts, px, py - 8, colInfo.dark);
-      if (grp.length >= 6) {
+      const comboNeed = st === 1 ? 5 : (st === 2 ? 6 : 7);
+      if (grp.length >= comboNeed) {
         timeLeft = Math.min(45, timeLeft + 1.5);
         env.popup(`${grp.length}콤보! +1.5초`, CW / 2, GY - 10, '#D97A29');
         audio.found();
@@ -335,7 +392,9 @@ export function createPuzzleGame(id, env) {
     return {
       onDown(x, y) { tapCell(x, y); },
       update(dt) {
-        timeLeft -= dt;
+        const st = getStage();
+        const drainRate = st === 1 ? 1.0 : (st === 2 ? 1.15 : 1.3);
+        timeLeft -= drainRate * dt;
         if (timeLeft <= 0) {
           timeLeft = 0;
           env.gameOver('제한 시간이 끝났어요!');
@@ -351,16 +410,15 @@ export function createPuzzleGame(id, env) {
 
         drawCatSprite(ctx, catImg, 32, 48, 38);
         ctx.fillStyle = '#6B4F35';
-        ctx.font = '700 13px Jua, sans-serif';
+        ctx.font = '700 12.5px Jua, sans-serif';
         ctx.textAlign = 'left';
-        ctx.fillText('붙어있는 같은 색 젤리 터치!', 56, 52);
-        roundRect(ctx, CW - 66, 36, 52, 22, 11, '#FFFFFF', '#E6D0B3', 1.2);
+        ctx.fillText(`LV.${getStage()} · 같은 색 젤리 터치!`, 56, 52);
+        roundRect(ctx, CW - 66, 36, 52, 22, 11, '#FFFFFF', PIXEL_INK, 1.4);
         ctx.textAlign = 'center';
         ctx.fillStyle = '#C97B1E';
         ctx.fillText(`${Math.ceil(timeLeft)}초`, CW - 40, 51);
 
-        // 입체 우드 캔디 트레이 보드
-        drawBevelBox(ctx, GX - 7, GY - 7, N * CELL + 14, N * CELL + 14, 16, '#E8D4B7', '#C2A682', 'rgba(255,255,255,0.35)', '#B59670');
+        drawBevelBox(ctx, GX - 7, GY - 7, N * CELL + 14, N * CELL + 14, 16, '#E8D4B7', '#C2A682', 'rgba(255,255,255,0.35)', PIXEL_INK);
 
         for (let r = 0; r < N; r++) {
           for (let c = 0; c < N; c++) {
@@ -379,7 +437,7 @@ export function createPuzzleGame(id, env) {
   }
 
   // =========================================================================
-  // 15. 컬러 3매치 (Pou Match Tap - 다면 커팅 보석함 6x6 스왑 매치)
+  // 15. 컬러 3매치 (dt 타이머 보정 · 연쇄 매치 파티클/링 · 3단계 난이도)
   // =========================================================================
   if (id === 'match_tap') {
     const N = 6;
@@ -391,6 +449,11 @@ export function createPuzzleGame(id, env) {
     let sel = null;
     let grid = Array.from({ length: N }, () => Array(N).fill(0));
     initBoard();
+
+    function getStage() {
+      const sc = env.getScore();
+      return sc < 200 ? 1 : (sc < 500 ? 2 : 3);
+    }
 
     function initBoard() {
       for (let r = 0; r < N; r++) {
@@ -451,19 +514,23 @@ export function createPuzzleGame(id, env) {
     }
 
     function resolveMatches() {
+      const st = getStage();
       let chain = 0;
       while (true) {
         const m = findMatches();
         if (!m.length) break;
         chain++;
         for (const [mr, mc] of m) {
+          const cx = GX + mc * CELL + CELL / 2;
+          const cy = GY + mr * CELL + CELL / 2;
           const col = GEM_COLS[grid[mr][mc]] || GEM_COLS[0];
-          env.burst(GX + mc * CELL + CELL / 2, GY + mr * CELL + CELL / 2, col, 6);
+          env.burst(cx, cy, col, 7);
           grid[mr][mc] = -1;
         }
         const pts = m.length * 10 * chain;
         env.addScore(pts, CW / 2, GY + (N * CELL) / 2, '#2B8A6B');
-        timeLeft = Math.min(36, timeLeft + 1.4 + chain * 0.4);
+        const heal = st === 1 ? 1.5 : (st === 2 ? 1.15 : 0.9);
+        timeLeft = Math.min(36, timeLeft + heal + chain * 0.35);
 
         for (let c = 0; c < N; c++) {
           const col = [];
@@ -475,6 +542,7 @@ export function createPuzzleGame(id, env) {
         }
       }
       if (chain > 0) {
+        triggerRing(CW / 2, GY + (N * CELL) / 2, '#3FB888', 42);
         if (chain >= 2) {
           env.popup(`${chain}연쇄 콤보!`, CW / 2, GY - 10, '#2B8A6B');
           audio.found();
@@ -498,6 +566,7 @@ export function createPuzzleGame(id, env) {
         grid[r2][c2] = grid[r1][c1];
         grid[r1][c1] = tmp;
         audio.miss();
+        triggerShake(5);
       }
       sel = null;
     }
@@ -526,7 +595,9 @@ export function createPuzzleGame(id, env) {
         trySwap(sel.r, sel.c, sel.r + dr, sel.c + dc);
       },
       update(dt) {
-        timeLeft -= dt;
+        const st = getStage();
+        const drain = st === 1 ? 1.0 : (st === 2 ? 1.18 : 1.35);
+        timeLeft -= drain * dt;
         if (timeLeft <= 0) {
           timeLeft = 0;
           env.gameOver('제한 시간 종료!');
@@ -542,16 +613,15 @@ export function createPuzzleGame(id, env) {
 
         drawCatSprite(ctx, catImg, 32, 48, 38);
         ctx.fillStyle = '#2B5446';
-        ctx.font = '700 13px Jua, sans-serif';
+        ctx.font = '700 12.5px Jua, sans-serif';
         ctx.textAlign = 'left';
-        ctx.fillText('이웃 보석을 바꿔 3개 맞추기!', 56, 52);
-        roundRect(ctx, CW - 66, 36, 52, 22, 11, '#FFFFFF', '#B9DDD0', 1.2);
+        ctx.fillText(`LV.${getStage()} · 보석 3개 맞추기!`, 56, 52);
+        roundRect(ctx, CW - 66, 36, 52, 22, 11, '#FFFFFF', PIXEL_INK, 1.4);
         ctx.textAlign = 'center';
         ctx.fillStyle = '#2A876A';
         ctx.fillText(`${Math.ceil(timeLeft)}초`, CW - 40, 51);
 
-        // 보석함 베벨 프레임
-        drawBevelBox(ctx, GX - 7, GY - 7, N * CELL + 14, N * CELL + 14, 16, '#487A6B', '#2F574B', 'rgba(255,255,255,0.2)', '#284A40');
+        drawBevelBox(ctx, GX - 7, GY - 7, N * CELL + 14, N * CELL + 14, 16, '#487A6B', '#2F574B', 'rgba(255,255,255,0.2)', PIXEL_INK);
 
         for (let r = 0; r < N; r++) {
           for (let c = 0; c < N; c++) {
@@ -563,8 +633,8 @@ export function createPuzzleGame(id, env) {
             roundRect(
               ctx, x + 2, y + 2, CELL - 4, CELL - 4, 10,
               tileCol,
-              isSel ? '#F4B740' : 'rgba(45, 85, 72, 0.12)',
-              isSel ? 2.8 : 1
+              isSel ? '#FFCA45' : 'rgba(58, 40, 56, 0.16)',
+              isSel ? 2.8 : 1.2
             );
             if (v >= 0) {
               drawFacetedGem(ctx, x + CELL / 2, y + CELL / 2, v);
@@ -576,7 +646,7 @@ export function createPuzzleGame(id, env) {
   }
 
   // =========================================================================
-  // 16. 2048 디저트 (Pou 2048 - 실제 수채화 요리·디저트 일러스트 타일 합치기)
+  // 16. 2048 디저트 (dt 기반 피드백/합성 연출 · 3단계 난이도)
   // =========================================================================
   if (id === 'pastry_2048') {
     const N = 4;
@@ -602,8 +672,14 @@ export function createPuzzleGame(id, env) {
     });
 
     const board = Array.from({ length: N }, () => Array(N).fill(0));
+    let popPulse = 0;
     spawnTile();
     spawnTile();
+
+    function getStage() {
+      const sc = env.getScore();
+      return sc < 500 ? 1 : (sc < 1800 ? 2 : 3);
+    }
 
     function spawnTile() {
       const empty = [];
@@ -612,7 +688,9 @@ export function createPuzzleGame(id, env) {
       }
       if (!empty.length) return;
       const [r, c] = empty[Math.floor(Math.random() * empty.length)];
-      board[r][c] = Math.random() < 0.85 ? 2 : 4;
+      const st = getStage();
+      const fourChance = st === 1 ? 0.12 : (st === 2 ? 0.24 : 0.36);
+      board[r][c] = Math.random() < fourChance ? 4 : 2;
     }
 
     function canMove() {
@@ -670,13 +748,18 @@ export function createPuzzleGame(id, env) {
 
       if (moved) {
         spawnTile();
+        popPulse = 0.14;
         if (totalGain > 0) {
-          env.addScore(totalGain, CW / 2, GY - 8, '#C97236');
+          const st = getStage();
+          const pts = Math.round(totalGain * (st === 1 ? 1 : (st === 2 ? 1.15 : 1.3)));
+          env.addScore(pts, CW / 2, GY - 8, '#C97236');
+          env.burst(CW / 2, GY + 130, '#FFD166', 9);
           audio.soupBubble();
         } else {
           audio.pop();
         }
         if (!canMove()) {
+          triggerShake(7);
           env.gameOver('더 이상 합칠 수 있는 타일이 없어요!');
         }
       }
@@ -693,7 +776,9 @@ export function createPuzzleGame(id, env) {
         const map = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' };
         if (map[k]) move(map[k]);
       },
-      update() {},
+      update(dt) {
+        if (popPulse > 0) popPulse = Math.max(0, popPulse - dt);
+      },
       draw(ctx) {
         const bg = ctx.createLinearGradient(0, 0, 0, CH);
         bg.addColorStop(0, '#FFF8F0');
@@ -701,24 +786,23 @@ export function createPuzzleGame(id, env) {
         ctx.fillStyle = bg;
         ctx.fillRect(0, 0, CW, CH);
 
-        drawCatSprite(ctx, catImg, 34, 40, 42);
+        const pulseScale = popPulse > 0 ? 1 + Math.sin((popPulse / 0.14) * Math.PI) * 0.05 : 1;
+        drawCatSprite(ctx, catImg, 34, 40, 42, false, 0, pulseScale, 2 - pulseScale);
         ctx.fillStyle = '#5E432C';
         ctx.font = '700 13px Jua, sans-serif';
         ctx.textAlign = 'left';
-        ctx.fillText('밀어서 같은 디저트 합치기', 60, 38);
+        ctx.fillText(`LV.${getStage()} · 디저트 합치기`, 60, 38);
         ctx.font = '600 11px sans-serif';
         ctx.fillStyle = '#9C7B5E';
         ctx.fillText('상하좌우 스와이프', 60, 54);
 
-        // 입체 정산 버튼
-        drawBevelBox(ctx, CW - 94, 24, 80, 28, 9, '#FFF3E4', '#C9AD8E', '#FFFFFF', '#B59676');
+        drawBevelBox(ctx, CW - 94, 24, 80, 28, 9, '#FFF3E4', '#C9AD8E', '#FFFFFF', PIXEL_INK);
         ctx.fillStyle = '#5E432C';
         ctx.font = '700 11.5px Jua, sans-serif';
         ctx.textAlign = 'center';
         ctx.fillText('정산하기', CW - 54, 42);
 
-        // 원목 베이커리 트레이 보드
-        drawBevelBox(ctx, GX - 8, GY - 8, N * CELL + 16, N * CELL + 16, 16, '#D9C0A6', '#AD9072', 'rgba(255,255,255,0.28)', '#997B5D');
+        drawBevelBox(ctx, GX - 8, GY - 8, N * CELL + 16, N * CELL + 16, 16, '#D9C0A6', '#AD9072', 'rgba(255,255,255,0.28)', PIXEL_INK);
 
         for (let r = 0; r < N; r++) {
           for (let c = 0; c < N; c++) {
@@ -731,21 +815,18 @@ export function createPuzzleGame(id, env) {
               continue;
             }
             const meta = TIER_META[v] || TIER_META[2048];
-            drawBevelBox(ctx, x, y, sz, sz - 2, 11, meta.bg, meta.dark, 'rgba(255,255,255,0.55)');
+            drawBevelBox(ctx, x, y, sz, sz - 2, 11, meta.bg, meta.dark, 'rgba(255,255,255,0.55)', PIXEL_INK);
 
-            // 중앙 디저트 수채화 일러스트
             const sp = spriteMap[v] || spriteMap[2048];
             if (sp && sp.complete && sp.naturalWidth > 0) {
               ctx.drawImage(sp, x + sz / 2 - 16, y + 11, 32, 32);
             }
 
-            // 좌상단 숫자 배지
             ctx.fillStyle = meta.fg;
             ctx.textAlign = 'left';
             ctx.font = '800 11px Jua, sans-serif';
             ctx.fillText(String(v), x + 5, y + 13);
 
-            // 하단 요리 이름
             ctx.textAlign = 'center';
             ctx.font = '700 10px sans-serif';
             ctx.fillText(meta.name, x + sz / 2, y + sz - 5);
@@ -756,7 +837,7 @@ export function createPuzzleGame(id, env) {
   }
 
   // =========================================================================
-  // 17. 냥이 사목 대결 (Pou Four - 입체 사목 스탠드 · 낙하 애니메이션 · 양각 발바닥 금화)
+  // 17. 냥이 사목 대결 (dt 낙하 물리 · 승리 팡파레/파티클 · 라운드별 AI 강화)
   // =========================================================================
   if (id === 'connect_four') {
     const rivalImg = getSprite('./assets/cats/bori.png');
@@ -771,7 +852,7 @@ export function createPuzzleGame(id, env) {
     let waitTimer = 0;
     let statusMsg = '원하는 세로줄을 터치하세요!';
     let winCells = [];
-    let dropAnim = null; // { col, targetRow, y, vy, who }
+    let dropAnim = null;
 
     function resetBoard() {
       board = Array.from({ length: ROWS }, () => Array(COLS).fill(0));
@@ -812,7 +893,8 @@ export function createPuzzleGame(id, env) {
     }
 
     function countLineScore(b, r, c, who) {
-      let score = (3 - Math.abs(3 - c)) * 3;
+      const tierWeight = round <= 1 ? 0.65 : (round <= 3 ? 1.0 : 1.35);
+      let score = (3 - Math.abs(3 - c)) * 3 * tierWeight;
       const dirs = [[0, 1], [1, 0], [1, 1], [1, -1]];
       for (const [dr, dc] of dirs) {
         let cnt = 1;
@@ -823,8 +905,8 @@ export function createPuzzleGame(id, env) {
             else break;
           }
         }
-        if (cnt >= 3) score += 22;
-        else if (cnt === 2) score += 7;
+        if (cnt >= 3) score += 22 * tierWeight;
+        else if (cnt === 2) score += 7 * tierWeight;
       }
       return score;
     }
@@ -834,28 +916,33 @@ export function createPuzzleGame(id, env) {
       for (let c = 0; c < COLS; c++) if (getDropRow(board, c) >= 0) valid.push(c);
       if (!valid.length) return -1;
 
-      for (const c of valid) {
-        const r = getDropRow(board, c);
-        board[r][c] = 2;
-        const w = checkWin(board, 2);
-        board[r][c] = 0;
-        if (w) return c;
+      if (round >= 2) {
+        for (const c of valid) {
+          const r = getDropRow(board, c);
+          board[r][c] = 2;
+          const w = checkWin(board, 2);
+          board[r][c] = 0;
+          if (w) return c;
+        }
       }
-      for (const c of valid) {
-        const r = getDropRow(board, c);
-        board[r][c] = 1;
-        const w = checkWin(board, 1);
-        board[r][c] = 0;
-        if (w) return c;
+      if (round >= 2 || Math.random() < 0.65) {
+        for (const c of valid) {
+          const r = getDropRow(board, c);
+          board[r][c] = 1;
+          const w = checkWin(board, 1);
+          board[r][c] = 0;
+          if (w) return c;
+        }
       }
       let bestCol = valid[0], bestVal = -9999;
+      const noiseRange = round <= 1 ? 14 : (round <= 3 ? 5 : 2);
       for (const c of valid) {
         const r = getDropRow(board, c);
         board[r][c] = 2;
-        let val = countLineScore(board, r, c, 2) + Math.random() * 4;
-        if (r - 1 >= 0) {
+        let val = countLineScore(board, r, c, 2) + Math.random() * noiseRange;
+        if (round >= 3 && r - 1 >= 0) {
           board[r - 1][c] = 1;
-          if (checkWin(board, 1)) val -= 80;
+          if (checkWin(board, 1)) val -= 85;
           board[r - 1][c] = 0;
         }
         board[r][c] = 0;
@@ -872,7 +959,7 @@ export function createPuzzleGame(id, env) {
         targetRow: r,
         y: GY - 18,
         targetY: GY + r * CELL + CELL / 2,
-        vy: 120,
+        vy: 140,
         who
       };
       audio.pop();
@@ -884,6 +971,7 @@ export function createPuzzleGame(id, env) {
       board[r][col] = who;
       const cx = GX + col * CELL + CELL / 2;
       const cy = GY + r * CELL + CELL / 2;
+      env.burst(cx, cy, who === 1 ? '#FFC43D' : '#F26659', 5);
 
       const w = checkWin(board, who);
       if (w) {
@@ -891,7 +979,8 @@ export function createPuzzleGame(id, env) {
         if (who === 1) {
           const pts = 8 + round * 4;
           env.addScore(pts, cx, cy - 10, '#E89B2D');
-          env.burst(CW / 2, GY + 80, '#F4B740', 16);
+          env.burst(CW / 2, GY + 80, '#FFCA45', 16);
+          triggerRing(cx, cy, '#FFCA45', 42);
           audio.fanfare();
           statusMsg = `ROUND ${round} 승리! (+${pts}점)`;
           round++;
@@ -900,6 +989,8 @@ export function createPuzzleGame(id, env) {
         } else {
           lives--;
           audio.miss();
+          triggerShake(8);
+          triggerFlash('#FF5964', 0.24);
           if (lives <= 0) {
             statusMsg = '냥이 AI가 4줄을 완성했어요!';
             turn = 0;
@@ -926,7 +1017,7 @@ export function createPuzzleGame(id, env) {
         env.addScore(1);
         turn = 2;
         statusMsg = '라이벌 보리가 수를 읽는 중...';
-        waitTimer = 0.35;
+        waitTimer = Math.max(0.24, 0.42 - round * 0.03);
       } else {
         turn = 1;
         statusMsg = '내 차례! 원하는 줄을 터치하세요';
@@ -944,8 +1035,8 @@ export function createPuzzleGame(id, env) {
       ctx.beginPath(); ctx.arc(0, 1.5, 16, 0, Math.PI * 2); ctx.fill();
 
       ctx.fillStyle = main;
-      ctx.strokeStyle = highlight ? '#FFFFFF' : dark;
-      ctx.lineWidth = highlight ? 3 : 1.4;
+      ctx.strokeStyle = highlight ? '#FFFFFF' : PIXEL_INK;
+      ctx.lineWidth = highlight ? 2.8 : 1.7;
       ctx.beginPath(); ctx.arc(0, 0, 15.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
 
       ctx.strokeStyle = inner;
@@ -953,7 +1044,6 @@ export function createPuzzleGame(id, env) {
       ctx.beginPath(); ctx.arc(0, 0, 11.5, 0, Math.PI * 2); ctx.stroke();
 
       if (who === 1) {
-        // 양각 발바닥 문양
         ctx.fillStyle = '#D98A14';
         ctx.beginPath(); ctx.ellipse(0, 3, 4.5, 3.4, 0, 0, Math.PI * 2); ctx.fill();
         for (const [px, py] of [[-4.5, -2.5], [-1.5, -5], [1.5, -5], [4.5, -2.5]]) {
@@ -974,7 +1064,7 @@ export function createPuzzleGame(id, env) {
       },
       update(dt) {
         if (dropAnim) {
-          dropAnim.vy += 1500 * dt;
+          dropAnim.vy += 1550 * dt;
           dropAnim.y += dropAnim.vy * dt;
           if (dropAnim.y >= dropAnim.targetY) {
             const done = dropAnim;
@@ -1004,8 +1094,7 @@ export function createPuzzleGame(id, env) {
 
         drawLivesHUD(ctx, lives, 2, 14, 20);
 
-        // 상단 VS 대결 배너 카드
-        roundRect(ctx, 14, 34, CW - 28, 46, 13, '#FFFFFF', '#C9D8EC', 1.5);
+        roundRect(ctx, 14, 34, CW - 28, 46, 13, '#FFFFFF', PIXEL_INK, 1.6);
         drawCatSprite(ctx, catImg, 38, 57, 38);
         drawCatSprite(ctx, rivalImg, CW - 38, 57, 38, true);
         ctx.fillStyle = '#2E476B';
@@ -1016,12 +1105,10 @@ export function createPuzzleGame(id, env) {
         ctx.fillStyle = '#738BAD';
         ctx.fillText(`나(골드)  VS  보리 AI(코랄) · R${round}`, CW / 2, 70);
 
-        // 떨어지는 중인 코인
         if (dropAnim) {
           drawGameToken(ctx, GX + dropAnim.col * CELL + CELL / 2, dropAnim.y, dropAnim.who, false);
         }
 
-        // 세로줄 투입 화살표 표시
         if (turn === 1 && !dropAnim) {
           ctx.fillStyle = '#E8A025';
           for (let c = 0; c < COLS; c++) {
@@ -1036,10 +1123,9 @@ export function createPuzzleGame(id, env) {
           }
         }
 
-        // 사목 스탠드 다리 & 3D 프레임
-        roundRect(ctx, GX - 14, GY + ROWS * CELL - 4, 18, 22, 5, '#2F558A');
-        roundRect(ctx, GX + COLS * CELL - 4, GY + ROWS * CELL - 4, 18, 22, 5, '#2F558A');
-        drawBevelBox(ctx, GX - 8, GY - 8, COLS * CELL + 16, ROWS * CELL + 16, 14, '#4676B8', '#2D5287', 'rgba(255,255,255,0.25)', '#254573');
+        roundRect(ctx, GX - 14, GY + ROWS * CELL - 4, 18, 22, 5, '#2F558A', PIXEL_INK, 1.6);
+        roundRect(ctx, GX + COLS * CELL - 4, GY + ROWS * CELL - 4, 18, 22, 5, '#2F558A', PIXEL_INK, 1.6);
+        drawBevelBox(ctx, GX - 8, GY - 8, COLS * CELL + 16, ROWS * CELL + 16, 14, '#4676B8', '#2D5287', 'rgba(255,255,255,0.25)', PIXEL_INK);
 
         for (let r = 0; r < ROWS; r++) {
           for (let c = 0; c < COLS; c++) {
@@ -1047,7 +1133,6 @@ export function createPuzzleGame(id, env) {
             const cy = GY + r * CELL + CELL / 2;
             const v = board[r][c];
             if (v === 0) {
-              // 움푹 들어간 구멍 내측 그림자
               ctx.fillStyle = '#2B4D7E';
               ctx.beginPath(); ctx.arc(cx, cy, 16.5, 0, Math.PI * 2); ctx.fill();
               ctx.fillStyle = '#DCE8F8';
@@ -1063,7 +1148,7 @@ export function createPuzzleGame(id, env) {
   }
 
   // =========================================================================
-  // 18. 기억력 카드 (Pou Memory - 문양 카드 뒷면 & 수채화 디저트 일러스트 카드)
+  // 18. 기억력 카드 (dt 타이머 보정 · 매치 버스트/링 · 3단계 스테이지 난이도)
   // =========================================================================
   if (id === 'memory_flip') {
     const CARD_ITEMS = [
@@ -1101,7 +1186,7 @@ export function createPuzzleGame(id, env) {
       }
       cards = deck.map(sym => ({ sym, open: true, done: false }));
       picked = [];
-      previewTimer = Math.max(0.65, 1.15 - stage * 0.1);
+      previewTimer = Math.max(0.55, 1.15 - stage * 0.14);
     }
 
     function getCardRect(idx) {
@@ -1133,7 +1218,9 @@ export function createPuzzleGame(id, env) {
                 cards[b].done = true;
                 picked = [];
                 const rb = getCardRect(b);
-                env.burst(rb.x + rb.w / 2, rb.y + rb.h / 2, CARD_ITEMS[cards[b].sym].col, 9);
+                const col = CARD_ITEMS[cards[b].sym].col;
+                env.burst(rb.x + rb.w / 2, rb.y + rb.h / 2, col, 10);
+                triggerRing(rb.x + rb.w / 2, rb.y + rb.h / 2, col, 32);
                 env.addScore(3, rb.x + rb.w / 2, rb.y, '#7D60BA');
                 audio.found();
 
@@ -1148,6 +1235,7 @@ export function createPuzzleGame(id, env) {
                 }
               } else {
                 lockTimer = 0.52;
+                triggerShake(4);
                 audio.miss();
               }
             }
@@ -1168,7 +1256,8 @@ export function createPuzzleGame(id, env) {
             picked = [];
           }
         }
-        timeLeft -= dt;
+        const drain = stage === 1 ? 1.0 : (stage === 2 ? 1.12 : 1.25);
+        timeLeft -= drain * dt;
         if (timeLeft <= 0) {
           timeLeft = 0;
           env.gameOver('시간이 다 되었어요!');
@@ -1184,10 +1273,10 @@ export function createPuzzleGame(id, env) {
 
         drawCatSprite(ctx, catImg, 32, 48, 38);
         ctx.fillStyle = '#4B3A70';
-        ctx.font = '700 13px Jua, sans-serif';
+        ctx.font = '700 12.5px Jua, sans-serif';
         ctx.textAlign = 'left';
-        ctx.fillText(`STAGE ${stage} · 레시피 카드 짝맞추기`, 56, 52);
-        roundRect(ctx, CW - 66, 36, 52, 22, 11, '#FFFFFF', '#D2C4EB', 1.2);
+        ctx.fillText(`STAGE ${stage} · 카드 짝맞추기`, 56, 52);
+        roundRect(ctx, CW - 66, 36, 52, 22, 11, '#FFFFFF', PIXEL_INK, 1.4);
         ctx.textAlign = 'center';
         ctx.fillStyle = '#6D4FB0';
         ctx.fillText(`${Math.ceil(timeLeft)}초`, CW - 40, 51);
@@ -1205,10 +1294,9 @@ export function createPuzzleGame(id, env) {
               cd.done ? '#FAF7FF' : '#FFFFFF',
               cd.done ? '#C7B8E6' : '#B59EE0',
               '#FFFFFF',
-              cd.done ? '#C7B8E6' : item.col
+              PIXEL_INK
             );
-            // 안쪽 장식 테두리
-            roundRect(ctx, rc.x + 4, rc.y + 4, rc.w - 8, rc.h - 10, 8, null, 'rgba(125,96,186,0.16)', 1);
+            roundRect(ctx, rc.x + 4, rc.y + 4, rc.w - 8, rc.h - 10, 8, null, 'rgba(125,96,186,0.2)', 1);
             const sz = Math.min(rc.w, rc.h) * 0.62;
             if (item.img && item.img.complete && item.img.naturalWidth > 0) {
               ctx.drawImage(item.img, cx - sz / 2, cy - sz / 2 - 1, sz, sz);
@@ -1216,9 +1304,8 @@ export function createPuzzleGame(id, env) {
               drawFacetedGem(ctx, cx, cy, cd.sym % 5);
             }
           } else {
-            // 타로 스타일 문양 카드 뒷면
-            drawBevelBox(ctx, rc.x, rc.y, rc.w, rc.h - 2, 11, '#8468C4', '#5A4194', 'rgba(255,255,255,0.25)', '#FFFFFF');
-            roundRect(ctx, rc.x + 5, rc.y + 5, rc.w - 10, rc.h - 12, 7, null, 'rgba(255,235,180,0.55)', 1.2);
+            drawBevelBox(ctx, rc.x, rc.y, rc.w, rc.h - 2, 11, '#8468C4', '#5A4194', 'rgba(255,255,255,0.28)', PIXEL_INK);
+            roundRect(ctx, rc.x + 5, rc.y + 5, rc.w - 10, rc.h - 12, 7, null, 'rgba(255,235,180,0.6)', 1.2);
             drawStarShape(ctx, cx, cy - 1, 9, '#FFE394');
           }
         }
@@ -1227,7 +1314,7 @@ export function createPuzzleGame(id, env) {
   }
 
   // =========================================================================
-  // 19. 야바위 컵 찾기 (Pou Find Pou - 벨벳 마술 무대 & 손잡이 도자기 찻잔)
+  // 19. 야바위 컵 찾기 (dt 스왑 물리 · 정답/오답 피드백 · 라운드별 컵 수/속도 증가)
   // =========================================================================
   if (id === 'find_cup') {
     let round = 1;
@@ -1260,9 +1347,9 @@ export function createPuzzleGame(id, env) {
         lift: i === catSlot ? 1 : 0
       }));
       phase = 'reveal';
-      timer = 1.0;
-      swapsLeft = Math.min(12, 4 + round);
-      swapSpeed = Math.min(5.6, 2.5 + round * 0.32);
+      timer = Math.max(0.65, 1.05 - (round - 1) * 0.04);
+      swapsLeft = Math.min(13, 4 + round);
+      swapSpeed = Math.min(5.8, 2.5 + round * 0.34);
       swapPair = null;
     }
 
@@ -1283,7 +1370,6 @@ export function createPuzzleGame(id, env) {
     function drawPorcelainCup(ctx, cx, baseY, lift) {
       const cy = baseY - lift * 48;
 
-      // 테이블 위 찻잔 그림자
       ctx.fillStyle = 'rgba(75, 40, 25, 0.18)';
       ctx.beginPath();
       ctx.ellipse(cx, baseY + 9, 25 - lift * 4, 8, 0, 0, Math.PI * 2);
@@ -1292,22 +1378,26 @@ export function createPuzzleGame(id, env) {
       ctx.save();
       ctx.translate(cx, cy);
 
-      // 우측 도자기 손잡이 고리
-      ctx.strokeStyle = '#DF7454';
-      ctx.lineWidth = 4.2;
+      ctx.strokeStyle = PIXEL_INK;
+      ctx.lineWidth = 6.2;
       ctx.beginPath();
       ctx.arc(19, -15, 8.5, -Math.PI * 0.55, Math.PI * 0.55);
       ctx.stroke();
 
-      // 도자기 찻잔 종 모양 몸통 (3D 가로 그라데이션)
+      ctx.strokeStyle = '#DF7454';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(19, -15, 8.5, -Math.PI * 0.55, Math.PI * 0.55);
+      ctx.stroke();
+
       const cg = ctx.createLinearGradient(-24, 0, 24, 0);
       cg.addColorStop(0, '#C95A3C');
       cg.addColorStop(0.35, '#F59373');
       cg.addColorStop(0.75, '#DF7050');
       cg.addColorStop(1, '#AD462B');
       ctx.fillStyle = cg;
-      ctx.strokeStyle = '#87331D';
-      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = PIXEL_INK;
+      ctx.lineWidth = 1.8;
       ctx.beginPath();
       ctx.moveTo(-24, 8);
       ctx.quadraticCurveTo(-22, -26, -15, -38);
@@ -1317,25 +1407,21 @@ export function createPuzzleGame(id, env) {
       ctx.fill();
       ctx.stroke();
 
-      // 금장 & 크림 레이스 띠
       ctx.fillStyle = '#FFF4E8';
       ctx.fillRect(-20.5, -13, 41, 6);
       ctx.fillStyle = '#F2B84B';
       ctx.fillRect(-21, -8, 42, 2.2);
 
-      // 하단 컵 테두리 림
-      roundRect(ctx, -26, 5, 52, 5.5, 2.7, '#FFF4E8', '#87331D', 1.3);
+      roundRect(ctx, -26, 5, 52, 5.5, 2.7, '#FFF4E8', PIXEL_INK, 1.5);
 
-      // 상단 골드 꼭지 손잡이
       ctx.fillStyle = '#FFD166';
-      ctx.strokeStyle = '#9E6814';
-      ctx.lineWidth = 1.3;
+      ctx.strokeStyle = PIXEL_INK;
+      ctx.lineWidth = 1.5;
       ctx.beginPath();
       ctx.arc(0, -42, 5.5, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
 
-      // 좌측 세로 도자기 광택
       ctx.strokeStyle = 'rgba(255, 255, 255, 0.48)';
       ctx.lineWidth = 2.5;
       ctx.lineCap = 'round';
@@ -1362,8 +1448,9 @@ export function createPuzzleGame(id, env) {
         cups[hit].lift = 1;
         if (cups[hit].hasCat) {
           const pts = 2 + Math.floor(round / 2);
-          env.addScore(pts, cups[hit].x, cups[hit].y - 56, '#D66D4B');
-          env.burst(cups[hit].x, cups[hit].y - 26, '#F4B740', 13);
+          env.addScore(pts, cups[hit].x, cups[hit].y - 56, '#FFCA45');
+          env.burst(cups[hit].x, cups[hit].y - 26, '#FFCA45', 14);
+          triggerRing(cups[hit].x, cups[hit].y - 26, '#FFCA45', 36);
           audio.found();
           round++;
         } else {
@@ -1371,7 +1458,9 @@ export function createPuzzleGame(id, env) {
           if (ans) ans.lift = 1;
           lives--;
           audio.miss();
-          env.popup('여기 숨어있었냥!', ans ? ans.x : CW / 2, 172, '#EF5D6C');
+          triggerShake(8);
+          triggerFlash('#FF5964', 0.24);
+          env.popup('여기 숨어있었냥!', ans ? ans.x : CW / 2, 172, '#FF5964');
           if (lives <= 0) env.gameOver('냥이가 숨은 찻잔을 놓쳤어요!');
         }
       },
@@ -1407,7 +1496,6 @@ export function createPuzzleGame(id, env) {
         }
       },
       draw(ctx) {
-        // 마술 극장 배경 & 상단 커튼 드레이프
         const bg = ctx.createLinearGradient(0, 0, 0, CH);
         bg.addColorStop(0, '#4A3548');
         bg.addColorStop(0.58, '#6B4E62');
@@ -1415,7 +1503,6 @@ export function createPuzzleGame(id, env) {
         ctx.fillStyle = bg;
         ctx.fillRect(0, 0, CW, CH);
 
-        // 스포트라이트 빛기둥
         ctx.fillStyle = 'rgba(255, 238, 198, 0.1)';
         ctx.beginPath();
         ctx.moveTo(CW / 2 - 45, 0);
@@ -1425,7 +1512,6 @@ export function createPuzzleGame(id, env) {
         ctx.closePath();
         ctx.fill();
 
-        // 상단 벨벳 커튼 장식
         ctx.fillStyle = '#B84357';
         for (let cx = 0; cx <= CW; cx += 56) {
           ctx.beginPath();
@@ -1444,10 +1530,10 @@ export function createPuzzleGame(id, env) {
         ctx.fillText(msg, CW / 2, 86);
         ctx.font = '600 11.5px sans-serif';
         ctx.fillStyle = '#E6C6B8';
-        ctx.fillText(`ROUND ${round} · 도자기 찻잔 ${cupCount}개`, CW / 2, 107);
+        const lv = round <= 3 ? 1 : (round <= 7 ? 2 : 3);
+        ctx.fillText(`LV.${lv} · ROUND ${round} · 찻잔 ${cupCount}개`, CW / 2, 107);
 
-        // 입체 원목 마술 테이블 & 벨벳 테이블보
-        drawBevelBox(ctx, 14, 206, CW - 28, 134, 24, '#D9A779', '#94663E', 'rgba(255,255,255,0.3)', '#784E2C');
+        drawBevelBox(ctx, 14, 206, CW - 28, 134, 24, '#D9A779', '#94663E', 'rgba(255,255,255,0.3)', PIXEL_INK);
         roundRect(ctx, 24, 214, CW - 48, 114, 18, '#FAF0E4', '#DFC9B2', 1.5);
 
         const sorted = [...cups].sort((a, b) => a.y - b.y);
@@ -1462,7 +1548,7 @@ export function createPuzzleGame(id, env) {
   }
 
   // =========================================================================
-  // 20. 오르골 멜로디 (Pou Simon - 원목 오르골 콘솔 & 광택 음표 글래스 패드)
+  // 20. 오르골 멜로디 (dt 타이머 보정 · 패드 발광 링/파티클 · 3단계 길이/속도)
   // =========================================================================
   if (id === 'melody_simon') {
     const PADS = [
@@ -1484,6 +1570,11 @@ export function createPuzzleGame(id, env) {
 
     addNextNote();
 
+    function getStage() {
+      const len = seq.length;
+      return len <= 4 ? 1 : (len <= 8 ? 2 : 3);
+    }
+
     function addNextNote() {
       seq.push(Math.floor(Math.random() * 4));
       phase = 'watch';
@@ -1495,7 +1586,9 @@ export function createPuzzleGame(id, env) {
     function triggerPad(idx, dur = 0.28) {
       activePad = idx;
       flashTimer = dur;
-      audio.playTone(PADS[idx].freq, dur, 'triangle', 0.09, 0);
+      const p = PADS[idx];
+      triggerRing(p.x + SZ / 2, p.y + SZ / 2, p.col, 30);
+      audio.playTone(p.freq, dur, 'triangle', 0.09, 0);
     }
 
     return {
@@ -1510,12 +1603,13 @@ export function createPuzzleGame(id, env) {
 
         if (hit === seq[stepIdx]) {
           triggerPad(hit, 0.22);
-          inputLimit = 7;
+          const st = getStage();
+          inputLimit = st === 1 ? 7.5 : (st === 2 ? 6.2 : 5.2);
           stepIdx++;
           env.addScore(1);
           if (stepIdx >= seq.length) {
             const p = PADS[hit];
-            env.burst(p.x + SZ / 2, p.y + SZ / 2, p.col, 11);
+            env.burst(p.x + SZ / 2, p.y + SZ / 2, p.col, 12);
             env.addScore(2, CW / 2, 88, '#4589C4');
             env.popup(`${seq.length}단계 연주 성공!`, CW / 2, 92, '#356FA3');
             addNextNote();
@@ -1524,10 +1618,12 @@ export function createPuzzleGame(id, env) {
         } else {
           lives--;
           audio.miss();
+          triggerShake(7);
+          triggerFlash('#FF5964', 0.22);
           if (lives <= 0) {
             env.gameOver('멜로디 순서가 틀렸어요!');
           } else {
-            env.popup('다시 한 번 들어보세요!', CW / 2, 92, '#EF5D6C');
+            env.popup('다시 한 번 들어보세요!', CW / 2, 92, '#FF5964');
             phase = 'watch';
             playCursor = 0;
             timer = 0.8;
@@ -1544,20 +1640,24 @@ export function createPuzzleGame(id, env) {
           if (timer <= 0) {
             if (playCursor < seq.length) {
               const note = seq[playCursor];
-              const gap = Math.max(0.32, 0.56 - seq.length * 0.02);
+              const st = getStage();
+              const baseGap = st === 1 ? 0.56 : (st === 2 ? 0.44 : 0.34);
+              const gap = Math.max(0.26, baseGap - seq.length * 0.015);
               triggerPad(note, gap * 0.68);
               playCursor++;
               timer = gap;
             } else {
               phase = 'input';
               stepIdx = 0;
-              inputLimit = 7;
+              const st = getStage();
+              inputLimit = st === 1 ? 7.5 : (st === 2 ? 6.2 : 5.2);
             }
           }
         } else if (phase === 'input') {
           inputLimit -= dt;
           if (inputLimit <= 0) {
             audio.miss();
+            triggerShake(7);
             env.gameOver('입력 시간이 초과되었어요!');
           }
         }
@@ -1571,21 +1671,19 @@ export function createPuzzleGame(id, env) {
 
         drawLivesHUD(ctx, lives, 2, 16, 22);
         ctx.fillStyle = '#4A382B';
-        ctx.font = '700 15px Jua, sans-serif';
+        ctx.font = '700 14.5px Jua, sans-serif';
         ctx.textAlign = 'center';
         ctx.fillText(
-          phase === 'watch' ? `오르골 멜로디 감상 중... (${seq.length}음)` : `순서대로 연주하세요! (${stepIdx}/${seq.length})`,
+          phase === 'watch' ? `LV.${getStage()} · 멜로디 감상 (${seq.length}음)` : `순서대로 연주하세요! (${stepIdx}/${seq.length})`,
           CW / 2, 58
         );
 
-        // 원목 오르골 본체 케이스 & 황동 나사 장식
-        drawBevelBox(ctx, 26, 94, CW - 52, 286, 28, '#C99B6D', '#8C623B', 'rgba(255,255,255,0.24)', '#754F2D');
+        drawBevelBox(ctx, 26, 94, CW - 52, 286, 28, '#C99B6D', '#8C623B', 'rgba(255,255,255,0.24)', PIXEL_INK);
         for (const [rx, ry] of [[40, 108], [CW - 40, 108], [40, 364], [CW - 40, 364]]) {
           ctx.fillStyle = '#E8C067';
           ctx.beginPath(); ctx.arc(rx, ry, 4, 0, Math.PI * 2); ctx.fill();
         }
 
-        // 4개 입체 뮤직 패드
         for (let i = 0; i < 4; i++) {
           const p = PADS[i];
           const lit = activePad === i;
@@ -1595,7 +1693,7 @@ export function createPuzzleGame(id, env) {
             lit ? p.hi : p.col,
             p.dark,
             lit ? 'rgba(255,255,255,0.85)' : 'rgba(255,255,255,0.42)',
-            lit ? '#FFFFFF' : null
+            lit ? '#FFFFFF' : PIXEL_INK
           );
 
           if (lit) {
@@ -1614,8 +1712,7 @@ export function createPuzzleGame(id, env) {
           ctx.fillText(p.label, p.x + SZ / 2, py + 78);
         }
 
-        // 중앙 골드 오르골 디스크 & 고양이
-        ctx.fillStyle = '#8C623B';
+        ctx.fillStyle = PIXEL_INK;
         ctx.beginPath(); ctx.arc(CW / 2, 237, 36, 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = '#FFFDF7';
         ctx.strokeStyle = '#E6B85C';
@@ -1627,7 +1724,7 @@ export function createPuzzleGame(id, env) {
   }
 
   // =========================================================================
-  // 21. 색깔 순발력 (Pou Color Tap - 화가 이젤 스케치북 & 입체 물감 버튼)
+  // 21. 색깔 순발력 (dt 타이머 보정 · 정답/오답 피드백 · 라운드별 스트룹 기믹 강화)
   // =========================================================================
   if (id === 'color_reflex') {
     const ITEMS = [
@@ -1647,18 +1744,24 @@ export function createPuzzleGame(id, env) {
 
     nextQuestion();
 
+    function getStage() {
+      return round <= 4 ? 1 : (round <= 7 ? 2 : 3);
+    }
+
     function nextQuestion() {
       round++;
-      qMaxTime = Math.max(1.75, 4.1 - round * 0.09);
+      const st = getStage();
+      const floorTime = st === 1 ? 2.5 : (st === 2 ? 2.0 : 1.65);
+      qMaxTime = Math.max(floorTime, 4.1 - round * 0.09);
       qTime = qMaxTime;
       wordIdx = Math.floor(Math.random() * 4);
       inkIdx = Math.floor(Math.random() * 4);
       if (Math.random() < 0.78 && inkIdx === wordIdx) {
         inkIdx = (wordIdx + 1 + Math.floor(Math.random() * 3)) % 4;
       }
-      askInk = round < 5 ? true : Math.random() < 0.58;
+      askInk = st === 1 ? true : (st === 2 ? Math.random() < 0.58 : Math.random() < 0.5);
       btnOrder = [0, 1, 2, 3];
-      if (round >= 8) {
+      if (st >= 3) {
         for (let i = 3; i > 0; i--) {
           const j = Math.floor(Math.random() * (i + 1));
           [btnOrder[i], btnOrder[j]] = [btnOrder[j], btnOrder[i]];
@@ -1685,13 +1788,16 @@ export function createPuzzleGame(id, env) {
             if (chosen === answer) {
               const fast = qTime / qMaxTime > 0.55 ? 2 : 1;
               env.addScore(fast, rc.x + rc.w / 2, rc.y, ITEMS[chosen].hex);
-              env.burst(rc.x + rc.w / 2, rc.y + rc.h / 2, ITEMS[chosen].hex, 9);
+              env.burst(rc.x + rc.w / 2, rc.y + rc.h / 2, ITEMS[chosen].hex, 10);
+              triggerRing(rc.x + rc.w / 2, rc.y + rc.h / 2, ITEMS[chosen].hex, 28);
               audio.pop();
               nextQuestion();
             } else {
               lives--;
               audio.miss();
-              env.popup('색깔 함정 주의!', CW / 2, 228, '#EB5769');
+              triggerShake(8);
+              triggerFlash('#FF5964', 0.24);
+              env.popup('색깔 함정 주의!', CW / 2, 228, '#FF5964');
               if (lives <= 0) env.gameOver('헷갈리는 색깔 함정에 걸렸어요!');
               else nextQuestion();
             }
@@ -1704,12 +1810,12 @@ export function createPuzzleGame(id, env) {
         if (qTime <= 0) {
           lives--;
           audio.miss();
+          triggerShake(7);
           if (lives <= 0) env.gameOver('제한 시간이 지났어요!');
           else nextQuestion();
         }
       },
       draw(ctx) {
-        // 화실 아틀리에 배경
         const bg = ctx.createLinearGradient(0, 0, 0, CH);
         bg.addColorStop(0, '#FFFBF2');
         bg.addColorStop(1, '#F3E9D8');
@@ -1718,21 +1824,17 @@ export function createPuzzleGame(id, env) {
         drawTimeBar(ctx, qTime / qMaxTime, '#D48A28');
         drawLivesHUD(ctx, lives, 3, 16, 36);
 
-        // 우상단 응원 화가 고양이
         drawCatSprite(ctx, catImg, CW - 34, 42, 38);
 
-        // 원목 이젤 받침대 & 스프링 스케치북 보드
-        roundRect(ctx, CW / 2 - 16, 48, 32, 16, 4, '#C28E5C', '#8C5E34', 1.4);
-        roundRect(ctx, 56, 208, CW - 112, 10, 4, '#C28E5C', '#8C5E34', 1.4);
-        drawBevelBox(ctx, 26, 60, CW - 52, 152, 18, '#FFFFFF', '#D9CEBE', '#FFFFFF', '#C9B9A3');
+        roundRect(ctx, CW / 2 - 16, 48, 32, 16, 4, '#C28E5C', PIXEL_INK, 1.5);
+        roundRect(ctx, 56, 208, CW - 112, 10, 4, '#C28E5C', PIXEL_INK, 1.5);
+        drawBevelBox(ctx, 26, 60, CW - 52, 152, 18, '#FFFFFF', '#D9CEBE', '#FFFFFF', PIXEL_INK);
 
-        // 스케치북 상단 스프링 링 디테일
         ctx.fillStyle = '#9C8E7E';
         for (let rx = 48; rx <= CW - 48; rx += 24) {
           ctx.beginPath(); ctx.arc(rx, 66, 2.5, 0, Math.PI * 2); ctx.fill();
         }
 
-        // 질문 모드 리본 배너
         roundRect(
           ctx, 58, 78, CW - 116, 30, 15,
           askInk ? '#FFEAE6' : '#E6F1FF',
@@ -1744,18 +1846,16 @@ export function createPuzzleGame(id, env) {
         ctx.textAlign = 'center';
         ctx.fillText(askInk ? '칠해진 [색깔]을 누르세요!' : '적혀있는 [글자 뜻]을 누르세요!', CW / 2, 98);
 
-        // 스트룹 컬러 단어 (외곽 입체 그림자 포함)
-        ctx.fillStyle = 'rgba(44, 34, 28, 0.1)';
+        ctx.fillStyle = 'rgba(44, 34, 28, 0.12)';
         ctx.font = '800 50px Jua, sans-serif';
         ctx.fillText(ITEMS[wordIdx].name, CW / 2 + 2, 173);
         ctx.fillStyle = ITEMS[inkIdx].hex;
         ctx.fillText(ITEMS[wordIdx].name, CW / 2, 171);
 
-        // 4개 입체 물감 버튼
         for (let s = 0; s < 4; s++) {
           const item = ITEMS[btnOrder[s]];
           const rc = getBtnRect(s);
-          drawBevelBox(ctx, rc.x, rc.y, rc.w, rc.h - 3, 14, item.hex, item.dark, 'rgba(255,255,255,0.42)');
+          drawBevelBox(ctx, rc.x, rc.y, rc.w, rc.h - 3, 14, item.hex, item.dark, 'rgba(255,255,255,0.42)', PIXEL_INK);
           ctx.fillStyle = '#FFFFFF';
           ctx.font = '700 18px Jua, sans-serif';
           ctx.textAlign = 'center';
@@ -1766,7 +1866,7 @@ export function createPuzzleGame(id, env) {
   }
 
   // =========================================================================
-  // 22. 장난감 쥐돌이 (Pou Whack-a-Mole - 잔디 꽃밭 · 클리핑 두더지 굴 · 태엽 장난감 쥐)
+  // 22. 장난감 쥐돌이 (dt 물리 보정 · 포획 링/파티클 · 잔여 시간 3단계 난이도)
   // =========================================================================
   if (id === 'mouse_tap') {
     let timeLeft = 35;
@@ -1786,26 +1886,35 @@ export function createPuzzleGame(id, env) {
       };
     });
 
+    function getStage() {
+      if (timeLeft > 23) return 1;
+      if (timeLeft > 12) return 2;
+      return 3;
+    }
+
     function spawnOne() {
       const free = holes.filter(h => !h.type);
       if (!free.length) return;
       const h = free[Math.floor(Math.random() * free.length)];
+      const st = getStage();
       const roll = Math.random();
-      h.type = roll < 0.16 ? 'gold' : (roll < 0.38 ? 'cat' : 'mouse');
-      h.maxStay = h.type === 'gold' ? 0.85 : Math.max(0.75, 1.35 - (35 - timeLeft) * 0.015);
+      const catChance = st === 1 ? 0.16 : (st === 2 ? 0.22 : 0.27);
+      const goldChance = 0.16;
+      h.type = roll < goldChance ? 'gold' : (roll < goldChance + catChance ? 'cat' : 'mouse');
+      const baseStay = st === 1 ? 1.25 : (st === 2 ? 0.98 : 0.78);
+      h.maxStay = h.type === 'gold' ? Math.max(0.68, baseStay * 0.72) : baseStay;
       h.stay = h.maxStay;
       h.hit = false;
     }
 
     function drawWindupMouse(ctx, cx, cy, isGold, t) {
       const col = isGold ? '#FFBE3B' : '#8C9BA8';
-      const dark = isGold ? '#B87914' : '#586673';
+      const dark = PIXEL_INK;
       const earCol = isGold ? '#FFF0B8' : '#F7BAC5';
 
       ctx.save();
       ctx.translate(cx, cy);
 
-      // 옆구리 회전하는 황동 태엽 손잡이!
       ctx.save();
       ctx.translate(19, -2);
       ctx.strokeStyle = '#D99B26';
@@ -1818,32 +1927,28 @@ export function createPuzzleGame(id, env) {
       ctx.stroke();
       ctx.restore();
 
-      // 동그란 두 귀
       for (const dir of [-1, 1]) {
         ctx.fillStyle = col;
         ctx.strokeStyle = dark;
-        ctx.lineWidth = 1.4;
+        ctx.lineWidth = 1.6;
         ctx.beginPath(); ctx.arc(dir * 14, -16, 9, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
         ctx.fillStyle = earCol;
         ctx.beginPath(); ctx.arc(dir * 14, -16, 5, 0, Math.PI * 2); ctx.fill();
       }
 
-      // 통통한 돔형 몸통
       ctx.fillStyle = col;
       ctx.strokeStyle = dark;
-      ctx.lineWidth = 1.5;
+      ctx.lineWidth = 1.8;
       ctx.beginPath();
       ctx.ellipse(0, 2, 20, 22, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
 
-      // 이마 광택
       ctx.fillStyle = 'rgba(255,255,255,0.45)';
       ctx.beginPath();
       ctx.ellipse(-6, -10, 5, 2.5, -0.4, 0, Math.PI * 2);
       ctx.fill();
 
-      // 눈 · 분홍 코 · 수염
       ctx.fillStyle = '#261E1B';
       ctx.beginPath(); ctx.arc(-6.5, -4, 2.3, 0, Math.PI * 2); ctx.fill();
       ctx.beginPath(); ctx.arc(6.5, -4, 2.3, 0, Math.PI * 2); ctx.fill();
@@ -1872,17 +1977,21 @@ export function createPuzzleGame(id, env) {
             if (h.type === 'cat') {
               lives--;
               audio.miss();
-              env.popup('앗! 아기냥!', h.x, h.y - 34, '#EF5D6C');
+              triggerShake(8);
+              triggerFlash('#FF5964', 0.25);
+              env.popup('앗! 아기냥!', h.x, h.y - 34, '#FF5964');
               h.type = null;
               if (lives <= 0) env.gameOver('아기 고양이를 건드렸어요!');
             } else if (h.type === 'gold') {
-              env.burst(h.x, h.y - 16, '#F4B740', 13);
+              env.burst(h.x, h.y - 16, '#FFCA45', 14);
+              triggerRing(h.x, h.y - 12, '#FFCA45', 34);
               env.addScore(4, h.x, h.y - 28, '#D99429');
               timeLeft = Math.min(35, timeLeft + 1.5);
               audio.found();
               h.type = null;
             } else {
-              env.burst(h.x, h.y - 16, '#8C9BA8', 8);
+              env.burst(h.x, h.y - 16, '#8C9BA8', 9);
+              triggerRing(h.x, h.y - 12, '#A4C8F0', 26);
               env.addScore(1, h.x, h.y - 24, '#3E8E53');
               audio.pop();
               h.type = null;
@@ -1899,11 +2008,14 @@ export function createPuzzleGame(id, env) {
           env.gameOver('제한 시간이 끝났어요!');
           return;
         }
+        const st = getStage();
         spawnTimer -= dt;
         if (spawnTimer <= 0) {
           spawnOne();
-          if (timeLeft < 20 && Math.random() < 0.45) spawnOne();
-          spawnTimer = Math.max(0.32, 0.65 - (35 - timeLeft) * 0.01);
+          const multiChance = st === 1 ? 0.15 : (st === 2 ? 0.35 : 0.55);
+          if (Math.random() < multiChance) spawnOne();
+          const minCd = st === 1 ? 0.45 : (st === 2 ? 0.34 : 0.25);
+          spawnTimer = Math.max(minCd, 0.68 - (35 - timeLeft) * 0.01);
         }
         for (const h of holes) {
           if (!h.type) continue;
@@ -1912,14 +2024,12 @@ export function createPuzzleGame(id, env) {
         }
       },
       draw(ctx) {
-        // 포근한 정원 잔디밭 배경
         const bg = ctx.createLinearGradient(0, 0, 0, CH);
         bg.addColorStop(0, '#B9E6B5');
         bg.addColorStop(1, '#8BCB88');
         ctx.fillStyle = bg;
         ctx.fillRect(0, 0, CW, CH);
 
-        // 잔디 풀포기 & 데이지 꽃 장식
         ctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
         for (const [fx, fy] of [[26, 92], [312, 102], [22, 290], [318, 345], [170, 82]]) {
           ctx.beginPath(); ctx.arc(fx, fy, 4, 0, Math.PI * 2); ctx.fill();
@@ -1931,14 +2041,13 @@ export function createPuzzleGame(id, env) {
         drawTimeBar(ctx, timeLeft / 35, '#3E9655');
         drawLivesHUD(ctx, lives, 3, 16, 38);
 
-        roundRect(ctx, 104, 28, CW - 118, 22, 11, 'rgba(255,255,255,0.85)');
+        roundRect(ctx, 104, 28, CW - 118, 22, 11, 'rgba(255,255,255,0.9)', PIXEL_INK, 1.4);
         ctx.fillStyle = '#2F5938';
-        ctx.font = '700 11.5px Jua, sans-serif';
+        ctx.font = '700 11px Jua, sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText(`쥐돌이만 터치! (아기냥 금지) · ${Math.ceil(timeLeft)}초`, 104 + (CW - 118) / 2, 43);
+        ctx.fillText(`LV.${getStage()} · 쥐돌이만! · ${Math.ceil(timeLeft)}초`, 104 + (CW - 118) / 2, 43);
 
         for (const h of holes) {
-          // 흙 둔덕 뒷부분 & 어두운 굴 내부
           ctx.fillStyle = '#8C6443';
           ctx.beginPath();
           ctx.ellipse(h.x, h.y + 8, 39, 16, 0, 0, Math.PI * 2);
@@ -1949,7 +2058,6 @@ export function createPuzzleGame(id, env) {
           ctx.ellipse(h.x, h.y + 8, 33, 12.5, 0, 0, Math.PI * 2);
           ctx.fill();
 
-          // 구멍 안쪽에서 쏙 올라오도록 클리핑 마스크 적용!
           if (h.type) {
             ctx.save();
             ctx.beginPath();
@@ -1966,15 +2074,20 @@ export function createPuzzleGame(id, env) {
             ctx.restore();
           }
 
-          // 구멍 앞쪽 입체 흙턱 & 잔디 테두리 (캐릭터 하단을 자연스럽게 덮어줌)
+          ctx.strokeStyle = PIXEL_INK;
+          ctx.lineWidth = 5.2;
+          ctx.beginPath();
+          ctx.ellipse(h.x, h.y + 8, 36, 13.5, 0, 0.05, Math.PI - 0.05);
+          ctx.stroke();
+
           ctx.strokeStyle = '#A87C56';
-          ctx.lineWidth = 4.5;
+          ctx.lineWidth = 3.2;
           ctx.beginPath();
           ctx.ellipse(h.x, h.y + 8, 36, 13.5, 0, 0.05, Math.PI - 0.05);
           ctx.stroke();
 
           ctx.strokeStyle = '#6DB86A';
-          ctx.lineWidth = 2.5;
+          ctx.lineWidth = 2.4;
           ctx.beginPath();
           ctx.ellipse(h.x, h.y + 11, 38, 14, 0, 0.12, Math.PI - 0.12);
           ctx.stroke();

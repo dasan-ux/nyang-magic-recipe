@@ -1079,6 +1079,7 @@ document.addEventListener('click', (e) => {
       case 'select-floor':
         audio.pop();
         app.activeFloor = btn.dataset.floor;
+        app.previewFurnId = null;
         render();
         return;
 
@@ -1136,6 +1137,7 @@ document.addEventListener('click', (e) => {
         audio.pop();
         app.showDecorPanel = !app.showDecorPanel;
         if (app.showDecorPanel) app.showSnacks = false;
+        if (!app.showDecorPanel) app.previewFurnId = null;
         render();
         return;
 
@@ -1383,6 +1385,7 @@ document.addEventListener('click', (e) => {
         audio.pop();
         app.selectedWardrobeCatId = app.selectedWardrobeCatId === btn.dataset.catId ? null : btn.dataset.catId;
         app.selectedDiaryCatId = null;
+        app.previewCostumeId = null;
         render();
         return;
 
@@ -1422,6 +1425,7 @@ document.addEventListener('click', (e) => {
         }
         saveState(app.state);
         showToast(`'${co.name}' 구매 완료 (보유 ×${app.state.costumeCounts[co.id]})`);
+        app.previewCostumeId = null;
         render();
         return;
       }
@@ -1442,6 +1446,7 @@ document.addEventListener('click', (e) => {
         app.state.catCostumes[catId] = co.id;
         saveState(app.state);
         showToast(`'${co.name}' 착용 완료!`);
+        app.previewCostumeId = null;
         render();
         return;
       }
@@ -1460,6 +1465,7 @@ document.addEventListener('click', (e) => {
         const fromName = getCatDisplayName(fromCatId, app.state);
         const toName = getCatDisplayName(catId, app.state);
         showToast(`'${co.name}' ${fromName} → ${toName} 교체 완료`);
+        app.previewCostumeId = null;
         render();
         return;
       }
@@ -1519,6 +1525,7 @@ document.addEventListener('click', (e) => {
         if (app.activeFloor === 'kitchen') app.state.equipped[item.category] = item.id;
         saveState(app.state);
         showToast(`'${item.name}' 구매 및 배치 완료!`);
+        app.previewFurnId = null;
         render();
         return;
       }
@@ -1533,6 +1540,7 @@ document.addEventListener('click', (e) => {
         if (app.activeFloor === 'kitchen') app.state.equipped[item.category] = item.id;
         saveState(app.state);
         showToast(`'${item.name}' 배치 완료!`);
+        app.previewFurnId = null;
         render();
         return;
       }

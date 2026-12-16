@@ -357,7 +357,7 @@ function renderModal() {
   }
   modalRoot.classList.add('open');
   const m = app.modal;
-  const nickname = app.state.settings.nickname || '엄마';
+  const nickname = app.state.settings.nickname || '주인님';
 
   if (m.type === 'offline') {
     modalRoot.innerHTML = `

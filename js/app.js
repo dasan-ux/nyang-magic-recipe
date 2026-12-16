@@ -38,6 +38,8 @@ const app = {
   activeWardrobeCat: 'all',
   previewFurnId: null,
   previewCostumeId: null,
+  chatCatId: 'mochi',
+  chatSending: false,
   // 오락실 상태
   activeArcadeId: null,
   arcadeCatFilter: 'all',
@@ -351,6 +353,79 @@ function renderRewardPills(m) {
   return `<div class="reward-pill-row">${pills.join('')}</div>`;
 }
 
+async function sendCatChatMessage() {
+  if (app.chatSending) return;
+  const input = document.getElementById('catChatInput');
+  const text = (input?.value || '').trim();
+  if (!text) return;
+
+  const catId = app.state.ownedCats.includes(app.chatCatId)
+    ? app.chatCatId
+    : (app.state.ownedCats[0] || 'mochi');
+  const cat = CATS.find(c => c.id === catId) || CATS[0];
+  const dispName = getCatDisplayName(cat, app.state);
+  const nickname = app.state.settings.nickname || '주인님';
+
+  if (!app.state.catChats) app.state.catChats = {};
+  if (!Array.isArray(app.state.catChats[catId])) app.state.catChats[catId] = [];
+
+  const historySnapshot = app.state.catChats[catId].slice(-6);
+  app.state.catChats[catId].push({ role: 'user', text, at: Date.now() });
+  if (app.state.catChats[catId].length > 30) {
+    app.state.catChats[catId] = app.state.catChats[catId].slice(-30);
+  }
+
+  app.chatSending = true;
+  audio.pop();
+  saveState(app.state);
+  renderModal();
+  scrollCatChatBottom();
+
+  try {
+    const res = await fetch('/api/cat-chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        message: text,
+        catName: dispName,
+        catPersonality: cat.personality,
+        catTag: cat.tag,
+        nickname,
+        history: historySnapshot
+      })
+    });
+    const data = await res.json();
+    const reply = data?.reply || `${nickname}, 이야기 들려줘서 고맙다옹 🐾`;
+
+    app.state.catChats[catId].push({ role: 'cat', text: reply, at: Date.now() });
+    app.state.catExp[catId] = (app.state.catExp[catId] || 0) + 3;
+    if (!app.state.catCare) app.state.catCare = {};
+    app.state.catCare[catId] = { ...(app.state.catCare[catId] || {}), lastPetAt: Date.now() };
+    audio.chime();
+    saveState(app.state);
+  } catch (e) {
+    app.state.catChats[catId].push({
+      role: 'cat',
+      text: `${nickname}, 지금 살짝 멍때렸어옹… 그래도 네 이야기 옆에서 다 듣고 있다냥 🐾`,
+      at: Date.now()
+    });
+    saveState(app.state);
+  } finally {
+    app.chatSending = false;
+    if (app.modal && app.modal.type === 'cat-chat') {
+      renderModal();
+      scrollCatChatBottom();
+    }
+  }
+}
+
+function scrollCatChatBottom() {
+  setTimeout(() => {
+    const box = document.getElementById('catChatMessages');
+    if (box) box.scrollTop = box.scrollHeight;
+  }, 30);
+}
+
 function renderModal() {
   if (!app.modal) {
     modalRoot.innerHTML = '';
@@ -361,6 +436,61 @@ function renderModal() {
   const m = app.modal;
   const nickname = app.state.settings.nickname || '주인님';
 
+  if (m.type === 'cat-chat') {
+    const ownedIds = app.state.ownedCats?.length ? app.state.ownedCats : ['mochi'];
+    const curId = ownedIds.includes(app.chatCatId) ? app.chatCatId : ownedIds[0];
+    const curCat = CATS.find(c => c.id === curId) || CATS[0];
+    const curName = getCatDisplayName(curCat, app.state);
+    const logs = (app.state.catChats && app.state.catChats[curId]) || [];
+
+    modalRoot.innerHTML = `
+      <div class="modal-backdrop" data-action="close-modal"></div>
+      <div class="modal-card cat-chat-modal">
+        <div class="chat-modal-head">
+          <div class="chat-head-cat">
+            <div class="chat-head-avatar">${renderCatSVG(curCat.id, { mood: 'happy', costume: app.state.catCostumes?.[curCat.id] || 'none' })}</div>
+            <div>
+              <strong>${curName}</strong>
+              <div class="chat-head-sub">${curCat.personality} · ${curCat.tag}</div>
+            </div>
+          </div>
+          <button type="button" class="icon-close-btn" data-action="close-modal" aria-label="닫기">${icon('close')}</button>
+        </div>
+
+        <div class="chat-cat-selector">
+          ${ownedIds.map(id => {
+            const c = CATS.find(x => x.id === id);
+            if (!c) return '';
+            const n = getCatDisplayName(c, app.state);
+            return `<button type="button" class="chat-cat-pill ${id === curId ? 'active' : ''}" data-action="select-chat-cat" data-cat-id="${id}">${n}</button>`;
+          }).join('')}
+        </div>
+
+        <div class="chat-messages" id="catChatMessages">
+          ${logs.length === 0 ? `
+            <div class="chat-bubble cat">
+              안녕 ${nickname}! 오늘 하루 어땠어? 힘들었던 일, 고민, 아무 말이나 나한테 편하게 들려줘옹 🐾
+            </div>
+          ` : logs.map(msg => `
+            <div class="chat-bubble ${msg.role === 'user' ? 'user' : 'cat'}">
+              ${String(msg.text).replace(/</g, '&lt;').replace(/>/g, '&gt;')}
+            </div>
+          `).join('')}
+          ${app.chatSending ? `<div class="chat-bubble cat typing">${curName}가 생각하는 중… 🐾</div>` : ''}
+        </div>
+
+        <div class="chat-input-row">
+          <input type="text" id="catChatInput" class="chat-input" maxlength="200"
+                 placeholder="${curName}에게 오늘 있었던 일을 말해봐요..."
+                 ${app.chatSending ? 'disabled' : ''} />
+          <button type="button" class="mini-btn adopt" data-action="send-cat-chat" ${app.chatSending ? 'disabled' : ''}>보내기</button>
+        </div>
+      </div>
+    `;
+    scrollCatChatBottom();
+    return;
+  }
+  
   if (m.type === 'offline') {
     modalRoot.innerHTML = `
       <div class="modal-backdrop" data-modal-backdrop="true">
@@ -999,6 +1129,23 @@ document.addEventListener('click', (e) => {
     const action = btn.dataset.action;
 
     switch (action) {
+      case 'open-cat-chat':
+        audio.pop();
+        app.modal = { type: 'cat-chat' };
+        renderModal();
+        setTimeout(() => document.getElementById('catChatInput')?.focus(), 80);
+        return;
+
+      case 'select-chat-cat':
+        audio.pop();
+        app.chatCatId = btn.dataset.catId;
+        renderModal();
+        return;
+
+      case 'send-cat-chat':
+        sendCatChatMessage();
+        return;
+        
       case 'preview-furn': {
         const id = btn.dataset.furnId;
         audio.pop();
@@ -1887,3 +2034,10 @@ if ('serviceWorker' in navigator) {
 }
 
 render();
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && document.activeElement?.id === 'catChatInput') {
+    e.preventDefault();
+    sendCatChatMessage();
+  }
+});

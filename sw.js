@@ -1,6 +1,6 @@
 // 냥이네 마법의 레시피 - 오프라인 지원 & 최신 버전 자동 반영 Service Worker (v11)
 
-const CACHE_NAME = 'nyang-magic-recipe-v19';
+const CACHE_NAME = 'nyang-magic-recipe-v20';
 const ASSETS = [
   './',
   './index.html',
@@ -80,7 +80,7 @@ self.addEventListener('activate', (event) => {
 });
 
 self.addEventListener('fetch', (event) => {
-  if (e.request.url.includes('/api/')) return;
+  if (event.request.url.includes('/api/')) return;
   if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
   const isStaticImg = /\.(png|jpg|jpeg|svg|webp)$/i.test(url.pathname);

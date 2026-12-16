@@ -444,46 +444,47 @@ function renderModal() {
     const logs = (app.state.catChats && app.state.catChats[curId]) || [];
 
     modalRoot.innerHTML = `
-      <div class="modal-backdrop" data-action="close-modal"></div>
-      <div class="modal-card cat-chat-modal">
-        <div class="chat-modal-head">
-          <div class="chat-head-cat">
-            <div class="chat-head-avatar">${renderCatSVG(curCat.id, { mood: 'happy', costume: app.state.catCostumes?.[curCat.id] || 'none' })}</div>
-            <div>
-              <strong>${curName}</strong>
-              <div class="chat-head-sub">${curCat.personality} · ${curCat.tag}</div>
+      <div class="modal-backdrop" data-modal-backdrop="true">
+        <div class="modal-card modal-pop cat-chat-modal">
+          <div class="chat-modal-head">
+            <div class="chat-head-cat">
+              <div class="chat-head-avatar">${renderCatSVG(curCat.id, { mood: 'happy', costume: app.state.catCostumes?.[curCat.id] || 'none' })}</div>
+              <div>
+                <strong>${curName}</strong>
+                <div class="chat-head-sub">${curCat.personality} · ${curCat.tag}</div>
+              </div>
             </div>
+            <button type="button" class="icon-close-btn" data-action="close-modal" aria-label="닫기">${icon('close')}</button>
           </div>
-          <button type="button" class="icon-close-btn" data-action="close-modal" aria-label="닫기">${icon('close')}</button>
-        </div>
 
-        <div class="chat-cat-selector">
-          ${ownedIds.map(id => {
-            const c = CATS.find(x => x.id === id);
-            if (!c) return '';
-            const n = getCatDisplayName(c, app.state);
-            return `<button type="button" class="chat-cat-pill ${id === curId ? 'active' : ''}" data-action="select-chat-cat" data-cat-id="${id}">${n}</button>`;
-          }).join('')}
-        </div>
+          <div class="chat-cat-selector">
+            ${ownedIds.map(id => {
+              const c = CATS.find(x => x.id === id);
+              if (!c) return '';
+              const n = getCatDisplayName(c, app.state);
+              return `<button type="button" class="chat-cat-pill ${id === curId ? 'active' : ''}" data-action="select-chat-cat" data-cat-id="${id}">${n}</button>`;
+            }).join('')}
+          </div>
 
-        <div class="chat-messages" id="catChatMessages">
-          ${logs.length === 0 ? `
-            <div class="chat-bubble cat">
-              안녕 ${nickname}! 오늘 하루 어땠어? 힘들었던 일, 고민, 아무 말이나 나한테 편하게 들려줘옹 🐾
-            </div>
-          ` : logs.map(msg => `
-            <div class="chat-bubble ${msg.role === 'user' ? 'user' : 'cat'}">
-              ${String(msg.text).replace(/</g, '&lt;').replace(/>/g, '&gt;')}
-            </div>
-          `).join('')}
-          ${app.chatSending ? `<div class="chat-bubble cat typing">${curName}가 생각하는 중… 🐾</div>` : ''}
-        </div>
+          <div class="chat-messages" id="catChatMessages">
+            ${logs.length === 0 ? `
+              <div class="chat-bubble cat">
+                안녕 ${nickname}! 오늘 하루 어땠어? 힘들었던 일, 고민, 아무 말이나 나한테 편하게 들려줘옹 🐾
+              </div>
+            ` : logs.map(msg => `
+              <div class="chat-bubble ${msg.role === 'user' ? 'user' : 'cat'}">
+                ${String(msg.text).replace(/</g, '&lt;').replace(/>/g, '&gt;')}
+              </div>
+            `).join('')}
+            ${app.chatSending ? `<div class="chat-bubble cat typing">${curName}가 생각하는 중… 🐾</div>` : ''}
+          </div>
 
-        <div class="chat-input-row">
-          <input type="text" id="catChatInput" class="chat-input" maxlength="200"
-                 placeholder="${curName}에게 오늘 있었던 일을 말해봐요..."
-                 ${app.chatSending ? 'disabled' : ''} />
-          <button type="button" class="mini-btn adopt" data-action="send-cat-chat" ${app.chatSending ? 'disabled' : ''}>보내기</button>
+          <div class="chat-input-row">
+            <input type="text" id="catChatInput" class="chat-input" maxlength="200"
+                   placeholder="${curName}에게 오늘 있었던 일을 말해봐요..."
+                   ${app.chatSending ? 'disabled' : ''} />
+            <button type="button" class="mini-btn adopt" data-action="send-cat-chat" ${app.chatSending ? 'disabled' : ''}>보내기</button>
+          </div>
         </div>
       </div>
     `;

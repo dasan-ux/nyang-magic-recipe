@@ -1,4 +1,4 @@
-// 냥이네 마법의 레시피 - 냥이 오락실 뷰 (Pou 스타일 19종 미니게임 로비 & 플레이 화면)
+// 냥이네 마법의 레시피 - 냥이 오락실 뷰 (19종 미니게임 로비 & 하단 전용 컨트롤 패드 플레이 화면)
 
 import { CATS, getCatDisplayName, formatNum } from '../data.js';
 import { ARCADE_CATEGORIES, ARCADE_GAMES, getTodayBonusGameIds } from '../games/arcadeCatalog.js';
@@ -14,7 +14,7 @@ export function renderMinigameView(ctx) {
   const playerCat = CATS.find(c => c.id === playerCatId) || CATS[0];
   const playerCatName = getCatDisplayName(playerCat, state);
 
-  // === 미니게임 실행 모드 ===
+  // === 미니게임 실행 모드 (상단 게임 화면 + 하단 전용 조작 패드) ===
   if (activeArcadeId) {
     const game = ARCADE_GAMES.find(g => g.id === activeArcadeId) || ARCADE_GAMES[0];
     const isBonus = bonusIds.includes(game.id);
@@ -29,8 +29,11 @@ export function renderMinigameView(ctx) {
           </button>
 
           <div class="arc-play-title">
-            <strong>${game.title}</strong>
-            ${isBonus ? '<span class="arc-2x-tag">2× 보너스</span>' : ''}
+            <div class="arc-title-main">
+              <strong>${game.title}</strong>
+              ${isBonus ? '<span class="arc-2x-tag">2×</span>' : ''}
+            </div>
+            <small class="arc-title-sub">${playerCatName} · 최고 ${formatNum(best)}</small>
           </div>
 
           <div class="arc-play-right">
@@ -49,14 +52,8 @@ export function renderMinigameView(ctx) {
           <canvas id="arcadeCanvas" width="340" height="400"></canvas>
         </div>
 
-        <div class="arcade-play-foot">
-          <span class="arc-foot-player">
-            <img src="./assets/cats/${playerCat.id}.png" alt="${playerCatName}" />
-            <span>${playerCatName} 출전 중</span>
-          </span>
-          <span class="arc-foot-ctrl">${game.control}</span>
-          <span class="arc-foot-best">최고 ${formatNum(best)}</span>
-        </div>
+        <!-- 게임별 맞춤형 하단 조작부 (엄지손가락이 게임 화면을 가리지 않는 전용 패드) -->
+        <div class="arcade-control-deck" id="arcadeControlDeck" aria-label="${game.title} 하단 조작 패드"></div>
       </section>
     `;
   }

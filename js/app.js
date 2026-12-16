@@ -710,6 +710,7 @@ function mountArcadeIfNeeded() {
     return;
   }
   const canvas = document.getElementById('arcadeCanvas');
+  const controlEl = document.getElementById('arcadeControlDeck');
   if (!canvas) return;
   const ownedIds = app.state.ownedCats?.length ? app.state.ownedCats : ['mochi'];
   const playerCatId = ownedIds.includes(app.state.arcadeSelectedCat) ? app.state.arcadeSelectedCat : ownedIds[0];
@@ -717,6 +718,7 @@ function mountArcadeIfNeeded() {
 
   startArcadeGame({
     canvas,
+    controlEl,
     gameId,
     catId: playerCatId,
     onScore(val) {
@@ -2238,7 +2240,7 @@ let tabSwipe = null;
 mainEl.addEventListener('touchstart', (e) => {
   if (app.modal || app.activeArcadeId) return;
   if (e.touches.length !== 1) return;
-  if (e.target.closest('.merge-grid, #arcadeCanvas, .wardrobe-cat-tabs, .cat-pills-scroll, input, textarea')) return;
+  if (e.target.closest('.merge-grid, #arcadeCanvas, #arcadeControlDeck, .wardrobe-cat-tabs, .cat-pills-scroll, input, textarea')) return;
   const t = e.touches[0];
   tabSwipe = { x: t.clientX, y: t.clientY, dx: 0, locked: false, cancelled: false };
 }, { passive: true });

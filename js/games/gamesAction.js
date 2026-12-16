@@ -166,6 +166,11 @@ export function createActionGame(id, env) {
     }
 
     return {
+      controls: {
+        mode: 'slider',
+        label: '좌우로 밀거나 ◀ ▶ 버튼으로 구름 점프 조향',
+        onX(x) { targetX = x; }
+      },
       onDown(x) { targetX = x; },
       onMove(x, _y, _dx, _dy, isDown) { if (isDown) targetX = x; },
       onKey(k) {
@@ -640,6 +645,19 @@ export function createActionGame(id, env) {
     }
 
     return {
+      controls: {
+        mode: 'dual',
+        leftIcon: '⬇',
+        leftLabel: '슬라이드',
+        leftColor: '#F2AD3D',
+        leftDark: '#B87716',
+        rightIcon: '⬆',
+        rightLabel: '점프 (2단)',
+        rightColor: '#56C794',
+        rightDark: '#2E8C62',
+        onLeft: doSlide,
+        onRight: doJump
+      },
       onDown(x) { handleBottomTouch(x); },
       onKey(k) {
         if (k === 'ArrowDown' || k === 's' || k === 'S') doSlide();
@@ -806,17 +824,6 @@ export function createActionGame(id, env) {
         const catTilt = isSliding ? -0.18 : vy * 0.0005;
         drawCatSprite(ctx, catImg, 76, catCenterY, 50, false, catTilt, sx, sy);
 
-        // 하단 좌/우 컨트롤 가이드 패드
-        const padY = CH - 30;
-        roundRect(ctx, 10, padY, CW / 2 - 15, 22, 7, isSliding ? 'rgba(255,202,69,0.75)' : 'rgba(71,46,34,0.42)');
-        ctx.fillStyle = '#FFFFFF';
-        ctx.font = '700 10.5px Jua, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText('◀ 좌측 하단: 슬라이드', 10 + (CW / 2 - 15) / 2, padY + 15);
-
-        roundRect(ctx, CW / 2 + 5, padY, CW / 2 - 15, 22, 7, 'rgba(71,46,34,0.42)');
-        ctx.fillText('우측 하단: 점프 ▶', CW / 2 + 5 + (CW / 2 - 15) / 2, padY + 15);
-
         drawDifficultyBadge(ctx, env.getScore());
       }
     };
@@ -859,6 +866,15 @@ export function createActionGame(id, env) {
     }
 
     return {
+      controls: {
+        mode: 'single',
+        icon: '🪽',
+        label: '터치하여 날개짓 상승!',
+        sub: '톡톡 눌러 정원 기둥 사이를 통과하세요',
+        color: '#5CC89C',
+        dark: '#358F6B',
+        onPress: flap
+      },
       onDown: flap,
       onKey(k) { if (k === ' ' || k === 'ArrowUp') flap(); },
       update(dt) {
@@ -1041,6 +1057,11 @@ export function createActionGame(id, env) {
     const BALLOON_COLS = ['#FF85A1', '#FFA852', '#5CC89C', '#70A8F8'];
 
     return {
+      controls: {
+        mode: 'slider',
+        label: '좌우로 밀거나 ◀ ▶ 버튼으로 낙하산 조종',
+        onX(x) { targetX = x; }
+      },
       onDown(x) { targetX = x; },
       onMove(x, _y, _dx, _dy, down) { if (down) targetX = x; },
       update(dt) {
@@ -1190,6 +1211,11 @@ export function createActionGame(id, env) {
     }
 
     return {
+      controls: {
+        mode: 'slider',
+        label: '좌우로 밀거나 ◀ ▶ 버튼으로 바구니 이동',
+        onX(x) { targetX = x; }
+      },
       onDown(x) { targetX = x; },
       onMove(x, _y, _dx, _dy, down) { if (down) targetX = x; },
       update(dt) {
@@ -1354,6 +1380,17 @@ export function createActionGame(id, env) {
     }
 
     return {
+      controls: {
+        mode: 'lanes',
+        getLane: () => lane,
+        onLane(nextLane) {
+          if (nextLane !== lane) {
+            lane = nextLane;
+            env.burst(curX, CH - 44, '#A6E39B', 5);
+          }
+          audio.pop();
+        }
+      },
       onDown(x) {
         const nextLane = x < CW * 0.36 ? 0 : (x > CW * 0.64 ? 2 : 1);
         if (nextLane !== lane) {
@@ -1504,41 +1541,54 @@ export function createActionGame(id, env) {
     const halves = [];
     const trail = [];
     let spawnT = 0.4, lives = 3, elapsed = 0;
+    let bladeCursor = { x: CW / 2, y: CH / 2, active: false };
 
-    return {
-      onMove(x, y, _dx, _dy, down) {
-        if (!down) return;
-        trail.push({ x, y, life: 0.2 });
-        for (const it of items) {
-          if (it.sliced) continue;
-          if (Math.hypot(it.x - x, it.y - y) < 28) {
-            it.sliced = true;
-            if (it.bomb) {
-              audio.miss();
-              if (env.shake) env.shake(10);
-              if (env.flash) env.flash('#FF5964', 0.3);
-              env.burst(it.x, it.y, '#FF6B57', 18);
-              env.gameOver('심지 폭탄을 베어버렸어요!');
-              return;
-            }
-            audio.found();
-            env.addScore(it.pts, it.x, it.y, '#FF8DA5');
-            env.burst(it.x, it.y, it.color, 9 + it.lv * 2);
-            for (const dir of [-1, 1]) {
-              halves.push({
-                x: it.x + dir * 6,
-                y: it.y,
-                vx: it.vx * 0.4 + dir * 85,
-                vy: -130,
-                rot: it.rot,
-                vrot: dir * 5,
-                side: dir,
-                img: it.img,
-                color: it.color
-              });
-            }
+    function sliceAt(x, y) {
+      trail.push({ x, y, life: 0.22 });
+      for (const it of items) {
+        if (it.sliced) continue;
+        if (Math.hypot(it.x - x, it.y - y) < 30) {
+          it.sliced = true;
+          if (it.bomb) {
+            audio.miss();
+            if (env.shake) env.shake(10);
+            if (env.flash) env.flash('#FF5964', 0.3);
+            env.burst(it.x, it.y, '#FF6B57', 18);
+            env.gameOver('심지 폭탄을 베어버렸어요!');
+            return;
+          }
+          audio.found();
+          env.addScore(it.pts, it.x, it.y, '#FF8DA5');
+          env.burst(it.x, it.y, it.color, 9 + it.lv * 2);
+          for (const dir of [-1, 1]) {
+            halves.push({
+              x: it.x + dir * 6,
+              y: it.y,
+              vx: it.vx * 0.4 + dir * 85,
+              vy: -130,
+              rot: it.rot,
+              vrot: dir * 5,
+              side: dir,
+              img: it.img,
+              color: it.color
+            });
           }
         }
+      }
+    }
+
+    return {
+      controls: {
+        mode: 'trackpad',
+        label: '하단 패드를 슥슥 그어 간식을 슬라이스!',
+        area: { x: 16, y: 26, w: CW - 32, h: CH - 44 },
+        onPadDown(x, y) { bladeCursor = { x, y, active: true }; sliceAt(x, y); },
+        onPadMove(x, y) { bladeCursor = { x, y, active: true }; sliceAt(x, y); },
+        onPadUp() { bladeCursor.active = false; }
+      },
+      onMove(x, y, _dx, _dy, down) {
+        if (!down) return;
+        sliceAt(x, y);
       },
       update(dt) {
         elapsed += dt;
@@ -1679,6 +1729,22 @@ export function createActionGame(id, env) {
             ctx.lineTo(p1.x, p1.y);
             ctx.stroke();
           }
+        }
+        if (bladeCursor.active) {
+          ctx.save();
+          ctx.translate(bladeCursor.x, bladeCursor.y);
+          ctx.strokeStyle = '#FFFFFF';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(0, 0, 11, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.strokeStyle = '#EB5276';
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          ctx.arc(0, 0, 13, 0, Math.PI * 2);
+          ctx.stroke();
+          drawStarShape(ctx, 0, 0, 5.5, '#FFE066', '#472E22');
+          ctx.restore();
         }
         drawLivesHUD(ctx, lives, 3);
         drawDifficultyBadge(ctx, env.getScore());
@@ -1831,6 +1897,11 @@ export function createActionGame(id, env) {
     buildStage(stageNum);
 
     return {
+      controls: {
+        mode: 'slider',
+        label: '좌우로 밀거나 ◀ ▶ 버튼으로 별빛 패들 이동',
+        onX(x) { padX = x; }
+      },
       onDown(x) { padX = x; },
       onMove(x, _y, _dx, _dy, down) { if (down) padX = x; },
       update(dt) {
@@ -2010,7 +2081,7 @@ export function createActionGame(id, env) {
   // =========================================================================
   if (id === 'yarn_snake') {
     const cols = 15, rows = 15, cell = 20;
-    const ox = (CW - cols * cell) / 2, oy = 22;
+    const ox = (CW - cols * cell) / 2, oy = 48;
     let snake = [{ x: 7, y: 7 }, { x: 6, y: 7 }, { x: 5, y: 7 }];
     let dir = { x: 1, y: 0 }, nextDir = { x: 1, y: 0 };
     let food = spawnFood();
@@ -2039,6 +2110,16 @@ export function createActionGame(id, env) {
     }
 
     return {
+      controls: {
+        mode: 'dpad',
+        onDir(d) {
+          if (d === 'up') setDir(0, -1);
+          if (d === 'down') setDir(0, 1);
+          if (d === 'left') setDir(-1, 0);
+          if (d === 'right') setDir(1, 0);
+          audio.pop();
+        }
+      },
       onSwipe(d) {
         if (d === 'up') setDir(0, -1);
         if (d === 'down') setDir(0, 1);
@@ -2142,19 +2223,11 @@ export function createActionGame(id, env) {
           }
         }
 
-        const cy = CH - 37;
-        drawBevelBox(ctx, CW / 2 - 80, cy - 17, 46, 32, 9, '#FFF9F2', '#C9B39B', '#FFFFFF', '#472E22');
-        drawBevelBox(ctx, CW / 2 + 34, cy - 17, 46, 32, 9, '#FFF9F2', '#C9B39B', '#FFFFFF', '#472E22');
-        drawBevelBox(ctx, CW / 2 - 23, cy - 27, 46, 23, 8, '#FFF9F2', '#C9B39B', '#FFFFFF', '#472E22');
-        drawBevelBox(ctx, CW / 2 - 23, cy + 2, 46, 23, 8, '#FFF9F2', '#C9B39B', '#FFFFFF', '#472E22');
-        ctx.fillStyle = '#472E22';
-        ctx.font = '700 12px sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText('◀', CW / 2 - 57, cy + 3);
-        ctx.fillText('▶', CW / 2 + 57, cy + 3);
-        ctx.fillText('▲', CW / 2, cy - 11);
-        ctx.fillText('▼', CW / 2, cy + 18);
-        drawDifficultyBadge(ctx, env.getScore(), CW - 54, 4);
+        ctx.fillStyle = '#5E432C';
+        ctx.font = '800 12.5px Jua, sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText(`털실 길이: ${snake.length}개`, ox, 28);
+        drawDifficultyBadge(ctx, env.getScore(), CW - 54, 12);
       }
     };
   }

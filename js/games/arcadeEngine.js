@@ -1,4 +1,4 @@
-// 냥이네 마법의 레시피 - 60fps HiDPI 아케이드 엔진 (Pou · 미니게임천국 스타일 통합 그래픽/이펙트 v2)
+// 냥이네 마법의 레시피 - 60fps HiDPI 아케이드 엔진 & 19종 게임별 전용 하단 컨트롤 덱 시스템
 
 import { audio } from '../audio.js';
 import { createActionGame } from './gamesAction.js';
@@ -140,7 +140,7 @@ export function drawFishTreat(ctx, x, y, r = 11, color = '#FF8C61') {
   ctx.restore();
 }
 
-// Pou · 미니게임천국 스타일 입체 광택 하트 HUD (반투명 캡슐 + 카툰 외곽선)
+// Pou · 미니게임천국 스타일 입체 광택 하트 HUD
 export function drawLivesHUD(ctx, lives, maxLives = 3, x = 16, y = 21) {
   const pillW = maxLives * 23 + 12;
   roundRect(ctx, x - 11, y - 13, pillW, 24, 12, 'rgba(255, 252, 245, 0.82)', 'rgba(71, 46, 34, 0.22)', 1.5);
@@ -150,7 +150,6 @@ export function drawLivesHUD(ctx, lives, maxLives = 3, x = 16, y = 21) {
     ctx.save();
     ctx.translate(x + 2 + i * 23, y + 1);
 
-    // 바닥 그림자
     ctx.fillStyle = active ? 'rgba(155, 35, 55, 0.32)' : 'rgba(60, 45, 35, 0.08)';
     ctx.beginPath();
     ctx.moveTo(0, 7.2);
@@ -160,7 +159,6 @@ export function drawLivesHUD(ctx, lives, maxLives = 3, x = 16, y = 21) {
     ctx.bezierCurveTo(8, -6.5, 9, 0.8, 0, 7.2);
     ctx.fill();
 
-    // 메인 입체 하트
     if (active) {
       const hg = ctx.createLinearGradient(0, -8, 0, 6);
       hg.addColorStop(0, '#FF7B8E');
@@ -183,7 +181,6 @@ export function drawLivesHUD(ctx, lives, maxLives = 3, x = 16, y = 21) {
     ctx.fill();
     ctx.stroke();
 
-    // 젤리 광택 하이라이트
     if (active) {
       ctx.fillStyle = 'rgba(255, 255, 255, 0.78)';
       ctx.beginPath();
@@ -201,9 +198,7 @@ export function drawTimeBar(ctx, ratio, color = '#4CB07A') {
   const t = performance.now() * 0.04;
   const danger = clamped < 0.25;
 
-  // 외곽 하단 입체 림
   roundRect(ctx, barX, barY + 2, barW, barH, 7, 'rgba(71, 46, 34, 0.22)');
-  // 트랙 배경
   roundRect(ctx, barX, barY, barW, barH, 7, 'rgba(48, 34, 26, 0.26)', OUTLINE_INK, 2);
 
   if (clamped > 0.01) {
@@ -214,13 +209,13 @@ export function drawTimeBar(ctx, ratio, color = '#4CB07A') {
 
     ctx.save();
     ctx.beginPath();
-    ctx.roundRect(barX + 2, barY + 2, w, barH - 4, 5);
+    if (typeof ctx.roundRect === 'function') ctx.roundRect(barX + 2, barY + 2, w, barH - 4, 5);
+    else ctx.rect(barX + 2, barY + 2, w, barH - 4);
     ctx.clip();
 
     ctx.fillStyle = fillCol;
     ctx.fillRect(barX + 2, barY + 2, w, barH - 4);
 
-    // 움직이는 대각선 캔디 빗살
     ctx.fillStyle = 'rgba(255, 255, 255, 0.22)';
     const offset = t % 16;
     for (let sx = barX - 16 + offset; sx < barX + w + 16; sx += 16) {
@@ -233,10 +228,398 @@ export function drawTimeBar(ctx, ratio, color = '#4CB07A') {
       ctx.fill();
     }
 
-    // 상단 글래스 하이라이트
     roundRect(ctx, barX + 4, barY + 3, Math.max(4, w - 4), 3.6, 1.8, 'rgba(255, 255, 255, 0.55)');
     ctx.restore();
   }
+}
+
+// ===== 게임별 맞춤형 하단 조작부(Bottom Control Deck) 마운트 빌더 =====
+function mountBottomControlDeck(controlEl, spec, env, game, isEnded) {
+  if (!controlEl || !spec) return () => {};
+
+  const cleanups = [];
+  let holdDir = 0; // slider 좌/우 버튼 홀드 이동용 (-1, 0, 1)
+
+  const addEvt = (el, type, fn, opts) => {
+    if (!el) return;
+    el.addEventListener(type, fn, opts);
+    cleanups.push(() => el.removeEventListener(type, fn, opts));
+  };
+
+  // 1) 좌우 연속 조향 슬라이드 패드 (sky_jump, free_fall, food_drop, star_breaker)
+  if (spec.mode === 'slider') {
+    const label = spec.label || '좌우로 밀거나 버튼을 눌러 이동';
+    controlEl.innerHTML = `
+      <div class="acd-shell acd-slider">
+        <button type="button" class="acd-step-btn" data-step="-1" aria-label="왼쪽 이동">◀</button>
+        <div class="acd-track" id="acdSliderTrack">
+          <div class="acd-track-rail"></div>
+          <span class="acd-track-hint">${label}</span>
+          <div class="acd-thumb" id="acdSliderThumb" style="left:50%">🐾</div>
+        </div>
+        <button type="button" class="acd-step-btn" data-step="1" aria-label="오른쪽 이동">▶</button>
+      </div>
+    `;
+    const track = controlEl.querySelector('#acdSliderTrack');
+    const thumb = controlEl.querySelector('#acdSliderThumb');
+    let curX = CW / 2;
+
+    const applyX = (nextX, isDown) => {
+      if (isEnded()) return;
+      curX = Math.max(16, Math.min(CW - 16, nextX));
+      const pct = ((curX - 16) / (CW - 32)) * 100;
+      if (thumb) thumb.style.left = `${Math.max(8, Math.min(92, pct))}%`;
+      env.pointer.x = curX;
+      env.pointer.down = isDown;
+      if (spec.onX) spec.onX(curX);
+      else if (game.onMove) game.onMove(curX, CH * 0.8, 0, 0, true);
+      else if (game.onDown) game.onDown(curX, CH * 0.8);
+    };
+
+    const clientToGameX = (clientX) => {
+      const rect = track.getBoundingClientRect();
+      const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / (rect.width || 1)));
+      return 16 + ratio * (CW - 32);
+    };
+
+    let dragging = false;
+    addEvt(track, 'pointerdown', (e) => {
+      if (isEnded()) return;
+      e.preventDefault();
+      dragging = true;
+      try { track.setPointerCapture(e.pointerId); } catch (_) {}
+      applyX(clientToGameX(e.clientX), true);
+    }, { passive: false });
+
+    addEvt(track, 'pointermove', (e) => {
+      if (!dragging || isEnded()) return;
+      e.preventDefault();
+      applyX(clientToGameX(e.clientX), true);
+    }, { passive: false });
+
+    const endDrag = () => {
+      dragging = false;
+      env.pointer.down = false;
+    };
+    addEvt(track, 'pointerup', endDrag);
+    addEvt(track, 'pointercancel', endDrag);
+
+    controlEl.querySelectorAll('.acd-step-btn').forEach((btn) => {
+      const dir = Number(btn.dataset.step);
+      addEvt(btn, 'pointerdown', (e) => {
+        if (isEnded()) return;
+        e.preventDefault();
+        holdDir = dir;
+        btn.classList.add('pressed');
+        applyX(curX + dir * 28, true);
+      }, { passive: false });
+      const stopHold = () => {
+        if (holdDir === dir) holdDir = 0;
+        env.pointer.down = false;
+        btn.classList.remove('pressed');
+      };
+      addEvt(btn, 'pointerup', stopHold);
+      addEvt(btn, 'pointercancel', stopHold);
+      addEvt(btn, 'pointerleave', stopHold);
+    });
+
+    return {
+      tick(dt) {
+        if (holdDir !== 0 && !isEnded()) {
+          applyX(curX + holdDir * 290 * dt, true);
+        }
+      },
+      destroy() { cleanups.forEach(fn => fn()); }
+    };
+  }
+
+  // 2) 원버튼 빅 액션 패드 (cloud_flap, cake_stack)
+  if (spec.mode === 'single') {
+    controlEl.innerHTML = `
+      <div class="acd-shell acd-single">
+        <button type="button" class="acd-big-action" style="--acd-col:${spec.color || '#FF8A5B'};--acd-dark:${spec.dark || '#C85A32'}">
+          <span class="acd-ba-ico">${spec.icon || '🐾'}</span>
+          <span class="acd-ba-txt">
+            <strong>${spec.label || '터치!'}</strong>
+            ${spec.sub ? `<small>${spec.sub}</small>` : ''}
+          </span>
+        </button>
+      </div>
+    `;
+    const btn = controlEl.querySelector('.acd-big-action');
+    addEvt(btn, 'pointerdown', (e) => {
+      if (isEnded()) return;
+      e.preventDefault();
+      btn.classList.add('pressed');
+      if (spec.onPress) spec.onPress();
+      else if (game.onDown) game.onDown(CW / 2, CH / 2);
+    }, { passive: false });
+    const release = () => btn.classList.remove('pressed');
+    addEvt(btn, 'pointerup', release);
+    addEvt(btn, 'pointercancel', release);
+    return { tick() {}, destroy() { cleanups.forEach(fn => fn()); } };
+  }
+
+  // 3) 듀얼 액션 패드 (cliff_dash: 슬라이드 / 점프)
+  if (spec.mode === 'dual') {
+    controlEl.innerHTML = `
+      <div class="acd-shell acd-dual">
+        <button type="button" class="acd-dual-btn left" style="--acd-col:${spec.leftColor || '#F2AD3D'};--acd-dark:${spec.leftDark || '#B87716'}">
+          <span class="acd-db-ico">${spec.leftIcon || '⬇'}</span>
+          <strong>${spec.leftLabel || '슬라이드'}</strong>
+        </button>
+        <button type="button" class="acd-dual-btn right" style="--acd-col:${spec.rightColor || '#56C794'};--acd-dark:${spec.rightDark || '#2E8C62'}">
+          <span class="acd-db-ico">${spec.rightIcon || '⬆'}</span>
+          <strong>${spec.rightLabel || '점프'}</strong>
+        </button>
+      </div>
+    `;
+    const lBtn = controlEl.querySelector('.acd-dual-btn.left');
+    const rBtn = controlEl.querySelector('.acd-dual-btn.right');
+    addEvt(lBtn, 'pointerdown', (e) => {
+      if (isEnded()) return;
+      e.preventDefault();
+      lBtn.classList.add('pressed');
+      if (spec.onLeft) spec.onLeft();
+    }, { passive: false });
+    addEvt(rBtn, 'pointerdown', (e) => {
+      if (isEnded()) return;
+      e.preventDefault();
+      rBtn.classList.add('pressed');
+      if (spec.onRight) spec.onRight();
+    }, { passive: false });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => {
+      addEvt(lBtn, ev, () => lBtn.classList.remove('pressed'));
+      addEvt(rBtn, ev, () => rBtn.classList.remove('pressed'));
+    });
+    return { tick() {}, destroy() { cleanups.forEach(fn => fn()); } };
+  }
+
+  // 4) 3레인 직결 + 스와이프 패드 (garden_dash)
+  if (spec.mode === 'lanes') {
+    controlEl.innerHTML = `
+      <div class="acd-shell acd-lanes" id="acdLanesWrap">
+        <button type="button" class="acd-lane-btn" data-lane="0">◀ 왼쪽 길</button>
+        <button type="button" class="acd-lane-btn active" data-lane="1">● 가운데 길</button>
+        <button type="button" class="acd-lane-btn" data-lane="2">오른쪽 길 ▶</button>
+      </div>
+    `;
+    const wrap = controlEl.querySelector('#acdLanesWrap');
+    const btns = [...controlEl.querySelectorAll('.acd-lane-btn')];
+    const updateActive = (laneIdx) => {
+      btns.forEach((b, idx) => b.classList.toggle('active', idx === laneIdx));
+    };
+    let swipeStartX = null;
+
+    btns.forEach((btn) => {
+      addEvt(btn, 'pointerdown', (e) => {
+        if (isEnded()) return;
+        e.preventDefault();
+        const l = Number(btn.dataset.lane);
+        swipeStartX = e.clientX;
+        updateActive(l);
+        if (spec.onLane) spec.onLane(l);
+      }, { passive: false });
+    });
+
+    addEvt(wrap, 'pointerup', (e) => {
+      if (swipeStartX === null || isEnded()) return;
+      const dx = e.clientX - swipeStartX;
+      swipeStartX = null;
+      if (Math.abs(dx) >= 26 && game.onSwipe) {
+        game.onSwipe(dx > 0 ? 'right' : 'left');
+        if (spec.getLane) updateActive(spec.getLane());
+      }
+    });
+
+    return {
+      tick() {
+        if (spec.getLane) updateActive(spec.getLane());
+      },
+      destroy() { cleanups.forEach(fn => fn()); }
+    };
+  }
+
+  // 5) 4방향 D-Pad + 스와이프 + 보조 액션 (yarn_snake, pastry_2048)
+  if (spec.mode === 'dpad') {
+    controlEl.innerHTML = `
+      <div class="acd-shell acd-dpad-wrap" id="acdDpadWrap">
+        <div class="acd-dpad-grid">
+          <button type="button" class="acd-dpad-btn left" data-dir="left" aria-label="왼쪽">◀</button>
+          <div class="acd-dpad-mid">
+            <button type="button" class="acd-dpad-btn up" data-dir="up" aria-label="위">▲</button>
+            <button type="button" class="acd-dpad-btn down" data-dir="down" aria-label="아래">▼</button>
+          </div>
+          <button type="button" class="acd-dpad-btn right" data-dir="right" aria-label="오른쪽">▶</button>
+        </div>
+        ${spec.extraLabel ? `
+          <button type="button" class="acd-extra-btn" id="acdDpadExtra">${spec.extraLabel}</button>
+        ` : `<div class="acd-dpad-tip">방향 버튼 또는<br/>패드 스와이프</div>`}
+      </div>
+    `;
+    const wrap = controlEl.querySelector('#acdDpadWrap');
+    let startPt = null;
+
+    controlEl.querySelectorAll('.acd-dpad-btn').forEach((btn) => {
+      addEvt(btn, 'pointerdown', (e) => {
+        if (isEnded()) return;
+        e.preventDefault();
+        btn.classList.add('pressed');
+        const dir = btn.dataset.dir;
+        if (spec.onDir) spec.onDir(dir);
+        else if (game.onSwipe) game.onSwipe(dir);
+      }, { passive: false });
+      ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => {
+        addEvt(btn, ev, () => btn.classList.remove('pressed'));
+      });
+    });
+
+    const extraBtn = controlEl.querySelector('#acdDpadExtra');
+    if (extraBtn && spec.onExtra) {
+      addEvt(extraBtn, 'pointerdown', (e) => {
+        if (isEnded()) return;
+        e.preventDefault();
+        spec.onExtra();
+      }, { passive: false });
+    }
+
+    addEvt(wrap, 'pointerdown', (e) => {
+      startPt = { x: e.clientX, y: e.clientY };
+    });
+    addEvt(wrap, 'pointerup', (e) => {
+      if (!startPt || isEnded()) return;
+      const dx = e.clientX - startPt.x;
+      const dy = e.clientY - startPt.y;
+      startPt = null;
+      if (Math.hypot(dx, dy) >= 22) {
+        const dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up');
+        if (spec.onDir) spec.onDir(dir);
+        else if (game.onSwipe) game.onSwipe(dir);
+      }
+    });
+
+    return { tick() {}, destroy() { cleanups.forEach(fn => fn()); } };
+  }
+
+  // 6) 2차원 비례 매핑 스마트 트랙패드 (snack_slice, jelly_popper, match_tap)
+  if (spec.mode === 'trackpad') {
+    controlEl.innerHTML = `
+      <div class="acd-shell acd-trackpad" id="acdTrackpad">
+        <div class="acd-tp-grid"></div>
+        <span class="acd-tp-label">${spec.label || '여기를 터치·드래그하여 조종하세요'}</span>
+        <div class="acd-tp-dot" id="acdTpDot"></div>
+      </div>
+    `;
+    const pad = controlEl.querySelector('#acdTrackpad');
+    const dot = controlEl.querySelector('#acdTpDot');
+    const area = spec.area || { x: 14, y: 24, w: CW - 28, h: CH - 44 };
+    let active = false;
+    let lastPt = { x: area.x + area.w / 2, y: area.y + area.h / 2 };
+
+    const mapPt = (e) => {
+      const rect = pad.getBoundingClientRect();
+      const rx = Math.max(0, Math.min(1, (e.clientX - rect.left) / (rect.width || 1)));
+      const ry = Math.max(0, Math.min(1, (e.clientY - rect.top) / (rect.height || 1)));
+      if (dot) {
+        dot.style.left = `${rx * 100}%`;
+        dot.style.top = `${ry * 100}%`;
+        dot.classList.add('show');
+      }
+      return {
+        x: area.x + rx * area.w,
+        y: area.y + ry * area.h
+      };
+    };
+
+    addEvt(pad, 'pointerdown', (e) => {
+      if (isEnded()) return;
+      e.preventDefault();
+      active = true;
+      try { pad.setPointerCapture(e.pointerId); } catch (_) {}
+      const p = mapPt(e);
+      lastPt = p;
+      env.pointer.down = true;
+      env.pointer.x = p.x;
+      env.pointer.y = p.y;
+      if (spec.onPadDown) spec.onPadDown(p.x, p.y);
+    }, { passive: false });
+
+    addEvt(pad, 'pointermove', (e) => {
+      if (!active || isEnded()) return;
+      e.preventDefault();
+      const p = mapPt(e);
+      const dx = p.x - lastPt.x;
+      const dy = p.y - lastPt.y;
+      lastPt = p;
+      env.pointer.x = p.x;
+      env.pointer.y = p.y;
+      if (spec.onPadMove) spec.onPadMove(p.x, p.y, dx, dy);
+    }, { passive: false });
+
+    const finishPad = (e) => {
+      if (!active) return;
+      active = false;
+      env.pointer.down = false;
+      if (dot) dot.classList.remove('show');
+      if (!isEnded() && spec.onPadUp) {
+        spec.onPadUp(lastPt.x, lastPt.y);
+      }
+    };
+    addEvt(pad, 'pointerup', finishPad);
+    addEvt(pad, 'pointercancel', finishPad);
+
+    return { tick() {}, destroy() { cleanups.forEach(fn => fn()); } };
+  }
+
+  // 7) 동적 버튼 그리드 패드 (connect_four, find_cup, melody_simon, color_reflex, mouse_tap, memory_flip)
+  if (spec.mode === 'buttons') {
+    let lastSig = '';
+
+    const renderButtons = () => {
+      const state = spec.getState ? spec.getState() : { cols: spec.cols || 4, buttons: spec.buttons || [] };
+      const sig = JSON.stringify(state);
+      if (sig === lastSig) return;
+      lastSig = sig;
+
+      const cols = state.cols || 4;
+      const compact = (state.buttons?.length || 0) >= 9;
+      controlEl.innerHTML = `
+        <div class="acd-shell acd-btn-grid ${compact ? 'is-compact' : ''}" style="--acd-cols:${cols}">
+          ${(state.buttons || []).map((b, idx) => `
+            <button type="button"
+                    class="acd-cell-btn ${b.lit ? 'lit' : ''} ${b.done ? 'done' : ''} ${b.disabled ? 'disabled' : ''}"
+                    data-btn-id="${b.id ?? idx}"
+                    style="${b.bg ? `--btn-bg:${b.bg};` : ''}${b.fg ? `--btn-fg:${b.fg};` : ''}${b.dark ? `--btn-dark:${b.dark};` : ''}"
+                    ${b.disabled ? 'disabled' : ''}>
+              ${b.sub ? `<small>${b.sub}</small>` : ''}
+              <strong>${b.label ?? (idx + 1)}</strong>
+            </button>
+          `).join('')}
+        </div>
+      `;
+    };
+
+    renderButtons();
+
+    addEvt(controlEl, 'pointerdown', (e) => {
+      if (isEnded()) return;
+      const btn = e.target.closest('.acd-cell-btn');
+      if (!btn || btn.disabled) return;
+      e.preventDefault();
+      btn.classList.add('pressed');
+      setTimeout(() => btn.classList.remove('pressed'), 120);
+      const rawId = btn.dataset.btnId;
+      const parsedId = /^\d+$/.test(rawId) ? Number(rawId) : rawId;
+      if (spec.onButton) spec.onButton(parsedId);
+    }, { passive: false });
+
+    return {
+      tick() { renderButtons(); },
+      destroy() { cleanups.forEach(fn => fn()); }
+    };
+  }
+
+  return { tick() {}, destroy() {} };
 }
 
 // 런타임 싱글톤 관리
@@ -249,7 +632,7 @@ export function stopArcadeGame() {
   }
 }
 
-export function startArcadeGame({ canvas, gameId, catId, onScore, onGameOver }) {
+export function startArcadeGame({ canvas, controlEl, gameId, catId, onScore, onGameOver }) {
   stopArcadeGame();
   if (!canvas) return;
 
@@ -336,7 +719,15 @@ export function startArcadeGame({ canvas, gameId, catId, onScore, onGameOver }) 
   if (!game) return;
   if (onScore) onScore(0);
 
-  // 포인터 & 스와이프 이벤트 바인딩
+  const deckController = mountBottomControlDeck(
+    controlEl || document.getElementById('arcadeControlDeck'),
+    game.controls,
+    env,
+    game,
+    () => ended || destroyed
+  );
+
+  // 캔버스 직접 터치도 보조 호환 유지
   let startPt = null;
   const toCanvasPt = (e) => {
     const rect = canvas.getBoundingClientRect();
@@ -409,11 +800,12 @@ export function startArcadeGame({ canvas, gameId, catId, onScore, onGameOver }) 
     const dt = Math.min(0.04, Math.max(0.001, (now - lastTime) / 1000));
     lastTime = now;
 
+    if (deckController && deckController.tick) deckController.tick(dt);
+
     ctx.clearRect(0, 0, CW, CH);
     game.update(dt);
     if (destroyed) return;
 
-    // 화면 흔들림(Screen Shake) 적용
     ctx.save();
     if (shakeMag > 0.2) {
       const sx = (Math.random() - 0.5) * shakeMag * 2;
@@ -424,7 +816,6 @@ export function startArcadeGame({ canvas, gameId, catId, onScore, onGameOver }) 
 
     game.draw(ctx);
 
-    // 충격파 링 이펙트
     for (let i = rings.length - 1; i >= 0; i--) {
       const rg = rings[i];
       rg.life -= dt;
@@ -440,7 +831,6 @@ export function startArcadeGame({ canvas, gameId, catId, onScore, onGameOver }) 
     }
     ctx.globalAlpha = 1;
 
-    // 별 + 광택 원형 파티클
     for (let i = fx.length - 1; i >= 0; i--) {
       const p = fx[i];
       p.life -= dt;
@@ -469,7 +859,6 @@ export function startArcadeGame({ canvas, gameId, catId, onScore, onGameOver }) 
     }
     ctx.globalAlpha = 1;
 
-    // 미니게임천국 스타일 스프링 팝업 텍스트 (2중 외곽선 + 탄성 스케일)
     for (let i = popups.length - 1; i >= 0; i--) {
       const pp = popups[i];
       pp.life -= dt;
@@ -485,11 +874,9 @@ export function startArcadeGame({ canvas, gameId, catId, onScore, onGameOver }) 
       ctx.font = '800 16px Jua, sans-serif';
       ctx.textAlign = 'center';
       ctx.lineJoin = 'round';
-      // 바깥쪽 흰 림
       ctx.strokeStyle = '#FFFFFF';
       ctx.lineWidth = 5.5;
       ctx.strokeText(pp.text, 0, 0);
-      // 안쪽 코코아 아웃라인
       ctx.strokeStyle = OUTLINE_INK;
       ctx.lineWidth = 2.6;
       ctx.strokeText(pp.text, 0, 0);
@@ -500,7 +887,6 @@ export function startArcadeGame({ canvas, gameId, catId, onScore, onGameOver }) 
 
     ctx.restore();
 
-    // 타격/보너스 플래시 오버레이
     if (flashAlpha > 0.01) {
       ctx.fillStyle = flashColor;
       ctx.globalAlpha = flashAlpha;
@@ -509,7 +895,6 @@ export function startArcadeGame({ canvas, gameId, catId, onScore, onGameOver }) 
       flashAlpha = Math.max(0, flashAlpha - dt * 1.4);
     }
 
-    // 모든 게임에 통일감을 주는 은은한 소프트 아케이드 테두리 음영
     const vig = ctx.createRadialGradient(CW / 2, CH / 2, CW * 0.42, CW / 2, CH / 2, CH * 0.72);
     vig.addColorStop(0, 'rgba(0,0,0,0)');
     vig.addColorStop(1, 'rgba(62, 38, 22, 0.10)');
@@ -530,6 +915,7 @@ export function startArcadeGame({ canvas, gameId, catId, onScore, onGameOver }) 
         clearTimeout(gameOverTimer);
         gameOverTimer = null;
       }
+      if (deckController && deckController.destroy) deckController.destroy();
       canvas.removeEventListener('pointerdown', handleDown);
       canvas.removeEventListener('pointermove', handleMove);
       canvas.removeEventListener('pointerup', handleUp);

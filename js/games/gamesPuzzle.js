@@ -199,6 +199,15 @@ export function createPuzzleGame(id, env) {
     }
 
     return {
+      controls: {
+        mode: 'single',
+        icon: '🍰',
+        label: '케이크 시트 올리기!',
+        sub: '타이밍에 맞춰 아래 버튼을 터치하세요',
+        color: '#E86C92',
+        dark: '#B53D63',
+        onPress: placeLayer
+      },
       onDown() { placeLayer(); },
       onKey(k) { if (k === ' ' || k === 'ArrowDown') placeLayer(); },
       update(dt) {
@@ -396,7 +405,27 @@ export function createPuzzleGame(id, env) {
       ensurePlayable();
     }
 
+    let hoverCell = null;
+    function updateHover(px, py) {
+      const c = Math.max(0, Math.min(N - 1, Math.floor((px - GX) / CELL)));
+      const r = Math.max(0, Math.min(N - 1, Math.floor((py - GY) / CELL)));
+      hoverCell = { r, c };
+    }
+
     return {
+      controls: {
+        mode: 'trackpad',
+        label: '드래그해 젤리 뭉치 조준 → 손 떼면 팡!',
+        area: { x: GX + 4, y: GY + 4, w: N * CELL - 8, h: N * CELL - 8 },
+        onPadDown(x, y) { updateHover(x, y); },
+        onPadMove(x, y) { updateHover(x, y); },
+        onPadUp(x, y) {
+          const target = hoverCell;
+          hoverCell = null;
+          if (target) tapCell(GX + target.c * CELL + CELL / 2, GY + target.r * CELL + CELL / 2);
+          else tapCell(x, y);
+        }
+      },
       onDown(x, y) { tapCell(x, y); },
       update(dt) {
         const st = getStage();
@@ -438,6 +467,17 @@ export function createPuzzleGame(id, env) {
             if (v < 0) continue;
             const info = COLORS[v];
             drawGummyJelly(ctx, cellX, cellY, sz, info.bg, info.dark, info.hi, info.face);
+          }
+        }
+
+        if (hoverCell) {
+          const grp = getGroup(hoverCell.r, hoverCell.c);
+          const valid = grp.length >= 2;
+          const targets = valid ? grp : [[hoverCell.r, hoverCell.c]];
+          for (const [hr, hc] of targets) {
+            const hx = GX + hc * CELL + 1.5;
+            const hy = GY + hr * CELL + 1.5;
+            roundRect(ctx, hx, hy, CELL - 3, CELL - 3, 10, null, valid ? '#FFE066' : 'rgba(255,255,255,0.85)', valid ? 3.2 : 2);
           }
         }
       }
@@ -590,23 +630,58 @@ export function createPuzzleGame(id, env) {
       sel = null;
     }
 
+    let padDrag = null;
+    function handleCellTap(x, y) {
+      if (swapAnim) return;
+      const c = Math.floor((x - GX) / CELL);
+      const r = Math.floor((y - GY) / CELL);
+      if (r < 0 || r >= N || c < 0 || c >= N) { sel = null; return; }
+      if (!sel) {
+        sel = { r, c };
+        audio.pop();
+      } else if (sel.r === r && sel.c === c) {
+        sel = null;
+      } else if (Math.abs(sel.r - r) + Math.abs(sel.c - c) === 1) {
+        beginSwipeSwap(sel.r, sel.c, r, c);
+      } else {
+        sel = { r, c };
+        audio.pop();
+      }
+    }
+
     return {
+      controls: {
+        mode: 'trackpad',
+        label: '패드에서 보석 위치를 짚고 상·하·좌·우로 밀어 교환!',
+        area: { x: GX + 4, y: GY + 4, w: N * CELL - 8, h: N * CELL - 8 },
+        onPadDown(x, y) {
+          if (swapAnim) return;
+          const c = Math.max(0, Math.min(N - 1, Math.floor((x - GX) / CELL)));
+          const r = Math.max(0, Math.min(N - 1, Math.floor((y - GY) / CELL)));
+          if (sel && Math.abs(sel.r - r) + Math.abs(sel.c - c) === 1) {
+            beginSwipeSwap(sel.r, sel.c, r, c);
+            padDrag = { swapped: true };
+            return;
+          }
+          sel = { r, c };
+          audio.pop();
+          padDrag = { r, c, startX: x, startY: y, swapped: false };
+        },
+        onPadMove(x, y) {
+          if (!padDrag || padDrag.swapped || swapAnim) return;
+          const dx = x - padDrag.startX;
+          const dy = y - padDrag.startY;
+          if (Math.hypot(dx, dy) >= 20) {
+            padDrag.swapped = true;
+            const dr = Math.abs(dy) >= Math.abs(dx) ? (dy > 0 ? 1 : -1) : 0;
+            const dc = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 1 : -1) : 0;
+            beginSwipeSwap(padDrag.r, padDrag.c, padDrag.r + dr, padDrag.c + dc);
+          }
+        },
+        onPadUp() { padDrag = null; }
+      },
       onDown(x, y) {
-        if (swapAnim) return;
-        const c = Math.floor((x - GX) / CELL);
-        const r = Math.floor((y - GY) / CELL);
-        if (r < 0 || r >= N || c < 0 || c >= N) { sel = null; return; }
-        if (!sel) {
-          sel = { r, c };
-          audio.pop();
-        } else if (sel.r === r && sel.c === c) {
-          sel = null;
-        } else if (Math.abs(sel.r - r) + Math.abs(sel.c - c) === 1) {
-          beginSwipeSwap(sel.r, sel.c, r, c);
-        } else {
-          sel = { r, c };
-          audio.pop();
-        }
+        handleCellTap(x, y);
       },
       onSwipe(dir) {
         if (swapAnim || !sel) return;
@@ -875,6 +950,12 @@ export function createPuzzleGame(id, env) {
     }
 
     return {
+      controls: {
+        mode: 'dpad',
+        extraLabel: '정산하기',
+        onDir(dir) { move(dir); },
+        onExtra() { env.gameOver('디저트 트레이 완성!'); }
+      },
       onDown(x, y) {
         if (x >= CW - 98 && x <= CW - 14 && y >= 22 && y <= 54) {
           env.gameOver('디저트 트레이 완성!');
@@ -1195,6 +1276,25 @@ export function createPuzzleGame(id, env) {
     }
 
     return {
+      controls: {
+        mode: 'buttons',
+        getState: () => ({
+          cols: COLS,
+          buttons: Array.from({ length: COLS }, (_, c) => ({
+            id: c,
+            sub: 'DROP',
+            label: `${c + 1}열`,
+            bg: '#FFE499',
+            dark: '#C78512',
+            fg: '#3A2838',
+            disabled: turn !== 1 || !!dropAnim || board[0][c] !== 0
+          }))
+        }),
+        onButton(col) {
+          if (turn !== 1 || dropAnim) return;
+          startDrop(Number(col), 1);
+        }
+      },
       onDown(x, y) {
         if (turn !== 1 || dropAnim) return;
         if (y < GY - 34 || x < GX - 8 || x > GX + COLS * CELL + 8) return;
@@ -1250,16 +1350,13 @@ export function createPuzzleGame(id, env) {
         }
 
         if (turn === 1 && !dropAnim) {
-          ctx.fillStyle = '#E8A025';
           for (let c = 0; c < COLS; c++) {
             if (board[0][c] !== 0) continue;
             const cx = GX + c * CELL + CELL / 2;
-            ctx.beginPath();
-            ctx.moveTo(cx - 4, GY - 15);
-            ctx.lineTo(cx + 4, GY - 15);
-            ctx.lineTo(cx, GY - 10);
-            ctx.closePath();
-            ctx.fill();
+            ctx.fillStyle = '#2E476B';
+            ctx.font = '800 10px Jua, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText(`${c + 1}`, cx, GY - 14);
           }
         }
 
@@ -1345,7 +1442,61 @@ export function createPuzzleGame(id, env) {
       return { x: startX + c * (cw + gap), y: startY + r * (ch + gap), w: cw, h: ch };
     }
 
+    function flipCardAt(i) {
+      if (previewTimer > 0 || lockTimer > 0) return;
+      const cd = cards[i];
+      if (!cd || cd.open || cd.done) return;
+      cd.open = true;
+      picked.push(i);
+      audio.pop();
+      if (picked.length === 2) {
+        const [a, b] = picked;
+        if (cards[a].sym === cards[b].sym) {
+          cards[a].done = true;
+          cards[b].done = true;
+          picked = [];
+          const rb = getCardRect(b);
+          const col = CARD_ITEMS[cards[b].sym].col;
+          env.burst(rb.x + rb.w / 2, rb.y + rb.h / 2, col, 10);
+          triggerRing(rb.x + rb.w / 2, rb.y + rb.h / 2, col, 32);
+          env.addScore(15, rb.x + rb.w / 2, rb.y, '#7D60BA');
+          audio.found();
+
+          if (cards.every(k => k.done)) {
+            const bonus = 35 + stage * 10;
+            env.addScore(bonus, CW / 2, CH / 2, '#7D60BA');
+            timeLeft = Math.min(55, timeLeft + 8);
+            env.popup(`STAGE ${stage} 클리어! +8초`, CW / 2, 74, '#7D60BA');
+            audio.fanfare();
+            stage++;
+            setupStage();
+          }
+        } else {
+          lockTimer = 0.52;
+          triggerShake(4);
+          audio.miss();
+        }
+      }
+    }
+
     return {
+      controls: {
+        mode: 'buttons',
+        getState: () => ({
+          cols,
+          buttons: cards.map((cd, i) => ({
+            id: i,
+            label: cd.done ? '✓' : (cd.open ? '★' : `${i + 1}`),
+            done: cd.done,
+            lit: cd.open && !cd.done,
+            bg: cd.done ? '#EAE4F7' : (cd.open ? '#FFE394' : '#8468C4'),
+            dark: cd.done ? '#C7B8E6' : (cd.open ? '#C78F18' : '#5A4194'),
+            fg: cd.done ? '#7D60BA' : (cd.open ? '#3A2838' : '#FFFFFF'),
+            disabled: previewTimer > 0 || lockTimer > 0 || cd.open || cd.done
+          }))
+        }),
+        onButton(idx) { flipCardAt(Number(idx)); }
+      },
       onDown(x, y) {
         if (previewTimer > 0 || lockTimer > 0) return;
         for (let i = 0; i < cards.length; i++) {
@@ -1353,37 +1504,7 @@ export function createPuzzleGame(id, env) {
           if (cd.open || cd.done) continue;
           const rc = getCardRect(i);
           if (x >= rc.x && x <= rc.x + rc.w && y >= rc.y && y <= rc.y + rc.h) {
-            cd.open = true;
-            picked.push(i);
-            audio.pop();
-            if (picked.length === 2) {
-              const [a, b] = picked;
-              if (cards[a].sym === cards[b].sym) {
-                cards[a].done = true;
-                cards[b].done = true;
-                picked = [];
-                const rb = getCardRect(b);
-                const col = CARD_ITEMS[cards[b].sym].col;
-                env.burst(rb.x + rb.w / 2, rb.y + rb.h / 2, col, 10);
-                triggerRing(rb.x + rb.w / 2, rb.y + rb.h / 2, col, 32);
-                env.addScore(15, rb.x + rb.w / 2, rb.y, '#7D60BA');
-                audio.found();
-
-                if (cards.every(k => k.done)) {
-                  const bonus = 35 + stage * 10;
-                  env.addScore(bonus, CW / 2, CH / 2, '#7D60BA');
-                  timeLeft = Math.min(55, timeLeft + 8);
-                  env.popup(`STAGE ${stage} 클리어! +8초`, CW / 2, 74, '#7D60BA');
-                  audio.fanfare();
-                  stage++;
-                  setupStage();
-                }
-              } else {
-                lockTimer = 0.52;
-                triggerShake(4);
-                audio.miss();
-              }
-            }
+            flipCardAt(i);
             break;
           }
         }
@@ -1456,7 +1577,11 @@ export function createPuzzleGame(id, env) {
           } else {
             drawBevelBox(ctx, rc.x, rc.y, rc.w, rc.h - 2, 11, '#8468C4', '#5A4194', 'rgba(255,255,255,0.28)', PIXEL_INK);
             roundRect(ctx, rc.x + 5, rc.y + 5, rc.w - 10, rc.h - 12, 7, null, 'rgba(255,235,180,0.6)', 1.2);
-            drawStarShape(ctx, cx, cy - 1, 9, '#FFE394');
+            drawStarShape(ctx, cx, cy - 8, 7.5, '#FFE394');
+            ctx.fillStyle = '#FFF6D6';
+            ctx.font = '800 12px Jua, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText(`${i + 1}`, cx, cy + 12);
           }
         }
       }
@@ -1585,7 +1710,53 @@ export function createPuzzleGame(id, env) {
       ctx.restore();
     }
 
+    function selectCupIndex(hit) {
+      if (phase !== 'guess' || hit < 0 || hit >= cups.length) return;
+      phase = 'result';
+      timer = 1.05;
+      cups[hit].lift = 1;
+      if (cups[hit].hasCat) {
+        streak++;
+        const tier = getDifficultyTier(env.getScore());
+        const pts = 25 + round * 5 + Math.min(30, streak * 5) + (tier - 1) * 5;
+        env.addScore(pts, cups[hit].x, cups[hit].y - 56, '#FFCA45');
+        env.burst(cups[hit].x, cups[hit].y - 26, '#FFCA45', 14);
+        triggerRing(cups[hit].x, cups[hit].y - 26, '#FFCA45', 36);
+        audio.found();
+        round++;
+      } else {
+        streak = 0;
+        const ans = cups.find(c => c.hasCat);
+        if (ans) ans.lift = 1;
+        lives--;
+        audio.miss();
+        triggerShake(8);
+        triggerFlash('#FF5964', 0.24);
+        env.popup('여기 숨어있었냥!', ans ? ans.x : CW / 2, 172, '#FF5964');
+        if (lives <= 0) env.gameOver('냥이가 숨은 찻잔을 놓쳤어요!');
+      }
+    }
+
     return {
+      controls: {
+        mode: 'buttons',
+        getState: () => {
+          const ordered = cups.map((c, idx) => ({ x: Math.round(c.x), idx })).sort((a, b) => a.x - b.x);
+          return {
+            cols: cupCount,
+            buttons: ordered.map((entry, pos) => ({
+              id: entry.idx,
+              sub: '찻잔',
+              label: `${pos + 1}번`,
+              bg: '#F59373',
+              dark: '#AD462B',
+              fg: '#FFFFFF',
+              disabled: phase !== 'guess'
+            }))
+          };
+        },
+        onButton(cupIdx) { selectCupIndex(Number(cupIdx)); }
+      },
       onDown(x, y) {
         if (phase !== 'guess') return;
         let hit = -1, bestD = 46;
@@ -1593,31 +1764,7 @@ export function createPuzzleGame(id, env) {
           const d = Math.hypot(x - cups[i].x, y - (cups[i].y - 20));
           if (d < bestD) { bestD = d; hit = i; }
         }
-        if (hit < 0) return;
-
-        phase = 'result';
-        timer = 1.05;
-        cups[hit].lift = 1;
-        if (cups[hit].hasCat) {
-          streak++;
-          const tier = getDifficultyTier(env.getScore());
-          const pts = 25 + round * 5 + Math.min(30, streak * 5) + (tier - 1) * 5;
-          env.addScore(pts, cups[hit].x, cups[hit].y - 56, '#FFCA45');
-          env.burst(cups[hit].x, cups[hit].y - 26, '#FFCA45', 14);
-          triggerRing(cups[hit].x, cups[hit].y - 26, '#FFCA45', 36);
-          audio.found();
-          round++;
-        } else {
-          streak = 0;
-          const ans = cups.find(c => c.hasCat);
-          if (ans) ans.lift = 1;
-          lives--;
-          audio.miss();
-          triggerShake(8);
-          triggerFlash('#FF5964', 0.24);
-          env.popup('여기 숨어있었냥!', ans ? ans.x : CW / 2, 172, '#FF5964');
-          if (lives <= 0) env.gameOver('냥이가 숨은 찻잔을 놓쳤어요!');
-        }
+        selectCupIndex(hit);
       },
       update(dt) {
         if (phase === 'reveal') {
@@ -1699,6 +1846,16 @@ export function createPuzzleGame(id, env) {
           }
           drawPorcelainCup(ctx, c.x, c.y, c.lift);
         }
+        if (phase === 'guess') {
+          const byX = [...cups].sort((a, b) => a.x - b.x);
+          byX.forEach((c, idx) => {
+            roundRect(ctx, c.x - 14, c.y + 18, 28, 20, 7, '#3A2838', '#FFF5C2', 1.4);
+            ctx.fillStyle = '#FFF5C2';
+            ctx.font = '800 11px Jua, sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText(`${idx + 1}`, c.x, c.y + 32);
+          });
+        }
       }
     };
   }
@@ -1746,7 +1903,57 @@ export function createPuzzleGame(id, env) {
       audio.playTone(p.freq, dur, 'triangle', 0.09, 0);
     }
 
+    function handlePadPress(hit) {
+      if (phase !== 'input' || hit < 0 || hit >= 4) return;
+      if (hit === seq[stepIdx]) {
+        triggerPad(hit, 0.22);
+        const st = getStage();
+        inputLimit = st === 1 ? 7.5 : (st === 2 ? 6.2 : (st === 3 ? 5.2 : 4.5));
+        stepIdx++;
+        env.addScore(8);
+        if (stepIdx >= seq.length) {
+          const p = PADS[hit];
+          env.burst(p.x + SZ / 2, p.y + SZ / 2, p.col, 12);
+          const clearPts = 20 + seq.length * 4;
+          env.addScore(clearPts, CW / 2, 88, '#4589C4');
+          env.popup(`${seq.length}단계 연주 성공! +${clearPts}`, CW / 2, 92, '#356FA3');
+          addNextNote();
+          timer = 0.85;
+        }
+      } else {
+        lives--;
+        audio.miss();
+        triggerShake(7);
+        triggerFlash('#FF5964', 0.22);
+        if (lives <= 0) {
+          env.gameOver('멜로디 순서가 틀렸어요!');
+        } else {
+          env.popup('다시 한 번 들어보세요!', CW / 2, 92, '#FF5964');
+          phase = 'watch';
+          playCursor = 0;
+          timer = 0.8;
+        }
+      }
+    }
+
     return {
+      controls: {
+        mode: 'buttons',
+        getState: () => ({
+          cols: 4,
+          buttons: PADS.map((p, i) => ({
+            id: i,
+            sub: p.note,
+            label: p.label,
+            lit: activePad === i,
+            bg: activePad === i ? p.hi : p.col,
+            dark: p.dark,
+            fg: activePad === i ? '#3A2838' : '#FFFFFF',
+            disabled: phase !== 'input'
+          }))
+        }),
+        onButton(padIdx) { handlePadPress(Number(padIdx)); }
+      },
       onDown(x, y) {
         if (phase !== 'input') return;
         let hit = -1;
@@ -1754,37 +1961,7 @@ export function createPuzzleGame(id, env) {
           const p = PADS[i];
           if (x >= p.x && x <= p.x + SZ && y >= p.y && y <= p.y + SZ) { hit = i; break; }
         }
-        if (hit < 0) return;
-
-        if (hit === seq[stepIdx]) {
-          triggerPad(hit, 0.22);
-          const st = getStage();
-          inputLimit = st === 1 ? 7.5 : (st === 2 ? 6.2 : (st === 3 ? 5.2 : 4.5));
-          stepIdx++;
-          env.addScore(8);
-          if (stepIdx >= seq.length) {
-            const p = PADS[hit];
-            env.burst(p.x + SZ / 2, p.y + SZ / 2, p.col, 12);
-            const clearPts = 20 + seq.length * 4;
-            env.addScore(clearPts, CW / 2, 88, '#4589C4');
-            env.popup(`${seq.length}단계 연주 성공! +${clearPts}`, CW / 2, 92, '#356FA3');
-            addNextNote();
-            timer = 0.85;
-          }
-        } else {
-          lives--;
-          audio.miss();
-          triggerShake(7);
-          triggerFlash('#FF5964', 0.22);
-          if (lives <= 0) {
-            env.gameOver('멜로디 순서가 틀렸어요!');
-          } else {
-            env.popup('다시 한 번 들어보세요!', CW / 2, 92, '#FF5964');
-            phase = 'watch';
-            playCursor = 0;
-            timer = 0.8;
-          }
-        }
+        handlePadPress(hit);
       },
       update(dt) {
         if (flashTimer > 0) {
@@ -1931,29 +2108,48 @@ export function createPuzzleGame(id, env) {
       return { x: sx + col * (w + gap), y: sy + row * (h + gap), w, h };
     }
 
+    function chooseSlot(s) {
+      if (s < 0 || s >= 4) return;
+      const chosen = btnOrder[s];
+      const answer = askInk ? inkIdx : wordIdx;
+      if (chosen === answer) {
+        const fast = qTime / qMaxTime > 0.55 ? 20 : 12;
+        env.addScore(fast, CW / 2, 236, ITEMS[chosen].hex);
+        env.burst(CW / 2, 185, ITEMS[chosen].hex, 12);
+        triggerRing(CW / 2, 185, ITEMS[chosen].hex, 36);
+        audio.pop();
+        nextQuestion();
+      } else {
+        lives--;
+        audio.miss();
+        triggerShake(8);
+        triggerFlash('#FF5964', 0.24);
+        env.popup('색깔 함정 주의!', CW / 2, 260, '#FF5964');
+        if (lives <= 0) env.gameOver('헷갈리는 색깔 함정에 걸렸어요!');
+        else nextQuestion();
+      }
+    }
+
     return {
+      controls: {
+        mode: 'buttons',
+        getState: () => ({
+          cols: 4,
+          buttons: btnOrder.map((itemIdx, slot) => ({
+            id: slot,
+            label: ITEMS[itemIdx].name,
+            bg: ITEMS[itemIdx].hex,
+            dark: ITEMS[itemIdx].dark,
+            fg: '#FFFFFF'
+          }))
+        }),
+        onButton(slot) { chooseSlot(Number(slot)); }
+      },
       onDown(x, y) {
         for (let s = 0; s < 4; s++) {
           const rc = getBtnRect(s);
           if (x >= rc.x && x <= rc.x + rc.w && y >= rc.y && y <= rc.y + rc.h) {
-            const chosen = btnOrder[s];
-            const answer = askInk ? inkIdx : wordIdx;
-            if (chosen === answer) {
-              const fast = qTime / qMaxTime > 0.55 ? 20 : 12;
-              env.addScore(fast, rc.x + rc.w / 2, rc.y, ITEMS[chosen].hex);
-              env.burst(rc.x + rc.w / 2, rc.y + rc.h / 2, ITEMS[chosen].hex, 10);
-              triggerRing(rc.x + rc.w / 2, rc.y + rc.h / 2, ITEMS[chosen].hex, 28);
-              audio.pop();
-              nextQuestion();
-            } else {
-              lives--;
-              audio.miss();
-              triggerShake(8);
-              triggerFlash('#FF5964', 0.24);
-              env.popup('색깔 함정 주의!', CW / 2, 228, '#FF5964');
-              if (lives <= 0) env.gameOver('헷갈리는 색깔 함정에 걸렸어요!');
-              else nextQuestion();
-            }
+            chooseSlot(s);
             break;
           }
         }
@@ -1980,41 +2176,35 @@ export function createPuzzleGame(id, env) {
 
         drawCatSprite(ctx, catImg, CW - 34, 42, 38);
 
-        roundRect(ctx, CW / 2 - 16, 48, 32, 16, 4, '#C28E5C', PIXEL_INK, 1.5);
-        roundRect(ctx, 56, 208, CW - 112, 10, 4, '#C28E5C', PIXEL_INK, 1.5);
-        drawBevelBox(ctx, 26, 60, CW - 52, 152, 18, '#FFFFFF', '#D9CEBE', '#FFFFFF', PIXEL_INK);
+        roundRect(ctx, CW / 2 - 18, 72, 36, 18, 4, '#C28E5C', PIXEL_INK, 1.6);
+        roundRect(ctx, 48, 304, CW - 96, 12, 5, '#C28E5C', PIXEL_INK, 1.6);
+        drawBevelBox(ctx, 22, 84, CW - 44, 224, 20, '#FFFFFF', '#D9CEBE', '#FFFFFF', PIXEL_INK);
 
         ctx.fillStyle = '#9C8E7E';
-        for (let rx = 48; rx <= CW - 48; rx += 24) {
-          ctx.beginPath(); ctx.arc(rx, 66, 2.5, 0, Math.PI * 2); ctx.fill();
+        for (let rx = 44; rx <= CW - 44; rx += 24) {
+          ctx.beginPath(); ctx.arc(rx, 92, 2.5, 0, Math.PI * 2); ctx.fill();
         }
 
         roundRect(
-          ctx, 58, 78, CW - 116, 30, 15,
+          ctx, 48, 108, CW - 96, 36, 18,
           askInk ? '#FFEAE6' : '#E6F1FF',
           askInk ? '#F2B6AC' : '#ADCFF7',
-          1.2
+          1.4
         );
         ctx.fillStyle = askInk ? '#C9412E' : '#2D64AB';
-        ctx.font = '700 13.5px Jua, sans-serif';
+        ctx.font = '700 14.5px Jua, sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText(askInk ? '칠해진 [색깔]을 누르세요!' : '적혀있는 [글자 뜻]을 누르세요!', CW / 2, 98);
+        ctx.fillText(askInk ? '칠해진 [색깔]을 누르세요!' : '적혀있는 [글자 뜻]을 누르세요!', CW / 2, 131);
 
         ctx.fillStyle = 'rgba(44, 34, 28, 0.12)';
-        ctx.font = '800 50px Jua, sans-serif';
-        ctx.fillText(ITEMS[wordIdx].name, CW / 2 + 2, 173);
+        ctx.font = '800 66px Jua, sans-serif';
+        ctx.fillText(ITEMS[wordIdx].name, CW / 2 + 2, 228);
         ctx.fillStyle = ITEMS[inkIdx].hex;
-        ctx.fillText(ITEMS[wordIdx].name, CW / 2, 171);
+        ctx.fillText(ITEMS[wordIdx].name, CW / 2, 225);
 
-        for (let s = 0; s < 4; s++) {
-          const item = ITEMS[btnOrder[s]];
-          const rc = getBtnRect(s);
-          drawBevelBox(ctx, rc.x, rc.y, rc.w, rc.h - 3, 14, item.hex, item.dark, 'rgba(255,255,255,0.42)', PIXEL_INK);
-          ctx.fillStyle = '#FFFFFF';
-          ctx.font = '700 18px Jua, sans-serif';
-          ctx.textAlign = 'center';
-          ctx.fillText(item.name, rc.x + rc.w / 2, rc.y + 34);
-        }
+        ctx.fillStyle = '#9C8E7E';
+        ctx.font = '700 12px Jua, sans-serif';
+        ctx.fillText('▼ 아래 4색 버튼에서 정답을 터치하세요 ▼', CW / 2, 282);
       }
     };
   }
@@ -2120,34 +2310,56 @@ export function createPuzzleGame(id, env) {
       ctx.restore();
     }
 
+    function whackHole(idx) {
+      const h = holes[idx];
+      if (!h || !h.type || h.hit) return;
+      h.hit = true;
+      if (h.type === 'cat') {
+        lives--;
+        audio.miss();
+        triggerShake(8);
+        triggerFlash('#FF5964', 0.25);
+        env.popup('앗! 아기냥!', h.x, h.y - 34, '#FF5964');
+        h.type = null;
+        if (lives <= 0) env.gameOver('아기 고양이를 건드렸어요!');
+      } else if (h.type === 'gold') {
+        env.burst(h.x, h.y - 16, '#FFCA45', 14);
+        triggerRing(h.x, h.y - 12, '#FFCA45', 34);
+        env.addScore(35, h.x, h.y - 28, '#D99429');
+        timeLeft = Math.min(35, timeLeft + 1.5);
+        audio.found();
+        h.type = null;
+      } else {
+        env.burst(h.x, h.y - 16, '#8C9BA8', 9);
+        triggerRing(h.x, h.y - 12, '#A4C8F0', 26);
+        env.addScore(12, h.x, h.y - 24, '#3E8E53');
+        audio.pop();
+        h.type = null;
+      }
+    }
+
     return {
+      controls: {
+        mode: 'buttons',
+        getState: () => ({
+          cols: 3,
+          buttons: holes.map((h, idx) => ({
+            id: idx,
+            label: `${idx + 1}번 굴`,
+            lit: (h.type === 'mouse' || h.type === 'gold') && !h.hit,
+            bg: h.type === 'gold' ? '#FFE082' : (h.type === 'mouse' ? '#D6F5DC' : (h.type === 'cat' ? '#FFE8EE' : '#FFFDF9')),
+            dark: '#5C9E63',
+            fg: '#2F5938'
+          }))
+        }),
+        onButton(holeIdx) { whackHole(Number(holeIdx)); }
+      },
       onDown(x, y) {
-        for (const h of holes) {
+        for (let i = 0; i < holes.length; i++) {
+          const h = holes[i];
           if (!h.type || h.hit) continue;
           if (Math.hypot(x - h.x, y - (h.y - 12)) <= 40) {
-            h.hit = true;
-            if (h.type === 'cat') {
-              lives--;
-              audio.miss();
-              triggerShake(8);
-              triggerFlash('#FF5964', 0.25);
-              env.popup('앗! 아기냥!', h.x, h.y - 34, '#FF5964');
-              h.type = null;
-              if (lives <= 0) env.gameOver('아기 고양이를 건드렸어요!');
-            } else if (h.type === 'gold') {
-              env.burst(h.x, h.y - 16, '#FFCA45', 14);
-              triggerRing(h.x, h.y - 12, '#FFCA45', 34);
-              env.addScore(35, h.x, h.y - 28, '#D99429');
-              timeLeft = Math.min(35, timeLeft + 1.5);
-              audio.found();
-              h.type = null;
-            } else {
-              env.burst(h.x, h.y - 16, '#8C9BA8', 9);
-              triggerRing(h.x, h.y - 12, '#A4C8F0', 26);
-              env.addScore(12, h.x, h.y - 24, '#3E8E53');
-              audio.pop();
-              h.type = null;
-            }
+            whackHole(i);
             break;
           }
         }
@@ -2200,7 +2412,8 @@ export function createPuzzleGame(id, env) {
         ctx.textAlign = 'center';
         ctx.fillText(`LV.${getStage()} · 쥐돌이만! · ${Math.ceil(timeLeft)}초`, 104 + (CW - 118) / 2, 43);
 
-        for (const h of holes) {
+        for (let hi = 0; hi < holes.length; hi++) {
+          const h = holes[hi];
           ctx.fillStyle = '#8C6443';
           ctx.beginPath();
           ctx.ellipse(h.x, h.y + 8, 39, 16, 0, 0, Math.PI * 2);
@@ -2244,6 +2457,12 @@ export function createPuzzleGame(id, env) {
           ctx.beginPath();
           ctx.ellipse(h.x, h.y + 11, 38, 14, 0, 0.12, Math.PI - 0.12);
           ctx.stroke();
+
+          roundRect(ctx, h.x - 11, h.y + 16, 22, 16, 6, 'rgba(58,40,56,0.82)', '#FFF5C2', 1.1);
+          ctx.fillStyle = '#FFF5C2';
+          ctx.font = '800 10px Jua, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(`${hi + 1}`, h.x, h.y + 28);
         }
       }
     };

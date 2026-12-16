@@ -57,20 +57,45 @@ async function callGemini(apiKey, model, systemPrompt, contents) {
       contents,
       generationConfig: {
         temperature: 0.9,
-        maxOutputTokens: 300
+        maxOutputTokens: 1024
       }
     })
   });
 
   if (!response.ok) {
     const errText = await response.text().catch(() => '');
-    throw new Error(`${model} HTTP ${response.status}: ${errText.slice(0, 140)}`);
+    throw new Error(`${model} HTTP ${response.status}: ${errText.slice(0, 120)}`);
   }
 
   const data = await response.json();
-  const reply = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+  const parts = data?.candidates?.[0]?.content?.parts || [];
+  const reply = parts
+    .filter(p => !p.thought && typeof p.text === 'string')
+    .map(p => p.text)
+    .join('')
+    .trim();
+
   if (!reply) throw new Error(`${model} empty reply`);
   return reply;
+}
+
+async function discoverFlashModel(apiKey) {
+  try {
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${apiKey}`);
+    if (!res.ok) return null;
+    const data = await res.json();
+    const list = (data.models || []).filter(m =>
+      Array.isArray(m.supportedGenerationMethods) &&
+      m.supportedGenerationMethods.includes('generateContent') &&
+      /gemini/i.test(m.name) &&
+      /flash/i.test(m.name) &&
+      !/tts|image|audio|embedding|live/i.test(m.name)
+    );
+    if (!list.length) return null;
+    return list[list.length - 1].name.replace(/^models\//, '');
+  } catch {
+    return null;
+  }
 }
 
 module.exports = async function handler(req, res) {
@@ -125,20 +150,32 @@ module.exports = async function handler(req, res) {
     parts: [{ text: trimmed.slice(0, 500) }]
   });
 
-  const models = ['gemini-2.5-flash', 'gemini-2.0-flash'];
-  let lastErr = '';
+  const models = ['gemini-2.5-flash', 'gemini-2.5-flash-lite'];
+  const errors = [];
+
   for (const model of models) {
     try {
       const reply = await callGemini(apiKey, model, systemPrompt, contents);
       return res.status(200).json({ reply, mode: 'ai', model });
     } catch (err) {
-      lastErr = err.message || String(err);
+      errors.push(err.message || String(err));
+    }
+  }
+
+  // 기본 모델이 모두 실패하면 API에서 사용 가능한 최신 Flash 모델을 자동 탐색해 재시도
+  const discovered = await discoverFlashModel(apiKey);
+  if (discovered && !models.includes(discovered)) {
+    try {
+      const reply = await callGemini(apiKey, discovered, systemPrompt, contents);
+      return res.status(200).json({ reply, mode: 'ai', model: discovered });
+    } catch (err) {
+      errors.push(err.message || String(err));
     }
   }
 
   return res.status(200).json({
     reply: buildFallbackReply(trimmed, catId, nickname),
     mode: 'fallback',
-    reason: lastErr
+    reason: errors.join(' | ')
   });
 };

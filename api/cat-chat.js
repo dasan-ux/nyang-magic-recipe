@@ -49,34 +49,47 @@ function buildFallbackReply(text, catId, nickname) {
 
 async function callGemini(apiKey, model, systemPrompt, contents) {
   const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
-  const response = await fetch(apiUrl, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      system_instruction: { parts: [{ text: systemPrompt }] },
-      contents,
-      generationConfig: {
-        temperature: 0.9,
-        maxOutputTokens: 1024
-      }
-    })
-  });
-
-  if (!response.ok) {
-    const errText = await response.text().catch(() => '');
-    throw new Error(`${model} HTTP ${response.status}: ${errText.slice(0, 120)}`);
+  const generationConfig = {
+    temperature: 0.9,
+    maxOutputTokens: 400
+  };
+  if (/2\.5/.test(model)) {
+    generationConfig.thinkingConfig = { thinkingBudget: 0 };
   }
 
-  const data = await response.json();
-  const parts = data?.candidates?.[0]?.content?.parts || [];
-  const reply = parts
-    .filter(p => !p.thought && typeof p.text === 'string')
-    .map(p => p.text)
-    .join('')
-    .trim();
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 6500);
 
-  if (!reply) throw new Error(`${model} empty reply`);
-  return reply;
+  try {
+    const response = await fetch(apiUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      signal: controller.signal,
+      body: JSON.stringify({
+        system_instruction: { parts: [{ text: systemPrompt }] },
+        contents,
+        generationConfig
+      })
+    });
+
+    if (!response.ok) {
+      const errText = await response.text().catch(() => '');
+      throw new Error(`${model} HTTP ${response.status}: ${errText.slice(0, 120)}`);
+    }
+
+    const data = await response.json();
+    const parts = data?.candidates?.[0]?.content?.parts || [];
+    const reply = parts
+      .filter(p => !p.thought && typeof p.text === 'string')
+      .map(p => p.text)
+      .join('')
+      .trim();
+
+    if (!reply) throw new Error(`${model} empty reply`);
+    return reply;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 async function discoverFlashModel(apiKey) {

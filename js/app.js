@@ -505,7 +505,7 @@ function handleArcadeGameOver(gameId, { score, reason }) {
     audio.fanfare();
     openRewardModal({
       hero: newCoupon.icon,
-      badge: `깜짝 가족 응원 쿠폰 획득! (${newCoupon.triggerLabel})`,
+      badge: `깜짝 응원 티켓 획득! (${newCoupon.triggerLabel})`,
       title: newCoupon.title,
       desc: `${newCoupon.desc} (${game.title} ${formatNum(score)}점 보상도 함께 지급되었어요!)`,
       stars: totalStars,
@@ -1167,9 +1167,9 @@ document.addEventListener('click', (e) => {
         audio.fanfare();
         openRewardModal({
           hero: cp?.icon || '💝',
-          badge: isFirst ? '가족 전용 이스터에그 발견!' : '언제나 간직하는 응원 쿠폰',
-          title: cp?.title || '우리 가족 사랑해 깜짝 쿠폰',
-          desc: cp?.desc || '세상에서 제일 멋진 우리 와이프, 언제나 고맙고 사랑해!',
+          badge: isFirst ? '비밀 이스터에그 발견!' : '언제나 간직하는 응원 티켓',
+          title: cp?.title || '비밀의 반짝이 티켓',
+          desc: cp?.desc || '하우스에 숨겨진 반짝이를 찾았어요! 언제나 행운이 가득하길 바랄게요.',
           stars: isFirst ? 15 : 0,
           jelly: isFirst ? 300 : 0,
           btnText: '고마워!'

@@ -370,7 +370,7 @@ async function sendCatChatMessage() {
   if (!app.state.catChats) app.state.catChats = {};
   if (!Array.isArray(app.state.catChats[catId])) app.state.catChats[catId] = [];
 
-  const historySnapshot = app.state.catChats[catId].slice(-6);
+  const historySnapshot = app.state.catChats[catId].slice(-12);
   app.state.catChats[catId].push({ role: 'user', text, at: Date.now() });
   if (app.state.catChats[catId].length > 30) {
     app.state.catChats[catId] = app.state.catChats[catId].slice(-30);
@@ -486,13 +486,13 @@ function renderModal() {
           <div class="chat-messages" id="catChatMessages">
             ${logs.length === 0
               ? `<div class="chat-bubble cat">${firstGreeting}</div>`
-              : logs.map(msg => `<div class="chat-bubble ${msg.role === 'user' ? 'user' : 'cat'}">${String(msg.text).trim().replace(/</g, '&lt;').replace(/>/g, '&gt;')}</div>`).join('')}
+              : logs.map(msg => `<div class="chat-bubble ${msg.role === 'user' ? 'user' : 'cat'}">${String(msg.text).trim().replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')}</div>`).join('')}
             ${app.chatSending ? `<div class="chat-bubble cat typing">${curName}가 곰곰이 생각하는 중… 🐾</div>` : ''}
           </div>
 
           <div class="chat-input-row">
-            <input type="text" id="catChatInput" class="chat-input" maxlength="200"
-                   placeholder="${curName}에게 오늘 있었던 일을 말해봐요..."
+            <input type="text" id="catChatInput" class="chat-input" maxlength="1000"
+                   placeholder="${curName}에게 무엇이든 물어보거나 말해봐요..."
                    ${app.chatSending ? 'disabled' : ''} />
             <button type="button" class="mini-btn adopt chat-send-btn" data-action="send-cat-chat" ${app.chatSending ? 'disabled' : ''}>보내기</button>
           </div>

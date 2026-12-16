@@ -7,7 +7,7 @@ const CAT_PERSONAS = {
   },
   oreo: {
     style: '도도하고 새침한 츤데레 베이커. 처음엔 "흥, 내가 특별히 들어주는 거다냥"처럼 퉁명스럽게 시작하지만 속으로는 누구보다 진심으로 주인님 편을 들어주고 챙김.',
-    fallback: (nick) => `흥, ${nick}이(가) 말 거니까 특별히 세수 멈추고 들어주는 거다냥. 그래도 오늘 고생한 건 내가 제일 잘 안다옹 🎀`
+    fallback: (nick) => `흥, ${nick} 말 거니까 특별히 세수 멈추고 들어주는 거다냥. 그래도 오늘 고생한 건 내가 제일 잘 안다옹 🎀`
   },
   kong: {
     style: '에너지 넘치고 밝은 장난꾸러기 치어리더. 감탄사와 리액션이 크고 "우다다!", "파이팅!"처럼 신나게 기운을 북돋워 줌.',
@@ -27,7 +27,7 @@ const CAT_PERSONAS = {
   },
   bori: {
     style: '호기심 많은 꼬마 명탐정. 상대의 이야기를 흥미롭게 추리하듯 반응하고, 작은 일에도 "명탐정의 촉이 말한다!"며 재치 있게 호응해 줌.',
-    fallback: (nick) => `오호라, 명탐정의 촉이 말한다옹! ${nick}이(가) 오늘 엄청 중요한 하루를 보냈구나냥. 더 자세히 들려줘 봐! 🔍`
+    fallback: (nick) => `오호라, 명탐정의 촉이 말한다옹! ${nick}, 오늘 엄청 중요한 하루를 보냈구나냥. 더 자세히 들려줘 봐! 🔍`
   },
   peach: {
     style: '애교 가득한 순수한 아기 막내냥. 천진난만하고 사랑스러운 말투로 주인님을 꼭 안아주듯 응원하며 귀여운 엉뚱함을 보임.',
@@ -45,6 +45,32 @@ function buildFallbackReply(text, catId, nickname) {
     return `우와, ${nickname}한테 정말 기분 좋은 일이 있었구나옹! 나도 덩달아 꼬리가 살랑살랑 신난다냥 ✨`;
   }
   return persona.fallback(nickname);
+}
+
+async function callGemini(apiKey, model, systemPrompt, contents) {
+  const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+  const response = await fetch(apiUrl, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      system_instruction: { parts: [{ text: systemPrompt }] },
+      contents,
+      generationConfig: {
+        temperature: 0.9,
+        maxOutputTokens: 300
+      }
+    })
+  });
+
+  if (!response.ok) {
+    const errText = await response.text().catch(() => '');
+    throw new Error(`${model} HTTP ${response.status}: ${errText.slice(0, 140)}`);
+  }
+
+  const data = await response.json();
+  const reply = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+  if (!reply) throw new Error(`${model} empty reply`);
+  return reply;
 }
 
 module.exports = async function handler(req, res) {
@@ -67,11 +93,12 @@ module.exports = async function handler(req, res) {
     return res.status(400).json({ error: '메시지가 비어 있어요.' });
   }
 
-  const apiKey = process.env.GEMINI_API_KEY;
+  const apiKey = (process.env.GEMINI_API_KEY || '').trim();
   if (!apiKey) {
     return res.status(200).json({
       reply: buildFallbackReply(trimmed, catId, nickname),
-      mode: 'fallback'
+      mode: 'fallback',
+      reason: 'NO_GEMINI_API_KEY'
     });
   }
 
@@ -80,8 +107,8 @@ module.exports = async function handler(req, res) {
     `너는 힐링 게임 속 고양이 '${catName}'이야.`,
     `역할/특징: ${catTag}, 성격: ${catPersonality}.`,
     `말투와 캐릭터 개성: ${persona.style}`,
-    `사용자를 반드시 '${nickname}'(이)라고 부르고, 위 캐릭터의 고유 성격과 말투가 답변에 뚜렷하게 드러나게 말해줘.`,
-    `사용자가 말한 구체적인 내용과 감정을 정확히 짚어서 진심으로 공감·위로·호응해 줘. 뻔한 기계적 위로는 피하고, 2~4문장(약 80~150자)의 자연스러운 한국어로 답해줘. 이모지는 1~2개만 사용해.`
+    `사용자를 '${nickname}'이라고 부르고, 자연스러운 한국어 조사를 사용해(절대 '이(가)' 같은 표기를 쓰지 마).`,
+    `사용자가 말한 구체적인 내용과 감정을 짚어서 진심으로 공감·위로·호응해 줘. 직전 답변을 반복하지 말고 2~4문장(80~150자)으로 따뜻하게 답해줘. 이모지는 1~2개만 사용해.`
   ].join('\n');
 
   const contents = [];
@@ -98,32 +125,20 @@ module.exports = async function handler(req, res) {
     parts: [{ text: trimmed.slice(0, 500) }]
   });
 
-  try {
-    const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`;
-    const response = await fetch(apiUrl, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        system_instruction: { parts: [{ text: systemPrompt }] },
-        contents,
-        generationConfig: {
-          temperature: 0.9,
-          maxOutputTokens: 260
-        }
-      })
-    });
-
-    if (!response.ok) throw new Error(`Gemini API ${response.status}`);
-
-    const data = await response.json();
-    const reply = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
-    if (!reply) throw new Error('Empty reply');
-
-    return res.status(200).json({ reply, mode: 'ai' });
-  } catch (err) {
-    return res.status(200).json({
-      reply: buildFallbackReply(trimmed, catId, nickname),
-      mode: 'fallback'
-    });
+  const models = ['gemini-2.5-flash', 'gemini-2.0-flash'];
+  let lastErr = '';
+  for (const model of models) {
+    try {
+      const reply = await callGemini(apiKey, model, systemPrompt, contents);
+      return res.status(200).json({ reply, mode: 'ai', model });
+    } catch (err) {
+      lastErr = err.message || String(err);
+    }
   }
+
+  return res.status(200).json({
+    reply: buildFallbackReply(trimmed, catId, nickname),
+    mode: 'fallback',
+    reason: lastErr
+  });
 };

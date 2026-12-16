@@ -1,6 +1,6 @@
-// 냥이네 마법의 레시피 - 오프라인 지원 & 최신 버전 자동 반영 Service Worker (v11)
+﻿// ?μ씠??留덈쾿???덉떆??- ?ㅽ봽?쇱씤 吏??& 理쒖떊 踰꾩쟾 ?먮룞 諛섏쁺 Service Worker (v11)
 
-const CACHE_NAME = 'nyang-magic-recipe-v29';
+const CACHE_NAME = 'nyang-magic-recipe-v30';
 const ASSETS = [
   './',
   './index.html',

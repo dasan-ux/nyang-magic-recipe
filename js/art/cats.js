@@ -697,13 +697,407 @@ export function renderCatSVG(catId, options = {}) {
   `;
 }
 
-// 하우스 씬용 입체 고양이 렌더러 (원본 수채화 일러스트 + 3D 입체 광택 + Pixepal 코스튬)
-export function render3DCatActorInner(catId, dispName, costume = 'none') {
+// 하우스 씬 전용: 8마리 품종별 관절형(Articulated) 멀티 포즈 라이브 캐릭터 리그
+// - 앉기/애교/윙크/점프/식빵낮잠 포즈(.cat-pose-sit) + 엎드려 네 발로 걷기/전력 우다다 달리기 포즈(.cat-pose-quad)
+// - 귀·꼬리·앞발·뒷다리·머리·눈꺼풀(깜빡임/윙크/초승달눈/꿀잠눈) 독립 관절 애니메이션 지원!
+const CAT_RIG_STYLES = {
+  mochi: {
+    fur: '#FFC98E', furDark: '#E69955', belly: '#FFF6E8', earIn: '#FFA4B0',
+    iris: '#8B4F24', nose: '#FF8598', cheek: '#FF9BAE', pattern: 'tabby', stripe: '#D98038', fluffy: false
+  },
+  oreo: {
+    fur: '#433D44', furDark: '#2C272E', belly: '#FFFDF9', earIn: '#F3A4B2',
+    iris: '#E2A83B', nose: '#FF90A4', cheek: '#FFA3B8', pattern: 'tuxedo', stripe: '#252026', fluffy: false
+  },
+  kong: {
+    fur: '#FFF8EE', furDark: '#EEDEC8', belly: '#FFFFFF', earIn: '#FFA5B2',
+    iris: '#7A9E47', nose: '#FF869C', cheek: '#FF9EB2', pattern: 'calico', patchA: '#F19A56', patchB: '#4D433F', fluffy: false
+  },
+  cloud: {
+    fur: '#A6B5C6', furDark: '#8294A8', belly: '#DAE3EC', earIn: '#DFA2B2',
+    iris: '#57B69B', nose: '#7D6A78', cheek: '#F4A6BA', pattern: 'solid', stripe: '#7E8FA2', fluffy: false
+  },
+  latte: {
+    fur: '#F6E7D4', furDark: '#DFC9AE', belly: '#FFF9F0', earIn: '#D29B8A',
+    iris: '#55A6E8', nose: '#6E4F44', cheek: '#FFA6B6', pattern: 'siamese', point: '#7E5B47', fluffy: false
+  },
+  snow: {
+    fur: '#FFFFFF', furDark: '#E5ECF4', belly: '#FFFFFF', earIn: '#FFB6C8',
+    iris: '#69B6F5', nose: '#FF8FAB', cheek: '#FFACC2', pattern: 'fluffy', stripe: '#DCE4EE', fluffy: true
+  },
+  bori: {
+    fur: '#C4C8D0', furDark: '#999FA9', belly: '#F5F7FA', earIn: '#EFA6B4',
+    iris: '#76A84C', nose: '#E07D8E', cheek: '#FFA2B5', pattern: 'tabby', stripe: '#676E7A', fluffy: false
+  },
+  peach: {
+    fur: '#FFE7EE', furDark: '#F6C6D4', belly: '#FFF9FB', earIn: '#FF9CB5',
+    iris: '#9C6ADE', nose: '#FF7D9C', cheek: '#FF98B4', pattern: 'peach_calico', patchA: '#FFB185', patchB: '#F497B6', fluffy: true
+  }
+};
+
+// 관절 리그 내부(머리/목/몸통)에 직접 부착되어 고양이 고개 갸웃·달리기 동작을 함께 따라가는 인라인 코스튬 렌더러
+function renderInlineRigCostume(costumeId, catId, pose = 'sit', placement = 'head') {
+  if (!costumeId || costumeId === 'none') return '';
+  const co = COSTUMES.find(c => c.id === costumeId);
+  if (!co || co.shape === 'none') return '';
+
+  const isBodySlot = co.slot === 'neck' || co.slot === 'aura';
+  if (placement === 'body' && !isBodySlot) return '';
+  if (placement === 'head' && isBodySlot) return '';
+
+  costumeSvgSeq = (costumeSvgSeq + 1) % 100000;
+  const uid = `rigc_${catId}_${pose}_${costumeSvgSeq}`;
+  const defs = `
+    <defs>
+      <filter id="${uid}" x="-35%" y="-35%" width="170%" height="170%">
+        <feMorphology in="SourceAlpha" operator="dilate" radius="1.1" result="dilated"/>
+        <feFlood flood-color="#FFFFFF" flood-opacity="0.94" result="white"/>
+        <feComposite in="white" in2="dilated" operator="in" result="outline"/>
+        <feMerge>
+          <feMergeNode in="outline"/>
+          <feMergeNode in="SourceGraphic"/>
+        </feMerge>
+      </filter>
+    </defs>
+  `;
+  const shape = renderCostumeShape(co, `filter="url(#${uid})"`);
+
+  // 포즈별 슬롯 장착 좌표 (앉은 포즈 vs 엎드려 달리는 네발 포즈)
+  const SIT_SLOT_MAP = {
+    hat:     { x: 60, y: 20, s: 0.48, rot: 0 },
+    ribbon:  { x: 45, y: 21, s: 0.39, rot: -20 },
+    flower:  { x: 60, y: 22.5, s: 0.50, rot: 0 },
+    glasses: { x: 60, y: 40.5, s: 0.47, rot: 0 },
+    neck:    { x: 60, y: 58.5, s: 0.53, rot: 0 },
+    aura:    { x: 60, y: 52, s: 0.96, rot: 0 }
+  };
+  const QUAD_SLOT_MAP = {
+    hat:     { x: 84, y: 31, s: 0.44, rot: 8 },
+    ribbon:  { x: 73, y: 32, s: 0.36, rot: -12 },
+    flower:  { x: 84, y: 33.5, s: 0.46, rot: 8 },
+    glasses: { x: 87, y: 49, s: 0.42, rot: 5 },
+    neck:    { x: 75, y: 63, s: 0.46, rot: 14 },
+    aura:    { x: 60, y: 58, s: 0.92, rot: 0 }
+  };
+
+  const map = pose === 'quad' ? QUAD_SLOT_MAP : SIT_SLOT_MAP;
+  const a = map[co.slot] || map.hat;
   return `
-    <div class="cat-3d-torso">
-      <img src="${getCatImgPath(catId)}" alt="${dispName}" class="room-cat-img" draggable="false" />
-      <div class="cat-3d-rimlight"></div>
-      ${renderCostumeOverlay(costume, catId)}
+    <g class="rig-costume-group slot-${co.slot}">
+      ${defs}
+      <g transform="translate(${a.x}, ${a.y}) rotate(${a.rot}) scale(${a.s})">
+        ${shape}
+      </g>
+    </g>
+  `;
+}
+
+// 하우스 씬용 관절형 라이브 고양이 렌더러 (앉기·윙크·꾹꾹이·발흔들기 + 엎드려 손발 움직이며 달리기!)
+export function render3DCatActorInner(catId, dispName, costume = 'none') {
+  const st = CAT_RIG_STYLES[catId] || CAT_RIG_STYLES.mochi;
+  const ink = PIXEL_INK;
+  costumeSvgSeq = (costumeSvgSeq + 1) % 100000;
+  const gid = `catg_${catId}_${costumeSvgSeq}`;
+
+  const coObj = COSTUMES.find(c => c.id === costume);
+  const isWings = coObj?.shape === 'aura_wings';
+
+  const sitBodyCostume = renderInlineRigCostume(costume, catId, 'sit', 'body');
+  const sitHeadCostume = renderInlineRigCostume(costume, catId, 'sit', 'head');
+  const quadBodyCostume = renderInlineRigCostume(costume, catId, 'quad', 'body');
+  const quadHeadCostume = renderInlineRigCostume(costume, catId, 'quad', 'head');
+
+  // 품종별 앉은 몸통 무늬
+  let sitTorsoMarkings = '';
+  let sitHeadMarkings = '';
+  let quadTorsoMarkings = '';
+  let quadHeadMarkings = '';
+
+  if (st.pattern === 'tabby') {
+    sitTorsoMarkings = `
+      <path d="M40 67 Q46 65 49 68" stroke="${st.stripe}" stroke-width="2.6" stroke-linecap="round" fill="none"/>
+      <path d="M39 75 Q45 73 48 76" stroke="${st.stripe}" stroke-width="2.6" stroke-linecap="round" fill="none"/>
+      <path d="M80 67 Q74 65 71 68" stroke="${st.stripe}" stroke-width="2.6" stroke-linecap="round" fill="none"/>
+      <path d="M81 75 Q75 73 72 76" stroke="${st.stripe}" stroke-width="2.6" stroke-linecap="round" fill="none"/>
+    `;
+    sitHeadMarkings = `
+      <path d="M56 23 L58 29 M60 22 L60 30 M64 23 L62 29" stroke="${st.stripe}" stroke-width="2.3" stroke-linecap="round"/>
+      <path d="M38 41 L43 42 M39 45 L44 45 M82 41 L77 42 M81 45 L76 45" stroke="${st.stripe}" stroke-width="2" stroke-linecap="round"/>
+    `;
+    quadTorsoMarkings = `
+      <path d="M44 50 Q45 58 43 63" stroke="${st.stripe}" stroke-width="3" stroke-linecap="round" fill="none"/>
+      <path d="M53 49 Q54 57 52 63" stroke="${st.stripe}" stroke-width="3" stroke-linecap="round" fill="none"/>
+      <path d="M62 50 Q63 58 61 63" stroke="${st.stripe}" stroke-width="3" stroke-linecap="round" fill="none"/>
+    `;
+    quadHeadMarkings = `
+      <path d="M81 34 L82 40 M85 34 L85 40 M89 35 L88 40" stroke="${st.stripe}" stroke-width="2.2" stroke-linecap="round"/>
+    `;
+  } else if (st.pattern === 'tuxedo') {
+    sitHeadMarkings = `
+      <path d="M60 39 L48 52 Q60 56 72 52 Z" fill="#FFFDF9"/>
+    `;
+    quadHeadMarkings = `
+      <path d="M86 49 L77 58 Q87 61 95 56 Z" fill="#FFFDF9"/>
+    `;
+  } else if (st.pattern === 'calico' || st.pattern === 'peach_calico') {
+    sitTorsoMarkings = `
+      <ellipse cx="44" cy="70" rx="7" ry="9" fill="${st.patchA}" opacity="0.92"/>
+      <ellipse cx="76" cy="75" rx="6.5" ry="8" fill="${st.patchB}" opacity="0.88"/>
+    `;
+    sitHeadMarkings = `
+      <path d="M37 33 Q45 20 55 24 Q51 34 40 38 Z" fill="${st.patchA}"/>
+      <path d="M83 34 Q76 21 67 24 Q72 34 80 38 Z" fill="${st.patchB}"/>
+    `;
+    quadTorsoMarkings = `
+      <ellipse cx="44" cy="55" rx="8" ry="6.5" fill="${st.patchA}" opacity="0.92"/>
+      <ellipse cx="61" cy="54" rx="6.5" ry="5.5" fill="${st.patchB}" opacity="0.88"/>
+    `;
+    quadHeadMarkings = `
+      <path d="M72 41 Q78 31 86 34 Q82 42 74 45 Z" fill="${st.patchA}"/>
+      <path d="M95 41 Q91 32 85 34 Q89 41 94 44 Z" fill="${st.patchB}"/>
+    `;
+  } else if (st.pattern === 'siamese') {
+    sitHeadMarkings = `
+      <ellipse cx="60" cy="43" rx="12.5" ry="8.5" fill="${st.point}" opacity="0.78"/>
+    `;
+    quadHeadMarkings = `
+      <ellipse cx="88" cy="51" rx="10" ry="7.5" fill="${st.point}" opacity="0.78"/>
+    `;
+  }
+
+  const earFill = st.pattern === 'siamese' ? st.point : st.fur;
+  const tailFill = st.pattern === 'siamese' ? st.point : (st.pattern === 'calico' ? st.patchB : st.furDark);
+  const sockFill = st.pattern === 'tuxedo' ? '#FFFDF9' : (st.pattern === 'siamese' ? st.point : st.fur);
+  const pawTipFill = st.pattern === 'tuxedo' || st.pattern === 'calico' ? '#FFFFFF' : st.belly;
+
+  return `
+    <div class="cat-3d-torso live-rig-wrap" aria-label="${dispName}">
+      <svg viewBox="0 0 120 112" class="live-cat-svg breed-${catId}" overflow="visible">
+        <defs>
+          <linearGradient id="${gid}_fur" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="${st.fur}"/>
+            <stop offset="100%" stop-color="${st.furDark}"/>
+          </linearGradient>
+        </defs>
+
+        <!-- ==================== [포즈 A] 정면 앉기 · 윙크 · 발흔들기 · 꾹꾹이 · 점프 · 낮잠 ==================== -->
+        <g class="cat-pose-sit">
+          ${isWings ? sitBodyCostume : ''}
+
+          <!-- 살랑거리는 꼬리 (독립 관절) -->
+          <g class="rig-tail">
+            <path d="M76 86 C96 85, 103 68, 95 58 C90 53, 84 60, 88 67 C91 73, 84 80, 74 81"
+                  fill="${tailFill}" stroke="${ink}" stroke-width="${st.fluffy ? 3.4 : 2.8}" stroke-linecap="round" stroke-linejoin="round"/>
+            ${st.fluffy ? `<circle cx="94" cy="61" r="6" fill="${st.fur}" stroke="${ink}" stroke-width="2.4"/>` : ''}
+          </g>
+
+          <!-- 말랑하게 숨쉬는 몸통 & 뒷발 -->
+          <g class="rig-body">
+            <!-- 뒷발 쿠션 -->
+            <ellipse cx="43" cy="91" rx="9" ry="5.5" fill="${sockFill}" stroke="${ink}" stroke-width="2.6"/>
+            <ellipse cx="77" cy="91" rx="9" ry="5.5" fill="${sockFill}" stroke="${ink}" stroke-width="2.6"/>
+            <!-- 메인 몸통 -->
+            <path d="M41 56 C35 68, 36 92, 47 94 L73 94 C84 92, 85 68, 79 56 Z"
+                  fill="url(#${gid}_fur)" stroke="${ink}" stroke-width="2.8" stroke-linejoin="round"/>
+            ${sitTorsoMarkings}
+            <!-- 포근한 배 털 -->
+            <ellipse cx="60" cy="76" rx="${st.fluffy ? 14.5 : 12.5}" ry="14.5" fill="${st.belly}"/>
+            ${st.fluffy ? `<path d="M47 60 Q53 66 60 62 Q67 66 73 60" fill="${st.belly}" stroke="${ink}" stroke-width="2" stroke-linecap="round"/>` : ''}
+          </g>
+
+          ${!isWings ? sitBodyCostume : ''}
+
+          <!-- 왼쪽 앞발 (꾹꾹이 & 만세 관절) -->
+          <g class="rig-paw-l">
+            <rect x="44" y="75" width="11" height="20" rx="5.5" fill="${sockFill}" stroke="${ink}" stroke-width="2.6"/>
+            <ellipse cx="49.5" cy="92.5" rx="5.5" ry="3.6" fill="${pawTipFill}"/>
+            <line x1="47.8" y1="92" x2="47.8" y2="94.8" stroke="${ink}" stroke-width="1.4" stroke-linecap="round"/>
+            <line x1="51.2" y1="92" x2="51.2" y2="94.8" stroke="${ink}" stroke-width="1.4" stroke-linecap="round"/>
+          </g>
+
+          <!-- 오른쪽 앞발 (윙크할 때 손 흔들기 '안녕~' & 꾹꾹이 관절!) -->
+          <g class="rig-paw-r">
+            <rect x="65" y="75" width="11" height="20" rx="5.5" fill="${sockFill}" stroke="${ink}" stroke-width="2.6"/>
+            <ellipse cx="70.5" cy="92.5" rx="5.5" ry="3.6" fill="${pawTipFill}"/>
+            <!-- 손 흔들 때 보이는 핑크 발바닥 젤리 -->
+            <circle cx="70.5" cy="81.5" r="2.3" class="paw-pad-bean" fill="#FF94AE"/>
+            <line x1="68.8" y1="92" x2="68.8" y2="94.8" stroke="${ink}" stroke-width="1.4" stroke-linecap="round"/>
+            <line x1="72.2" y1="92" x2="72.2" y2="94.8" stroke="${ink}" stroke-width="1.4" stroke-linecap="round"/>
+          </g>
+
+          <!-- 고개 갸웃 & 끄덕이는 머리 그룹 -->
+          <g class="rig-head">
+            <!-- 쫑긋거리는 왼쪽 귀 -->
+            <g class="rig-ear-l">
+              <path d="M37 33 L32 12 L52 22 Z" fill="${earFill}" stroke="${ink}" stroke-width="2.8" stroke-linejoin="round"/>
+              <polygon points="38,29 35.5,16.5 48,23" fill="${st.earIn}"/>
+            </g>
+            <!-- 쫑긋거리는 오른쪽 귀 -->
+            <g class="rig-ear-r">
+              <path d="M83 33 L88 12 L68 22 Z" fill="${earFill}" stroke="${ink}" stroke-width="2.8" stroke-linejoin="round"/>
+              <polygon points="82,29 84.5,16.5 72,23" fill="${st.earIn}"/>
+            </g>
+
+            <!-- 폭신한 볼살 얼굴형 -->
+            ${st.fluffy ? `
+              <circle cx="36" cy="43" r="7" fill="${st.fur}" stroke="${ink}" stroke-width="2.4"/>
+              <circle cx="84" cy="43" r="7" fill="${st.fur}" stroke="${ink}" stroke-width="2.4"/>
+            ` : ''}
+            <rect x="35" y="21" width="50" height="37" rx="18.5" fill="url(#${gid}_fur)" stroke="${ink}" stroke-width="2.8"/>
+            ${sitHeadMarkings}
+
+            <!-- 발그레 볼터치 -->
+            <ellipse cx="43.5" cy="45.5" rx="4.6" ry="2.8" class="rig-blush" fill="${st.cheek}" opacity="0.58"/>
+            <ellipse cx="76.5" cy="45.5" rx="4.6" ry="2.8" class="rig-blush" fill="${st.cheek}" opacity="0.58"/>
+
+            <!-- [표정 1] 평소 반짝이는 눈 (자연스러운 자동 눈 깜빡임 포함) -->
+            <g class="eyes-normal">
+              <g class="eye-blink-wrap">
+                <ellipse cx="48.5" cy="39.5" rx="4.6" ry="5.1" fill="${ink}"/>
+                <ellipse cx="48.5" cy="40.2" rx="3.4" ry="3.7" fill="${st.iris}"/>
+                <ellipse cx="48.5" cy="39.7" rx="2.1" ry="2.5" fill="${ink}"/>
+                <circle cx="46.9" cy="37.6" r="1.5" fill="#FFFFFF"/>
+                <circle cx="50.1" cy="41.4" r="0.8" fill="#FFFFFF"/>
+
+                <ellipse cx="71.5" cy="39.5" rx="4.6" ry="5.1" fill="${ink}"/>
+                <ellipse cx="71.5" cy="40.2" rx="3.4" ry="3.7" fill="${st.iris}"/>
+                <ellipse cx="71.5" cy="39.7" rx="2.1" ry="2.5" fill="${ink}"/>
+                <circle cx="69.9" cy="37.6" r="1.5" fill="#FFFFFF"/>
+                <circle cx="73.1" cy="41.4" r="0.8" fill="#FFFFFF"/>
+              </g>
+            </g>
+
+            <!-- [표정 2] 심쿵 윙크 표정 (한쪽 눈 찡긋 😉 + 반대쪽 별빛 눈!) -->
+            <g class="eyes-wink">
+              <ellipse cx="48.5" cy="39.5" rx="4.8" ry="5.3" fill="${ink}"/>
+              <ellipse cx="48.5" cy="40.2" rx="3.6" ry="3.9" fill="${st.iris}"/>
+              <ellipse cx="48.5" cy="39.6" rx="2.1" ry="2.5" fill="${ink}"/>
+              <circle cx="46.8" cy="37.4" r="1.7" fill="#FFFFFF"/>
+              <circle cx="50.2" cy="41.4" r="0.9" fill="#FFFFFF"/>
+              <!-- 찡긋 감은 오른쪽 윙크 눈 -->
+              <path d="M66.5 37.2 L73.5 40.2 L66.5 43.2" fill="none" stroke="${ink}" stroke-width="2.9" stroke-linecap="round" stroke-linejoin="round"/>
+              <path d="M73.5 39.2 L76.2 37.6" fill="none" stroke="${ink}" stroke-width="2.1" stroke-linecap="round"/>
+            </g>
+
+            <!-- [표정 3] 행복 초승달 눈 (점프 · 꾹꾹이 · 간식) -->
+            <g class="eyes-happy">
+              <path d="M44 41.2 Q48.5 35.2 53 41.2" fill="none" stroke="${ink}" stroke-width="2.9" stroke-linecap="round"/>
+              <path d="M67 41.2 Q71.5 35.2 76 41.2" fill="none" stroke="${ink}" stroke-width="2.9" stroke-linecap="round"/>
+            </g>
+
+            <!-- [표정 4] 새근새근 꿀잠 눈 -->
+            <g class="eyes-sleep">
+              <path d="M44.2 39.8 Q48.5 43.8 52.8 39.8" fill="none" stroke="${ink}" stroke-width="2.5" stroke-linecap="round"/>
+              <path d="M67.2 39.8 Q71.5 43.8 75.8 39.8" fill="none" stroke="${ink}" stroke-width="2.5" stroke-linecap="round"/>
+            </g>
+
+            <!-- 코와 귀엽게 움직이는 ㅅ(ω) 입 -->
+            <ellipse cx="60" cy="44" rx="2.3" ry="1.7" fill="${st.nose}"/>
+            <path d="M55.2 46.8 Q57.6 49.6 60 46.6 Q62.4 49.6 64.8 46.8" class="mouth-normal" fill="none" stroke="${ink}" stroke-width="2.1" stroke-linecap="round"/>
+            <path d="M57.2 47.4 Q60 52.2 62.8 47.4 Z" class="mouth-happy-open" fill="#FF7B96" stroke="${ink}" stroke-width="1.8" stroke-linejoin="round"/>
+
+            <!-- 수염 -->
+            <g stroke="${ink}" stroke-width="1.6" stroke-linecap="round" opacity="0.72">
+              <line x1="36" y1="43" x2="28" y2="41.5"/>
+              <line x1="36" y1="46.5" x2="28.5" y2="47.5"/>
+              <line x1="84" y1="43" x2="92" y2="41.5"/>
+              <line x1="84" y1="46.5" x2="91.5" y2="47.5"/>
+            </g>
+
+            <!-- 머리에 착 달라붙어 함께 움직이는 모자/리본/화관/안경 코스튬 -->
+            ${sitHeadCostume}
+          </g>
+        </g>
+
+        <!-- ==================== [포즈 B] 엎드려 네 발로 아장아장 걷기 & 우다다 전력 질주! (기본 우측 +X 방향) ==================== -->
+        <g class="cat-pose-quad">
+          <!-- 우다다 달릴 때 발뒤꿈치에서 톡톡 튀는 먼지 구름 -->
+          <g class="q-dust">
+            <circle cx="15" cy="91" r="4.5" fill="#FFFDF8" stroke="${ink}" stroke-width="1.8" opacity="0.85"/>
+            <circle cx="8" cy="87" r="3.2" fill="#FFFDF8" stroke="${ink}" stroke-width="1.6" opacity="0.7"/>
+          </g>
+
+          ${isWings ? quadBodyCostume : ''}
+
+          <!-- 바람에 휘날리는 꼬리 -->
+          <g class="q-tail">
+            <path d="M31 59 C16 55, 9 43, 15 35 C19 30, 25 36, 21 43 C18 48, 23 53, 33 55"
+                  fill="${tailFill}" stroke="${ink}" stroke-width="${st.fluffy ? 3.4 : 2.8}" stroke-linecap="round" stroke-linejoin="round"/>
+          </g>
+
+          <!-- 안쪽(뒤편) 뒷다리 & 앞다리 -->
+          <g class="q-leg q-leg-bl">
+            <rect x="33" y="69" width="9.5" height="22" rx="4.7" fill="${st.furDark}" stroke="${ink}" stroke-width="2.5"/>
+            <ellipse cx="38.5" cy="90" rx="5.2" ry="3.2" fill="${pawTipFill}" stroke="${ink}" stroke-width="2"/>
+          </g>
+          <g class="q-leg q-leg-fl">
+            <rect x="65" y="69" width="9.5" height="22" rx="4.7" fill="${st.furDark}" stroke="${ink}" stroke-width="2.5"/>
+            <ellipse cx="70.5" cy="90" rx="5.2" ry="3.2" fill="${pawTipFill}" stroke="${ink}" stroke-width="2"/>
+          </g>
+
+          <!-- 엎드려 역동적으로 뻗는 수평 몸통 -->
+          <g class="q-torso">
+            <rect x="28" y="48" width="52" height="27" rx="13.5" fill="url(#${gid}_fur)" stroke="${ink}" stroke-width="2.8"/>
+            ${quadTorsoMarkings}
+            <path d="M36 72 Q54 76 72 71" fill="none" stroke="${st.belly}" stroke-width="5" stroke-linecap="round"/>
+          </g>
+
+          ${!isWings ? quadBodyCostume : ''}
+
+          <!-- 바깥쪽(앞편) 뒷다리 & 앞다리 (교차 스트라이드!) -->
+          <g class="q-leg q-leg-br">
+            <rect x="38" y="70" width="10" height="23" rx="5" fill="${sockFill}" stroke="${ink}" stroke-width="2.6"/>
+            <ellipse cx="44" cy="91.5" rx="5.5" ry="3.3" fill="${pawTipFill}" stroke="${ink}" stroke-width="2.1"/>
+          </g>
+          <g class="q-leg q-leg-fr">
+            <rect x="71" y="70" width="10" height="23" rx="5" fill="${sockFill}" stroke="${ink}" stroke-width="2.6"/>
+            <ellipse cx="77" cy="91.5" rx="5.5" ry="3.3" fill="${pawTipFill}" stroke="${ink}" stroke-width="2.1"/>
+          </g>
+
+          <!-- 앞으로 숙여 달리는 머리 -->
+          <g class="q-head">
+            <g class="q-ear-back">
+              <path d="M75 38 L68 20 L85 31 Z" fill="${earFill}" stroke="${ink}" stroke-width="2.6" stroke-linejoin="round"/>
+              <polygon points="75,35 71,24 82,31" fill="${st.earIn}"/>
+            </g>
+            <g class="q-ear-front">
+              <path d="M93 38 L99 20 L84 30 Z" fill="${earFill}" stroke="${ink}" stroke-width="2.6" stroke-linejoin="round"/>
+              <polygon points="92,35 96,24 86,30" fill="${st.earIn}"/>
+            </g>
+
+            <rect x="67" y="31" width="38" height="31" rx="15.5" fill="url(#${gid}_fur)" stroke="${ink}" stroke-width="2.8"/>
+            ${quadHeadMarkings}
+
+            <!-- 달릴 때의 생기 넘치는 옆모습 눈 & 볼터치 -->
+            <ellipse cx="81" cy="53" rx="3.8" ry="2.3" fill="${st.cheek}" opacity="0.62"/>
+            <ellipse cx="97.5" cy="52.5" rx="3" ry="2.1" fill="${st.cheek}" opacity="0.55"/>
+
+            <g class="q-eyes-open">
+              <ellipse cx="83.5" cy="47.5" rx="3.8" ry="4.4" fill="${ink}"/>
+              <ellipse cx="84" cy="48" rx="2.7" ry="3.1" fill="${st.iris}"/>
+              <ellipse cx="84.3" cy="47.6" rx="1.6" ry="2.1" fill="${ink}"/>
+              <circle cx="82.8" cy="45.9" r="1.3" fill="#FFFFFF"/>
+
+              <ellipse cx="97.5" cy="47.2" rx="3.2" ry="3.9" fill="${ink}"/>
+              <ellipse cx="97.8" cy="47.8" rx="2.2" ry="2.7" fill="${st.iris}"/>
+              <ellipse cx="98.1" cy="47.4" rx="1.3" ry="1.8" fill="${ink}"/>
+              <circle cx="96.9" cy="45.8" r="1.1" fill="#FFFFFF"/>
+            </g>
+
+            <!-- 코 · 신난 입 · 수염 -->
+            <ellipse cx="92" cy="51.2" rx="2" ry="1.5" fill="${st.nose}"/>
+            <path d="M88.5 53.6 Q90.5 56 92.2 53.5 Q94 55.8 95.6 53.5" fill="none" stroke="${ink}" stroke-width="1.9" stroke-linecap="round"/>
+            <g stroke="${ink}" stroke-width="1.5" stroke-linecap="round" opacity="0.7">
+              <line x1="74" y1="51" x2="66" y2="50"/>
+              <line x1="74" y1="54" x2="67" y2="55.5"/>
+              <line x1="102" y1="50.5" x2="108" y2="49"/>
+            </g>
+
+            <!-- 달리는 머리에도 자연스럽게 씌워진 코스튬 -->
+            ${quadHeadCostume}
+          </g>
+        </g>
+      </svg>
     </div>
   `;
 }

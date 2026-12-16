@@ -158,21 +158,97 @@ export function renderCatsView(ctx) {
       `;
     }
 
+    const aiDiaries = (state.catDiaries && Array.isArray(state.catDiaries[cat.id]))
+      ? state.catDiaries[cat.id]
+      : [];
+    const isWritingDiary = ctx.diaryGeneratingCatId === cat.id;
+    const recentActCount = (state.recentActivities || []).length;
+    const todaySumParts = [];
+    if ((state.daily?.merges || 0) > 0) todaySumParts.push(`요리합치기 ${state.daily.merges}회`);
+    if ((state.daily?.orders || 0) > 0) todaySumParts.push(`배달 ${state.daily.orders}건`);
+    if ((state.daily?.arcadePlays || 0) > 0) todaySumParts.push(`오락실 ${state.daily.arcadePlays}판`);
+    if ((state.daily?.pets || 0) > 0 || (state.daily?.snacks || 0) > 0) {
+      todaySumParts.push(`돌봄 ${(state.daily?.pets || 0) + (state.daily?.snacks || 0)}회`);
+    }
+
     const diaryHtml = isDiaryOpen ? `
-      <div class="cat-diary-box">
-        <div class="diary-box-title">${dispName}의 비밀 일기</div>
-        ${cat.diaries.map(d => {
-          const unlocked = lvInfo.lv >= d.lv;
-          return `
-            <div class="diary-entry ${unlocked ? 'unlocked' : 'locked'}">
-              <div class="diary-entry-head">
-                <span class="diary-lv">Lv.${d.lv}</span>
-                <span class="diary-title">${unlocked ? d.title : `친밀도 Lv.${d.lv} 달성 시 해금`}</span>
-              </div>
-              ${unlocked ? `<p class="diary-text">${d.text.replace(/엄마|주인님/g, nickname)}</p>` : ''}
+      <div class="cat-diary-box ai-diary-box">
+        <div class="ai-diary-header">
+          <div class="ai-diary-head-txt">
+            <div class="diary-box-title">✨ ${dispName}의 AI 관찰 일기장</div>
+            <p class="ai-diary-sub">
+              ${todaySumParts.length
+                ? `오늘 기록된 활동(${todaySumParts.join(' · ')})을 바탕으로 일기를 써요!`
+                : (recentActCount > 0 ? `최근 ${recentActCount}개의 활동을 기억하고 있어요!` : `${nickname}의 요리·오락실·꾸미기 활동을 지켜보며 일기를 써요!`)}
+            </p>
+          </div>
+          <button type="button"
+                  class="ai-diary-write-btn ${isWritingDiary ? 'is-writing' : ''}"
+                  data-action="generate-cat-diary"
+                  data-cat-id="${cat.id}"
+                  ${isWritingDiary ? 'disabled' : ''}>
+            ${isWritingDiary ? '🐾 연필 꾹꾹 쓰는 중…' : '✨ 지금 활동으로 일기 쓰기'}
+          </button>
+        </div>
+
+        ${isWritingDiary ? `
+          <div class="ai-diary-writing-card">
+            <span class="writing-paw">🐾✏️</span>
+            <div>
+              <strong>${dispName}가 방금 ${nickname}이 한 활동을 떠올리며 일기장을 펴고 있어요…</strong>
+              <span>요리 · 오락실 점수 · 입혀준 의상 · 방 인테리어 기억을 모으는 중!</span>
             </div>
-          `;
-        }).join('')}
+          </div>
+        ` : ''}
+
+        ${aiDiaries.length > 0 ? `
+          <div class="ai-diary-list">
+            ${aiDiaries.map(entry => `
+              <article class="diary-entry unlocked ai-entry">
+                <div class="diary-entry-head ai-entry-head">
+                  <span class="ai-diary-mood">${entry.mood || '🐾'}</span>
+                  <span class="diary-title">${entry.title}</span>
+                  <span class="ai-diary-date">${entry.timeLabel || entry.dateKey || ''}</span>
+                  <button type="button"
+                          class="ai-diary-del-btn"
+                          data-action="delete-cat-diary"
+                          data-cat-id="${cat.id}"
+                          data-diary-id="${entry.id}"
+                          title="이 일기 지우기"
+                          aria-label="일기 삭제">×</button>
+                </div>
+                <p class="diary-text">${entry.text}</p>
+                ${Array.isArray(entry.tags) && entry.tags.length ? `
+                  <div class="ai-diary-tags">
+                    ${entry.tags.map(t => `<span class="ai-d-tag">${t}</span>`).join('')}
+                  </div>
+                ` : ''}
+              </article>
+            `).join('')}
+          </div>
+        ` : (!isWritingDiary ? `
+          <div class="ai-diary-empty">
+            위 <strong>[✨ 지금 활동으로 일기 쓰기]</strong> 버튼을 누르면 ${nickname}이 앱에서 활동한 내역으로 ${dispName}만의 특별한 새 일기가 작성돼요!
+          </div>
+        ` : '')}
+
+        <details class="milestone-diary-fold">
+          <summary>📖 첫 만남 &amp; 친밀도 추억록 보기 (${cat.diaries.filter(d => lvInfo.lv >= d.lv).length}/${cat.diaries.length})</summary>
+          <div class="milestone-diary-items">
+            ${cat.diaries.map(d => {
+              const unlocked = lvInfo.lv >= d.lv;
+              return `
+                <div class="diary-entry ${unlocked ? 'unlocked' : 'locked'}">
+                  <div class="diary-entry-head">
+                    <span class="diary-lv">Lv.${d.lv}</span>
+                    <span class="diary-title">${unlocked ? d.title : `친밀도 Lv.${d.lv} 달성 시 해금`}</span>
+                  </div>
+                  ${unlocked ? `<p class="diary-text">${d.text.replace(/엄마|주인님/g, nickname)}</p>` : ''}
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </details>
       </div>
     ` : '';
 

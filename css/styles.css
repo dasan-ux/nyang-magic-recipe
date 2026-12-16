@@ -4435,3 +4435,146 @@ button {
   color: #5C478A;
   font-weight: 700;
 }
+
+
+/* ================= v30: 관절형 라이브 고양이 리그 ================= */
+.live-rig-wrap { width: 100%; height: 100%; }
+.live-cat-svg { width: 100%; height: 100%; display: block; overflow: visible; filter: drop-shadow(0 3px 4px rgba(55, 36, 20, 0.22)); }
+.live-cat-svg g { transform-box: fill-box; }
+.live-cat-svg .rig-tail { transform-origin: 0% 100%; animation: tailWagIdle 2.4s ease-in-out infinite; }
+.live-cat-svg .rig-body { transform-origin: 50% 100%; animation: rigBreath 3s ease-in-out infinite; }
+.live-cat-svg .rig-head { transform-origin: 50% 90%; }
+.live-cat-svg .rig-ear-l { transform-origin: 80% 100%; animation: earTwitchL 5.2s ease-in-out infinite; }
+.live-cat-svg .rig-ear-r { transform-origin: 20% 100%; animation: earTwitchR 6.1s ease-in-out infinite 1.3s; }
+.live-cat-svg .rig-paw-l, .live-cat-svg .rig-paw-r { transform-origin: 50% 8%; }
+.live-cat-svg .eye-blink-wrap { transform-origin: 50% 50%; animation: eyeAutoBlink 4.2s infinite; }
+.live-cat-svg .eyes-wink, .live-cat-svg .eyes-happy, .live-cat-svg .eyes-sleep,
+.live-cat-svg .mouth-happy-open, .live-cat-svg .paw-pad-bean { display: none; }
+
+/* 포즈 전환 */
+.live-cat-svg .cat-pose-quad { display: none; }
+.room-cat-actor.state-walk .cat-pose-sit,
+.room-cat-actor.state-run .cat-pose-sit { display: none; }
+.room-cat-actor.state-walk .cat-pose-quad,
+.room-cat-actor.state-run .cat-pose-quad { display: inline; }
+/* 리그가 자체 애니메이션을 하므로 몸 전체 3D 흔들림은 약하게 */
+.room-cat-actor.state-walk .room-cat-body { animation: rigBodyBobWalk 0.5s ease-in-out infinite; }
+.room-cat-actor.state-run .room-cat-body { animation: rigBodyBobRun 0.3s ease-in-out infinite; }
+.room-cat-actor.state-wink .room-cat-body,
+.room-cat-actor.state-roll .room-cat-body { animation: catBreath3D 3.2s ease-in-out infinite; }
+
+/* 네발 걷기 */
+.live-cat-svg .q-leg { transform-origin: 50% 6%; }
+.live-cat-svg .q-head { transform-origin: 10% 80%; }
+.live-cat-svg .q-torso { transform-origin: 50% 50%; }
+.live-cat-svg .q-tail { transform-origin: 100% 90%; }
+.live-cat-svg .q-dust { display: none; }
+.state-walk .live-cat-svg .q-leg-bl, .state-walk .live-cat-svg .q-leg-fr { animation: quadWalkLegA 0.5s ease-in-out infinite; }
+.state-walk .live-cat-svg .q-leg-br, .state-walk .live-cat-svg .q-leg-fl { animation: quadWalkLegB 0.5s ease-in-out infinite; }
+.state-walk .live-cat-svg .q-head { animation: quadHeadNod 0.5s ease-in-out infinite; }
+.state-walk .live-cat-svg .q-tail { animation: tailWagIdle 1s ease-in-out infinite; }
+/* 우다다 전력질주 */
+.state-run .live-cat-svg .q-leg-fl, .state-run .live-cat-svg .q-leg-fr { animation: quadRunFront 0.3s ease-in-out infinite; }
+.state-run .live-cat-svg .q-leg-bl, .state-run .live-cat-svg .q-leg-br { animation: quadRunBack 0.3s ease-in-out infinite; }
+.state-run .live-cat-svg .q-leg-fr, .state-run .live-cat-svg .q-leg-br { animation-delay: -0.05s; }
+.state-run .live-cat-svg .q-torso { animation: quadRunTorso 0.3s ease-in-out infinite; }
+.state-run .live-cat-svg .q-head { animation: quadRunHead 0.3s ease-in-out infinite; }
+.state-run .live-cat-svg .q-tail { animation: quadRunTail 0.3s ease-in-out infinite; }
+.state-run .live-cat-svg .q-ear-back, .state-run .live-cat-svg .q-ear-front { transform: rotate(-18deg); transform-origin: 50% 100%; }
+.state-run .live-cat-svg .q-dust { display: inline; animation: quadDustPop 0.6s ease-out infinite; }
+
+/* 윙크 + 손 흔들기 */
+.state-wink .live-cat-svg .eyes-normal { display: none; }
+.state-wink .live-cat-svg .eyes-wink { display: inline; }
+.state-wink .live-cat-svg .rig-head { animation: winkHeadTilt 1.6s ease-in-out infinite; }
+.state-wink .live-cat-svg .rig-paw-r { animation: winkPawWave 0.55s ease-in-out infinite; }
+.state-wink .live-cat-svg .paw-pad-bean { display: inline; }
+.state-wink .live-cat-svg .rig-blush { opacity: 0.95; }
+.state-wink .live-cat-svg .rig-tail { animation: tailWagFast 0.6s ease-in-out infinite; }
+/* 꾹꾹이 */
+.state-nuzzle .live-cat-svg .eyes-normal { display: none; }
+.state-nuzzle .live-cat-svg .eyes-happy { display: inline; }
+.state-nuzzle .live-cat-svg .rig-paw-l { animation: kneadPaw 0.6s ease-in-out infinite; }
+.state-nuzzle .live-cat-svg .rig-paw-r { animation: kneadPaw 0.6s ease-in-out infinite -0.3s; }
+.state-nuzzle .live-cat-svg .rig-head { animation: nuzzleHead 1.2s ease-in-out infinite; }
+/* 점프 만세 */
+.state-jump .live-cat-svg .eyes-normal, .is-happy .live-cat-svg .eyes-normal { display: none; }
+.state-jump .live-cat-svg .eyes-happy, .is-happy .live-cat-svg .eyes-happy { display: inline; }
+.state-jump .live-cat-svg .mouth-normal { display: none; }
+.state-jump .live-cat-svg .mouth-happy-open { display: inline; }
+.state-jump .live-cat-svg .rig-paw-l { animation: cheerPawL 0.52s ease-in-out infinite; }
+.state-jump .live-cat-svg .rig-paw-r { animation: cheerPawR 0.52s ease-in-out infinite; }
+.state-jump .live-cat-svg .rig-tail { animation: tailWagFast 0.4s ease-in-out infinite; }
+/* 발라당 */
+.state-roll .live-cat-svg .cat-pose-sit { transform-box: fill-box; transform-origin: 50% 90%; animation: bellyRollPose 1.6s ease-in-out infinite; }
+.state-roll .live-cat-svg .eyes-normal { display: none; }
+.state-roll .live-cat-svg .eyes-happy { display: inline; }
+.state-roll .live-cat-svg .rig-paw-l { animation: cheerPawL 0.8s ease-in-out infinite; }
+.state-roll .live-cat-svg .rig-paw-r { animation: cheerPawR 0.8s ease-in-out infinite -0.4s; }
+/* 낮잠 */
+.state-sleep .live-cat-svg .eyes-normal { display: none; }
+.state-sleep .live-cat-svg .eyes-sleep { display: inline; }
+.state-sleep .live-cat-svg .rig-head { transform: translateY(5px) rotate(-6deg); }
+.state-sleep .live-cat-svg .rig-tail, .state-sleep .live-cat-svg .rig-ear-l, .state-sleep .live-cat-svg .rig-ear-r { animation: none; }
+
+@keyframes rigBreath { 0%,100% { transform: scale(1,1); } 50% { transform: scale(1.025,0.975); } }
+@keyframes tailWagIdle { 0%,100% { transform: rotate(-6deg); } 50% { transform: rotate(9deg); } }
+@keyframes tailWagFast { 0%,100% { transform: rotate(-14deg); } 50% { transform: rotate(16deg); } }
+@keyframes earTwitchL { 0%,88%,100% { transform: rotate(0); } 92% { transform: rotate(-14deg); } 96% { transform: rotate(4deg); } }
+@keyframes earTwitchR { 0%,86%,100% { transform: rotate(0); } 90% { transform: rotate(14deg); } 94% { transform: rotate(-4deg); } }
+@keyframes eyeAutoBlink { 0%,93%,100% { transform: scaleY(1); } 96% { transform: scaleY(0.08); } }
+@keyframes winkHeadTilt { 0%,100% { transform: rotate(-9deg); } 50% { transform: rotate(-4deg) translateY(-1px); } }
+@keyframes winkPawWave { 0%,100% { transform: translateY(-14px) rotate(-150deg); } 50% { transform: translateY(-14px) rotate(-195deg); } }
+@keyframes kneadPaw { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-5px) scaleY(0.9); } }
+@keyframes nuzzleHead { 0%,100% { transform: rotate(-7deg); } 50% { transform: rotate(7deg); } }
+@keyframes cheerPawL { 0%,100% { transform: rotate(150deg) translateY(10px); } 50% { transform: rotate(170deg) translateY(12px); } }
+@keyframes cheerPawR { 0%,100% { transform: rotate(-150deg) translateY(10px); } 50% { transform: rotate(-170deg) translateY(12px); } }
+@keyframes bellyRollPose { 0%,100% { transform: rotate(-12deg); } 50% { transform: rotate(12deg); } }
+@keyframes quadWalkLegA { 0%,100% { transform: rotate(22deg); } 50% { transform: rotate(-22deg); } }
+@keyframes quadWalkLegB { 0%,100% { transform: rotate(-22deg); } 50% { transform: rotate(22deg); } }
+@keyframes quadHeadNod { 0%,100% { transform: translateY(0); } 50% { transform: translateY(1.5px) rotate(2deg); } }
+@keyframes quadRunFront { 0%,100% { transform: rotate(-48deg); } 50% { transform: rotate(38deg); } }
+@keyframes quadRunBack { 0%,100% { transform: rotate(42deg); } 50% { transform: rotate(-40deg); } }
+@keyframes quadRunTorso { 0%,100% { transform: scale(1.06,0.94); } 50% { transform: scale(0.95,1.05) translateY(-2px); } }
+@keyframes quadRunHead { 0%,100% { transform: translateY(1px) rotate(3deg); } 50% { transform: translateY(-2px) rotate(-3deg); } }
+@keyframes quadRunTail { 0%,100% { transform: rotate(-20deg); } 50% { transform: rotate(-8deg); } }
+@keyframes quadDustPop { 0% { transform: translateX(0) scale(0.6); opacity: 0.9; } 100% { transform: translateX(-8px) scale(1.3); opacity: 0; } }
+@keyframes rigBodyBobWalk { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-2px); } }
+@keyframes rigBodyBobRun { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .live-cat-svg * { animation: none !important; }
+}
+
+/* ================= v30: AI 관찰 일기장 ================= */
+.ai-diary-header { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
+.ai-diary-sub { margin: 2px 0 0; font-size: 12px; color: var(--ink-soft, #7a6a60); line-height: 1.4; }
+.ai-diary-write-btn {
+  width: 100%; min-height: 44px; border: 0; border-radius: 14px;
+  background: linear-gradient(135deg, #FFB3C7, #FFCF8A); color: #3A2838;
+  font-size: 14px; font-weight: 900; box-shadow: 0 3px 0 rgba(58, 40, 56, 0.18); cursor: pointer;
+}
+.ai-diary-write-btn:active { transform: translateY(2px); box-shadow: none; }
+.ai-diary-write-btn.is-writing { opacity: 0.8; animation: moteFloat 1.4s ease-in-out infinite; }
+.ai-diary-writing-card {
+  display: flex; gap: 10px; align-items: center; padding: 12px; margin-bottom: 10px;
+  border-radius: 14px; background: #FFF6E8; border: 1.5px dashed #F2B880; font-size: 12px;
+}
+.ai-diary-writing-card strong { display: block; font-size: 12.5px; margin-bottom: 2px; }
+.ai-diary-writing-card .writing-paw { font-size: 24px; animation: kneadPaw 0.7s ease-in-out infinite; display: inline-block; }
+.ai-diary-list { display: flex; flex-direction: column; gap: 8px; }
+.diary-entry.ai-entry { background: #FFFDF8; border-left: 4px solid #FFB3C7; }
+.ai-entry-head { display: flex; align-items: center; gap: 6px; }
+.ai-diary-mood { font-size: 20px; }
+.ai-entry-head .diary-title { flex: 1; font-weight: 900; font-size: 14px; min-width: 0; }
+.ai-diary-date { font-size: 10.5px; color: #9a8a80; white-space: nowrap; }
+.ai-diary-del-btn {
+  width: 26px; height: 26px; border: 0; border-radius: 50%; background: rgba(58,40,56,0.07);
+  color: #7a6a60; font-size: 16px; line-height: 1; cursor: pointer;
+}
+.ai-diary-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.ai-d-tag { font-size: 10.5px; font-weight: 800; padding: 2px 8px; border-radius: 999px; background: #FFF0F4; color: #C2577A; }
+.ai-diary-empty { padding: 14px; border-radius: 14px; background: #FFF8F0; font-size: 12.5px; text-align: center; line-height: 1.5; }
+.milestone-diary-fold { margin-top: 10px; }
+.milestone-diary-fold summary { cursor: pointer; font-size: 12.5px; font-weight: 800; padding: 8px 4px; color: #8a6a5a; }
+.milestone-diary-items { display: flex; flex-direction: column; gap: 6px; }

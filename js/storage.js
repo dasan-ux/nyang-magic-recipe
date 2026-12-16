@@ -248,6 +248,22 @@ function sanitizeLoadedState(parsed) {
     }
   }
 
+  const catDiaries = {};
+  if (parsed.catDiaries && typeof parsed.catDiaries === 'object') {
+    for (const [cid, list] of Object.entries(parsed.catDiaries)) {
+      if (!VALID_CAT_IDS.has(cid) || !Array.isArray(list)) continue;
+      catDiaries[cid] = list
+        .filter(d => d && typeof d.text === 'string' && typeof d.title === 'string')
+        .slice(0, 20);
+    }
+  }
+
+  const recentActivities = Array.isArray(parsed.recentActivities)
+    ? parsed.recentActivities
+        .filter(a => a && typeof a.text === 'string')
+        .slice(0, 28)
+    : [];
+
   const state = {
     ...base,
     ...parsed,
@@ -263,6 +279,8 @@ function sanitizeLoadedState(parsed) {
     catNames: (parsed.catNames && typeof parsed.catNames === 'object') ? { ...parsed.catNames } : {},
     catCare: { ...base.catCare, ...(parsed.catCare || {}) },
     catChats,
+    catDiaries,
+    recentActivities,
     orderCombo: safeNum(parsed.orderCombo, 0),
     unlockedFloors,
     ownedFurniture: mergedOwnedFurn,
@@ -313,6 +331,8 @@ export function createInitialState() {
     catNames: {},
     catCare: { mochi: { lastFedAt: now, lastPetAt: now } },
     catChats: {},
+    catDiaries: {},
+    recentActivities: [],
     catCostumes: { mochi: 'chef' },
     ownedCostumes: ['none', 'chef'],
     costumeCounts: { chef: 1 },

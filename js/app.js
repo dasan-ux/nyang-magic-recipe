@@ -5,7 +5,8 @@ import {
   DAILY_QUESTS, DAILY_MILESTONES, MERGE_CHAINS, HIDDEN_REWARD_POOL, FAMILY_COUPONS,
   getMergeItemMeta, getMaxEnergy, getIncomePerSec, getChefRank,
   getDailyHiddenProgress, getTodayGuest, getCatDisplayName,
-  getCostumeInventoryInfo, getOrderComboMult, formatNum
+  getCostumeInventoryInfo, getOrderComboMult, getCatLevelInfo, getCatCareStatus,
+  getEquippedForFloor, formatNum
 } from './data.js';
 import {
   loadState, saveState, exportSaveCode, importSaveCode, formatDuration,
@@ -48,6 +49,7 @@ const app = {
   // 미션·도감 탭 상태
   albumSubTab: 'daily',      // 'daily' | 'achievements' | 'stamps' | 'settings'
   selectedDiaryCatId: null,
+  diaryGeneratingCatId: null,
   selectedWardrobeCatId: null,
   showSnacks: false,
   happyCats: new Set(),
@@ -143,8 +145,226 @@ function triggerCatAffection(catId, mode = 'jump', durationMs = 1800) {
   if (!m) return;
   m.state = mode;
   m.until = performance.now() + durationMs;
-  m.emote = mode === 'nuzzle' ? '💕' : '✨';
+  const emoteMap = {
+    wink: '😉💕',
+    nuzzle: '🐾',
+    roll: '🎶',
+    jump: '✨'
+  };
+  m.emote = emoteMap[mode] || '💕';
   syncSingleCatDOM(catId, m);
+}
+
+// ===== 주인 활동 내역 실시간 기록 & AI 맞춤 고양이 일기장 생성기 =====
+function logUserActivity(kind, text, extra = {}) {
+  if (!text) return;
+  if (!Array.isArray(app.state.recentActivities)) app.state.recentActivities = [];
+  const now = Date.now();
+  const prev = app.state.recentActivities[0];
+  // 짧은 시간 내 동일 종류 중복 로그 병합/방지
+  if (prev && prev.text === text && (now - (prev.at || 0)) < 45000) {
+    prev.at = now;
+    return;
+  }
+  app.state.recentActivities.unshift({
+    kind,
+    text: String(text).slice(0, 120),
+    catId: extra.catId || null,
+    tag: extra.tag || '',
+    at: now,
+    dateKey: getTodayKey()
+  });
+  if (app.state.recentActivities.length > 26) {
+    app.state.recentActivities.length = 26;
+  }
+}
+
+function buildActivitySnapshotForCat(catId) {
+  const cat = CATS.find(c => c.id === catId) || CATS[0];
+  const dispName = getCatDisplayName(cat, app.state);
+  const lvInfo = getCatLevelInfo(app.state.catExp?.[cat.id] || 0);
+  const care = getCatCareStatus(cat.id, app.state);
+  const costumeId = app.state.catCostumes?.[cat.id] || 'none';
+  const costumeObj = COSTUMES.find(c => c.id === costumeId);
+  const costumeName = (!costumeObj || costumeObj.id === 'none') ? '기본 털코트' : costumeObj.name;
+
+  const floorObj = HOUSE_FLOORS.find(f => f.id === cat.floor) || HOUSE_FLOORS[0];
+  const eq = getEquippedForFloor(app.state, cat.floor || 'kitchen');
+  const decorNames = Object.values(eq || {})
+    .map(fid => FURNITURE.find(f => f.id === fid))
+    .filter(f => f && !/none|basic|cream|vanilla|mint|box/.test(f.id))
+    .map(f => f.name);
+  const decorHighlight = decorNames[0] || '';
+
+  const acts = Array.isArray(app.state.recentActivities) ? app.state.recentActivities : [];
+  const recentLogs = acts.slice(0, 8).map(a => a.text);
+  const lastArcadeAct = acts.find(a => a.kind === 'arcade');
+
+  // 최고 오락실 점수 하이라이트
+  const hsEntries = Object.entries(app.state.arcadeHighScores || {})
+    .filter(([, sc]) => sc > 0)
+    .sort((a, b) => b[1] - a[1]);
+  let bestArcadeSummary = '';
+  if (hsEntries.length > 0) {
+    const [gid, sc] = hsEntries[0];
+    const g = ARCADE_GAMES.find(item => item.id === gid);
+    bestArcadeSummary = `${g ? g.title : gid} ${formatNum(sc)}점`;
+  }
+
+  // 가장 높은 등급의 발견 레시피
+  const recipes = (app.state.discoveredRecipes || [])
+    .map(rid => getMergeItemMeta(rid))
+    .filter(Boolean)
+    .sort((a, b) => b.level - a.level);
+  const latestRecipe = recipes[0] ? `${recipes[0].name}(Lv.${recipes[0].level})` : '';
+
+  // 일반 챗봇 대화 중 비밀대화가 아닌 최근 사용자 한마디 (개인정보 보호: 비밀대화 app.secretChats 절대 제외!)
+  const publicChats = (app.state.catChats && Array.isArray(app.state.catChats[cat.id]))
+    ? app.state.catChats[cat.id]
+    : [];
+  const lastUserMsg = [...publicChats].reverse().find(m => m && m.role === 'user' && m.text);
+  const recentChatHint = lastUserMsg ? lastUserMsg.text.slice(0, 48) : '';
+
+  const tags = [];
+  if ((app.state.daily?.merges || 0) > 0 || (app.state.daily?.orders || 0) > 0) tags.push('🍲 마법요리');
+  if ((app.state.daily?.arcadePlays || 0) > 0 || lastArcadeAct) tags.push('🎮 오락실');
+  if (costumeName !== '기본 털코트') tags.push(`🎀 ${costumeName}`);
+  if (decorHighlight) tags.push(`🏠 ${decorHighlight}`);
+  if ((app.state.daily?.snacks || 0) > 0 || (app.state.daily?.pets || 0) > 0) tags.push('💕 돌봄·간식');
+  if (recentChatHint) tags.push('💬 수다');
+  if (tags.length === 0) tags.push('🐾 하우스 일상');
+
+  return {
+    catName: dispName,
+    catLevel: lvInfo.lv,
+    careStatus: care.cls === 'great' ? '컨디션 최상' : (care.cls === 'normal' ? '평온함' : '간식 생각나는 중'),
+    costumeName,
+    floorName: floorObj.shortName || floorObj.name,
+    decorSummary: decorNames.length ? decorNames.slice(0, 3).join(', ') : '포근한 다락방 가구',
+    decorHighlight,
+    todayMerges: app.state.daily?.merges || 0,
+    todayOrders: app.state.daily?.orders || 0,
+    todayArcadePlays: app.state.daily?.arcadePlays || 0,
+    todayPets: app.state.daily?.pets || 0,
+    todaySnacks: app.state.daily?.snacks || 0,
+    recentLogs,
+    lastArcade: lastArcadeAct ? lastArcadeAct.tag || lastArcadeAct.text : bestArcadeSummary,
+    bestArcadeSummary,
+    latestRecipe,
+    recentChatHint,
+    tags: tags.slice(0, 4)
+  };
+}
+
+function buildClientFallbackDiary(cat, dispName, nickname, snap) {
+  const parts = [];
+  let title = `${dispName}가 몰래 적은 오늘 기록`;
+  let mood = '🐾';
+
+  if (snap.costumeName && snap.costumeName !== '기본 털코트') {
+    parts.push(`오늘 ${nickname}이 입혀준 '${snap.costumeName}' 차림으로 방을 엎드려 우다다 달렸더니 친구들이 다 부러워했다옹!`);
+    title = `'${snap.costumeName}' 뽐낸 하루`;
+    mood = '🎀';
+  }
+  if (snap.lastArcade) {
+    parts.push(`오락실에서 '${snap.lastArcade}' 플레이할 때는 나도 옆에서 앞발을 흔들며 열심히 응원했다냥.`);
+    mood = '🎮';
+  }
+  if (snap.todayMerges > 0 || snap.todayOrders > 0) {
+    parts.push(`부엌에서 재료를 ${snap.todayMerges}번 합치고 주문 ${snap.todayOrders}건을 척척 배달하는 ${nickname} 모습이 정말 멋졌다옹!`);
+    if (mood === '🐾') mood = '🍲';
+  }
+  if (snap.decorHighlight) {
+    parts.push(`우리 방에 놓인 '${snap.decorHighlight}' 옆에서 낮잠도 솔솔 자고 기분이 최고였다냥.`);
+  }
+  parts.push(`언제나 다정하게 돌봐주는 ${nickname}, 오늘도 수고 많았어! 내가 행운의 윙크 😉💕 보내줄게옹!`);
+
+  return {
+    title: title.slice(0, 26),
+    mood,
+    text: parts.slice(0, 4).join(' '),
+    tags: snap.tags,
+    mode: 'local-activity'
+  };
+}
+
+async function generateAiCatDiary(catId, opts = {}) {
+  if (app.diaryGeneratingCatId) return;
+  const cat = CATS.find(c => c.id === catId);
+  if (!cat || !app.state.ownedCats.includes(catId)) return;
+
+  const dispName = getCatDisplayName(cat, app.state);
+  const rawNick = app.state.settings.nickname;
+  const nickname = (!rawNick || rawNick === '엄마') ? '주인님' : rawNick;
+  const snapshot = buildActivitySnapshotForCat(catId);
+
+  if (!app.state.catDiaries) app.state.catDiaries = {};
+  if (!Array.isArray(app.state.catDiaries[catId])) app.state.catDiaries[catId] = [];
+  const prevTitles = app.state.catDiaries[catId].slice(0, 8).map(d => d.title);
+
+  app.diaryGeneratingCatId = catId;
+  if (app.activeTab === 'cats') render();
+
+  let entryData = null;
+  try {
+    const res = await fetch('/api/cat-diary', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        catId,
+        catName: dispName,
+        catBreed: cat.breed,
+        nickname,
+        snapshot,
+        prevTitles
+      })
+    });
+    if (res.ok) {
+      const data = await res.json();
+      if (data && typeof data.text === 'string' && data.text.trim()) {
+        entryData = {
+          title: data.title || `${dispName}의 오늘 일기`,
+          mood: data.mood || '🐾',
+          text: data.text.trim(),
+          tags: Array.isArray(data.tags) && data.tags.length ? data.tags : snapshot.tags,
+          mode: data.mode || 'ai'
+        };
+      }
+    }
+  } catch {
+    // 네트워크/오프라인 환경에서는 활동 스냅샷 기반 로컬 일기로 즉시 생성
+  }
+
+  if (!entryData) {
+    entryData = buildClientFallbackDiary(cat, dispName, nickname, snapshot);
+  }
+
+  const now = new Date();
+  const hh = String(now.getHours()).padStart(2, '0');
+  const mm = String(now.getMinutes()).padStart(2, '0');
+  const newDiary = {
+    id: `diary_${Date.now()}_${Math.floor(Math.random() * 999)}`,
+    dateKey: getTodayKey(),
+    timeLabel: `${now.getMonth() + 1}월 ${now.getDate()}일 ${hh}:${mm}`,
+    title: entryData.title,
+    mood: entryData.mood,
+    text: entryData.text,
+    tags: entryData.tags || snapshot.tags,
+    mode: entryData.mode
+  };
+
+  app.state.catDiaries[catId].unshift(newDiary);
+  if (app.state.catDiaries[catId].length > 15) {
+    app.state.catDiaries[catId].length = 15;
+  }
+  app.diaryGeneratingCatId = null;
+  saveState(app.state);
+
+  if (!opts.silent) {
+    audio.chime();
+    showToast(`📖 ${dispName}가 주인님의 활동을 보고 새 일기를 썼어요!`);
+  }
+  if (app.activeTab === 'cats') render();
 }
 
 function callNearestCatTo(xPct, yPct) {
@@ -193,7 +413,7 @@ function syncSingleCatDOM(catId, m) {
   el.style.top = `${m.y.toFixed(2)}%`;
   el.style.zIndex = `${Math.round(m.y)}`;
 
-  const states = ['state-idle', 'state-walk', 'state-run', 'state-jump', 'state-nuzzle', 'state-sleep'];
+  const states = ['state-idle', 'state-walk', 'state-run', 'state-jump', 'state-wink', 'state-nuzzle', 'state-roll', 'state-sleep'];
   const targetCls = `state-${m.state}`;
   if (!el.classList.contains(targetCls)) {
     el.classList.remove(...states);
@@ -252,8 +472,10 @@ function runCatMotionLoop(now) {
       const isHappy = app.happyCats.has(cat.id);
 
       if (isHappy) {
-        m.state = 'jump';
-        m.emote = '💕';
+        if (m.state !== 'wink' && m.state !== 'jump') {
+          m.state = 'jump';
+          m.emote = '💕';
+        }
         syncSingleCatDOM(cat.id, m);
         return;
       }
@@ -262,49 +484,75 @@ function runCatMotionLoop(now) {
         const dx = m.tx - m.x;
         const dy = m.ty - m.y;
         const dist = Math.hypot(dx, dy);
-        const speed = m.state === 'run' ? 16.5 : 6.2;
+        const speed = m.state === 'run' ? 21.5 : 8.6;
 
-        if (dist < 1.0 || now >= m.until) {
-          m.x = dist < 1.0 ? m.tx : m.x;
-          m.y = dist < 1.0 ? m.ty : m.y;
-          // 도착 직후 애교 모션!
-          m.state = Math.random() < 0.55 ? 'nuzzle' : 'jump';
-          m.emote = m.state === 'nuzzle' ? '💕' : '♪';
-          m.until = now + 1300 + Math.random() * 900;
+        if (dist < 1.1 || now >= m.until) {
+          m.x = dist < 1.1 ? m.tx : m.x;
+          m.y = dist < 1.1 ? m.ty : m.y;
+          // 도착 직후 윙크(손 흔들기), 꾹꾹이, 발라당, 깡충 점프 애교!
+          const rollPick = Math.random();
+          if (rollPick < 0.42) {
+            m.state = 'wink';
+            m.emote = '😉💕';
+          } else if (rollPick < 0.72) {
+            m.state = 'nuzzle';
+            m.emote = '🐾';
+          } else if (rollPick < 0.88) {
+            m.state = 'roll';
+            m.emote = '🎶';
+          } else {
+            m.state = 'jump';
+            m.emote = '♪';
+          }
+          m.until = now + 1500 + Math.random() * 900;
         } else {
           m.x += (dx / dist) * speed * dt;
           m.y += (dy / dist) * speed * dt;
-          if (Math.abs(dx) > 0.25) m.facing = dx >= 0 ? 1 : -1;
+          if (Math.abs(dx) > 0.2) m.facing = dx >= 0 ? 1 : -1;
         }
       } else if (now >= m.until) {
-        // 다음 행동 랜덤 결정 (산책 / 우다다 달리기 / 깡충 점프 / 애교 / 밤에는 낮잠)
+        // 다음 행동 결정: 엎드려 걷기 / 엎드려 전력 우다다 / 심쿵 윙크 & 손흔들기 / 꾹꾹이 / 발라당 / 밤 낮잠
         const r = Math.random();
-        if (period === 'night' && r < 0.28) {
+        if (period === 'night' && r < 0.22) {
           m.state = 'sleep';
           m.emote = 'zZ';
-          m.until = now + 4500 + Math.random() * 3500;
-        } else if (r < 0.52) {
-          m.tx = 16 + Math.random() * 68;
-          m.ty = 74 + Math.random() * 17;
+          m.until = now + 4200 + Math.random() * 3000;
+        } else if (r < 0.44) {
+          // 엎드려 네 발로 사뿐사뿐 산책
+          m.tx = 15 + Math.random() * 70;
+          m.ty = 73 + Math.random() * 17;
           m.facing = m.tx >= m.x ? 1 : -1;
           m.state = 'walk';
           m.emote = '';
-          m.until = now + 6000;
-        } else if (r < 0.72) {
-          m.tx = 16 + Math.random() * 68;
-          m.ty = 74 + Math.random() * 17;
+          m.until = now + 5200;
+        } else if (r < 0.68) {
+          // 엎드려 네 발로 방 안을 신나게 우다다 전력 질주!
+          const farX = m.x < 50 ? (58 + Math.random() * 27) : (15 + Math.random() * 27);
+          m.tx = farX;
+          m.ty = 73 + Math.random() * 17;
           m.facing = m.tx >= m.x ? 1 : -1;
           m.state = 'run';
-          m.emote = '✨';
-          m.until = now + 3500;
-        } else if (r < 0.88) {
+          m.emote = '💨';
+          m.until = now + 3400;
+        } else if (r < 0.82) {
+          // 주인님을 바라보며 찡긋 윙크 + 앞발 흔들기!
+          m.state = 'wink';
+          m.emote = '😉';
+          m.until = now + 1800 + Math.random() * 900;
+        } else if (r < 0.92) {
+          // 말랑말랑 두 앞발 꾹꾹이 애교
           m.state = 'nuzzle';
           m.emote = '💕';
-          m.until = now + 1800 + Math.random() * 1000;
+          m.until = now + 1700 + Math.random() * 900;
+        } else if (r < 0.97) {
+          // 갸우뚱 발라당 재롱
+          m.state = 'roll';
+          m.emote = '🎶';
+          m.until = now + 1600 + Math.random() * 800;
         } else {
           m.state = 'idle';
           m.emote = '';
-          m.until = now + 1400 + Math.random() * 1600;
+          m.until = now + 1100 + Math.random() * 1200;
         }
       }
 
@@ -414,6 +662,9 @@ async function sendCatChatMessage() {
     app.state.catExp[catId] = (app.state.catExp[catId] || 0) + 3;
     if (!app.state.catCare) app.state.catCare = {};
     app.state.catCare[catId] = { ...(app.state.catCare[catId] || {}), lastPetAt: Date.now() };
+    if (!isSecret) {
+      logUserActivity('chat', `${dispName}와 다정한 대화("${text.slice(0, 24)}${text.length > 24 ? '…' : ''}")를 나눔`, { catId });
+    }
     audio.chime();
     saveState(app.state);
   } catch (e) {
@@ -658,9 +909,16 @@ function handleArcadeGameOver(gameId, { score, reason }) {
 
   const ownedIds = app.state.ownedCats?.length ? app.state.ownedCats : ['mochi'];
   const playerCatId = ownedIds.includes(app.state.arcadeSelectedCat) ? app.state.arcadeSelectedCat : ownedIds[0];
+  const playerName = getCatDisplayName(playerCatId, app.state);
   app.state.catExp[playerCatId] = (app.state.catExp[playerCatId] || 0) + 6;
   if (!app.state.catCare) app.state.catCare = {};
   app.state.catCare[playerCatId] = { ...(app.state.catCare[playerCatId] || {}), lastPetAt: Date.now() };
+
+  logUserActivity(
+    'arcade',
+    `${playerName}와 오락실 '${game.title}' 플레이 (${formatNum(score)}점 · ${rewards.grade}등급${isNewBest ? ' · 신기록!' : ''})`,
+    { catId: playerCatId, tag: `${game.title} ${formatNum(score)}점(${rewards.grade})` }
+  );
 
   const newCoupon = checkFamilyCoupons();
   saveState(app.state);
@@ -811,6 +1069,7 @@ function recordRecipe(itemId) {
     if (meta) {
       app.state.stars += 3;
       showToast(`새 레시피 발견! '${meta.name}' (★+3)`);
+      logUserActivity('recipe', `새로운 마법 레시피 '${meta.name}(Lv.${meta.level})' 최초 발견!`);
     }
   }
 }
@@ -1221,6 +1480,10 @@ function deliverOrder(orderId, opts = {}) {
   app.state.stats.ordersCompleted = (app.state.stats.ordersCompleted || 0) + 1;
   app.state.daily.orders = (app.state.daily.orders || 0) + 1;
 
+  const reqNames = order.reqs.map(rid => getMergeItemMeta(rid)?.name || rid).join(' + ');
+  const orderCatName = getCatDisplayName(order.catId, app.state);
+  logUserActivity('order', `${orderCatName}에게 '${reqNames}' 주문 배달 완료 (${nextCombo}콤보 · ★+${gainedStars})`, { catId: order.catId });
+
   app.state.orders[idx] = generateOrder(app.state, idx + 1);
   app.selectedCell = null;
   app.lastMergedCell = null;
@@ -1275,12 +1538,15 @@ function petCat(catId, fromRoom = true, posPct = null) {
   }
 
   app.happyCats.add(catId);
-  triggerCatAffection(catId, 'jump', 1600);
+  triggerCatAffection(catId, 'wink', 1700);
   clearTimeout(app.happyTimers[catId]);
   app.happyTimers[catId] = setTimeout(() => {
     app.happyCats.delete(catId);
     triggerCatAffection(catId, 'nuzzle', 1400);
-  }, 1500);
+  }, 1600);
+  if (readyForReward) {
+    logUserActivity('pet', `${dispName}를 다정하게 쓰다듬어 줌`, { catId });
+  }
 
   if (fromRoom) {
     const liveM = app.catMotion[`${app.activeFloor}_${catId}`];
@@ -1322,6 +1588,7 @@ function petAllCats() {
   });
   app.state.hearts += totalH;
   app.allPetCooldown = 12;
+  logUserActivity('pet', `셰어하우스 고양이 가족 모두를 쓰다듬어 줌 (♥+${totalH})`);
 
   app.speechBubble = { name: '셰어하우스 냥이들', text: '다 같이 갸르릉~ 컨디션 최고다옹!', xPct: 50, yPct: 68 };
   clearTimeout(app.speechTimer);
@@ -1355,8 +1622,9 @@ function giveSnack(snackId) {
     app.state.catExp[id] = (app.state.catExp[id] || 0) + sn.exp;
     app.state.catCare[id] = { lastFedAt: now, lastPetAt: now };
     app.happyCats.add(id);
-    triggerCatAffection(id, 'jump', 2200);
+    triggerCatAffection(id, 'wink', 2200);
   });
+  logUserActivity('snack', `고양이들에게 맛있는 '${sn.name}' 간식을 챙겨줌`);
   app.showSnacks = false;
   app.speechBubble = { name: '냥이들', text: `${sn.name} 최고다옹! 수익 ×1.4 컨디션 발동!`, xPct: 50, yPct: 68 };
   clearTimeout(app.speechTimer);
@@ -1556,6 +1824,7 @@ document.addEventListener('click', (e) => {
         audio.fanfare();
         app.state.stars -= floor.unlockStars;
         app.state.unlockedFloors.push(floor.id);
+        logUserActivity('floor', `셰어하우스 '${floor.name}' 확장 오픈!`);
         saveState(app.state);
         openRewardModal({
           hero: floor.icon,
@@ -1634,6 +1903,7 @@ document.addEventListener('click', (e) => {
         app.state.jelly += guest.rewardJelly;
         app.state.hearts += 5;
         app.state.stats.totalJellyEarned += guest.rewardJelly;
+        logUserActivity('guest', `오늘의 손님에게 '${guest.itemName}' 선물 완료!`);
         audio.fanfare();
         saveState(app.state);
         openRewardModal({
@@ -1856,12 +2126,48 @@ document.addEventListener('click', (e) => {
         render();
         return;
 
-      case 'toggle-diary':
+      case 'toggle-diary': {
         audio.pop();
-        app.selectedDiaryCatId = app.selectedDiaryCatId === btn.dataset.catId ? null : btn.dataset.catId;
+        const cid = btn.dataset.catId;
+        const willOpen = app.selectedDiaryCatId !== cid;
+        app.selectedDiaryCatId = willOpen ? cid : null;
         app.selectedWardrobeCatId = null;
         render();
+        // 오늘 해당 고양이의 활동 일기가 아직 한 편도 없다면 열자마자 오늘 활동 기반 AI 일기를 자동 작성!
+        if (willOpen && cid && !app.diaryGeneratingCatId) {
+          const list = app.state.catDiaries?.[cid] || [];
+          const todayKey = getTodayKey();
+          const hasToday = list.some(d => d && d.dateKey === todayKey);
+          const hasAnyActivity = (app.state.recentActivities?.length || 0) > 0
+            || (app.state.daily?.merges || 0) > 0
+            || (app.state.daily?.arcadePlays || 0) > 0
+            || (app.state.daily?.pets || 0) > 0;
+          if (!hasToday && (list.length === 0 || hasAnyActivity)) {
+            generateAiCatDiary(cid, { silent: false });
+          }
+        }
         return;
+      }
+
+      case 'generate-cat-diary': {
+        const cid = btn.dataset.catId;
+        if (!cid) return;
+        audio.pop();
+        generateAiCatDiary(cid, { silent: false });
+        return;
+      }
+
+      case 'delete-cat-diary': {
+        const cid = btn.dataset.catId;
+        const did = btn.dataset.diaryId;
+        if (cid && did && Array.isArray(app.state.catDiaries?.[cid])) {
+          app.state.catDiaries[cid] = app.state.catDiaries[cid].filter(d => d.id !== did);
+          audio.pop();
+          saveState(app.state);
+          render();
+        }
+        return;
+      }
 
       case 'buy-costume':
       case 'buy-costume-extra': {
@@ -1890,6 +2196,7 @@ document.addEventListener('click', (e) => {
         if (app.state.catCostumes[catId] !== co.id) {
           app.state.catCostumes[catId] = co.id;
         }
+        logUserActivity('costume', `${getCatDisplayName(catId, app.state)}에게 '${co.name}' 의상을 선물해 입혀줌`, { catId });
         saveState(app.state);
         showToast(`'${co.name}' 구매 완료 (보유 ×${app.state.costumeCounts[co.id]})`);
         app.previewCostumeId = null;
@@ -1911,6 +2218,9 @@ document.addEventListener('click', (e) => {
         }
         audio.pop();
         app.state.catCostumes[catId] = co.id;
+        if (co.id !== 'none') {
+          logUserActivity('costume', `${getCatDisplayName(catId, app.state)}에게 '${co.name}' 의상을 입혀줌`, { catId });
+        }
         saveState(app.state);
         showToast(`'${co.name}' 착용 완료!`);
         app.previewCostumeId = null;
@@ -1957,6 +2267,7 @@ document.addEventListener('click', (e) => {
         app.state.catCostumes[cat.id] = 'none';
         if (!app.state.catCare) app.state.catCare = {};
         app.state.catCare[cat.id] = { lastFedAt: Date.now(), lastPetAt: Date.now() };
+        logUserActivity('adopt', `새 고양이 가족 '${cat.name}(${cat.breed})' 입양!`, { catId: cat.id });
         saveState(app.state);
         openRewardModal({
           hero: '🐱',
@@ -1990,6 +2301,7 @@ document.addEventListener('click', (e) => {
         if (!app.state.equippedByFloor[app.activeFloor]) app.state.equippedByFloor[app.activeFloor] = {};
         app.state.equippedByFloor[app.activeFloor][item.category] = item.id;
         if (app.activeFloor === 'kitchen') app.state.equipped[item.category] = item.id;
+        logUserActivity('decor', `방에 새 인테리어 '${item.name}' 구매 및 배치 완료!`);
         saveState(app.state);
         showToast(`'${item.name}' 구매 및 배치 완료!`);
         app.previewFurnId = null;
@@ -2005,6 +2317,9 @@ document.addEventListener('click', (e) => {
         if (!app.state.equippedByFloor[app.activeFloor]) app.state.equippedByFloor[app.activeFloor] = {};
         app.state.equippedByFloor[app.activeFloor][item.category] = item.id;
         if (app.activeFloor === 'kitchen') app.state.equipped[item.category] = item.id;
+        if (!/none/.test(item.id)) {
+          logUserActivity('decor', `방 인테리어를 '${item.name}'(으)로 꾸밈`);
+        }
         saveState(app.state);
         showToast(`'${item.name}' 배치 완료!`);
         app.previewFurnId = null;

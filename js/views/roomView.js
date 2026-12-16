@@ -246,6 +246,17 @@ export function renderRoomView(ctx) {
       ${snacksDrawer}
       ${decorPanelHtml}
 
+        <button type="button" class="cat-chat-banner" data-action="open-cat-chat">
+        <div class="ccb-ico">💬</div>
+        <div class="ccb-info">
+          <strong>냥이에게 오늘 하루 말하기</strong>
+          <span>고민, 수다, 오늘 있었던 일을 들려주면 냥이가 답장해 줘요</span>
+        </div>
+        <span class="ccb-cta">대화하기</span>
+      </button>
+
+      ${guestHtml}
+
       ${guestHtml}
 
       <button type="button" class="daily-shortcut-card ${dailyReadyClaim > 0 ? 'has-reward' : ''}" data-action="open-daily-quests">

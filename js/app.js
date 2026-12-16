@@ -1024,6 +1024,34 @@ document.addEventListener('click', (e) => {
     const action = btn.dataset.action;
 
     switch (action) {
+      case 'preview-furn': {
+        const id = btn.dataset.furnId;
+        audio.pop();
+        app.previewFurnId = app.previewFurnId === id ? null : id;
+        render();
+        return;
+      }
+
+      case 'cancel-preview-furn':
+        audio.pop();
+        app.previewFurnId = null;
+        render();
+        return;
+
+      case 'preview-costume': {
+        const id = btn.dataset.costumeId;
+        audio.pop();
+        app.previewCostumeId = app.previewCostumeId === id ? null : id;
+        render();
+        return;
+      }
+
+      case 'cancel-preview-costume':
+        audio.pop();
+        app.previewCostumeId = null;
+        render();
+        return;
+        
       case 'close-modal':
         audio.pop();
         closeActiveModal();

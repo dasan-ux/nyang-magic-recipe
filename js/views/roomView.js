@@ -1,4 +1,4 @@
-// 냥이네 마법의 레시피 - 하우스 뷰 (층별 독립 인테리어 & 스튜디오 감성 UI)
+// 냥이네 마법의 레시피 - 하우스 뷰 (층별 독립 인테리어 · 미리보기 후 구매 · 스튜디오 감성 UI)
 
 import {
   CATS, SNACKS, HOUSE_FLOORS, FURNITURE_CATEGORIES, FURNITURE,
@@ -35,6 +35,7 @@ export function renderRoomView(ctx) {
       [activeFloor]: { ...floorEquipped, [previewFurnObj.category]: previewFurnObj.id }
     }
   } : state;
+
   const readyOrdersCount = state.orders.filter(o => canFulfillOrder(state.mergeBoard, o)).length;
 
   const dailyClaimed = state.daily?.claimedQuests || [];
@@ -93,7 +94,7 @@ export function renderRoomView(ctx) {
   const bubbleHtml = speechBubble ? `
     <div class="speech-bubble" style="left:${Math.min(78, Math.max(22, speechBubble.xPct))}%; top:${Math.max(12, speechBubble.yPct - 24)}%;">
       <span class="speech-name">${speechBubble.name}</span>
-      <span>${speechBubble.text.replace(/주인님/g, nickname)}</span>
+      <span>${speechBubble.text.replace(/엄마|주인님/g, nickname)}</span>
     </div>
   ` : '';
 
@@ -112,7 +113,6 @@ export function renderRoomView(ctx) {
   ` : '';
 
   const decorPanelHtml = showDecorPanel ? (() => {
-    const decorPanelHtml = showDecorPanel ? (() => {
     const catItems = FURNITURE.filter(f => f.category === activeDecorCat);
     const ownedInCat = catItems.filter(f => state.ownedFurniture.includes(f.id)).length;
     const canBuyPreview = previewFurnObj && !previewFurnObj.isHidden && state.jelly >= previewFurnObj.cost;

@@ -1,4 +1,4 @@
-// Vercel Serverless Function: 8마리 고양이 성격별 AI 공감 대화 (Gemini API)
+// Vercel Serverless Function: 8마리 고양이 성격별 AI 공감 대화 (Gemini API 최신 모델 자동 선택)
 
 const CAT_PERSONAS = {
   mochi: {
@@ -35,6 +35,8 @@ const CAT_PERSONAS = {
   }
 };
 
+let cachedWorkingModel = null;
+
 function buildFallbackReply(text, catId, nickname) {
   const persona = CAT_PERSONAS[catId] || CAT_PERSONAS.mochi;
   const t = (text || '').trim();
@@ -47,18 +49,38 @@ function buildFallbackReply(text, catId, nickname) {
   return persona.fallback(nickname);
 }
 
+async function discoverFlashModels(apiKey) {
+  try {
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${apiKey}`);
+    if (!res.ok) return [];
+    const data = await res.json();
+    const names = (data.models || [])
+      .filter(m =>
+        Array.isArray(m.supportedGenerationMethods) &&
+        m.supportedGenerationMethods.includes('generateContent') &&
+        /gemini/i.test(m.name) &&
+        /flash/i.test(m.name) &&
+        !/tts|image|audio|embedding|live|robotics|computer-use|1\.5|2\.0|2\.5/i.test(m.name)
+      )
+      .map(m => m.name.replace(/^models\//, ''));
+
+    // lite 모델(가장 빠름) 우선, 그다음 최신 버전 순으로 정렬
+    names.sort((a, b) => {
+      const aLite = /lite/i.test(a) ? 0 : 1;
+      const bLite = /lite/i.test(b) ? 0 : 1;
+      if (aLite !== bLite) return aLite - bLite;
+      return b.localeCompare(a);
+    });
+    return names.slice(0, 3);
+  } catch {
+    return [];
+  }
+}
+
 async function callGemini(apiKey, model, systemPrompt, contents) {
   const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
-  const generationConfig = {
-    temperature: 0.9,
-    maxOutputTokens: 400
-  };
-  if (/2\.5/.test(model)) {
-    generationConfig.thinkingConfig = { thinkingBudget: 0 };
-  }
-
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 6500);
+  const timer = setTimeout(() => controller.abort(), 8500);
 
   try {
     const response = await fetch(apiUrl, {
@@ -68,7 +90,10 @@ async function callGemini(apiKey, model, systemPrompt, contents) {
       body: JSON.stringify({
         system_instruction: { parts: [{ text: systemPrompt }] },
         contents,
-        generationConfig
+        generationConfig: {
+          temperature: 0.9,
+          maxOutputTokens: 1024
+        }
       })
     });
 
@@ -89,25 +114,6 @@ async function callGemini(apiKey, model, systemPrompt, contents) {
     return reply;
   } finally {
     clearTimeout(timer);
-  }
-}
-
-async function discoverFlashModel(apiKey) {
-  try {
-    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${apiKey}`);
-    if (!res.ok) return null;
-    const data = await res.json();
-    const list = (data.models || []).filter(m =>
-      Array.isArray(m.supportedGenerationMethods) &&
-      m.supportedGenerationMethods.includes('generateContent') &&
-      /gemini/i.test(m.name) &&
-      /flash/i.test(m.name) &&
-      !/tts|image|audio|embedding|live/i.test(m.name)
-    );
-    if (!list.length) return null;
-    return list[list.length - 1].name.replace(/^models\//, '');
-  } catch {
-    return null;
   }
 }
 
@@ -163,32 +169,32 @@ module.exports = async function handler(req, res) {
     parts: [{ text: trimmed.slice(0, 500) }]
   });
 
-  const models = ['gemini-2.5-flash-lite', 'gemini-2.5-flash'];
-  const errors = [];
-
-  for (const model of models) {
-    try {
-      const reply = await callGemini(apiKey, model, systemPrompt, contents);
-      return res.status(200).json({ reply, mode: 'ai', model });
-    } catch (err) {
-      errors.push(err.message || String(err));
-    }
+  const candidates = [];
+  if (cachedWorkingModel) candidates.push(cachedWorkingModel);
+  const discovered = await discoverFlashModels(apiKey);
+  for (const m of discovered) {
+    if (!candidates.includes(m)) candidates.push(m);
+  }
+  if (!candidates.includes('gemini-flash-latest')) {
+    candidates.push('gemini-flash-latest');
   }
 
-  // 기본 모델이 모두 실패하면 API에서 사용 가능한 최신 Flash 모델을 자동 탐색해 재시도
-  const discovered = await discoverFlashModel(apiKey);
-  if (discovered && !models.includes(discovered)) {
+  const errors = [];
+  for (const model of candidates) {
     try {
-      const reply = await callGemini(apiKey, discovered, systemPrompt, contents);
-      return res.status(200).json({ reply, mode: 'ai', model: discovered });
+      const reply = await callGemini(apiKey, model, systemPrompt, contents);
+      cachedWorkingModel = model;
+      return res.status(200).json({ reply, mode: 'ai', model });
     } catch (err) {
-      errors.push(err.message || String(err));
+      errors.push(`${model}: ${err.message || String(err)}`);
+      if (cachedWorkingModel === model) cachedWorkingModel = null;
     }
   }
 
   return res.status(200).json({
     reply: buildFallbackReply(trimmed, catId, nickname),
     mode: 'fallback',
+    candidates,
     reason: errors.join(' | ')
   });
 };

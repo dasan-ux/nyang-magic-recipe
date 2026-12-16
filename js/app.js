@@ -448,7 +448,10 @@ function renderModal() {
     const curId = ownedIds.includes(app.chatCatId) ? app.chatCatId : ownedIds[0];
     const curCat = CATS.find(c => c.id === curId) || CATS[0];
     const curName = getCatDisplayName(curCat, app.state);
-    const logs = (app.state.catChats && app.state.catChats[curId]) || [];
+    const isSecret = !!app.chatSecretMode;
+    const logs = isSecret
+      ? (app.secretChats[curId] || [])
+      : ((app.state.catChats && app.state.catChats[curId]) || []);
 
     const greetings = {
       mochi: `안녕 ${nickname}! 오늘 하루 어땠어? 따뜻한 스프 한 그릇처럼 포근하게 다 들어줄게옹 🍲`,
@@ -460,11 +463,13 @@ function renderModal() {
       bori: `${nickname}! 오늘 무슨 흥미진진한 사건이 있었어? 명탐정한테 다 보고해 봐옹 🔍`,
       peach: `${nickname}!! 보고 싶었어옹 💕 오늘 있었던 일 나한테 다 들려줘, 응응?`
     };
-    const firstGreeting = greetings[curId] || `안녕 ${nickname}! 오늘 하루 어땠어? 편하게 들려줘옹 🐾`;
+    const firstGreeting = isSecret
+      ? `🔒 비밀 대화 모드야 ${nickname}! 지금 나누는 이야기는 창을 닫으면 기기에도 남지 않고 사라져옹.`
+      : (greetings[curId] || `안녕 ${nickname}! 오늘 하루 어땠어? 편하게 들려줘옹 🐾`);
 
     modalRoot.innerHTML = `
       <div class="modal-backdrop" data-modal-backdrop="true">
-        <div class="modal-card modal-pop cat-chat-modal">
+        <div class="modal-card modal-pop cat-chat-modal ${isSecret ? 'is-secret' : ''}">
           <div class="chat-modal-head">
             <div class="chat-head-cat">
               <div class="chat-head-avatar">${renderCatSVG(curCat.id, { mood: 'happy', costume: app.state.catCostumes?.[curCat.id] || 'none' })}</div>
@@ -474,6 +479,9 @@ function renderModal() {
               </div>
             </div>
             <div class="chat-head-actions">
+              <button type="button" class="chat-secret-btn ${isSecret ? 'active' : ''}" data-action="toggle-chat-secret" title="기기에 저장되지 않는 비밀 대화">
+                ${isSecret ? '🔒 비밀 ON' : '🔓 비밀'}
+              </button>
               ${logs.length > 0 ? `<button type="button" class="chat-clear-btn" data-action="clear-cat-chat" data-cat-id="${curId}" title="대화 비우기">비우기</button>` : ''}
               <button type="button" class="icon-close-btn" data-action="close-modal" aria-label="닫기">${icon('close')}</button>
             </div>
@@ -497,9 +505,15 @@ function renderModal() {
 
           <div class="chat-input-row">
             <input type="text" id="catChatInput" class="chat-input" maxlength="1000"
-                   placeholder="${curName}에게 무엇이든 물어보거나 말해봐요..."
+                   placeholder="${isSecret ? '비밀 대화 중 (닫으면 자동 삭제)...' : `${curName}에게 무엇이든 물어보거나 말해봐요...`}"
                    ${app.chatSending ? 'disabled' : ''} />
             <button type="button" class="mini-btn adopt chat-send-btn" data-action="send-cat-chat" ${app.chatSending ? 'disabled' : ''}>보내기</button>
+          </div>
+
+          <div class="chat-privacy-note ${isSecret ? 'secret' : ''}">
+            ${isSecret
+              ? '🔒 비밀 대화: 창을 닫으면 기기에서 즉시 삭제돼요 · 민감한 개인정보 입력 주의'
+              : '※ 대화는 기기에만 저장돼요 · 비밀번호·계좌번호 등 민감한 정보는 입력하지 마세요'}
           </div>
         </div>
       </div>
@@ -1110,7 +1124,9 @@ document.addEventListener('pointerup', (e) => {
 
 // ===== 모달 닫기 헬퍼 =====
 function closeActiveModal() {
-  if (!app.modal) return;
+  if (app.modal && app.modal.type === 'cat-chat') {
+    app.secretChats = {};
+  }
   const prevType = app.modal.type;
   if (prevType === 'offline') {
     app.state.jelly += app.modal.jelly;
@@ -1163,14 +1179,26 @@ document.addEventListener('click', (e) => {
         sendCatChatMessage();
         return;
 
+      case 'toggle-chat-secret':
+        audio.pop();
+        app.chatSecretMode = !app.chatSecretMode;
+        if (!app.chatSecretMode) app.secretChats = {};
+        showToast(app.chatSecretMode
+          ? '🔒 비밀 대화 ON · 창을 닫으면 대화가 사라져요'
+          : '일반 대화 모드로 돌아왔어요');
+        renderModal();
+        return;
+
       case 'clear-cat-chat': {
         const cid = btn.dataset.catId;
-        if (app.state.catChats && app.state.catChats[cid]) {
+        if (app.chatSecretMode) {
+          if (app.secretChats[cid]) app.secretChats[cid] = [];
+        } else if (app.state.catChats && app.state.catChats[cid]) {
           app.state.catChats[cid] = [];
           saveState(app.state);
-          audio.pop();
-          renderModal();
         }
+        audio.pop();
+        renderModal();
         return;
       }
         

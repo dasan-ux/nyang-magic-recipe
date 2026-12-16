@@ -1,4 +1,4 @@
-// Vercel Serverless Function: 8마리 고양이 성격별 만능 AI 챗봇 (Gemini API + 토큰 사용량 표시)
+// Vercel Serverless Function: 8마리 고양이 성격별 만능 AI 챗봇 (Gemini API + 토큰 사용량 표시 · 멀티턴 역할 정규화)
 
 const CAT_PERSONAS = {
   mochi: {
@@ -35,35 +35,94 @@ const CAT_PERSONAS = {
   }
 };
 
+const PRIMARY_MODELS = [
+  'gemini-2.5-flash',
+  'gemini-2.5-flash-lite',
+  'gemini-2.0-flash'
+];
+
 let cachedWorkingModel = null;
 
 function buildFallbackReply(catId, nickname) {
   const persona = CAT_PERSONAS[catId] || CAT_PERSONAS.mochi;
-  return persona.fallback(nickname);
+  return persona.fallback(nickname || '주인님');
+}
+
+function parseRequestBody(rawBody) {
+  if (!rawBody) return {};
+  if (typeof rawBody === 'object') return rawBody;
+  if (typeof rawBody === 'string') {
+    try {
+      return JSON.parse(rawBody);
+    } catch {
+      return {};
+    }
+  }
+  return {};
+}
+
+// Gemini 멀티턴 API 필수 조건: 첫 메시지는 반드시 'user', 동일 role 연속 불가
+function buildSanitizedContents(history, currentMessage) {
+  const rawTurns = [];
+  const recent = Array.isArray(history) ? history.slice(-12) : [];
+  for (const h of recent) {
+    if (!h || typeof h.text !== 'string') continue;
+    const txt = h.text.trim().slice(0, 1200);
+    if (!txt) continue;
+    rawTurns.push({
+      role: h.role === 'cat' || h.role === 'model' ? 'model' : 'user',
+      text: txt
+    });
+  }
+  rawTurns.push({ role: 'user', text: currentMessage.slice(0, 1200) });
+
+  const merged = [];
+  for (const turn of rawTurns) {
+    if (merged.length === 0 && turn.role !== 'user') continue;
+    const prev = merged[merged.length - 1];
+    if (prev && prev.role === turn.role) {
+      prev.parts[0].text = `${prev.parts[0].text}\n${turn.text}`.slice(0, 1600);
+    } else {
+      merged.push({ role: turn.role, parts: [{ text: turn.text }] });
+    }
+  }
+
+  if (merged.length === 0) {
+    merged.push({ role: 'user', parts: [{ text: currentMessage.slice(0, 1200) }] });
+  }
+  return merged;
 }
 
 async function discoverFlashModels(apiKey) {
   try {
-    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${apiKey}`);
-    if (!res.ok) return [];
-    const data = await res.json();
-    const names = (data.models || [])
-      .filter(m =>
-        Array.isArray(m.supportedGenerationMethods) &&
-        m.supportedGenerationMethods.includes('generateContent') &&
-        /gemini/i.test(m.name) &&
-        /flash/i.test(m.name) &&
-        !/tts|image|audio|embedding|live|robotics|computer-use|1\.5|2\.0|2\.5/i.test(m.name)
-      )
-      .map(m => m.name.replace(/^models\//, ''));
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 4500);
+    try {
+      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${apiKey}`, {
+        signal: controller.signal
+      });
+      if (!res.ok) return [];
+      const data = await res.json();
+      const names = (data.models || [])
+        .filter(m =>
+          Array.isArray(m.supportedGenerationMethods) &&
+          m.supportedGenerationMethods.includes('generateContent') &&
+          /gemini/i.test(m.name) &&
+          /flash/i.test(m.name) &&
+          !/tts|image|audio|embedding|live|robotics|computer-use|1\.5/i.test(m.name)
+        )
+        .map(m => m.name.replace(/^models\//, ''));
 
-    names.sort((a, b) => {
-      const aLite = /lite/i.test(a) ? 0 : 1;
-      const bLite = /lite/i.test(b) ? 0 : 1;
-      if (aLite !== bLite) return aLite - bLite;
-      return b.localeCompare(a);
-    });
-    return names.slice(0, 3);
+      names.sort((a, b) => {
+        const aStable = /preview|exp/i.test(a) ? 1 : 0;
+        const bStable = /preview|exp/i.test(b) ? 1 : 0;
+        if (aStable !== bStable) return aStable - bStable;
+        return b.localeCompare(a);
+      });
+      return names.slice(0, 3);
+    } finally {
+      clearTimeout(timer);
+    }
   } catch {
     return [];
   }
@@ -72,7 +131,7 @@ async function discoverFlashModels(apiKey) {
 async function callGemini(apiKey, model, systemPrompt, contents) {
   const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 9000);
+  const timer = setTimeout(() => controller.abort(), 9500);
 
   try {
     const response = await fetch(apiUrl, {
@@ -84,14 +143,14 @@ async function callGemini(apiKey, model, systemPrompt, contents) {
         contents,
         generationConfig: {
           temperature: 0.75,
-          maxOutputTokens: 2048
+          maxOutputTokens: 1536
         }
       })
     });
 
     if (!response.ok) {
       const errText = await response.text().catch(() => '');
-      throw new Error(`${model} HTTP ${response.status}: ${errText.slice(0, 120)}`);
+      throw new Error(`${model} HTTP ${response.status}: ${errText.slice(0, 140)}`);
     }
 
     const data = await response.json();
@@ -121,6 +180,7 @@ module.exports = async function handler(req, res) {
     return res.status(405).json({ error: 'Method not allowed' });
   }
 
+  const body = parseRequestBody(req.body);
   const {
     catId = 'mochi',
     message = '',
@@ -129,17 +189,18 @@ module.exports = async function handler(req, res) {
     catTag = '따뜻한 수셰프',
     nickname = '주인님',
     history = []
-  } = req.body || {};
+  } = body;
 
-  const trimmed = String(message).trim();
+  const trimmed = String(message || '').trim();
   if (!trimmed) {
     return res.status(400).json({ error: '메시지가 비어 있어요.' });
   }
 
+  const safeNick = String(nickname || '주인님').trim().slice(0, 20) || '주인님';
   const apiKey = (process.env.GEMINI_API_KEY || '').trim();
   if (!apiKey) {
     return res.status(200).json({
-      reply: buildFallbackReply(catId, nickname),
+      reply: buildFallbackReply(catId, safeNick),
       mode: 'fallback',
       reason: 'NO_GEMINI_API_KEY'
     });
@@ -147,10 +208,10 @@ module.exports = async function handler(req, res) {
 
   const persona = CAT_PERSONAS[catId] || CAT_PERSONAS.mochi;
   const systemPrompt = [
-    `너는 똑똑하고 유능한 만능 AI 비서이자 힐링 게임 속 고양이 '${catName}'이야.`,
-    `캐릭터 특징: ${catTag}, 성격: ${catPersonality}.`,
+    `너는 똑똑하고 유능한 만능 AI 비서이자 힐링 게임 속 고양이 '${String(catName || '모찌').slice(0, 24)}'이야.`,
+    `캐릭터 특징: ${String(catTag || '').slice(0, 40)}, 성격: ${String(catPersonality || '').slice(0, 40)}.`,
     `말투: ${persona.style}`,
-    `사용자를 '${nickname}'이라고 부르며 자연스러운 한국어 조사를 써(절대 '이(가)' 같은 표기 금지).`,
+    `사용자를 '${safeNick}'이라고 부르며 자연스러운 한국어 조사를 써(절대 '이(가)' 같은 표기 금지).`,
     `[답변 원칙]`,
     `1. 일상 수다, 고민 상담, 감정 토로에는 진심으로 공감하고 위로해 줘 (2~4문장).`,
     `2. 정보 질문, 추천(음식·브랜드·여행·책 등), 레시피, 번역, 글쓰기, 업무/학습 질문에는 캐릭터 흉내 때문에 내용을 얼버무리지 말고, 제미나이 AI처럼 정확하고 실용적으로 충분히 답해줘.`,
@@ -158,28 +219,12 @@ module.exports = async function handler(req, res) {
     `4. 고양이 말투(~옹, ~냥)는 문단 끝이나 인사말에 자연스럽게 섞되, 전문 정보나 번역문 자체는 정확하게 전달해.`
   ].join('\n');
 
-  const contents = [];
-  const recent = Array.isArray(history) ? history.slice(-12) : [];
-  for (const h of recent) {
-    if (!h || !h.text) continue;
-    contents.push({
-      role: h.role === 'cat' ? 'model' : 'user',
-      parts: [{ text: String(h.text).slice(0, 1200) }]
-    });
-  }
-  contents.push({
-    role: 'user',
-    parts: [{ text: trimmed.slice(0, 1200) }]
-  });
+  const contents = buildSanitizedContents(history, trimmed);
 
   const candidates = [];
   if (cachedWorkingModel) candidates.push(cachedWorkingModel);
-  const discovered = await discoverFlashModels(apiKey);
-  for (const m of discovered) {
+  for (const m of PRIMARY_MODELS) {
     if (!candidates.includes(m)) candidates.push(m);
-  }
-  if (!candidates.includes('gemini-flash-latest')) {
-    candidates.push('gemini-flash-latest');
   }
 
   const errors = [];
@@ -194,8 +239,22 @@ module.exports = async function handler(req, res) {
     }
   }
 
+  // 기본 모델들이 모두 실패했을 때만 동적 모델 목록 조회 폴백 실행
+  const discovered = await discoverFlashModels(apiKey);
+  for (const model of discovered) {
+    if (candidates.includes(model)) continue;
+    candidates.push(model);
+    try {
+      const { reply, usage } = await callGemini(apiKey, model, systemPrompt, contents);
+      cachedWorkingModel = model;
+      return res.status(200).json({ reply, mode: 'ai', model, usage });
+    } catch (err) {
+      errors.push(`${model}: ${err.message || String(err)}`);
+    }
+  }
+
   return res.status(200).json({
-    reply: buildFallbackReply(catId, nickname),
+    reply: buildFallbackReply(catId, safeNick),
     mode: 'fallback',
     candidates,
     reason: errors.join(' | ')

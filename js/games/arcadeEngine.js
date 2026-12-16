@@ -19,10 +19,21 @@ export function getSprite(src) {
   return imgCache[src];
 }
 
-// 공통 드로잉 헬퍼
+// 공통 드로잉 헬퍼 (음수 너비/높이/반지름 및 구형 브라우저 roundRect 방어)
 export function roundRect(ctx, x, y, w, h, r, fill, stroke = null, lw = 1.5) {
+  if (!(w > 0) || !(h > 0)) return;
+  const rad = Math.max(0, Math.min(r || 0, w / 2, h / 2));
   ctx.beginPath();
-  ctx.roundRect(x, y, w, h, r);
+  if (typeof ctx.roundRect === 'function') {
+    ctx.roundRect(x, y, w, h, rad);
+  } else {
+    ctx.moveTo(x + rad, y);
+    ctx.arcTo(x + w, y, x + w, y + h, rad);
+    ctx.arcTo(x + w, y + h, x, y + h, rad);
+    ctx.arcTo(x, y + h, x, y, rad);
+    ctx.arcTo(x, y, x + w, y, rad);
+    ctx.closePath();
+  }
   if (fill) {
     ctx.fillStyle = fill;
     ctx.fill();
@@ -245,7 +256,9 @@ export function startArcadeGame({ canvas, gameId, catId, onScore, onGameOver }) 
   const popups = [];
   let score = 0;
   let ended = false;
+  let destroyed = false;
   let rafId = null;
+  let gameOverTimer = null;
   let lastTime = performance.now();
   let shakeMag = 0;
   let flashAlpha = 0;
@@ -303,8 +316,9 @@ export function startArcadeGame({ canvas, gameId, catId, onScore, onGameOver }) 
       ended = true;
       shakeMag = 9;
       if (rafId) cancelAnimationFrame(rafId);
-      setTimeout(() => {
-        if (onGameOver) onGameOver({ score, reason });
+      gameOverTimer = setTimeout(() => {
+        gameOverTimer = null;
+        if (!destroyed && onGameOver) onGameOver({ score, reason });
       }, 240);
     }
   };
@@ -317,9 +331,11 @@ export function startArcadeGame({ canvas, gameId, catId, onScore, onGameOver }) 
   let startPt = null;
   const toCanvasPt = (e) => {
     const rect = canvas.getBoundingClientRect();
+    const rw = rect.width || CW;
+    const rh = rect.height || CH;
     return {
-      x: ((e.clientX - rect.left) / rect.width) * CW,
-      y: ((e.clientY - rect.top) / rect.height) * CH
+      x: ((e.clientX - rect.left) / rw) * CW,
+      y: ((e.clientY - rect.top) / rh) * CH
     };
   };
 
@@ -386,6 +402,7 @@ export function startArcadeGame({ canvas, gameId, catId, onScore, onGameOver }) 
 
     ctx.clearRect(0, 0, CW, CH);
     game.update(dt);
+    if (destroyed) return;
 
     // 화면 흔들림(Screen Shake) 적용
     ctx.save();
@@ -497,8 +514,13 @@ export function startArcadeGame({ canvas, gameId, catId, onScore, onGameOver }) 
 
   activeSession = {
     destroy() {
+      destroyed = true;
       ended = true;
       if (rafId) cancelAnimationFrame(rafId);
+      if (gameOverTimer) {
+        clearTimeout(gameOverTimer);
+        gameOverTimer = null;
+      }
       canvas.removeEventListener('pointerdown', handleDown);
       canvas.removeEventListener('pointermove', handleMove);
       canvas.removeEventListener('pointerup', handleUp);

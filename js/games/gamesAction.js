@@ -2035,11 +2035,14 @@ export function createActionGame(id, env) {
     ];
 
     function spawnFood() {
-      while (true) {
-        const fx = Math.floor(Math.random() * cols);
-        const fy = Math.floor(Math.random() * rows);
-        if (!snake.some(s => s.x === fx && s.y === fy)) return { x: fx, y: fy };
+      const free = [];
+      for (let y = 0; y < rows; y++) {
+        for (let x = 0; x < cols; x++) {
+          if (!snake.some(s => s.x === x && s.y === y)) free.push({ x, y });
+        }
       }
+      if (free.length === 0) return { x: 0, y: 0 };
+      return free[Math.floor(Math.random() * free.length)];
     }
 
     function setDir(nx, ny) {

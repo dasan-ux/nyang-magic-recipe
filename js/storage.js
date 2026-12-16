@@ -1,11 +1,18 @@
-// 냥이네 마법의 레시피 - 영구 저장, 층별 인테리어 분리 저장, 오프라인 보상, 백업 코드
+// 냥이네 마법의 레시피 - 영구 저장, 층별 인테리어 분리 저장, 오프라인 보상, 백업 코드 (데이터 무결성 강화)
 
-import { CATS, MERGE_CHAINS, getIncomePerSec, getMaxEnergy } from './data.js';
+import { CATS, MERGE_CHAINS, getMergeItemMeta, getIncomePerSec, getMaxEnergy } from './data.js';
 import { getTodayKey } from './art/hiddenStages.js';
 
 const SAVE_KEY = 'nyang_attic_save_v1';
-const MAX_OFFLINE_SEC = 6 * 3600;
+export const MAX_OFFLINE_SEC = 6 * 3600;
 export const BOARD_SIZE = 25;
+
+const VALID_CAT_IDS = new Set(CATS.map(c => c.id));
+const VALID_FLOOR_IDS = new Set(['kitchen', 'study', 'terrace']);
+
+function safeNum(val, fallback = 0, min = 0) {
+  return typeof val === 'number' && Number.isFinite(val) ? Math.max(min, val) : fallback;
+}
 
 export function createDefaultFloorEquipped(floorId = 'kitchen') {
   if (floorId === 'study') {
@@ -74,7 +81,11 @@ export function ensureDailyState(state) {
   state.daily = {
     ...baseDaily,
     ...state.daily,
-    arcadePlays: typeof state.daily.arcadePlays === 'number' ? state.daily.arcadePlays : 0,
+    merges: safeNum(state.daily.merges, 0),
+    orders: safeNum(state.daily.orders, 0),
+    pets: safeNum(state.daily.pets, 0),
+    snacks: safeNum(state.daily.snacks, 0),
+    arcadePlays: safeNum(state.daily.arcadePlays, 0),
     arcadeUnique: Array.isArray(state.daily.arcadeUnique) ? state.daily.arcadeUnique : [],
     claimedQuests: Array.isArray(state.daily.claimedQuests) ? state.daily.claimedQuests : [],
     claimedMilestones: Array.isArray(state.daily.claimedMilestones) ? state.daily.claimedMilestones : [],
@@ -164,19 +175,129 @@ export function normalizeCostumeInventory(state) {
   }
   const nextOwned = new Set(['none']);
   Object.entries(state.costumeCounts).forEach(([id, cnt]) => {
-    if (cnt > 0) nextOwned.add(id);
+    if (typeof cnt === 'number' && cnt > 0) nextOwned.add(id);
   });
   state.ownedCostumes = [...nextOwned];
 }
 
 function normalizeFloorEquipped(parsed) {
-  const legacy = parsed.equipped || createDefaultFloorEquipped('kitchen');
-  const rawByFloor = parsed.equippedByFloor || {};
+  const legacy = (parsed.equipped && typeof parsed.equipped === 'object')
+    ? parsed.equipped
+    : createDefaultFloorEquipped('kitchen');
+  const rawByFloor = (parsed.equippedByFloor && typeof parsed.equippedByFloor === 'object')
+    ? parsed.equippedByFloor
+    : {};
   return {
     kitchen: { ...createDefaultFloorEquipped('kitchen'), ...legacy, ...(rawByFloor.kitchen || {}) },
     study: { ...createDefaultFloorEquipped('study'), ...(rawByFloor.study || {}) },
     terrace: { ...createDefaultFloorEquipped('terrace'), ...(rawByFloor.terrace || {}) }
   };
+}
+
+function sanitizeLoadedState(parsed) {
+  const base = createInitialState();
+  const byFloor = normalizeFloorEquipped(parsed);
+  const mergedOwnedFurn = Array.from(new Set([
+    ...base.ownedFurniture,
+    ...(Array.isArray(parsed.ownedFurniture) ? parsed.ownedFurniture.filter(x => typeof x === 'string') : [])
+  ]));
+
+  const rawOwnedCats = Array.isArray(parsed.ownedCats)
+    ? parsed.ownedCats.filter(id => VALID_CAT_IDS.has(id))
+    : [];
+  const ownedCats = Array.from(new Set(['mochi', ...rawOwnedCats]));
+
+  const rawUnlockedFloors = Array.isArray(parsed.unlockedFloors)
+    ? parsed.unlockedFloors.filter(f => VALID_FLOOR_IDS.has(f))
+    : [];
+  const unlockedFloors = Array.from(new Set(['kitchen', ...rawUnlockedFloors]));
+
+  const rawBoard = Array.isArray(parsed.mergeBoard) && parsed.mergeBoard.length === BOARD_SIZE
+    ? parsed.mergeBoard.map(cell => (cell && getMergeItemMeta(cell) ? cell : null))
+    : base.mergeBoard;
+
+  let orders = base.orders;
+  if (Array.isArray(parsed.orders) && parsed.orders.length === 3) {
+    orders = parsed.orders.map((ord, idx) => {
+      if (
+        ord &&
+        typeof ord === 'object' &&
+        Array.isArray(ord.reqs) &&
+        ord.reqs.length > 0 &&
+        ord.reqs.every(r => !!getMergeItemMeta(r))
+      ) {
+        return {
+          id: typeof ord.id === 'string' ? ord.id : `ord_fix_${Date.now()}_${idx}`,
+          catId: VALID_CAT_IDS.has(ord.catId) ? ord.catId : 'mochi',
+          reqs: ord.reqs,
+          rewardStars: Math.max(1, Math.round(safeNum(ord.rewardStars, 5, 1))),
+          rewardJelly: Math.max(10, Math.round(safeNum(ord.rewardJelly, 28, 10)))
+        };
+      }
+      return generateOrder({ stats: parsed.stats }, idx);
+    });
+  }
+
+  const catChats = {};
+  if (parsed.catChats && typeof parsed.catChats === 'object') {
+    for (const [cid, list] of Object.entries(parsed.catChats)) {
+      if (!VALID_CAT_IDS.has(cid) || !Array.isArray(list)) continue;
+      catChats[cid] = list
+        .filter(m => m && typeof m.text === 'string' && (m.role === 'user' || m.role === 'cat'))
+        .slice(-24);
+    }
+  }
+
+  const state = {
+    ...base,
+    ...parsed,
+    version: 5,
+    jelly: safeNum(parsed.jelly, base.jelly),
+    hearts: safeNum(parsed.hearts, base.hearts),
+    stars: safeNum(parsed.stars, base.stars),
+    energy: safeNum(parsed.energy, base.energy),
+    ownedCats,
+    catCostumes: { ...base.catCostumes, ...(parsed.catCostumes || {}) },
+    ownedCostumes: Array.isArray(parsed.ownedCostumes) ? parsed.ownedCostumes : base.ownedCostumes,
+    costumeCounts: { ...(parsed.costumeCounts || {}) },
+    catNames: (parsed.catNames && typeof parsed.catNames === 'object') ? { ...parsed.catNames } : {},
+    catCare: { ...base.catCare, ...(parsed.catCare || {}) },
+    catChats,
+    orderCombo: safeNum(parsed.orderCombo, 0),
+    unlockedFloors,
+    ownedFurniture: mergedOwnedFurn,
+    mergeBoard: rawBoard,
+    discoveredRecipes: Array.isArray(parsed.discoveredRecipes)
+      ? Array.from(new Set([...base.discoveredRecipes, ...parsed.discoveredRecipes.filter(r => !!getMergeItemMeta(r))]))
+      : base.discoveredRecipes,
+    orders,
+    equipped: byFloor.kitchen,
+    equippedByFloor: byFloor,
+    settings: {
+      ...base.settings,
+      ...(parsed.settings || {}),
+      sound: parsed.settings?.sound !== undefined ? !!parsed.settings.sound : true,
+      soundTheme: ['cozy', 'dynamic', 'lively'].includes(parsed.settings?.soundTheme) ? parsed.settings.soundTheme : 'cozy',
+      nickname: (typeof parsed.settings?.nickname === 'string' && parsed.settings.nickname.trim())
+        ? parsed.settings.nickname.trim().slice(0, 12)
+        : '주인님'
+    },
+    stats: { ...base.stats, ...(parsed.stats || {}) },
+    catExp: { ...base.catExp, ...(parsed.catExp || {}) },
+    arcadeHighScores: (parsed.arcadeHighScores && typeof parsed.arcadeHighScores === 'object')
+      ? { ...parsed.arcadeHighScores }
+      : {},
+    arcadeSelectedCat: ownedCats.includes(parsed.arcadeSelectedCat) ? parsed.arcadeSelectedCat : ownedCats[0],
+    unlockedHiddenItems: Array.isArray(parsed.unlockedHiddenItems) ? parsed.unlockedHiddenItems : [],
+    unlockedCoupons: Array.isArray(parsed.unlockedCoupons) ? parsed.unlockedCoupons : [],
+    claimedAchievements: Array.isArray(parsed.claimedAchievements) ? parsed.claimedAchievements : [],
+    daily: parsed.daily || createDailyState(),
+    lastSavedAt: safeNum(parsed.lastSavedAt, Date.now())
+  };
+
+  normalizeCostumeInventory(state);
+  ensureDailyState(state);
+  return state;
 }
 
 export function createInitialState() {
@@ -191,6 +312,7 @@ export function createInitialState() {
     catExp: { mochi: 0 },
     catNames: {},
     catCare: { mochi: { lastFedAt: now, lastPetAt: now } },
+    catChats: {},
     catCostumes: { mochi: 'chef' },
     ownedCostumes: ['none', 'chef'],
     costumeCounts: { chef: 1 },
@@ -240,9 +362,9 @@ export function createInitialState() {
       dailyStreak: 0,
       totalMerges: 0,
       ordersCompleted: 0,
-      firstPlayedAt: Date.now()
+      firstPlayedAt: now
     },
-    lastSavedAt: Date.now()
+    lastSavedAt: now
   };
 
   base.orders = [
@@ -257,6 +379,34 @@ export function getEnergyRecoverIntervalSec(state) {
   return state.ownedCats.includes('peach') ? 6 : 8;
 }
 
+// 초기 로딩과 백그라운드 복귀(visibilitychange)에서 동일한 기준으로 오프라인 보상을 계산
+export function computeOfflineProgress(state, now = Date.now()) {
+  const elapsedSec = Math.max(0, Math.floor((now - (state.lastSavedAt || now)) / 1000));
+  const maxE = getMaxEnergy(state);
+  const recInterval = getEnergyRecoverIntervalSec(state);
+  const rawRecovered = Math.floor(elapsedSec / recInterval);
+  const prevE = state.energy || 0;
+  const nextE = Math.min(maxE, prevE + rawRecovered);
+  const actualRecoveredE = Math.max(0, nextE - prevE);
+  state.energy = nextE;
+
+  let offlineReward = null;
+  if (elapsedSec >= 90) {
+    const cappedSec = Math.min(elapsedSec, MAX_OFFLINE_SEC);
+    const rate = getIncomePerSec(state);
+    const earnedJelly = Math.max(10, Math.floor(rate * cappedSec * 0.45));
+    const earnedHearts = Math.max(1, Math.floor(cappedSec / 1200) * Math.max(1, state.ownedCats.length));
+    offlineReward = {
+      elapsedSec: cappedSec,
+      jelly: earnedJelly,
+      hearts: earnedHearts,
+      recoveredEnergy: actualRecoveredE
+    };
+  }
+  state.lastSavedAt = now;
+  return offlineReward;
+}
+
 export function loadState() {
   try {
     const raw = localStorage.getItem(SAVE_KEY);
@@ -264,66 +414,8 @@ export function loadState() {
       return { state: createInitialState(), offlineReward: null };
     }
     const parsed = JSON.parse(raw);
-    const base = createInitialState();
-    const byFloor = normalizeFloorEquipped(parsed);
-    const mergedOwnedFurn = Array.from(new Set([
-      ...base.ownedFurniture,
-      ...(Array.isArray(parsed.ownedFurniture) ? parsed.ownedFurniture : [])
-    ]));
-
-    const state = {
-      ...base,
-      ...parsed,
-      version: 5,
-      stars: typeof parsed.stars === 'number' ? parsed.stars : base.stars,
-      energy: typeof parsed.energy === 'number' ? parsed.energy : base.energy,
-      catCostumes: { ...base.catCostumes, ...(parsed.catCostumes || {}) },
-      ownedCostumes: Array.isArray(parsed.ownedCostumes) ? parsed.ownedCostumes : base.ownedCostumes,
-      costumeCounts: { ...(parsed.costumeCounts || {}) },
-      catNames: { ...(parsed.catNames || {}) },
-      catCare: { ...base.catCare, ...(parsed.catCare || {}) },
-      orderCombo: typeof parsed.orderCombo === 'number' ? parsed.orderCombo : 0,
-      unlockedFloors: Array.isArray(parsed.unlockedFloors) && parsed.unlockedFloors.length > 0 ? parsed.unlockedFloors : base.unlockedFloors,
-      ownedFurniture: mergedOwnedFurn,
-      mergeBoard: Array.isArray(parsed.mergeBoard) && parsed.mergeBoard.length === BOARD_SIZE ? parsed.mergeBoard : base.mergeBoard,
-      discoveredRecipes: Array.isArray(parsed.discoveredRecipes) ? parsed.discoveredRecipes : base.discoveredRecipes,
-      orders: Array.isArray(parsed.orders) && parsed.orders.length === 3 ? parsed.orders : base.orders,
-      equipped: byFloor.kitchen,
-      equippedByFloor: byFloor,
-      settings: { ...base.settings, ...(parsed.settings || {}) },
-      stats: { ...base.stats, ...(parsed.stats || {}) },
-      catExp: { ...base.catExp, ...(parsed.catExp || {}) },
-      arcadeHighScores: { ...(parsed.arcadeHighScores || {}) },
-      arcadeSelectedCat: parsed.arcadeSelectedCat || 'mochi',
-      unlockedHiddenItems: Array.isArray(parsed.unlockedHiddenItems) ? parsed.unlockedHiddenItems : [],
-      unlockedCoupons: Array.isArray(parsed.unlockedCoupons) ? parsed.unlockedCoupons : [],
-      daily: parsed.daily || createDailyState()
-    };
-
-    normalizeCostumeInventory(state);
-    ensureDailyState(state);
-
-    const now = Date.now();
-    const elapsedSec = Math.max(0, Math.floor((now - (state.lastSavedAt || now)) / 1000));
-    const maxE = getMaxEnergy(state);
-    const recInterval = getEnergyRecoverIntervalSec(state);
-    const recoveredE = Math.floor(elapsedSec / recInterval);
-    state.energy = Math.min(maxE, (state.energy || 0) + recoveredE);
-
-    let offlineReward = null;
-    if (elapsedSec >= 90) {
-      const cappedSec = Math.min(elapsedSec, MAX_OFFLINE_SEC);
-      const rate = getIncomePerSec(state);
-      const earnedJelly = Math.max(10, Math.floor(rate * cappedSec * 0.40));
-      const earnedHearts = Math.max(1, Math.floor(cappedSec / 1200) * Math.max(1, state.ownedCats.length));
-      offlineReward = {
-        elapsedSec: cappedSec,
-        jelly: earnedJelly,
-        hearts: earnedHearts,
-        recoveredEnergy: Math.min(recoveredE, maxE)
-      };
-    }
-    state.lastSavedAt = now;
+    const state = sanitizeLoadedState(parsed);
+    const offlineReward = computeOfflineProgress(state, Date.now());
     return { state, offlineReward };
   } catch (e) {
     console.warn('세이브 불러오기 실패, 새 게임 시작:', e);
@@ -354,7 +446,7 @@ export function exportSaveCode(state) {
 
 export function importSaveCode(code) {
   try {
-    const trimmed = code.trim();
+    const trimmed = String(code || '').trim();
     if (!trimmed.startsWith('NYANG1:')) return null;
     const bin = atob(trimmed.slice(7));
     const bytes = new Uint8Array(bin.length);
@@ -362,38 +454,8 @@ export function importSaveCode(code) {
     const json = new TextDecoder().decode(bytes);
     const parsed = JSON.parse(json);
     if (!parsed || !Array.isArray(parsed.ownedCats)) return null;
-    const base = createInitialState();
-    const byFloor = normalizeFloorEquipped(parsed);
-    const mergedOwnedFurn = Array.from(new Set([
-      ...base.ownedFurniture,
-      ...(Array.isArray(parsed.ownedFurniture) ? parsed.ownedFurniture : [])
-    ]));
-    const merged = {
-      ...base,
-      ...parsed,
-      version: 5,
-      catCostumes: { ...base.catCostumes, ...(parsed.catCostumes || {}) },
-      ownedCostumes: Array.isArray(parsed.ownedCostumes) ? parsed.ownedCostumes : base.ownedCostumes,
-      costumeCounts: { ...(parsed.costumeCounts || {}) },
-      catNames: { ...(parsed.catNames || {}) },
-      catCare: { ...base.catCare, ...(parsed.catCare || {}) },
-      unlockedFloors: Array.isArray(parsed.unlockedFloors) ? parsed.unlockedFloors : base.unlockedFloors,
-      ownedFurniture: mergedOwnedFurn,
-      mergeBoard: Array.isArray(parsed.mergeBoard) && parsed.mergeBoard.length === BOARD_SIZE ? parsed.mergeBoard : base.mergeBoard,
-      orders: Array.isArray(parsed.orders) && parsed.orders.length === 3 ? parsed.orders : base.orders,
-      equipped: byFloor.kitchen,
-      equippedByFloor: byFloor,
-      settings: { ...base.settings, ...(parsed.settings || {}) },
-      stats: { ...base.stats, ...(parsed.stats || {}) },
-      arcadeHighScores: { ...(parsed.arcadeHighScores || {}) },
-      arcadeSelectedCat: parsed.arcadeSelectedCat || 'mochi',
-      unlockedHiddenItems: Array.isArray(parsed.unlockedHiddenItems) ? parsed.unlockedHiddenItems : [],
-      unlockedCoupons: Array.isArray(parsed.unlockedCoupons) ? parsed.unlockedCoupons : [],
-      daily: parsed.daily || createDailyState(),
-      lastSavedAt: Date.now()
-    };
-    normalizeCostumeInventory(merged);
-    ensureDailyState(merged);
+    const merged = sanitizeLoadedState(parsed);
+    merged.lastSavedAt = Date.now();
     saveState(merged);
     return merged;
   } catch (e) {

@@ -530,6 +530,8 @@ function renderCostumeShape(co, uid) {
   }
 }
 
+let costumeSvgSeq = 0;
+
 // 고양이별 정밀 앵커가 적용된 수채화풍 코스튬 SVG (100x100 통합 좌표계)
 export function renderCostumeOverlay(costumeId, catId = 'mochi') {
   if (!costumeId || costumeId === 'none') return '';
@@ -538,7 +540,8 @@ export function renderCostumeOverlay(costumeId, catId = 'mochi') {
 
   const anchors = CAT_ANCHORS[catId] || CAT_ANCHORS.mochi;
   const a = anchors[co.slot] || anchors.hat;
-  const uid = `${catId}_${costumeId}`;
+  costumeSvgSeq = (costumeSvgSeq + 1) % 100000;
+  const uid = `${catId}_${costumeId}_${costumeSvgSeq}`;
 
   const defs = `
     <defs>

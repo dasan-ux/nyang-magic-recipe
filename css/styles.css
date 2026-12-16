@@ -592,8 +592,8 @@ button {
   position: relative;
   width: 100%;
   aspect-ratio: 1 / 0.88;
-  max-height: min(355px, calc(100dvh - 332px));
-  min-height: 215px;
+  max-height: min(350px, calc(100dvh - 386px));
+  min-height: 205px;
   overflow: hidden;
 }
 
@@ -3593,8 +3593,8 @@ button {
   width: 100%;
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 10px 12px;
+  gap: 9px;
+  padding: 8px 11px;
   border-radius: var(--radius-lg);
   background: linear-gradient(135deg, #FFF7F0, #FFF0F5);
   border: 1.5px solid #F0C8D4;

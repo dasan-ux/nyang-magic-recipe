@@ -462,19 +462,21 @@ export function createPuzzleGame(id, env) {
     }
 
     function initBoard() {
-      for (let r = 0; r < N; r++) {
-        for (let c = 0; c < N; c++) {
-          let pick = 0;
-          do {
-            pick = Math.floor(Math.random() * 5);
-          } while (
-            (c >= 2 && grid[r][c - 1] === pick && grid[r][c - 2] === pick) ||
-            (r >= 2 && grid[r - 1][c] === pick && grid[r - 2][c] === pick)
-          );
-          grid[r][c] = pick;
+      for (let attempt = 0; attempt < 24; attempt++) {
+        for (let r = 0; r < N; r++) {
+          for (let c = 0; c < N; c++) {
+            let pick = 0;
+            do {
+              pick = Math.floor(Math.random() * 5);
+            } while (
+              (c >= 2 && grid[r][c - 1] === pick && grid[r][c - 2] === pick) ||
+              (r >= 2 && grid[r - 1][c] === pick && grid[r - 2][c] === pick)
+            );
+            grid[r][c] = pick;
+          }
         }
+        if (hasPossibleSwap()) return;
       }
-      if (!hasPossibleSwap()) initBoard();
     }
 
     function findMatches() {
@@ -1844,11 +1846,7 @@ export function createPuzzleGame(id, env) {
           );
 
           if (lit) {
-            ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
-            ctx.lineWidth = 3;
-            ctx.beginPath();
-            ctx.roundRect(p.x - 3, py - 3, SZ + 6, SZ + 3, 22);
-            ctx.stroke();
+            roundRect(ctx, p.x - 3, py - 3, SZ + 6, SZ + 3, 22, null, 'rgba(255, 255, 255, 0.85)', 3);
           }
 
           ctx.fillStyle = lit ? '#2E241E' : '#FFFFFF';

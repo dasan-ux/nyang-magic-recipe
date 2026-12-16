@@ -33,7 +33,7 @@ class CozyAudio {
       if (!AudioCtx) return null;
       this.ctx = new AudioCtx();
     }
-    if (this.ctx.state === 'suspended') {
+    if (this.ctx.state === 'suspended' || this.ctx.state === 'interrupted') {
       this.ctx.resume().catch(() => {});
     }
     return this.ctx;
@@ -50,18 +50,22 @@ class CozyAudio {
   playTone(freq, duration = 0.14, type = 'sine', gainVal = 0.08, delay = 0) {
     const ctx = this.ensureCtx();
     if (!ctx) return;
-    const t = ctx.currentTime + delay;
+    if (!Number.isFinite(freq) || freq <= 0) return;
+    const safeDur = Math.max(0.03, Number.isFinite(duration) ? duration : 0.14);
+    const safeGain = Math.max(0.0012, Number.isFinite(gainVal) ? gainVal : 0.08);
+    const safeDelay = Math.max(0, Number.isFinite(delay) ? delay : 0);
+    const t = ctx.currentTime + safeDelay;
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     osc.type = type;
     osc.frequency.setValueAtTime(freq, t);
     gain.gain.setValueAtTime(0.001, t);
-    gain.gain.exponentialRampToValueAtTime(gainVal, t + 0.018);
-    gain.gain.exponentialRampToValueAtTime(0.0008, t + duration);
+    gain.gain.exponentialRampToValueAtTime(safeGain, t + Math.min(0.018, safeDur * 0.45));
+    gain.gain.exponentialRampToValueAtTime(0.0008, t + safeDur);
     osc.connect(gain);
     gain.connect(ctx.destination);
     osc.start(t);
-    osc.stop(t + duration + 0.02);
+    osc.stop(t + safeDur + 0.02);
   }
 
   // 3가지 테마별 BGM 재생

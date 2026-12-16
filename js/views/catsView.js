@@ -31,6 +31,24 @@ export function renderCatsView(ctx) {
 
     let wardrobeHtml = '';
     if (isWardrobeOpen) {
+      const filtered = COSTUMES.filter(co => {
+        if (co.id === 'none') return activeWardrobeCat === 'all';
+        if (activeWardrobeCat === 'all') return true;
+        return co.category === activeWardrobeCat;
+      });
+      const sorted = [...filtered].sort((a, b) => {
+        if (a.id === 'none') return -1;
+        if (b.id === 'none') return 1;
+        const aWear = costumeId === a.id ? 1 : 0;
+        const bWear = costumeId === b.id ? 1 : 0;
+        if (aWear !== bWear) return bWear - aWear;
+        const aOwn = getCostumeInventoryInfo(a.id, state).owned > 0 ? 1 : 0;
+        const bOwn = getCostumeInventoryInfo(b.id, state).owned > 0 ? 1 : 0;
+        if (aOwn !== bOwn) return bOwn - aOwn;
+        if (!!a.isHidden !== !!b.isHidden) return a.isHidden ? 1 : -1;
+        return (a.cost || 0) - (b.cost || 0);
+      });
+
       const previewCo = previewCostumeId ? COSTUMES.find(c => c.id === previewCostumeId) : null;
       const displayCostumeId = previewCo ? previewCo.id : costumeId;
       const displayCostumeObj = previewCo || costumeObj;
@@ -61,6 +79,18 @@ export function renderCatsView(ctx) {
                 <div class="wp-stock-note">1개 보유당 1마리 착용 · 수집 ${ownedTypesCount}/${totalCostumes}</div>
               `}
             </div>
+          </div>
+
+          <div class="wardrobe-cat-tabs" role="tablist">
+            ${COSTUME_CATEGORIES.map(cc => `
+              <button type="button"
+                      class="w-cat-tab ${activeWardrobeCat === cc.id ? 'active' : ''}"
+                      data-action="select-wardrobe-cat"
+                      data-wcat="${cc.id}">
+                <span>${cc.icon}</span>
+                <span>${cc.label}</span>
+              </button>
+            `).join('')}
           </div>
 
           <div class="wardrobe-grid">

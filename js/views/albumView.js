@@ -327,7 +327,7 @@ function renderSettings(state) {
       <div class="setting-row">
         <strong>고양이가 부르는 호칭</strong>
         <div class="nickname-input-wrap">
-          <input type="text" id="nicknameInput" maxlength="10" value="${state.settings.nickname || '엄마'}" class="text-input"/>
+          <input type="text" id="nicknameInput" maxlength="10" value="${state.settings.nickname || '주인님'}" class="text-input"/>
           <button type="button" class="mini-btn soft" data-action="save-nickname">저장</button>
         </div>
       </div>

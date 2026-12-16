@@ -9,7 +9,7 @@ import {
 } from './data.js';
 import {
   loadState, saveState, exportSaveCode, importSaveCode, formatDuration,
-  generateOrder, ensureDailyState, getEnergyRecoverIntervalSec
+  generateOrder, ensureDailyState, getEnergyRecoverIntervalSec, computeOfflineProgress
 } from './storage.js';
 import { audio } from './audio.js';
 import { renderCatSVG } from './art/cats.js';
@@ -69,7 +69,6 @@ const app = {
   hiddenAt: null
 };
 
-audio.setEnabled(app.state.settings.sound);
 audio.setEnabled(app.state.settings.sound);
 audio.setTheme(app.state.settings.soundTheme || 'cozy');
 
@@ -228,10 +227,15 @@ function syncAllCatsDOM() {
 
 let lastAnimTs = performance.now();
 function runCatMotionLoop(now) {
+  if (document.hidden || app.activeTab !== 'room' || app.modal) {
+    lastAnimTs = now;
+    requestAnimationFrame(runCatMotionLoop);
+    return;
+  }
   const dt = Math.min(0.05, Math.max(0.001, (now - lastAnimTs) / 1000));
   lastAnimTs = now;
 
-  if (app.activeTab === 'room' && !app.modal) {
+  {
     const period = getTimePeriod(app.state.settings.timeOverride);
     const unlockedFloors = app.state.unlockedFloors || ['kitchen'];
     const catsOnFloor = app.state.ownedCats
@@ -499,7 +503,7 @@ function renderModal() {
           <div class="chat-messages" id="catChatMessages">
             ${logs.length === 0
               ? `<div class="chat-bubble cat">${firstGreeting}</div>`
-              : logs.map(msg => `<div class="chat-bubble ${msg.role === 'user' ? 'user' : 'cat'}">${String(msg.text).trim().replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')}</div>`).join('')}
+              : logs.map(msg => `<div class="chat-bubble ${msg.role === 'user' ? 'user' : 'cat'}">${String(msg.text).trim().replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')}</div>`).join('')}
             ${app.chatSending ? `<div class="chat-bubble cat typing">${curName}가 곰곰이 생각하는 중… 🐾</div>` : ''}
           </div>
 
@@ -1124,7 +1128,8 @@ document.addEventListener('pointerup', (e) => {
 
 // ===== 모달 닫기 헬퍼 =====
 function closeActiveModal() {
-  if (app.modal && app.modal.type === 'cat-chat') {
+  if (!app.modal) return;
+  if (app.modal.type === 'cat-chat') {
     app.secretChats = {};
   }
   const prevType = app.modal.type;
@@ -1883,7 +1888,14 @@ document.addEventListener('click', (e) => {
         }
         audio.fanfare();
         app.state = restored;
+        app.activeFloor = 'kitchen';
+        app.catMotion = {};
+        app.previewFurnId = null;
+        app.previewCostumeId = null;
+        app.selectedWardrobeCatId = null;
+        app.selectedDiaryCatId = null;
         audio.setEnabled(app.state.settings.sound);
+        audio.setTheme(app.state.settings.soundTheme || 'cozy');
         app.modal = null;
         showToast('게임 데이터를 성공적으로 복원했어요!');
         render();
@@ -2022,7 +2034,7 @@ setInterval(() => {
     if (ep) ep.textContent = `${app.state.energy}/${maxE}`;
   }
 
-  if (tickCount % 30 === 0 && !app.activeArcadeId) {
+  if (tickCount % 30 === 0 && !app.activeArcadeId && !app.modal) {
     if (ensureDailyState(app.state)) {
       saveState(app.state);
       showToast('새로운 하루가 시작되었어요! 오늘의 2× 보너스 게임과 미션이 갱신되었어요.');
@@ -2054,22 +2066,15 @@ document.addEventListener('visibilitychange', () => {
     app.hiddenAt = Date.now();
     saveState(app.state);
   } else if (app.hiddenAt) {
-    const elapsedSec = Math.floor((Date.now() - app.hiddenAt) / 1000);
     app.hiddenAt = null;
     const rolledOver = ensureDailyState(app.state);
-    const maxE = getMaxEnergy(app.state);
-    const recSec = getEnergyRecoverIntervalSec(app.state);
-    const recoveredE = Math.floor(elapsedSec / recSec);
-    app.state.energy = Math.min(maxE, app.state.energy + recoveredE);
-    if (elapsedSec >= 90 && !app.activeArcadeId) {
-      const capped = Math.min(elapsedSec, 8 * 3600);
-      const rate = getIncomePerSec(app.state);
-      const jelly = Math.max(10, Math.floor(rate * capped * 0.55));
-      const hearts = Math.max(1, Math.floor(capped / 1200) * Math.max(1, app.state.ownedCats.length));
-      app.modal = { type: 'offline', elapsedSec: capped, jelly, hearts, recoveredEnergy: Math.min(recoveredE, maxE) };
+    const offline = computeOfflineProgress(app.state, Date.now());
+    saveState(app.state);
+    if (offline && !app.activeArcadeId && !app.modal) {
+      app.modal = { type: 'offline', ...offline };
       renderModal();
     }
-    if (rolledOver && !app.activeArcadeId) {
+    if (rolledOver && !app.activeArcadeId && !app.modal) {
       render();
     } else {
       updateHeaderOnly();

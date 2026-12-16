@@ -84,7 +84,7 @@ export function renderRoomView(ctx) {
   const bubbleHtml = speechBubble ? `
     <div class="speech-bubble" style="left:${Math.min(78, Math.max(22, speechBubble.xPct))}%; top:${Math.max(12, speechBubble.yPct - 24)}%;">
       <span class="speech-name">${speechBubble.name}</span>
-      <span>${speechBubble.text.replace(/엄마/g, nickname)}</span>
+      <span>${speechBubble.text.replace(/주인님/g, nickname)}</span>
     </div>
   ` : '';
 

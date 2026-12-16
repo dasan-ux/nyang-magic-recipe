@@ -1,4 +1,4 @@
-// 냥이네 마법의 레시피 - Pou · 미니게임천국 스타일 퍼즐 · 순발력 · 두뇌 10종 미니게임 (dt 물리 · Game Juice · 3단계 난이도)
+// 냥이네 마법의 레시피 - Pou · 미니게임천국 스타일 퍼즐 · 순발력 · 두뇌 10종 미니게임 (dt 물리 · Game Juice · 300/600/900 난이도)
 
 import {
   roundRect, drawCatSprite, drawStarShape,
@@ -7,6 +7,13 @@ import {
 import {
   drawBevelBox, drawFluffyCloud, drawGummyJelly, drawFacetedGem
 } from './arcadeArt.js';
+
+function getDifficultyTier(score) {
+  if (score < 300) return 1;
+  if (score < 600) return 2;
+  if (score < 900) return 3;
+  return 4;
+}
 
 export function createPuzzleGame(id, env) {
   const { CW, CH, catImg, audio } = env;
@@ -25,7 +32,7 @@ export function createPuzzleGame(id, env) {
   }
 
   // =========================================================================
-  // 13. 케이크 타워 (Pixepal · dt 물리 보정 · 층 착지 스쿼시/파티클 · 3단계 난이도)
+  // 10. 케이크 타워 (점수 상향 · 스쿼시&파티클 · 300/600/900 난이도)
   // =========================================================================
   if (id === 'cake_stack') {
     const PALETTE = [
@@ -47,17 +54,15 @@ export function createPuzzleGame(id, env) {
     let mover = spawnMover(1, 160);
     const debris = [];
 
-    function getStage(lv) {
-      if (lv <= 8) return 1;
-      if (lv <= 18) return 2;
-      return 3;
+    function getStage() {
+      return getDifficultyTier(env.getScore());
     }
 
     function spawnMover(lv, w) {
-      const st = getStage(lv);
+      const st = getStage();
       const fromLeft = lv % 2 === 1;
-      const baseSpd = st === 1 ? (122 + lv * 5.5) : (st === 2 ? (168 + (lv - 8) * 7.5) : (232 + (lv - 18) * 6));
-      const spd = Math.min(310, baseSpd);
+      const baseSpd = st === 1 ? (122 + lv * 5) : (st === 2 ? (165 + lv * 4) : (st === 3 ? 215 : 265));
+      const spd = Math.min(320, baseSpd);
       return {
         x: fromLeft ? 10 : CW - 10 - w,
         w,
@@ -68,8 +73,8 @@ export function createPuzzleGame(id, env) {
 
     function placeLayer() {
       const prev = stack[stack.length - 1];
-      const st = getStage(level);
-      const tol = st === 1 ? 6 : (st === 2 ? 4.5 : 3.5);
+      const st = getStage();
+      const tol = st === 1 ? 6 : (st === 2 ? 5 : (st === 3 ? 4 : 3.5));
       const diff = mover.x - prev.x;
 
       if (Math.abs(diff) <= tol) {
@@ -81,8 +86,9 @@ export function createPuzzleGame(id, env) {
         const drawY = baseY - (stack.length - 1) * BH + camY;
         env.burst(nx + bonusW / 2, drawY, '#FFCA45', 14);
         triggerRing(nx + bonusW / 2, drawY, '#FF9EB5', 36);
-        env.addScore(2 + Math.min(4, combo), nx + bonusW / 2, drawY - 10, '#D95D85');
-        env.popup(combo > 1 ? `PERFECT ×${combo}!` : 'PERFECT!', CW / 2, Math.max(76, drawY - 28), '#D95D85');
+        const perfPts = 20 + Math.min(30, combo * 6) + (st - 1) * 5;
+        env.addScore(perfPts, nx + bonusW / 2, drawY - 10, '#D95D85');
+        env.popup(combo > 1 ? `PERFECT ×${combo}! +${perfPts}` : `PERFECT! +${perfPts}`, CW / 2, Math.max(76, drawY - 28), '#D95D85');
         audio.playTone(523.25 * Math.pow(1.06, Math.min(12, combo)), 0.14, 'triangle', 0.08, 0);
       } else {
         const left = Math.max(prev.x, mover.x);
@@ -118,7 +124,8 @@ export function createPuzzleGame(id, env) {
         });
         const drawY = baseY - (stack.length - 1) * BH + camY;
         env.burst(left + overlap / 2, drawY, '#FFF5F8', 6);
-        env.addScore(1, left + overlap / 2, drawY - 8, '#D95D85');
+        const normPts = 12 + (st - 1) * 3;
+        env.addScore(normPts, left + overlap / 2, drawY - 8, '#D95D85');
         audio.pop();
       }
 
@@ -272,7 +279,7 @@ export function createPuzzleGame(id, env) {
         ctx.fillStyle = '#7D4256';
         ctx.font = '700 13px Jua, sans-serif';
         ctx.textAlign = 'left';
-        ctx.fillText(`${stack.length}단 · LV.${getStage(level)}`, 58, 40);
+        ctx.fillText(`${stack.length}단 · LV.${getStage()}`, 58, 40);
         ctx.font = '600 10.5px sans-serif';
         ctx.fillStyle = '#A86E80';
         ctx.fillText('타이밍 맞춰 터치!', 58, 55);
@@ -281,7 +288,7 @@ export function createPuzzleGame(id, env) {
   }
 
   // =========================================================================
-  // 14. 젤리 팝 (dt 타이머 보정 · 젤리 팝 링/파티클 · 3단계 난이도)
+  // 젤리 팝 (300/600/900 난이도)
   // =========================================================================
   if (id === 'jelly_popper') {
     const N = 7;
@@ -301,8 +308,7 @@ export function createPuzzleGame(id, env) {
     ensurePlayable();
 
     function getStage() {
-      const sc = env.getScore();
-      return sc < 250 ? 1 : (sc < 650 ? 2 : 3);
+      return getDifficultyTier(env.getScore());
     }
 
     function getGroup(r, c) {
@@ -365,7 +371,7 @@ export function createPuzzleGame(id, env) {
         env.burst(cx, cy, colInfo.bg, 6);
       }
       triggerRing(px, py, colInfo.bg, 30 + grp.length * 3);
-      const mult = st === 1 ? 3 : (st === 2 ? 3.5 : 4);
+      const mult = st === 1 ? 3 : (st === 2 ? 3.5 : (st === 3 ? 4 : 4.5));
       const pts = Math.round(grp.length * grp.length * mult);
       env.addScore(pts, px, py - 8, colInfo.dark);
       const comboNeed = st === 1 ? 5 : (st === 2 ? 6 : 7);
@@ -393,7 +399,7 @@ export function createPuzzleGame(id, env) {
       onDown(x, y) { tapCell(x, y); },
       update(dt) {
         const st = getStage();
-        const drainRate = st === 1 ? 1.0 : (st === 2 ? 1.15 : 1.3);
+        const drainRate = st === 1 ? 1.0 : (st === 2 ? 1.15 : (st === 3 ? 1.3 : 1.45));
         timeLeft -= drainRate * dt;
         if (timeLeft <= 0) {
           timeLeft = 0;
@@ -437,7 +443,7 @@ export function createPuzzleGame(id, env) {
   }
 
   // =========================================================================
-  // 15. 컬러 3매치 (dt 타이머 보정 · 연쇄 매치 파티클/링 · 3단계 난이도)
+  // 11. 컬러 3매치 (인접 보석 스와이프 전환 애니메이션 · 300/600/900 난이도)
   // =========================================================================
   if (id === 'match_tap') {
     const N = 6;
@@ -447,12 +453,12 @@ export function createPuzzleGame(id, env) {
     const GEM_COLS = ['#F25C78', '#FFB838', '#3FB888', '#4F95E6', '#916CE0'];
     let timeLeft = 36;
     let sel = null;
+    let swapAnim = null; // { r1, c1, r2, c2, v1, v2, progress, revert, pendingResolve }
     let grid = Array.from({ length: N }, () => Array(N).fill(0));
     initBoard();
 
     function getStage() {
-      const sc = env.getScore();
-      return sc < 200 ? 1 : (sc < 500 ? 2 : 3);
+      return getDifficultyTier(env.getScore());
     }
 
     function initBoard() {
@@ -529,7 +535,7 @@ export function createPuzzleGame(id, env) {
         }
         const pts = m.length * 10 * chain;
         env.addScore(pts, CW / 2, GY + (N * CELL) / 2, '#2B8A6B');
-        const heal = st === 1 ? 1.5 : (st === 2 ? 1.15 : 0.9);
+        const heal = st === 1 ? 1.5 : (st === 2 ? 1.15 : (st === 3 ? 0.95 : 0.8));
         timeLeft = Math.min(36, timeLeft + heal + chain * 0.35);
 
         for (let c = 0; c < N; c++) {
@@ -557,22 +563,32 @@ export function createPuzzleGame(id, env) {
       return chain > 0;
     }
 
-    function trySwap(r1, c1, r2, c2) {
+    function beginSwipeSwap(r1, c1, r2, c2) {
+      if (swapAnim) return;
       if (r2 < 0 || r2 >= N || c2 < 0 || c2 >= N) return;
-      const tmp = grid[r1][c1];
-      grid[r1][c1] = grid[r2][c2];
-      grid[r2][c2] = tmp;
-      if (!resolveMatches()) {
-        grid[r2][c2] = grid[r1][c1];
-        grid[r1][c1] = tmp;
+      const v1 = grid[r1][c1];
+      const v2 = grid[r2][c2];
+      // 테스트 스왑으로 유효성 판정 후 애니메이션으로 시각 전환
+      grid[r1][c1] = v2;
+      grid[r2][c2] = v1;
+      const hasMatch = findMatches().length > 0;
+      if (!hasMatch) {
+        // 원복
+        grid[r1][c1] = v1;
+        grid[r2][c2] = v2;
+        swapAnim = { r1, c1, r2, c2, v1, v2, progress: 0, revert: true };
         audio.miss();
         triggerShake(5);
+      } else {
+        swapAnim = { r1, c1, r2, c2, v1, v2, progress: 0, revert: false };
+        audio.pop();
       }
       sel = null;
     }
 
     return {
       onDown(x, y) {
+        if (swapAnim) return;
         const c = Math.floor((x - GX) / CELL);
         const r = Math.floor((y - GY) / CELL);
         if (r < 0 || r >= N || c < 0 || c >= N) { sel = null; return; }
@@ -582,21 +598,32 @@ export function createPuzzleGame(id, env) {
         } else if (sel.r === r && sel.c === c) {
           sel = null;
         } else if (Math.abs(sel.r - r) + Math.abs(sel.c - c) === 1) {
-          trySwap(sel.r, sel.c, r, c);
+          beginSwipeSwap(sel.r, sel.c, r, c);
         } else {
           sel = { r, c };
           audio.pop();
         }
       },
       onSwipe(dir) {
-        if (!sel) return;
+        if (swapAnim || !sel) return;
         const dMap = { up: [-1, 0], down: [1, 0], left: [0, -1], right: [0, 1] };
         const [dr, dc] = dMap[dir];
-        trySwap(sel.r, sel.c, sel.r + dr, sel.c + dc);
+        beginSwipeSwap(sel.r, sel.c, sel.r + dr, sel.c + dc);
       },
       update(dt) {
+        if (swapAnim) {
+          swapAnim.progress += dt / 0.16;
+          if (swapAnim.progress >= 1) {
+            const done = swapAnim;
+            swapAnim = null;
+            if (!done.revert) {
+              resolveMatches();
+            }
+          }
+          return;
+        }
         const st = getStage();
-        const drain = st === 1 ? 1.0 : (st === 2 ? 1.18 : 1.35);
+        const drain = st === 1 ? 1.0 : (st === 2 ? 1.18 : (st === 3 ? 1.35 : 1.5));
         timeLeft -= drain * dt;
         if (timeLeft <= 0) {
           timeLeft = 0;
@@ -625,7 +652,6 @@ export function createPuzzleGame(id, env) {
 
         for (let r = 0; r < N; r++) {
           for (let c = 0; c < N; c++) {
-            const v = grid[r][c];
             const x = GX + c * CELL;
             const y = GY + r * CELL;
             const isSel = sel && sel.r === r && sel.c === c;
@@ -636,9 +662,40 @@ export function createPuzzleGame(id, env) {
               isSel ? '#FFCA45' : 'rgba(58, 40, 56, 0.16)',
               isSel ? 2.8 : 1.2
             );
-            if (v >= 0) {
+            const isSwappingCell = swapAnim && (
+              (r === swapAnim.r1 && c === swapAnim.c1) ||
+              (r === swapAnim.r2 && c === swapAnim.c2)
+            );
+            const v = grid[r][c];
+            if (!isSwappingCell && v >= 0) {
               drawFacetedGem(ctx, x + CELL / 2, y + CELL / 2, v);
             }
+          }
+        }
+
+        if (swapAnim) {
+          const rawT = Math.min(1, swapAnim.progress);
+          // revert일 때는 갔다가 되돌아오는 왕복 곡선 사용
+          const t = swapAnim.revert ? Math.sin(rawT * Math.PI) : (rawT < 0.5 ? 2 * rawT * rawT : 1 - Math.pow(-2 * rawT + 2, 2) / 2);
+          const x1 = GX + swapAnim.c1 * CELL + CELL / 2;
+          const y1 = GY + swapAnim.r1 * CELL + CELL / 2;
+          const x2 = GX + swapAnim.c2 * CELL + CELL / 2;
+          const y2 = GY + swapAnim.r2 * CELL + CELL / 2;
+          const arc = Math.sin(t * Math.PI) * 8;
+          const scale = 1 + Math.sin(t * Math.PI) * 0.15;
+
+          const cur1X = x1 + (x2 - x1) * t;
+          const cur1Y = y1 + (y2 - y1) * t - arc;
+          const cur2X = x2 + (x1 - x2) * t;
+          const cur2Y = y2 + (y1 - y2) * t + arc;
+
+          for (const [gx, gy, gv] of [[cur1X, cur1Y, swapAnim.v1], [cur2X, cur2Y, swapAnim.v2]]) {
+            if (gv < 0) continue;
+            ctx.save();
+            ctx.translate(gx, gy);
+            ctx.scale(scale, scale);
+            drawFacetedGem(ctx, 0, 0, gv);
+            ctx.restore();
           }
         }
       }
@@ -646,7 +703,7 @@ export function createPuzzleGame(id, env) {
   }
 
   // =========================================================================
-  // 16. 2048 디저트 (dt 기반 피드백/합성 연출 · 3단계 난이도)
+  // 12. 2048 디저트 (상하좌우 부드러운 스와이프 이동 애니메이션 · 300/600/900 난이도)
   // =========================================================================
   if (id === 'pastry_2048') {
     const N = 4;
@@ -654,17 +711,17 @@ export function createPuzzleGame(id, env) {
     const GX = Math.floor((CW - N * CELL) / 2);
     const GY = 84;
     const TIER_META = {
-      2:    { name: '밀가루',   img: 'bakery_1', bg: '#FFF9F0', dark: '#DFCBB4', fg: '#6E533B' },
-      4:    { name: '캐모마일', img: 'tea_2',    bg: '#F4FBF2', dark: '#BFE0B8', fg: '#41693B' },
-      8:    { name: '크루아상', img: 'bakery_2', bg: '#FDEBD2', dark: '#E0BA8B', fg: '#6E451F' },
-      16:   { name: '허니레몬', img: 'tea_3',    bg: '#FFF6CC', dark: '#E3C86B', fg: '#785A0E' },
-      32:   { name: '딸기머핀', img: 'bakery_3', bg: '#FFE6EC', dark: '#E5A8B8', fg: '#853249' },
-      64:   { name: '송이스프', img: 'soup_3',   bg: '#F9DEC9', dark: '#D6A37E', fg: '#6B3B1C' },
-      128:  { name: '밀크티',   img: 'tea_4',    bg: '#F3E5FA', dark: '#C6A8D9', fg: '#573670' },
-      256:  { name: '케이크',   img: 'bakery_4', bg: '#FFD6DF', dark: '#DF95A7', fg: '#7D243B' },
-      512:  { name: '별빛티',   img: 'tea_5',    bg: '#E0EEFF', dark: '#9BBCE8', fg: '#274B7D' },
+      2:    { name: '밀가루',     img: 'bakery_1', bg: '#FFF9F0', dark: '#DFCBB4', fg: '#6E533B' },
+      4:    { name: '캐모마일',   img: 'tea_2',    bg: '#F4FBF2', dark: '#BFE0B8', fg: '#41693B' },
+      8:    { name: '크루아상',   img: 'bakery_2', bg: '#FDEBD2', dark: '#E0BA8B', fg: '#6E451F' },
+      16:   { name: '허니레몬',   img: 'tea_3',    bg: '#FFF6CC', dark: '#E3C86B', fg: '#785A0E' },
+      32:   { name: '딸기머핀',   img: 'bakery_3', bg: '#FFE6EC', dark: '#E5A8B8', fg: '#853249' },
+      64:   { name: '송이스프',   img: 'soup_3',   bg: '#F9DEC9', dark: '#D6A37E', fg: '#6B3B1C' },
+      128:  { name: '밀크티',     img: 'tea_4',    bg: '#F3E5FA', dark: '#C6A8D9', fg: '#573670' },
+      256:  { name: '케이크',     img: 'bakery_4', bg: '#FFD6DF', dark: '#DF95A7', fg: '#7D243B' },
+      512:  { name: '별빛티',     img: 'tea_5',    bg: '#E0EEFF', dark: '#9BBCE8', fg: '#274B7D' },
       1024: { name: '로열타르트', img: 'bakery_5', bg: '#FFE8A3', dark: '#DFAF48', fg: '#754B08' },
-      2048: { name: '황금만찬', img: 'soup_6',   bg: '#FFD166', dark: '#D98A26', fg: '#5E2B08' }
+      2048: { name: '황금만찬',   img: 'soup_6',   bg: '#FFD166', dark: '#D98A26', fg: '#5E2B08' }
     };
     const spriteMap = {};
     Object.entries(TIER_META).forEach(([k, m]) => {
@@ -672,26 +729,45 @@ export function createPuzzleGame(id, env) {
     });
 
     const board = Array.from({ length: N }, () => Array(N).fill(0));
+    // 시각 타일 목록: { id, val, r, c, visX, visY, scale, merged }
+    let nextTileId = 1;
+    let visualTiles = [];
+    let slideProgress = 1; // 0 -> 1 부드러운 이동
     let popPulse = 0;
-    spawnTile();
-    spawnTile();
-
-    function getStage() {
-      const sc = env.getScore();
-      return sc < 500 ? 1 : (sc < 1800 ? 2 : 3);
-    }
 
     function spawnTile() {
       const empty = [];
       for (let r = 0; r < N; r++) {
         for (let c = 0; c < N; c++) if (board[r][c] === 0) empty.push([r, c]);
       }
-      if (!empty.length) return;
+      if (!empty.length) return null;
       const [r, c] = empty[Math.floor(Math.random() * empty.length)];
       const st = getStage();
-      const fourChance = st === 1 ? 0.12 : (st === 2 ? 0.24 : 0.36);
-      board[r][c] = Math.random() < fourChance ? 4 : 2;
+      const fourChance = st === 1 ? 0.12 : (st === 2 ? 0.22 : (st === 3 ? 0.3 : 0.38));
+      const val = Math.random() < fourChance ? 4 : 2;
+      board[r][c] = val;
+      const t = {
+        id: nextTileId++,
+        val,
+        r,
+        c,
+        fromR: r,
+        fromC: c,
+        visX: GX + c * CELL + 4,
+        visY: GY + r * CELL + 4,
+        scale: 0.4,
+        merged: false
+      };
+      visualTiles.push(t);
+      return t;
     }
+
+    function getStage() {
+      return getDifficultyTier(env.getScore());
+    }
+
+    spawnTile();
+    spawnTile();
 
     function canMove() {
       for (let r = 0; r < N; r++) {
@@ -704,54 +780,82 @@ export function createPuzzleGame(id, env) {
       return false;
     }
 
-    function slideLine(arr) {
-      const vals = arr.filter(v => v > 0);
-      const out = [];
+    function slideLineWithSources(items) {
+      // items: [{ val, r, c }]
+      const out = Array(N).fill(0);
+      const placements = []; // { val, fromR, fromC, toR, toC, merged }
       let gained = 0;
-      for (let i = 0; i < vals.length; i++) {
-        if (i + 1 < vals.length && vals[i] === vals[i + 1]) {
-          const merged = vals[i] * 2;
-          out.push(merged);
-          gained += merged;
-          i++;
+      let writeIdx = 0;
+      let i = 0;
+      while (i < items.length) {
+        if (i + 1 < items.length && items[i].val === items[i + 1].val) {
+          const mergedVal = items[i].val * 2;
+          out[writeIdx] = mergedVal;
+          gained += mergedVal;
+          placements.push({ val: items[i].val, fromR: items[i].r, fromC: items[i].c, slot: writeIdx, merged: false });
+          placements.push({ val: items[i + 1].val, fromR: items[i + 1].r, fromC: items[i + 1].c, slot: writeIdx, merged: true });
+          writeIdx++;
+          i += 2;
         } else {
-          out.push(vals[i]);
+          out[writeIdx] = items[i].val;
+          placements.push({ val: items[i].val, fromR: items[i].r, fromC: items[i].c, slot: writeIdx, merged: false });
+          writeIdx++;
+          i++;
         }
       }
-      while (out.length < N) out.push(0);
-      return { out, gained };
+      return { out, gained, placements };
     }
 
     function move(dir) {
       let moved = false;
       let totalGain = 0;
+      const nextVisual = [];
 
       for (let i = 0; i < N; i++) {
-        const line = [];
+        const lineItems = [];
         for (let j = 0; j < N; j++) {
-          if (dir === 'left') line.push(board[i][j]);
-          else if (dir === 'right') line.push(board[i][N - 1 - j]);
-          else if (dir === 'up') line.push(board[j][i]);
-          else line.push(board[N - 1 - j][i]);
+          const r = (dir === 'left' || dir === 'right') ? i : (dir === 'up' ? j : N - 1 - j);
+          const c = (dir === 'up' || dir === 'down') ? i : (dir === 'left' ? j : N - 1 - j);
+          if (board[r][c] > 0) lineItems.push({ val: board[r][c], r, c });
         }
-        const { out, gained } = slideLine(line);
+
+        const { out, gained, placements } = slideLineWithSources(lineItems);
         totalGain += gained;
+
         for (let j = 0; j < N; j++) {
-          let r = i, c = j;
-          if (dir === 'right') c = N - 1 - j;
-          else if (dir === 'up') { r = j; c = i; }
-          else if (dir === 'down') { r = N - 1 - j; c = i; }
-          if (board[r][c] !== out[j]) moved = true;
-          board[r][c] = out[j];
+          const tr = (dir === 'left' || dir === 'right') ? i : (dir === 'up' ? j : N - 1 - j);
+          const tc = (dir === 'up' || dir === 'down') ? i : (dir === 'left' ? j : N - 1 - j);
+          if (board[tr][tc] !== out[j]) moved = true;
+          board[tr][tc] = out[j];
+        }
+
+        for (const p of placements) {
+          const tr = (dir === 'left' || dir === 'right') ? i : (dir === 'up' ? p.slot : N - 1 - p.slot);
+          const tc = (dir === 'up' || dir === 'down') ? i : (dir === 'left' ? p.slot : N - 1 - p.slot);
+          if (p.fromR !== tr || p.fromC !== tc) moved = true;
+          nextVisual.push({
+            id: nextTileId++,
+            val: p.val,
+            r: tr,
+            c: tc,
+            fromR: p.fromR,
+            fromC: p.fromC,
+            visX: GX + p.fromC * CELL + 4,
+            visY: GY + p.fromR * CELL + 4,
+            scale: 1,
+            merged: p.merged
+          });
         }
       }
 
       if (moved) {
+        visualTiles = nextVisual;
+        slideProgress = 0;
         spawnTile();
         popPulse = 0.14;
         if (totalGain > 0) {
           const st = getStage();
-          const pts = Math.round(totalGain * (st === 1 ? 1 : (st === 2 ? 1.15 : 1.3)));
+          const pts = Math.round(totalGain * (st === 1 ? 1 : (st === 2 ? 1.15 : (st === 3 ? 1.3 : 1.5))));
           env.addScore(pts, CW / 2, GY - 8, '#C97236');
           env.burst(CW / 2, GY + 130, '#FFD166', 9);
           audio.soupBubble();
@@ -778,6 +882,26 @@ export function createPuzzleGame(id, env) {
       },
       update(dt) {
         if (popPulse > 0) popPulse = Math.max(0, popPulse - dt);
+        if (slideProgress < 1) {
+          slideProgress = Math.min(1, slideProgress + dt / 0.13);
+        }
+        const ease = 1 - Math.pow(1 - slideProgress, 3);
+        for (const t of visualTiles) {
+          const sx = GX + t.fromC * CELL + 4;
+          const sy = GY + t.fromR * CELL + 4;
+          const ex = GX + t.c * CELL + 4;
+          const ey = GY + t.r * CELL + 4;
+          t.visX = sx + (ex - sx) * ease;
+          t.visY = sy + (ey - sy) * ease;
+          if (t.fromR === t.r && t.fromC === t.c && t.scale < 1) {
+            t.scale = 0.55 + 0.45 * ease;
+          } else if (t.merged && slideProgress >= 0.7) {
+            const mp = (slideProgress - 0.7) / 0.3;
+            t.scale = 1 + Math.sin(mp * Math.PI) * 0.16;
+          } else {
+            t.scale = 1;
+          }
+        }
       },
       draw(ctx) {
         const bg = ctx.createLinearGradient(0, 0, 0, CH);
@@ -804,40 +928,47 @@ export function createPuzzleGame(id, env) {
 
         drawBevelBox(ctx, GX - 8, GY - 8, N * CELL + 16, N * CELL + 16, 16, '#D9C0A6', '#AD9072', 'rgba(255,255,255,0.28)', PIXEL_INK);
 
+        const sz = CELL - 8;
         for (let r = 0; r < N; r++) {
           for (let c = 0; c < N; c++) {
-            const v = board[r][c];
-            const x = GX + c * CELL + 4;
-            const y = GY + r * CELL + 4;
-            const sz = CELL - 8;
-            if (v === 0) {
-              roundRect(ctx, x, y, sz, sz, 11, 'rgba(110, 82, 54, 0.14)');
-              continue;
-            }
-            const meta = TIER_META[v] || TIER_META[2048];
-            drawBevelBox(ctx, x, y, sz, sz - 2, 11, meta.bg, meta.dark, 'rgba(255,255,255,0.55)', PIXEL_INK);
-
-            const sp = spriteMap[v] || spriteMap[2048];
-            if (sp && sp.complete && sp.naturalWidth > 0) {
-              ctx.drawImage(sp, x + sz / 2 - 16, y + 11, 32, 32);
-            }
-
-            ctx.fillStyle = meta.fg;
-            ctx.textAlign = 'left';
-            ctx.font = '800 11px Jua, sans-serif';
-            ctx.fillText(String(v), x + 5, y + 13);
-
-            ctx.textAlign = 'center';
-            ctx.font = '700 10px sans-serif';
-            ctx.fillText(meta.name, x + sz / 2, y + sz - 5);
+            roundRect(ctx, GX + c * CELL + 4, GY + r * CELL + 4, sz, sz, 11, 'rgba(110, 82, 54, 0.14)');
           }
+        }
+
+        // 이동 완료 시 병합 타일 값 승격 표시
+        for (const t of visualTiles) {
+          const dispVal = (t.merged && slideProgress >= 0.7) ? t.val * 2 : t.val;
+          const meta = TIER_META[dispVal] || TIER_META[2048];
+          ctx.save();
+          const cx = t.visX + sz / 2;
+          const cy = t.visY + sz / 2;
+          ctx.translate(cx, cy);
+          ctx.scale(t.scale, t.scale);
+          ctx.translate(-cx, -cy);
+
+          drawBevelBox(ctx, t.visX, t.visY, sz, sz - 2, 11, meta.bg, meta.dark, 'rgba(255,255,255,0.55)', PIXEL_INK);
+
+          const sp = spriteMap[dispVal] || spriteMap[2048];
+          if (sp && sp.complete && sp.naturalWidth > 0) {
+            ctx.drawImage(sp, t.visX + sz / 2 - 16, t.visY + 11, 32, 32);
+          }
+
+          ctx.fillStyle = meta.fg;
+          ctx.textAlign = 'left';
+          ctx.font = '800 11px Jua, sans-serif';
+          ctx.fillText(String(dispVal), t.visX + 5, t.visY + 13);
+
+          ctx.textAlign = 'center';
+          ctx.font = '700 10px sans-serif';
+          ctx.fillText(meta.name, t.visX + sz / 2, t.visY + sz - 5);
+          ctx.restore();
         }
       }
     };
   }
 
   // =========================================================================
-  // 17. 냥이 사목 대결 (dt 낙하 물리 · 승리 팡파레/파티클 · 라운드별 AI 강화)
+  // 냥이 사목 대결 (300/600/900 난이도)
   // =========================================================================
   if (id === 'connect_four') {
     const rivalImg = getSprite('./assets/cats/bori.png');
@@ -893,7 +1024,8 @@ export function createPuzzleGame(id, env) {
     }
 
     function countLineScore(b, r, c, who) {
-      const tierWeight = round <= 1 ? 0.65 : (round <= 3 ? 1.0 : 1.35);
+      const tier = getDifficultyTier(env.getScore());
+      const tierWeight = tier === 1 ? 0.65 : (tier === 2 ? 1.0 : (tier === 3 ? 1.25 : 1.45));
       let score = (3 - Math.abs(3 - c)) * 3 * tierWeight;
       const dirs = [[0, 1], [1, 0], [1, 1], [1, -1]];
       for (const [dr, dc] of dirs) {
@@ -916,7 +1048,8 @@ export function createPuzzleGame(id, env) {
       for (let c = 0; c < COLS; c++) if (getDropRow(board, c) >= 0) valid.push(c);
       if (!valid.length) return -1;
 
-      if (round >= 2) {
+      const tier = getDifficultyTier(env.getScore());
+      if (tier >= 2) {
         for (const c of valid) {
           const r = getDropRow(board, c);
           board[r][c] = 2;
@@ -925,7 +1058,7 @@ export function createPuzzleGame(id, env) {
           if (w) return c;
         }
       }
-      if (round >= 2 || Math.random() < 0.65) {
+      if (tier >= 2 || Math.random() < 0.65) {
         for (const c of valid) {
           const r = getDropRow(board, c);
           board[r][c] = 1;
@@ -935,12 +1068,12 @@ export function createPuzzleGame(id, env) {
         }
       }
       let bestCol = valid[0], bestVal = -9999;
-      const noiseRange = round <= 1 ? 14 : (round <= 3 ? 5 : 2);
+      const noiseRange = tier === 1 ? 14 : (tier === 2 ? 6 : 2);
       for (const c of valid) {
         const r = getDropRow(board, c);
         board[r][c] = 2;
         let val = countLineScore(board, r, c, 2) + Math.random() * noiseRange;
-        if (round >= 3 && r - 1 >= 0) {
+        if (tier >= 3 && r - 1 >= 0) {
           board[r - 1][c] = 1;
           if (checkWin(board, 1)) val -= 85;
           board[r - 1][c] = 0;
@@ -977,7 +1110,7 @@ export function createPuzzleGame(id, env) {
       if (w) {
         winCells = w;
         if (who === 1) {
-          const pts = 8 + round * 4;
+          const pts = 25 + round * 8;
           env.addScore(pts, cx, cy - 10, '#E89B2D');
           env.burst(CW / 2, GY + 80, '#FFCA45', 16);
           triggerRing(cx, cy, '#FFCA45', 42);
@@ -1005,8 +1138,8 @@ export function createPuzzleGame(id, env) {
       }
 
       if (isFull(board)) {
-        env.addScore(4, CW / 2, GY + 80, '#4A78B8');
-        statusMsg = '무승부! +4점 보너스!';
+        env.addScore(15, CW / 2, GY + 80, '#4A78B8');
+        statusMsg = '무승부! +15점 보너스!';
         round++;
         turn = 0;
         waitTimer = 1.1;
@@ -1014,7 +1147,7 @@ export function createPuzzleGame(id, env) {
       }
 
       if (who === 1) {
-        env.addScore(1);
+        env.addScore(4);
         turn = 2;
         statusMsg = '라이벌 보리가 수를 읽는 중...';
         waitTimer = Math.max(0.24, 0.42 - round * 0.03);
@@ -1148,7 +1281,7 @@ export function createPuzzleGame(id, env) {
   }
 
   // =========================================================================
-  // 18. 기억력 카드 (dt 타이머 보정 · 매치 버스트/링 · 3단계 스테이지 난이도)
+  // 13. 기억력 카드 (카드 공개 미리보기 약 3초 · 300/600/900 난이도)
   // =========================================================================
   if (id === 'memory_flip') {
     const CARD_ITEMS = [
@@ -1163,18 +1296,23 @@ export function createPuzzleGame(id, env) {
     ];
 
     let stage = 1;
-    let timeLeft = 45;
+    let timeLeft = 50;
     let cols = 3, rows = 2;
     let cards = [];
     let picked = [];
     let lockTimer = 0;
-    let previewTimer = 0.9;
+    let previewTimer = 3.0;
+
+    function getTier() {
+      return getDifficultyTier(env.getScore());
+    }
 
     setupStage();
 
     function setupStage() {
-      if (stage === 1) { cols = 3; rows = 2; }
-      else if (stage === 2) { cols = 4; rows = 3; }
+      const tier = getTier();
+      if (tier === 1 && stage === 1) { cols = 3; rows = 2; }
+      else if (tier <= 2 && stage <= 2) { cols = 4; rows = 3; }
       else { cols = 4; rows = 4; }
 
       const pairs = (cols * rows) / 2;
@@ -1186,7 +1324,7 @@ export function createPuzzleGame(id, env) {
       }
       cards = deck.map(sym => ({ sym, open: true, done: false }));
       picked = [];
-      previewTimer = Math.max(0.55, 1.15 - stage * 0.14);
+      previewTimer = 3.0;
     }
 
     function getCardRect(idx) {
@@ -1221,13 +1359,13 @@ export function createPuzzleGame(id, env) {
                 const col = CARD_ITEMS[cards[b].sym].col;
                 env.burst(rb.x + rb.w / 2, rb.y + rb.h / 2, col, 10);
                 triggerRing(rb.x + rb.w / 2, rb.y + rb.h / 2, col, 32);
-                env.addScore(3, rb.x + rb.w / 2, rb.y, '#7D60BA');
+                env.addScore(15, rb.x + rb.w / 2, rb.y, '#7D60BA');
                 audio.found();
 
                 if (cards.every(k => k.done)) {
-                  const bonus = 5 + stage * 2;
+                  const bonus = 35 + stage * 10;
                   env.addScore(bonus, CW / 2, CH / 2, '#7D60BA');
-                  timeLeft = Math.min(45, timeLeft + 8);
+                  timeLeft = Math.min(55, timeLeft + 8);
                   env.popup(`STAGE ${stage} 클리어! +8초`, CW / 2, 74, '#7D60BA');
                   audio.fanfare();
                   stage++;
@@ -1256,7 +1394,8 @@ export function createPuzzleGame(id, env) {
             picked = [];
           }
         }
-        const drain = stage === 1 ? 1.0 : (stage === 2 ? 1.12 : 1.25);
+        const tier = getTier();
+        const drain = tier === 1 ? 1.0 : (tier === 2 ? 1.12 : (tier === 3 ? 1.25 : 1.4));
         timeLeft -= drain * dt;
         if (timeLeft <= 0) {
           timeLeft = 0;
@@ -1269,13 +1408,16 @@ export function createPuzzleGame(id, env) {
         bg.addColorStop(1, '#E8DFF7');
         ctx.fillStyle = bg;
         ctx.fillRect(0, 0, CW, CH);
-        drawTimeBar(ctx, timeLeft / 45, '#7D60BA');
+        drawTimeBar(ctx, timeLeft / 50, '#7D60BA');
 
         drawCatSprite(ctx, catImg, 32, 48, 38);
         ctx.fillStyle = '#4B3A70';
         ctx.font = '700 12.5px Jua, sans-serif';
         ctx.textAlign = 'left';
-        ctx.fillText(`STAGE ${stage} · 카드 짝맞추기`, 56, 52);
+        const subText = previewTimer > 0
+          ? `기억하세요! (${previewTimer.toFixed(1)}초)`
+          : `STAGE ${stage} · 카드 짝맞추기`;
+        ctx.fillText(subText, 56, 52);
         roundRect(ctx, CW - 66, 36, 52, 22, 11, '#FFFFFF', PIXEL_INK, 1.4);
         ctx.textAlign = 'center';
         ctx.fillStyle = '#6D4FB0';
@@ -1314,10 +1456,11 @@ export function createPuzzleGame(id, env) {
   }
 
   // =========================================================================
-  // 19. 야바위 컵 찾기 (dt 스왑 물리 · 정답/오답 피드백 · 라운드별 컵 수/속도 증가)
+  // 14. 야바위 컵 찾기 (점수 상향 · 300/600/900 난이도)
   // =========================================================================
   if (id === 'find_cup') {
     let round = 1;
+    let streak = 0;
     let lives = 3;
     let cupCount = 3;
     let cups = [];
@@ -1337,7 +1480,8 @@ export function createPuzzleGame(id, env) {
     }
 
     function setupRound() {
-      cupCount = round <= 3 ? 3 : (round <= 7 ? 4 : 5);
+      const tier = getDifficultyTier(env.getScore());
+      cupCount = tier === 1 ? 3 : (tier === 2 ? 4 : 5);
       const catSlot = Math.floor(Math.random() * cupCount);
       cups = Array.from({ length: cupCount }, (_, i) => ({
         slot: i,
@@ -1348,8 +1492,8 @@ export function createPuzzleGame(id, env) {
       }));
       phase = 'reveal';
       timer = Math.max(0.65, 1.05 - (round - 1) * 0.04);
-      swapsLeft = Math.min(13, 4 + round);
-      swapSpeed = Math.min(5.8, 2.5 + round * 0.34);
+      swapsLeft = Math.min(13, 4 + round + (tier - 1));
+      swapSpeed = Math.min(5.8, 2.5 + round * 0.3 + (tier - 1) * 0.35);
       swapPair = null;
     }
 
@@ -1447,13 +1591,16 @@ export function createPuzzleGame(id, env) {
         timer = 1.05;
         cups[hit].lift = 1;
         if (cups[hit].hasCat) {
-          const pts = 2 + Math.floor(round / 2);
+          streak++;
+          const tier = getDifficultyTier(env.getScore());
+          const pts = 25 + round * 5 + Math.min(30, streak * 5) + (tier - 1) * 5;
           env.addScore(pts, cups[hit].x, cups[hit].y - 56, '#FFCA45');
           env.burst(cups[hit].x, cups[hit].y - 26, '#FFCA45', 14);
           triggerRing(cups[hit].x, cups[hit].y - 26, '#FFCA45', 36);
           audio.found();
           round++;
         } else {
+          streak = 0;
           const ans = cups.find(c => c.hasCat);
           if (ans) ans.lift = 1;
           lives--;
@@ -1530,7 +1677,7 @@ export function createPuzzleGame(id, env) {
         ctx.fillText(msg, CW / 2, 86);
         ctx.font = '600 11.5px sans-serif';
         ctx.fillStyle = '#E6C6B8';
-        const lv = round <= 3 ? 1 : (round <= 7 ? 2 : 3);
+        const lv = getDifficultyTier(env.getScore());
         ctx.fillText(`LV.${lv} · ROUND ${round} · 찻잔 ${cupCount}개`, CW / 2, 107);
 
         drawBevelBox(ctx, 14, 206, CW - 28, 134, 24, '#D9A779', '#94663E', 'rgba(255,255,255,0.3)', PIXEL_INK);
@@ -1548,7 +1695,7 @@ export function createPuzzleGame(id, env) {
   }
 
   // =========================================================================
-  // 20. 오르골 멜로디 (dt 타이머 보정 · 패드 발광 링/파티클 · 3단계 길이/속도)
+  // 오르골 멜로디 (300/600/900 난이도)
   // =========================================================================
   if (id === 'melody_simon') {
     const PADS = [
@@ -1571,8 +1718,7 @@ export function createPuzzleGame(id, env) {
     addNextNote();
 
     function getStage() {
-      const len = seq.length;
-      return len <= 4 ? 1 : (len <= 8 ? 2 : 3);
+      return getDifficultyTier(env.getScore());
     }
 
     function addNextNote() {
@@ -1604,14 +1750,15 @@ export function createPuzzleGame(id, env) {
         if (hit === seq[stepIdx]) {
           triggerPad(hit, 0.22);
           const st = getStage();
-          inputLimit = st === 1 ? 7.5 : (st === 2 ? 6.2 : 5.2);
+          inputLimit = st === 1 ? 7.5 : (st === 2 ? 6.2 : (st === 3 ? 5.2 : 4.5));
           stepIdx++;
-          env.addScore(1);
+          env.addScore(8);
           if (stepIdx >= seq.length) {
             const p = PADS[hit];
             env.burst(p.x + SZ / 2, p.y + SZ / 2, p.col, 12);
-            env.addScore(2, CW / 2, 88, '#4589C4');
-            env.popup(`${seq.length}단계 연주 성공!`, CW / 2, 92, '#356FA3');
+            const clearPts = 20 + seq.length * 4;
+            env.addScore(clearPts, CW / 2, 88, '#4589C4');
+            env.popup(`${seq.length}단계 연주 성공! +${clearPts}`, CW / 2, 92, '#356FA3');
             addNextNote();
             timer = 0.85;
           }
@@ -1641,8 +1788,8 @@ export function createPuzzleGame(id, env) {
             if (playCursor < seq.length) {
               const note = seq[playCursor];
               const st = getStage();
-              const baseGap = st === 1 ? 0.56 : (st === 2 ? 0.44 : 0.34);
-              const gap = Math.max(0.26, baseGap - seq.length * 0.015);
+              const baseGap = st === 1 ? 0.56 : (st === 2 ? 0.44 : (st === 3 ? 0.34 : 0.28));
+              const gap = Math.max(0.24, baseGap - seq.length * 0.012);
               triggerPad(note, gap * 0.68);
               playCursor++;
               timer = gap;
@@ -1650,7 +1797,7 @@ export function createPuzzleGame(id, env) {
               phase = 'input';
               stepIdx = 0;
               const st = getStage();
-              inputLimit = st === 1 ? 7.5 : (st === 2 ? 6.2 : 5.2);
+              inputLimit = st === 1 ? 7.5 : (st === 2 ? 6.2 : (st === 3 ? 5.2 : 4.5));
             }
           }
         } else if (phase === 'input') {
@@ -1724,7 +1871,7 @@ export function createPuzzleGame(id, env) {
   }
 
   // =========================================================================
-  // 21. 색깔 순발력 (dt 타이머 보정 · 정답/오답 피드백 · 라운드별 스트룹 기믹 강화)
+  // 색깔 순발력 (300/600/900 난이도)
   // =========================================================================
   if (id === 'color_reflex') {
     const ITEMS = [
@@ -1745,14 +1892,14 @@ export function createPuzzleGame(id, env) {
     nextQuestion();
 
     function getStage() {
-      return round <= 4 ? 1 : (round <= 7 ? 2 : 3);
+      return getDifficultyTier(env.getScore());
     }
 
     function nextQuestion() {
       round++;
       const st = getStage();
-      const floorTime = st === 1 ? 2.5 : (st === 2 ? 2.0 : 1.65);
-      qMaxTime = Math.max(floorTime, 4.1 - round * 0.09);
+      const floorTime = st === 1 ? 2.5 : (st === 2 ? 2.0 : (st === 3 ? 1.65 : 1.4));
+      qMaxTime = Math.max(floorTime, 4.1 - round * 0.08);
       qTime = qMaxTime;
       wordIdx = Math.floor(Math.random() * 4);
       inkIdx = Math.floor(Math.random() * 4);
@@ -1786,7 +1933,7 @@ export function createPuzzleGame(id, env) {
             const chosen = btnOrder[s];
             const answer = askInk ? inkIdx : wordIdx;
             if (chosen === answer) {
-              const fast = qTime / qMaxTime > 0.55 ? 2 : 1;
+              const fast = qTime / qMaxTime > 0.55 ? 20 : 12;
               env.addScore(fast, rc.x + rc.w / 2, rc.y, ITEMS[chosen].hex);
               env.burst(rc.x + rc.w / 2, rc.y + rc.h / 2, ITEMS[chosen].hex, 10);
               triggerRing(rc.x + rc.w / 2, rc.y + rc.h / 2, ITEMS[chosen].hex, 28);
@@ -1866,7 +2013,7 @@ export function createPuzzleGame(id, env) {
   }
 
   // =========================================================================
-  // 22. 장난감 쥐돌이 (dt 물리 보정 · 포획 링/파티클 · 잔여 시간 3단계 난이도)
+  // 장난감 쥐돌이 (300/600/900 난이도)
   // =========================================================================
   if (id === 'mouse_tap') {
     let timeLeft = 35;
@@ -1887,9 +2034,7 @@ export function createPuzzleGame(id, env) {
     });
 
     function getStage() {
-      if (timeLeft > 23) return 1;
-      if (timeLeft > 12) return 2;
-      return 3;
+      return getDifficultyTier(env.getScore());
     }
 
     function spawnOne() {
@@ -1901,8 +2046,8 @@ export function createPuzzleGame(id, env) {
       const catChance = st === 1 ? 0.16 : (st === 2 ? 0.22 : 0.27);
       const goldChance = 0.16;
       h.type = roll < goldChance ? 'gold' : (roll < goldChance + catChance ? 'cat' : 'mouse');
-      const baseStay = st === 1 ? 1.25 : (st === 2 ? 0.98 : 0.78);
-      h.maxStay = h.type === 'gold' ? Math.max(0.68, baseStay * 0.72) : baseStay;
+      const baseStay = st === 1 ? 1.25 : (st === 2 ? 0.98 : (st === 3 ? 0.82 : 0.7));
+      h.maxStay = h.type === 'gold' ? Math.max(0.62, baseStay * 0.72) : baseStay;
       h.stay = h.maxStay;
       h.hit = false;
     }
@@ -1985,14 +2130,14 @@ export function createPuzzleGame(id, env) {
             } else if (h.type === 'gold') {
               env.burst(h.x, h.y - 16, '#FFCA45', 14);
               triggerRing(h.x, h.y - 12, '#FFCA45', 34);
-              env.addScore(4, h.x, h.y - 28, '#D99429');
+              env.addScore(35, h.x, h.y - 28, '#D99429');
               timeLeft = Math.min(35, timeLeft + 1.5);
               audio.found();
               h.type = null;
             } else {
               env.burst(h.x, h.y - 16, '#8C9BA8', 9);
               triggerRing(h.x, h.y - 12, '#A4C8F0', 26);
-              env.addScore(1, h.x, h.y - 24, '#3E8E53');
+              env.addScore(12, h.x, h.y - 24, '#3E8E53');
               audio.pop();
               h.type = null;
             }
@@ -2012,9 +2157,9 @@ export function createPuzzleGame(id, env) {
         spawnTimer -= dt;
         if (spawnTimer <= 0) {
           spawnOne();
-          const multiChance = st === 1 ? 0.15 : (st === 2 ? 0.35 : 0.55);
+          const multiChance = st === 1 ? 0.15 : (st === 2 ? 0.35 : (st === 3 ? 0.52 : 0.65));
           if (Math.random() < multiChance) spawnOne();
-          const minCd = st === 1 ? 0.45 : (st === 2 ? 0.34 : 0.25);
+          const minCd = st === 1 ? 0.45 : (st === 2 ? 0.34 : (st === 3 ? 0.26 : 0.21));
           spawnTimer = Math.max(minCd, 0.68 - (35 - timeLeft) * 0.01);
         }
         for (const h of holes) {

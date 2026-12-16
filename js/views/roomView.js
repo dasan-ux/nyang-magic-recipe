@@ -257,8 +257,6 @@ export function renderRoomView(ctx) {
 
       ${guestHtml}
 
-      ${guestHtml}
-
       <button type="button" class="daily-shortcut-card ${dailyReadyClaim > 0 ? 'has-reward' : ''}" data-action="open-daily-quests">
         <div class="dsc-left">
           <div class="dsc-ico">${hiddenProg.ready || dailyReadyClaim > 0 ? icon('gift') : icon('mission')}</div>

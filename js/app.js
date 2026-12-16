@@ -386,12 +386,14 @@ async function sendCatChatMessage() {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
+        catId,
         message: text,
         catName: dispName,
         catPersonality: cat.personality,
         catTag: cat.tag,
         nickname,
         history: historySnapshot
+      })
       })
     });
     const data = await res.json();
@@ -443,18 +445,33 @@ function renderModal() {
     const curName = getCatDisplayName(curCat, app.state);
     const logs = (app.state.catChats && app.state.catChats[curId]) || [];
 
+    const greetings = {
+      mochi: `안녕 ${nickname}! 오늘 하루 어땠어? 따뜻한 스프 한 그릇처럼 포근하게 다 들어줄게옹 🍲`,
+      oreo: `흥, ${nickname} 왔냐옹? 마침 한가하니까 오늘 있었던 일 특별히 들어줄게냥 🎀`,
+      kong: `${nickname}!! 기다렸다냥! 오늘 신나는 일이나 답답한 일 있었어? 다 말해봐옹 ⚡`,
+      cloud: `어서 와 ${nickname}. 바쁜 하루였지? 잠깐 쉬어가면서 편하게 이야기 들려줘옹 📖`,
+      latte: `환영해 ${nickname} ☕ 오늘 마음은 어떤 맛이야? 카페에 앉은 것처럼 편하게 털어놔냥.`,
+      snow: `어머 ${nickname}, 오늘도 수고 많았지? 이 우아한 내가 이야기 다 들어줄게옹 ❄️`,
+      bori: `${nickname}! 오늘 무슨 흥미진진한 사건이 있었어? 명탐정한테 다 보고해 봐옹 🔍`,
+      peach: `${nickname}!! 보고 싶었어옹 💕 오늘 있었던 일 나한테 다 들려줘, 응응?`
+    };
+    const firstGreeting = greetings[curId] || `안녕 ${nickname}! 오늘 하루 어땠어? 편하게 들려줘옹 🐾`;
+
     modalRoot.innerHTML = `
       <div class="modal-backdrop" data-modal-backdrop="true">
         <div class="modal-card modal-pop cat-chat-modal">
           <div class="chat-modal-head">
             <div class="chat-head-cat">
               <div class="chat-head-avatar">${renderCatSVG(curCat.id, { mood: 'happy', costume: app.state.catCostumes?.[curCat.id] || 'none' })}</div>
-              <div>
+              <div class="chat-head-text">
                 <strong>${curName}</strong>
                 <div class="chat-head-sub">${curCat.personality} · ${curCat.tag}</div>
               </div>
             </div>
-            <button type="button" class="icon-close-btn" data-action="close-modal" aria-label="닫기">${icon('close')}</button>
+            <div class="chat-head-actions">
+              ${logs.length > 0 ? `<button type="button" class="chat-clear-btn" data-action="clear-cat-chat" data-cat-id="${curId}" title="대화 비우기">비우기</button>` : ''}
+              <button type="button" class="icon-close-btn" data-action="close-modal" aria-label="닫기">${icon('close')}</button>
+            </div>
           </div>
 
           <div class="chat-cat-selector">
@@ -467,23 +484,17 @@ function renderModal() {
           </div>
 
           <div class="chat-messages" id="catChatMessages">
-            ${logs.length === 0 ? `
-              <div class="chat-bubble cat">
-                안녕 ${nickname}! 오늘 하루 어땠어? 힘들었던 일, 고민, 아무 말이나 나한테 편하게 들려줘옹 🐾
-              </div>
-            ` : logs.map(msg => `
-              <div class="chat-bubble ${msg.role === 'user' ? 'user' : 'cat'}">
-                ${String(msg.text).replace(/</g, '&lt;').replace(/>/g, '&gt;')}
-              </div>
-            `).join('')}
-            ${app.chatSending ? `<div class="chat-bubble cat typing">${curName}가 생각하는 중… 🐾</div>` : ''}
+            ${logs.length === 0
+              ? `<div class="chat-bubble cat">${firstGreeting}</div>`
+              : logs.map(msg => `<div class="chat-bubble ${msg.role === 'user' ? 'user' : 'cat'}">${String(msg.text).trim().replace(/</g, '&lt;').replace(/>/g, '&gt;')}</div>`).join('')}
+            ${app.chatSending ? `<div class="chat-bubble cat typing">${curName}가 곰곰이 생각하는 중… 🐾</div>` : ''}
           </div>
 
           <div class="chat-input-row">
             <input type="text" id="catChatInput" class="chat-input" maxlength="200"
                    placeholder="${curName}에게 오늘 있었던 일을 말해봐요..."
                    ${app.chatSending ? 'disabled' : ''} />
-            <button type="button" class="mini-btn adopt" data-action="send-cat-chat" ${app.chatSending ? 'disabled' : ''}>보내기</button>
+            <button type="button" class="mini-btn adopt chat-send-btn" data-action="send-cat-chat" ${app.chatSending ? 'disabled' : ''}>보내기</button>
           </div>
         </div>
       </div>
@@ -1146,6 +1157,17 @@ document.addEventListener('click', (e) => {
       case 'send-cat-chat':
         sendCatChatMessage();
         return;
+
+      case 'clear-cat-chat': {
+        const cid = btn.dataset.catId;
+        if (app.state.catChats && app.state.catChats[cid]) {
+          app.state.catChats[cid] = [];
+          saveState(app.state);
+          audio.pop();
+          renderModal();
+        }
+        return;
+      }
         
       case 'preview-furn': {
         const id = btn.dataset.furnId;

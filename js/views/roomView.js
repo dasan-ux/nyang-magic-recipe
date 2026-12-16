@@ -15,17 +15,26 @@ import { canFulfillOrder } from './mergeView.js';
 export function renderRoomView(ctx) {
   const {
     state, activeFloor, happyCats, speechBubble,
-    allPetCooldown, showSnacks, showDecorPanel, activeDecorCat
+    allPetCooldown, showSnacks, showDecorPanel, activeDecorCat, previewFurnId
   } = ctx;
 
   const period = getTimePeriod(state.settings.timeOverride);
   const income = getIncomePerSec(state);
-  const nickname = state.settings.nickname || '엄마';
+  const nickname = state.settings.nickname || '주인님';
 
   const unlockedFloors = state.unlockedFloors || ['kitchen'];
   const currentFloorObj = HOUSE_FLOORS.find(f => f.id === activeFloor) || HOUSE_FLOORS[0];
   const isFloorUnlocked = unlockedFloors.includes(currentFloorObj.id);
   const floorEquipped = getEquippedForFloor(state, activeFloor);
+  const previewFurnObj = previewFurnId ? FURNITURE.find(f => f.id === previewFurnId) : null;
+  const roomRenderState = previewFurnObj ? {
+    ...state,
+    equipped: { ...(state.equipped || {}), [previewFurnObj.category]: previewFurnObj.id },
+    equippedByFloor: {
+      ...(state.equippedByFloor || {}),
+      [activeFloor]: { ...floorEquipped, [previewFurnObj.category]: previewFurnObj.id }
+    }
+  } : state;
   const readyOrdersCount = state.orders.filter(o => canFulfillOrder(state.mergeBoard, o)).length;
 
   const dailyClaimed = state.daily?.claimedQuests || [];
@@ -103,8 +112,27 @@ export function renderRoomView(ctx) {
   ` : '';
 
   const decorPanelHtml = showDecorPanel ? (() => {
+    const decorPanelHtml = showDecorPanel ? (() => {
     const catItems = FURNITURE.filter(f => f.category === activeDecorCat);
     const ownedInCat = catItems.filter(f => state.ownedFurniture.includes(f.id)).length;
+    const canBuyPreview = previewFurnObj && !previewFurnObj.isHidden && state.jelly >= previewFurnObj.cost;
+
+    const previewBarHtml = previewFurnObj ? `
+      <div class="preview-action-bar">
+        <div class="pab-info">
+          <span class="pab-badge">미리보기</span>
+          <strong>${previewFurnObj.name}</strong>
+          <small>${previewFurnObj.jellyPerSec > 0 ? `+${(previewFurnObj.jellyPerSec * 0.65).toFixed(1)}/s` : '기본 테마'}</small>
+        </div>
+        <div class="pab-btns">
+          <button type="button" class="mini-btn outline" data-action="cancel-preview-furn">취소</button>
+          <button type="button" class="mini-btn adopt ${canBuyPreview ? '' : 'disabled'}" data-action="buy-furn" data-furn-id="${previewFurnObj.id}">
+            ${icon('paw')} ${formatNum(previewFurnObj.cost)} 구매
+          </button>
+        </div>
+      </div>
+    ` : '';
+
     return `
       <div class="card decor-inline-panel">
         <div class="snack-drawer-header">
@@ -118,24 +146,26 @@ export function renderRoomView(ctx) {
             </button>
           `).join('')}
         </div>
+        ${previewBarHtml}
         <div class="decor-cat-summary">
-          <span>${currentFloorObj.shortName} 전용 배치 · 보유 ${ownedInCat} / ${catItems.length}종</span>
+          <span>${currentFloorObj.shortName} 전용 배치 · 보유 ${ownedInCat} / ${catItems.length}종 (미보유 터치 시 미리보기)</span>
         </div>
         <div class="decor-grid">
           ${catItems.map(item => {
             const isOwned = state.ownedFurniture.includes(item.id);
             const isEquipped = floorEquipped[item.category] === item.id;
+            const isPreviewing = previewFurnId === item.id;
             const isHiddenLocked = item.isHidden && !isOwned;
-            const canBuy = !isHiddenLocked && state.jelly >= item.cost;
 
             let btnHtml = '';
             if (isEquipped) btnHtml = `<button type="button" class="decor-btn equipped" disabled>배치중</button>`;
             else if (isOwned) btnHtml = `<button type="button" class="decor-btn equip" data-action="equip-furn" data-furn-id="${item.id}">배치</button>`;
             else if (isHiddenLocked) btnHtml = `<button type="button" class="decor-btn hidden-lock" data-action="hidden-item-hint">히든 전설</button>`;
-            else btnHtml = `<button type="button" class="decor-btn buy ${canBuy ? '' : 'disabled'}" data-action="buy-furn" data-furn-id="${item.id}">${icon('paw')} ${formatNum(item.cost)}</button>`;
+            else if (isPreviewing) btnHtml = `<button type="button" class="decor-btn previewing" data-action="cancel-preview-furn">미리보기중</button>`;
+            else btnHtml = `<button type="button" class="decor-btn preview" data-action="preview-furn" data-furn-id="${item.id}">${icon('paw')} ${formatNum(item.cost)}</button>`;
 
             return `
-              <div class="decor-card compact ${isEquipped ? 'is-equipped' : ''} ${item.isHidden ? 'is-legendary' : ''}">
+              <div class="decor-card compact ${isEquipped ? 'is-equipped' : ''} ${isPreviewing ? 'is-previewing' : ''} ${item.isHidden ? 'is-legendary' : ''}">
                 <div class="decor-swatch big" style="background:${item.previewColor}">
                   <span class="decor-swatch-icon">${item.icon || '✦'}</span>
                   ${item.isHidden ? '<span class="legendary-mini-tag">전설</span>' : ''}
@@ -187,7 +217,7 @@ export function renderRoomView(ctx) {
         </div>
 
         <div class="room-canvas-wrap" id="roomCanvasWrap">
-          ${renderRoomSVG(state, happyCats, activeFloor)}
+          ${renderRoomSVG(roomRenderState, happyCats, activeFloor)}
           ${bubbleHtml}
           ${lockedOverlayHtml}
           <div class="particle-layer" id="particleLayer"></div>

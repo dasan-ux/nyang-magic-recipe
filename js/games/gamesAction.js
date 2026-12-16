@@ -14,179 +14,561 @@ export function createActionGame(id, env) {
   const { CW, CH, catImg, audio } = env;
 
   // =========================================================================
-  // 1. 스카이 점프 (Pou Sky Jump - 몽글 구름 발판 · 날개 구름 · 패럴랙스 하늘)
+  // 1. 스카이 점프 (Pixepal 스타일 · dt 물리 보정 · 스쿼시&스트레치 · 3단계 난이도)
   // =========================================================================
   if (id === 'sky_jump') {
-    let px = CW / 2, py = CH - 80, vx = 0, vy = -450;
+    const PIXEL_INK = '#3A2838';
+    const PIXEL_STEP = 4;
+
+    let px = CW / 2;
+    let py = CH - 80;
+    let vx = 0;
+    let vy = -460;
     let targetX = px;
-    let camY = 0, maxH = 0;
-    const bgStars = Array.from({ length: 22 }, (_, i) => ({
-      x: (i * 53 + 19) % CW,
-      y: (i * 79 + 31) % CH,
-      r: 1.2 + (i % 3) * 0.7
+    let camY = 0;
+    let maxH = 0;
+
+    // 점프 시 0.15초간 세로 1.2배 늘어나는 스트레치 타이머
+    const STRETCH_DURATION = 0.15;
+    let stretchTimer = 0;
+    let dustTimer = 0;
+
+    // 픽셀/패럴랙스 배경 요소
+    const bgStars = Array.from({ length: 24 }, (_, i) => ({
+      x: Math.floor(((i * 53 + 19) % CW) / PIXEL_STEP) * PIXEL_STEP,
+      y: Math.floor(((i * 79 + 31) % CH) / PIXEL_STEP) * PIXEL_STEP,
+      size: (i % 2 === 0 ? 2 : 3) * PIXEL_STEP * 0.5,
+      phase: i * 0.7
     }));
-    const plats = [{ x: CW / 2 - 38, y: CH - 34, w: 76, type: 'normal', vx: 0, coin: false }];
+    const farClouds = [
+      { x: 56, y: 110, w: 68, h: 18, speed: 12, dir: 1 },
+      { x: 235, y: 235, w: 56, h: 16, speed: 9, dir: -1 },
+      { x: 145, y: 340, w: 74, h: 20, speed: 14, dir: 1 }
+    ];
+
+    // 발판 생성 (점수 구간별 3단계 난이도 적용)
+    function makePlat(y, scoreNow) {
+      const stage = scoreNow < 500 ? 1 : (scoreNow < 1500 ? 2 : 3);
+      const progress = Math.min(1, scoreNow / 2500);
+      const w = Math.max(44, Math.round(70 - progress * 22));
+
+      let type = 'normal';
+      let moveVx = 0;
+      let spring = false;
+
+      if (stage === 1) {
+        type = 'normal';
+      } else if (stage === 2) {
+        const moveChance = Math.min(0.45, 0.18 + ((scoreNow - 500) / 1000) * 0.25);
+        if (Math.random() < moveChance) {
+          type = 'move';
+          const spd = 58 + ((scoreNow - 500) / 1000) * 48;
+          moveVx = (Math.random() < 0.5 ? 1 : -1) * spd;
+        } else if (Math.random() < 0.22) {
+          spring = true;
+        }
+      } else {
+        const r = Math.random();
+        if (r < 0.24) {
+          type = 'crumble';
+        } else if (r < 0.62) {
+          type = 'move';
+          const spd = 92 + Math.min(68, ((scoreNow - 1500) / 1500) * 68);
+          moveVx = (Math.random() < 0.5 ? 1 : -1) * spd;
+        } else if (Math.random() < 0.24) {
+          spring = true;
+        }
+      }
+
+      const star = !spring && type !== 'crumble' && Math.random() < (stage === 1 ? 0.28 : 0.22);
+
+      return {
+        x: 16 + Math.random() * Math.max(8, CW - 32 - w),
+        y,
+        w,
+        type,
+        vx: moveVx,
+        spring,
+        star,
+        crumbling: false,
+        crumbleTimer: 0,
+        crumbleVy: 0,
+        alpha: 1
+      };
+    }
+
+    // 1,500점 이상 구간 방해꾼(까마귀) 생성
+    const crows = [];
+    let crowSpawnCooldown = 2.4;
+
+    function spawnCrow(yPos, scoreNow) {
+      const goRight = Math.random() < 0.5;
+      const spd = 82 + Math.min(65, ((scoreNow - 1500) / 1500) * 65);
+      crows.push({
+        x: goRight ? -24 : CW + 24,
+        y: yPos,
+        vx: goRight ? spd : -spd,
+        baseY: yPos,
+        wingPhase: Math.random() * Math.PI * 2,
+        stomped: false
+      });
+    }
+
+    // 하얀 먼지 파티클 5개 생성 헬퍼
+    function spawnWhiteDust5(worldX, worldY) {
+      const screenY = worldY - camY;
+      for (let i = 0; i < 5; i++) {
+        const ang = -Math.PI + (i / 4) * Math.PI + (Math.random() - 0.5) * 0.25;
+        const spd = 34 + Math.random() * 48;
+        env.burst(worldX, screenY, '#FFFFFF', 0);
+        // 직접 하얀 먼지 입자 5개를 스파크/버스트와 별도로 선명하게 추가
+        const dx = Math.cos(ang) * spd;
+        const dy = Math.sin(ang) * spd - 12;
+        // env.burst는 고정 개수를 생성하므로 아래 draw에서 전용 먼지 배열로 렌더링
+        dustParticles.push({
+          x: worldX + (i - 2) * 5,
+          y: worldY,
+          vx: dx,
+          vy: dy,
+          r: 4 + (i % 2) * 1.5,
+          life: 0.36 + Math.random() * 0.1,
+          maxLife: 0.46
+        });
+      }
+    }
+
+    const dustParticles = [];
+
+    // 초기 발판 세팅
+    const plats = [
+      {
+        x: CW / 2 - 40,
+        y: CH - 34,
+        w: 80,
+        type: 'normal',
+        vx: 0,
+        spring: false,
+        star: false,
+        crumbling: false,
+        crumbleTimer: 0,
+        crumbleVy: 0,
+        alpha: 1
+      }
+    ];
     for (let i = 1; i < 10; i++) {
       plats.push(makePlat(CH - 34 - i * 48, 0));
     }
 
-    function makePlat(y, diff) {
-      const w = Math.max(48, 68 - diff * 3);
-      const moving = Math.random() < Math.min(0.45, 0.12 + diff * 0.04);
-      const spring = !moving && Math.random() < 0.16;
-      return {
-        x: 16 + Math.random() * (CW - 32 - w),
-        y, w,
-        type: spring ? 'spring' : (moving ? 'move' : 'normal'),
-        vx: moving ? (Math.random() < 0.5 ? 65 : -65) : 0,
-        coin: !spring && Math.random() < 0.24
-      };
+    function triggerJump(jumpVel, platX, platY, isSpring = false) {
+      vy = jumpVel;
+      stretchTimer = STRETCH_DURATION;
+      dustTimer = 0.22;
+      spawnWhiteDust5(platX, platY);
+      if (isSpring) {
+        audio.found();
+        env.ring(platX, platY - camY, '#FFCA45', 32);
+      } else {
+        audio.pop();
+      }
     }
 
     return {
-      onDown(x) { targetX = x; },
-      onMove(x, _y, _dx, _dy, isDown) { if (isDown) targetX = x; },
-      onKey(k) { if (k === 'ArrowLeft') targetX -= 36; if (k === 'ArrowRight') targetX += 36; },
+      onDown(x) {
+        targetX = x;
+      },
+      onMove(x, _y, _dx, _dy, isDown) {
+        if (isDown) targetX = x;
+      },
+      onKey(k) {
+        if (k === 'ArrowLeft') targetX -= 38;
+        if (k === 'ArrowRight') targetX += 38;
+      },
       update(dt) {
         if (env.pointer.down) targetX = env.pointer.x;
-        vx = (targetX - px) * 9;
+
+        // 1. dt 기반 수평·수직 물리 보정
+        const steer = Math.max(-14, Math.min(14, (targetX - px) * 0.11));
+        vx = steer * 110;
         px = Math.max(20, Math.min(CW - 20, px + vx * dt));
-        vy += 920 * dt;
+
+        const gravity = 940;
+        vy += gravity * dt;
         py += vy * dt;
 
-        for (const p of plats) {
+        // 2. 스쿼시 & 스트레치 타이머 갱신 (0.15초 세로 1.2배 늘어난 뒤 복귀)
+        if (stretchTimer > 0) {
+          stretchTimer = Math.max(0, stretchTimer - dt);
+        }
+        if (dustTimer > 0) {
+          dustTimer = Math.max(0, dustTimer - dt);
+        }
+
+        // 배경 패럴랙스 구름 이동
+        for (const fc of farClouds) {
+          fc.x += fc.vx * fc.dir * dt;
+          if (fc.x < -55) fc.x = CW + 55;
+          if (fc.x > CW + 55) fc.x = -55;
+        }
+
+        // 하얀 먼지 파티클 5개 물리 갱신
+        for (let i = dustParticles.length - 1; i >= 0; i--) {
+          const dp = dustParticles[i];
+          dp.life -= dt;
+          if (dp.life <= 0) {
+            dustParticles.splice(i, 1);
+            continue;
+          }
+          dp.x += dp.vx * dt;
+          dp.y += dp.vy * dt;
+          dp.vx *= Math.pow(0.25, dt);
+          dp.vy += 90 * dt;
+        }
+
+        // 3. 발판 이동 · 별 획득 · 점프 판정
+        for (let i = plats.length - 1; i >= 0; i--) {
+          const p = plats[i];
+
           if (p.vx) {
             p.x += p.vx * dt;
-            if (p.x < 12 || p.x + p.w > CW - 12) p.vx *= -1;
+            if (p.x < 12) {
+              p.x = 12;
+              p.vx = Math.abs(p.vx);
+            } else if (p.x + p.w > CW - 12) {
+              p.x = CW - 12 - p.w;
+              p.vx = -Math.abs(p.vx);
+            }
           }
-          if (p.coin && Math.hypot(px - (p.x + p.w / 2), py - (p.y - 24)) < 26) {
-            p.coin = false;
+
+          if (p.crumbling) {
+            p.crumbleTimer += dt;
+            p.crumbleVy += 680 * dt;
+            p.y += p.crumbleVy * dt;
+            p.alpha = Math.max(0, 1 - p.crumbleTimer / 0.45);
+            if (p.crumbleTimer >= 0.45) {
+              plats.splice(i, 1);
+            }
+            continue;
+          }
+
+          // 기본 별 수집
+          if (p.star && Math.hypot(px - (p.x + p.w / 2), py - (p.y - 24)) < 26) {
+            p.star = false;
             audio.found();
-            maxH += 4;
+            maxH += 15;
             env.setScore(maxH);
-            env.popup('+4', p.x + p.w / 2, p.y - camY - 26, '#E09219');
-            env.burst(p.x + p.w / 2, p.y - camY - 22, '#FFCA45', 7);
+            env.popup('+15', p.x + p.w / 2, p.y - camY - 26, '#FFCA45');
+            env.burst(p.x + p.w / 2, p.y - camY - 22, '#FFCA45', 8);
           }
+
+          // 하강 중 발판 착지
           if (vy > 0 && py + 18 >= p.y && py + 18 <= p.y + 18 && px >= p.x - 10 && px <= p.x + p.w + 10) {
             py = p.y - 18;
-            if (p.type === 'spring') {
-              vy = -690;
-              audio.found();
-              env.burst(px, p.y - camY, '#F4B740', 10);
+            if (p.type === 'crumble') {
+              p.crumbling = true;
+              triggerJump(-485, px, p.y, false);
+              env.popup('부서지는 구름!', px, p.y - camY - 22, '#FFD08A');
+            } else if (p.spring) {
+              triggerJump(-715, p.x + p.w / 2, p.y - 8, true);
+              env.popup('스프링 점프!', p.x + p.w / 2, p.y - camY - 28, '#FF7B6B');
             } else {
-              vy = -475;
-              audio.pop();
+              triggerJump(-485, px, p.y, false);
             }
           }
         }
 
+        // 4. 3단계(1,500점 이상) 방해꾼 까마귀 스폰 & 충돌 판정
+        if (maxH >= 1500) {
+          crowSpawnCooldown -= dt;
+          if (crowSpawnCooldown <= 0 && crows.length < 2) {
+            const spawnY = camY - 24 - Math.random() * 90;
+            spawnCrow(spawnY, maxH);
+            crowSpawnCooldown = Math.max(1.8, 3.3 - ((maxH - 1500) / 1500) * 1.1);
+          }
+        }
+
+        for (let i = crows.length - 1; i >= 0; i--) {
+          const cr = crows[i];
+          cr.x += cr.vx * dt;
+          cr.wingPhase += 16 * dt;
+          cr.y = cr.baseY + Math.sin(cr.wingPhase * 0.35) * 8;
+
+          const dx = Math.abs(px - cr.x);
+          const dy = py - cr.y;
+
+          if (!cr.stomped && dx < 22 && Math.abs(dy) < 20) {
+            // 까마귀 위에서 밟으면 튕겨 오르며 보너스 점수!
+            if (vy > 0 && dy < 2) {
+              cr.stomped = true;
+              maxH += 35;
+              env.setScore(maxH);
+              triggerJump(-560, cr.x, cr.y + 10, true);
+              env.popup('+35 까마귀 밟기!', cr.x, cr.y - camY - 24, '#FFE066');
+            } else {
+              // 옆이나 아래에서 까마귀와 부딪히면 추락
+              audio.miss();
+              if (env.shake) env.shake(9);
+              if (env.flash) env.flash('#FF6B6B', 0.25);
+              env.burst(px, py - camY, '#4A3B52', 12);
+              env.gameOver('날아다니는 까마귀와 부딪혔어요!');
+              return;
+            }
+          }
+
+          if (cr.stomped) {
+            cr.y += 260 * dt;
+          }
+
+          if (cr.x < -50 || cr.x > CW + 50 || cr.y - camY > CH + 60) {
+            crows.splice(i, 1);
+          }
+        }
+
+        // 5. 카메라 상승 & 점수 업데이트 (10px 상승당 1점)
         if (py - camY < CH * 0.42) {
           camY = py - CH * 0.42;
         }
-        const curH = Math.max(maxH, Math.floor(-camY / 10));
-        if (curH > maxH) {
-          maxH = curH;
+        const heightScore = Math.max(0, Math.floor(-camY / 10));
+        if (heightScore > maxH) {
+          maxH = heightScore;
           env.setScore(maxH);
         }
 
+        // 상단 새 발판 생성 및 하단 이탈 발판 정리
         let topY = Infinity;
-        for (const p of plats) if (p.y < topY) topY = p.y;
+        for (const p of plats) {
+          if (!p.crumbling && p.y < topY) topY = p.y;
+        }
+        const stage = maxH < 500 ? 1 : (maxH < 1500 ? 2 : 3);
         while (topY > camY - 60) {
-          const lv = Math.min(6, maxH / 60);
-          topY -= 46 + Math.random() * (14 + lv * 3);
-          plats.push(makePlat(topY, lv));
+          const gapBase = stage === 1 ? 45 : (stage === 2 ? 48 : 52);
+          const gapRand = stage === 1 ? 12 : (stage === 2 ? 18 : 24);
+          topY -= gapBase + Math.random() * gapRand;
+          plats.push(makePlat(topY, maxH));
         }
         for (let i = plats.length - 1; i >= 0; i--) {
-          if (plats[i].y - camY > CH + 44) plats.splice(i, 1);
+          if (plats[i].y - camY > CH + 50) {
+            plats.splice(i, 1);
+          }
         }
 
         if (py - camY > CH + 35) {
           audio.miss();
+          if (env.shake) env.shake(7);
           env.gameOver('구름 아래로 떨어졌어요!');
         }
       },
       draw(ctx) {
-        // 고도에 따라 낮 하늘 -> 노을 -> 별밤 우주로 변화
-        const hRatio = Math.min(1, maxH / 360);
+        // Pixepal 스타일 고도별 하늘 그라데이션 (낮 -> 노을 -> 밤하늘)
+        const hRatio = Math.min(1, maxH / 1800);
         const grad = ctx.createLinearGradient(0, 0, 0, CH);
         if (hRatio < 0.45) {
-          grad.addColorStop(0, '#9AD0FA');
-          grad.addColorStop(1, '#EFF8FF');
-        } else if (hRatio < 0.75) {
-          grad.addColorStop(0, '#8A7BC8');
-          grad.addColorStop(1, '#FAD0B6');
+          grad.addColorStop(0, '#6EC1F5');
+          grad.addColorStop(0.55, '#B7E4FF');
+          grad.addColorStop(1, '#EAF7FF');
+        } else if (hRatio < 0.8) {
+          grad.addColorStop(0, '#6B5CA5');
+          grad.addColorStop(0.55, '#E8998D');
+          grad.addColorStop(1, '#FFE1B5');
         } else {
-          grad.addColorStop(0, '#233159');
-          grad.addColorStop(1, '#4C649C');
+          grad.addColorStop(0, '#1B2444');
+          grad.addColorStop(0.6, '#2E3D6B');
+          grad.addColorStop(1, '#556B9E');
         }
         ctx.fillStyle = grad;
         ctx.fillRect(0, 0, CW, CH);
 
-        // 하늘 배경 해/초승달 & 별
-        if (hRatio >= 0.6) {
-          ctx.fillStyle = 'rgba(255, 245, 200, 0.75)';
+        // 픽셀 스타일 반짝이는 별 & 초승달/태양
+        const tSec = performance.now() * 0.004;
+        if (hRatio >= 0.35) {
+          const starAlpha = Math.min(0.9, (hRatio - 0.35) * 1.6);
           for (const st of bgStars) {
-            const sy = (st.y - camY * 0.15) % CH;
-            ctx.beginPath();
-            ctx.arc(st.x, sy < 0 ? sy + CH : sy, st.r, 0, Math.PI * 2);
-            ctx.fill();
+            const sy = Math.floor((((st.y - camY * 0.14) % CH + CH) % CH) / PIXEL_STEP) * PIXEL_STEP;
+            const blink = 0.55 + 0.45 * Math.sin(tSec + st.phase);
+            ctx.fillStyle = `rgba(255, 246, 194, ${(starAlpha * blink).toFixed(2)})`;
+            ctx.fillRect(st.x, sy, st.size, st.size);
           }
-          // 초승달
-          ctx.fillStyle = '#FFF0A8';
-          ctx.beginPath(); ctx.arc(CW - 52, 62, 18, 0, Math.PI * 2); ctx.fill();
-          ctx.fillStyle = hRatio < 0.75 ? '#8A7BC8' : '#283863';
-          ctx.beginPath(); ctx.arc(CW - 45, 57, 15, 0, Math.PI * 2); ctx.fill();
+          // 픽셀 초승달
+          ctx.fillStyle = '#FFE98A';
+          ctx.fillRect(CW - 64, 44, 24, 24);
+          ctx.fillStyle = hRatio < 0.8 ? '#7B69B0' : '#1E284B';
+          ctx.fillRect(CW - 56, 40, 20, 20);
         } else {
-          // 포근한 태양
-          ctx.fillStyle = 'rgba(255, 232, 150, 0.35)';
-          ctx.beginPath(); ctx.arc(CW - 54, 62, 28, 0, Math.PI * 2); ctx.fill();
-          ctx.fillStyle = '#FFE27A';
-          ctx.beginPath(); ctx.arc(CW - 54, 62, 19, 0, Math.PI * 2); ctx.fill();
+          // 픽셀 스타일 해
+          ctx.fillStyle = 'rgba(255, 238, 155, 0.35)';
+          ctx.fillRect(CW - 72, 38, 36, 36);
+          ctx.fillStyle = '#FFE066';
+          ctx.strokeStyle = PIXEL_INK;
+          ctx.lineWidth = 2;
+          ctx.fillRect(CW - 66, 44, 24, 24);
+          ctx.strokeRect(CW - 66, 44, 24, 24);
         }
 
-        // 원경 반투명 패럴랙스 구름
-        const bgY1 = ((120 - camY * 0.2) % (CH + 80) + (CH + 80)) % (CH + 80) - 40;
-        const bgY2 = ((290 - camY * 0.2) % (CH + 80) + (CH + 80)) % (CH + 80) - 40;
-        ctx.globalAlpha = 0.42;
-        drawFluffyCloud(ctx, 72, bgY1, 78, 22, { stroke: null });
-        drawFluffyCloud(ctx, 265, bgY2, 66, 20, { stroke: null });
-        ctx.globalAlpha = 1;
+        // 패럴랙스 원경 구름 레이어
+        ctx.save();
+        ctx.globalAlpha = 0.55;
+        for (const fc of farClouds) {
+          const fy = ((fc.y - camY * 0.25) % (CH + 70) + (CH + 70)) % (CH + 70) - 35;
+          drawFluffyCloud(ctx, fc.x, fy, fc.w, fc.h, {
+            fill: '#FFFFFF',
+            shade: '#CFE6F7',
+            stroke: null,
+            face: false,
+            wings: false
+          });
+        }
+        ctx.restore();
 
-        // 구름 발판 렌더링
+        // 하얀 먼지 파티클 5개 렌더링 (발판 밟을 때 퍼짐)
+        for (const dp of dustParticles) {
+          const sy = dp.y - camY;
+          const a = Math.max(0, dp.life / dp.maxLife);
+          ctx.save();
+          ctx.globalAlpha = a * 0.92;
+          ctx.fillStyle = '#FFFFFF';
+          ctx.strokeStyle = 'rgba(110, 130, 160, 0.45)';
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.arc(dp.x, sy, dp.r * (0.65 + (1 - a) * 0.55), 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // 발판 렌더링 (고정 / 이동 / 부서지는 구름 / 스프링)
         for (const p of plats) {
           const sy = p.y - camY;
           const cx = p.x + p.w / 2;
-          if (p.type === 'move') {
+
+          ctx.save();
+          ctx.globalAlpha = p.alpha;
+
+          if (p.type === 'crumble') {
+            // 점선/균열 느낌의 부서지는 구름 발판
+            drawFluffyCloud(ctx, cx, sy + 6, p.w, 18, {
+              fill: '#FFE8D6',
+              shade: '#E8B896',
+              stroke: '#8C583A',
+              face: false,
+              wings: false
+            });
+            ctx.strokeStyle = '#8C583A';
+            ctx.lineWidth = 1.6;
+            ctx.beginPath();
+            ctx.moveTo(cx - 8, sy - 2);
+            ctx.lineTo(cx - 2, sy + 5);
+            ctx.lineTo(cx + 5, sy + 1);
+            ctx.lineTo(cx + 10, sy + 8);
+            ctx.stroke();
+          } else if (p.type === 'move') {
             drawFluffyCloud(ctx, cx, sy + 6, p.w, 19, {
-              fill: '#D8F1FF',
-              shade: '#9FD3F2',
-              stroke: '#5C9CC4',
+              fill: '#D8F3FF',
+              shade: '#94D0F2',
+              stroke: PIXEL_INK,
               face: true,
               wings: true
             });
-          } else if (p.type === 'spring') {
-            drawFluffyCloud(ctx, cx, sy + 6, p.w, 19, {
-              fill: '#FFF6E0',
-              shade: '#F2D699',
-              stroke: '#C99B49',
-              face: true
-            });
-            drawSpringPad(ctx, cx, sy + 1);
           } else {
             drawFluffyCloud(ctx, cx, sy + 6, p.w, 19, {
               fill: '#FFFFFF',
-              shade: '#D6E8F8',
-              stroke: 'rgba(72, 104, 142, 0.34)',
-              face: true
+              shade: '#CFE4F7',
+              stroke: PIXEL_INK,
+              face: true,
+              wings: false
             });
           }
 
-          if (p.coin) {
+          if (p.spring) {
+            drawSpringPad(ctx, cx, sy + 1);
+          }
+
+          if (p.star) {
             drawShinyCoin(ctx, cx, sy - 20, 9.5);
           }
+
+          ctx.restore();
         }
 
-        drawCatSprite(ctx, catImg, px, py - camY, 50, vx < -15, vx * 0.0004);
+        // 1,500점 이상 구간 방해꾼(까마귀) 렌더링
+        for (const cr of crows) {
+          const sy = cr.y - camY;
+          const flapY = Math.sin(cr.wingPhase) * 9;
+          ctx.save();
+          ctx.translate(cr.x, sy);
+          if (cr.vx < 0) ctx.scale(-1, 1);
+
+          // 그림자/경계 오라
+          ctx.fillStyle = 'rgba(255, 95, 95, 0.16)';
+          ctx.beginPath();
+          ctx.arc(0, 0, 19, 0, Math.PI * 2);
+          ctx.fill();
+
+          // 날개
+          ctx.fillStyle = '#382B47';
+          ctx.strokeStyle = PIXEL_INK;
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          ctx.moveTo(-2, -2);
+          ctx.quadraticCurveTo(-8, -14 + flapY, 6, -12 + flapY);
+          ctx.quadraticCurveTo(10, -5, 4, 0);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+
+          // 까마귀 몸통
+          ctx.fillStyle = '#4A395C';
+          ctx.beginPath();
+          ctx.ellipse(0, 1, 13, 10, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          // 노란 부리 & 뾰로통한 눈
+          ctx.fillStyle = '#FFB830';
+          ctx.beginPath();
+          ctx.moveTo(11, -1);
+          ctx.lineTo(19, 2);
+          ctx.lineTo(11, 5);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = '#FF5964';
+          ctx.beginPath();
+          ctx.arc(5, -2, 2.3, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.restore();
+        }
+
+        // 고양이 캐릭터 렌더링 (점프 시 0.15초간 세로 1.2배 늘어나다 복귀)
+        let scaleX = 1;
+        let scaleY = 1;
+        if (stretchTimer > 0) {
+          // 0.15초 동안 세로 1.2배까지 쭉 늘어난 뒤 부드럽게 1.0으로 복귀
+          const ratio = stretchTimer / STRETCH_DURATION;
+          const easeOut = Math.sin(ratio * Math.PI * 0.5);
+          scaleY = 1 + 0.2 * easeOut;
+          scaleX = 1 - 0.12 * easeOut;
+        }
+
+        drawCatSprite(
+          ctx,
+          catImg,
+          px,
+          py - camY,
+          50,
+          vx < -15,
+          Math.max(-0.24, Math.min(0.24, vx * 0.0005)),
+          scaleX,
+          scaleY
+        );
+
+        // 현재 난이도 단계 배지 (우측 상단 컴팩트 표시)
+        const stageLabel = maxH < 500 ? 'LV.1' : (maxH < 1500 ? 'LV.2' : 'LV.3');
+        roundRect(ctx, CW - 54, 10, 42, 20, 6, 'rgba(58, 40, 56, 0.65)', PIXEL_INK, 1.5);
+        ctx.fillStyle = '#FFF5C2';
+        ctx.font = '800 11px Jua, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(stageLabel, CW - 33, 24);
       }
     };
   }

@@ -225,7 +225,7 @@ export function createInitialState() {
       sound: true,
       soundTheme: 'cozy',
       timeOverride: 'auto',
-      nickname: '엄마'
+      nickname: '주인님'
     },
     stats: {
       totalPets: 0,

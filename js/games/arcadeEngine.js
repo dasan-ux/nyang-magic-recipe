@@ -19,6 +19,15 @@ export function getSprite(src) {
   return imgCache[src];
 }
 
+export function drawDifficultyBadge(ctx, score, x = CW - 54, y = 10) {
+  const lv = score < 300 ? 1 : (score < 600 ? 2 : (score < 900 ? 3 : 4));
+  roundRect(ctx, x, y, 42, 20, 6, 'rgba(58, 40, 56, 0.78)', '#FFF5C2', 1.4);
+  ctx.fillStyle = '#FFF5C2';
+  ctx.font = '800 11px Jua, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText(`LV.${lv}`, x + 21, y + 14);
+}
+
 // 공통 드로잉 헬퍼 (음수 너비/높이/반지름 및 구형 브라우저 roundRect 방어)
 export function roundRect(ctx, x, y, w, h, r, fill, stroke = null, lw = 1.5) {
   if (!(w > 0) || !(h > 0)) return;

@@ -62,6 +62,8 @@ const app = {
   lastMergedCell: null,
   mergeMagicNote: null,
   magicNoteTimer: null,
+  autoCooking: false,
+  autoCookTimer: null,
   dragInfo: null,
   justDragged: false,
   modal: null,
@@ -96,8 +98,8 @@ function showMagicNote(msg) {
   clearTimeout(app.magicNoteTimer);
   app.magicNoteTimer = setTimeout(() => {
     app.mergeMagicNote = null;
-    if (app.activeTab === 'merge') render();
-  }, 2600);
+    if (app.activeTab === 'merge') updateMergeDOM();
+  }, 2400);
 }
 
 function openRewardModal({ hero = '✦', title, desc, stars = 0, jelly = 0, energy = 0, hearts = 0, badge = '', btnText = '확인' }) {
@@ -720,6 +722,11 @@ function mountArcadeIfNeeded() {
     onScore(val) {
       const el = document.getElementById('arcadeLiveScore');
       if (el) el.textContent = formatNum(val);
+      const lvEl = document.getElementById('arcadeLiveLv');
+      if (lvEl) {
+        const lv = val < 300 ? 1 : (val < 600 ? 2 : (val < 900 ? 3 : 4));
+        lvEl.textContent = `LV.${lv}`;
+      }
     },
     onGameOver(res) {
       handleArcadeGameOver(gameId, res);
@@ -739,6 +746,9 @@ function switchTab(newTab, extra = {}) {
   if (newTab !== 'minigame' && app.activeArcadeId) {
     stopArcadeGame();
     app.activeArcadeId = null;
+  }
+  if (newTab !== 'merge' && app.autoCooking) {
+    stopAutoCooking();
   }
   app.activeTab = newTab;
   app.selectedCell = null;
@@ -803,21 +813,25 @@ function recordRecipe(itemId) {
   }
 }
 
-function spawnMergeItem(chainId) {
+function spawnMergeItem(chainId, opts = {}) {
   const chain = MERGE_CHAINS[chainId];
-  if (!chain) return;
+  if (!chain) return -1;
   if (app.state.energy < 1) {
-    audio.miss();
-    showToast('에너지가 부족해요! 오락실 미니게임이나 일일 미션으로 바로 충전할 수 있어요.');
-    return;
+    if (!opts.silent) {
+      audio.miss();
+      showToast('에너지가 부족해요! 오락실 미니게임이나 일일 미션으로 바로 충전할 수 있어요.');
+    }
+    return -1;
   }
 
   const emptyIndices = [];
   app.state.mergeBoard.forEach((v, i) => { if (!v) emptyIndices.push(i); });
   if (emptyIndices.length === 0) {
-    audio.miss();
-    showToast('보드가 가득 찼어요! 같은 재료를 합치거나 [자동 합치기]를 눌러보세요.');
-    return;
+    if (!opts.silent) {
+      audio.miss();
+      showToast('보드가 가득 찼어요! 같은 재료를 합치거나 [자동 합치기]를 눌러보세요.');
+    }
+    return -1;
   }
 
   app.state.energy -= 1;
@@ -842,28 +856,96 @@ function spawnMergeItem(chainId) {
   recordRecipe(newItemId);
   audio.soupBubble();
   saveState(app.state);
-  render();
+  if (!opts.skipRender) updateMergeDOM();
+  return targetIdx;
 }
 
-function tryMergeOrMove(fromIdx, toIdx) {
+// 머지 탭 부분 갱신: 전체 화면 리렌더·스크롤 초기화 없이 머지 뷰만 흔들림 없이 즉시 반영
+function updateMergeDOM() {
+  updateHeaderOnly();
+  if (app.activeTab !== 'merge') return;
+  const scrollBefore = mainEl.scrollTop;
+  const existing = document.getElementById('mergeViewRoot');
+  if (existing) {
+    const wrap = document.createElement('div');
+    wrap.innerHTML = renderMergeView(app).trim();
+    const nextEl = wrap.firstElementChild;
+    if (nextEl) {
+      existing.replaceWith(nextEl);
+      mainEl.scrollTop = scrollBefore;
+      return;
+    }
+  }
+  render();
+  mainEl.scrollTop = scrollBefore;
+}
+
+// 부드러운 플라잉 아이템 애니메이션 (생성기 -> 칸, 칸 -> 칸, 칸 -> 주문 카드)
+function playMergeFlyEffect(fromEl, toEl, itemId, durationMs = 250) {
+  return new Promise((resolve) => {
+    const root = document.getElementById('mergeViewRoot');
+    if (!root || !fromEl || !toEl) {
+      resolve();
+      return;
+    }
+    const rootRect = root.getBoundingClientRect();
+    const r1 = fromEl.getBoundingClientRect();
+    const r2 = toEl.getBoundingClientRect();
+    if (!r1.width || !r2.width) {
+      resolve();
+      return;
+    }
+
+    const sx = r1.left - rootRect.left + r1.width / 2;
+    const sy = r1.top - rootRect.top + r1.height / 2;
+    const ex = r2.left - rootRect.left + r2.width / 2;
+    const ey = r2.top - rootRect.top + r2.height / 2;
+
+    const ghost = document.createElement('img');
+    ghost.src = `./assets/items/${itemId}.png`;
+    ghost.className = 'merge-fly-ghost';
+    ghost.style.left = `${sx}px`;
+    ghost.style.top = `${sy}px`;
+    ghost.style.setProperty('--fly-dur', `${durationMs}ms`);
+    root.appendChild(ghost);
+
+    fromEl.classList.add('auto-pulse-src');
+
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        ghost.style.transform = `translate(calc(-50% + ${ex - sx}px), calc(-50% + ${ey - sy}px)) scale(1.12)`;
+      });
+    });
+
+    setTimeout(() => {
+      fromEl.classList.remove('auto-pulse-src');
+      ghost.remove();
+      resolve();
+    }, durationMs);
+  });
+}
+
+function tryMergeOrMove(fromIdx, toIdx, opts = {}) {
   if (fromIdx === toIdx) {
     app.selectedCell = null;
-    render();
-    return;
+    app.lastMergedCell = null;
+    if (!opts.skipRender) updateMergeDOM();
+    return false;
   }
   const board = app.state.mergeBoard;
   const fromItem = board[fromIdx];
   const toItem = board[toIdx];
-  if (!fromItem) return;
+  if (!fromItem) return false;
 
   if (!toItem) {
     board[toIdx] = fromItem;
     board[fromIdx] = null;
     app.selectedCell = null;
+    app.lastMergedCell = toIdx;
     audio.pop();
     saveState(app.state);
-    render();
-    return;
+    if (!opts.skipRender) updateMergeDOM();
+    return true;
   }
 
   if (fromItem === toItem) {
@@ -889,41 +971,233 @@ function tryMergeOrMove(fromIdx, toIdx) {
       audio.found();
       recordRecipe(upgradedId);
       saveState(app.state);
-      render();
-      return;
+      if (!opts.skipRender) updateMergeDOM();
+      return true;
     } else {
       audio.pop();
-      showToast('최고 등급 요리예요! 상단 주문서에 배달해 보세요.');
+      if (!opts.silent) showToast('최고 등급 요리예요! 상단 주문서에 배달해 보세요.');
       app.selectedCell = toIdx;
-      render();
-      return;
+      app.lastMergedCell = null;
+      if (!opts.skipRender) updateMergeDOM();
+      return false;
     }
   }
 
   audio.pop();
   app.selectedCell = toIdx;
-  render();
+  app.lastMergedCell = null;
+  if (!opts.skipRender) updateMergeDOM();
+  return false;
 }
 
-function runAutoMerge() {
+// ===== 스마트 자동 요리 · 자동 조합 · 자동 배달 (토글 방식 + 부드러운 애니메이션) =====
+function stopAutoCooking(reasonMsg = '') {
+  app.autoCooking = false;
+  if (app.autoCookTimer) {
+    clearTimeout(app.autoCookTimer);
+    app.autoCookTimer = null;
+  }
+  if (reasonMsg) showToast(reasonMsg);
+  if (app.activeTab === 'merge') updateMergeDOM();
+}
+
+// 보드에서 현재 주문들에 필요한 완료 재료를 보호한 뒤, 합칠 가치가 있는 재료 쌍 또는 생성할 체인을 계산
+function planNextAutoCookAction() {
   const board = app.state.mergeBoard;
-  const seenIndex = {};
-  for (let i = 0; i < board.length; i++) {
-    const item = board[i];
-    if (!item) continue;
-    const meta = getMergeItemMeta(item);
-    if (!meta || meta.level >= meta.maxLevel) continue;
-    if (seenIndex[item] !== undefined) {
-      tryMergeOrMove(seenIndex[item], i);
+  const orders = app.state.orders || [];
+
+  // 1순위: 바로 배달 가능한 주문이 있는지 확인
+  const readyOrder = orders.find(o => canFulfillOrder(board, o));
+  if (readyOrder) {
+    return { type: 'deliver', order: readyOrder };
+  }
+
+  // 주문들이 요구하는 각 아이템의 필요 수량 및 목표 레벨 계산
+  const exactNeededCounts = {};
+  const missingReqs = [];
+  const tempBoard = [...board];
+
+  for (const ord of orders) {
+    for (const reqId of ord.reqs) {
+      exactNeededCounts[reqId] = (exactNeededCounts[reqId] || 0) + 1;
+      const foundIdx = tempBoard.indexOf(reqId);
+      if (foundIdx !== -1) {
+        tempBoard[foundIdx] = null; // 이미 확보된 재료는 보호
+      } else {
+        const meta = getMergeItemMeta(reqId);
+        if (meta) missingReqs.push(meta);
+      }
+    }
+  }
+
+  // 보호해야 할 셀 인덱스 집합 (주문이 정확히 요구하는 완성된 재료를 실수로 상위 레벨로 합치지 않도록 보호!)
+  const protectedIndices = new Set();
+  const protectQuota = { ...exactNeededCounts };
+  board.forEach((itemId, idx) => {
+    if (itemId && protectQuota[itemId] > 0) {
+      protectedIndices.add(idx);
+      protectQuota[itemId]--;
+    }
+  });
+
+  // 2순위: 미완성 주문 체인에 도움이 되는(목표 레벨 미만인) 재료 쌍 먼저 합치기
+  const maxNeededLvByChain = {};
+  for (const m of missingReqs) {
+    maxNeededLvByChain[m.chainId] = Math.max(maxNeededLvByChain[m.chainId] || 0, m.level);
+  }
+
+  const findPair = (onlyHelpfulForOrders) => {
+    const seen = {};
+    for (let i = 0; i < board.length; i++) {
+      if (protectedIndices.has(i)) continue;
+      const item = board[i];
+      if (!item) continue;
+      const meta = getMergeItemMeta(item);
+      if (!meta || meta.level >= meta.maxLevel) continue;
+      if (onlyHelpfulForOrders) {
+        const targetLv = maxNeededLvByChain[meta.chainId] || 0;
+        if (meta.level >= targetLv) continue;
+      }
+      if (seen[item] !== undefined) {
+        return { fromIdx: seen[item], toIdx: i, itemId: item };
+      }
+      seen[item] = i;
+    }
+    return null;
+  };
+
+  const priorityPair = findPair(true);
+  if (priorityPair) {
+    return { type: 'merge', ...priorityPair };
+  }
+
+  // 보드 빈칸 확인
+  const emptyCount = board.filter(c => !c).length;
+
+  // 보드 여유 공간이 적거나(<= 3칸) 에너지가 없을 때 일반 합치기 쌍도 정리
+  const anyPair = findPair(false);
+  if (anyPair && (emptyCount <= 4 || app.state.energy < 1 || missingReqs.length === 0)) {
+    return { type: 'merge', ...anyPair };
+  }
+
+  // 3순위: 미완성 주문 중 가장 금방 완성할 수 있는(낮은 목표 레벨 우선) 체인 재료 생성
+  if (missingReqs.length > 0 && app.state.energy >= 1) {
+    if (emptyCount === 0) {
+      if (anyPair) return { type: 'merge', ...anyPair };
+      // 보드가 완전히 꽉 차서 더 이상 합칠 수도 없을 때는 보호되지 않은 가장 낮은 레벨 재료 1칸을 비워 공간 확보
+      let sellIdx = -1;
+      let minLv = 99;
+      board.forEach((itemId, idx) => {
+        if (!itemId || protectedIndices.has(idx)) return;
+        const m = getMergeItemMeta(itemId);
+        const isChainUnneeded = !maxNeededLvByChain[m?.chainId];
+        const scoreLv = (m?.level || 1) + (isChainUnneeded ? 0 : 10);
+        if (scoreLv < minLv) {
+          minLv = scoreLv;
+          sellIdx = idx;
+        }
+      });
+      if (sellIdx !== -1) return { type: 'sell', cellIdx: sellIdx };
+    } else {
+      missingReqs.sort((a, b) => a.level - b.level);
+      return { type: 'spawn', chainId: missingReqs[0].chainId };
+    }
+  }
+
+  // 주문과 무관하더라도 남은 재료 쌍이 있으면 마저 정리
+  if (anyPair) {
+    return { type: 'merge', ...anyPair };
+  }
+
+  return { type: 'stop', reason: app.state.energy < 1 ? '에너지를 모두 사용해 자동 요리를 마쳤어요!' : '합치거나 만들 재료가 없어 자동 요리를 멈췄어요.' };
+}
+
+async function stepAutoCook() {
+  if (!app.autoCooking || app.activeTab !== 'merge' || app.modal) {
+    stopAutoCooking();
+    return;
+  }
+
+  const plan = planNextAutoCookAction();
+
+  if (plan.type === 'stop') {
+    stopAutoCooking(plan.reason);
+    return;
+  }
+
+  if (plan.type === 'deliver') {
+    const orderCard = document.querySelector(`.order-card[data-order-id="${plan.order.id}"]`);
+    const tempBoard = [...app.state.mergeBoard];
+    const flyPromises = [];
+    for (const reqId of plan.order.reqs) {
+      const idx = tempBoard.indexOf(reqId);
+      if (idx !== -1) {
+        tempBoard[idx] = null;
+        const cellEl = document.querySelector(`.merge-cell[data-cell-idx="${idx}"]`);
+        if (cellEl && orderCard) {
+          flyPromises.push(playMergeFlyEffect(cellEl, orderCard, reqId, 280));
+        }
+      }
+    }
+    if (orderCard) orderCard.classList.add('delivering-glow');
+    await Promise.all(flyPromises);
+    if (!app.autoCooking) return;
+    deliverOrder(plan.order.id, { fromAuto: true });
+    app.autoCookTimer = setTimeout(stepAutoCook, 340);
+    return;
+  }
+
+  if (plan.type === 'merge') {
+    const fromEl = document.querySelector(`.merge-cell[data-cell-idx="${plan.fromIdx}"]`);
+    const toEl = document.querySelector(`.merge-cell[data-cell-idx="${plan.toIdx}"]`);
+    await playMergeFlyEffect(fromEl, toEl, plan.itemId, 230);
+    if (!app.autoCooking) return;
+    tryMergeOrMove(plan.fromIdx, plan.toIdx, { silent: true });
+    app.autoCookTimer = setTimeout(stepAutoCook, 170);
+    return;
+  }
+
+  if (plan.type === 'spawn') {
+    const genBtn = document.querySelector(`.gen-btn[data-gen-chain="${plan.chainId}"]`);
+    const targetIdx = spawnMergeItem(plan.chainId, { silent: true, skipRender: true });
+    if (targetIdx === -1) {
+      stopAutoCooking('에너지가 부족해 자동 요리를 멈췄어요!');
       return;
     }
-    seenIndex[item] = i;
+    const spawnedId = app.state.mergeBoard[targetIdx];
+    updateMergeDOM();
+    const targetCell = document.querySelector(`.merge-cell[data-cell-idx="${targetIdx}"]`);
+    if (genBtn && targetCell && spawnedId) {
+      targetCell.classList.add('spawning-hide');
+      await playMergeFlyEffect(genBtn, targetCell, spawnedId, 210);
+      targetCell.classList.remove('spawning-hide');
+      targetCell.classList.add('just-merged');
+    }
+    if (!app.autoCooking) return;
+    app.autoCookTimer = setTimeout(stepAutoCook, 150);
+    return;
   }
-  audio.miss();
-  showToast('합칠 수 있는 같은 재료가 없어요. 하단 생성기를 눌러보세요!');
+
+  if (plan.type === 'sell') {
+    sellMergeCell(plan.cellIdx, { silent: true });
+    app.autoCookTimer = setTimeout(stepAutoCook, 180);
+  }
 }
 
-function deliverOrder(orderId) {
+function toggleAutoCooking() {
+  if (app.autoCooking) {
+    audio.pop();
+    stopAutoCooking('자동 합치기를 멈췄어요.');
+    return;
+  }
+  app.autoCooking = true;
+  app.selectedCell = null;
+  audio.chime();
+  updateMergeDOM();
+  stepAutoCook();
+}
+
+function deliverOrder(orderId, opts = {}) {
   const idx = app.state.orders.findIndex(o => o.id === orderId);
   if (idx === -1) return;
   const order = app.state.orders[idx];
@@ -947,13 +1221,15 @@ function deliverOrder(orderId) {
 
   app.state.orders[idx] = generateOrder(app.state, idx + 1);
   app.selectedCell = null;
+  app.lastMergedCell = null;
   audio.fanfare();
   showToast(`배달 완료!${nextCombo >= 2 ? ` (${nextCombo}콤보)` : ''} ★+${gainedStars}`);
   saveState(app.state);
-  render();
+  if (opts.fromAuto || app.activeTab === 'merge') updateMergeDOM();
+  else render();
 }
 
-function sellMergeCell(cellIdx) {
+function sellMergeCell(cellIdx, opts = {}) {
   const item = app.state.mergeBoard[cellIdx];
   if (!item) return;
   const meta = getMergeItemMeta(item);
@@ -961,12 +1237,13 @@ function sellMergeCell(cellIdx) {
   app.state.mergeBoard[cellIdx] = null;
   app.state.jelly += price;
   app.state.stats.totalJellyEarned += price;
-  app.state.orderCombo = 0;
+  if (!opts.silent) app.state.orderCombo = 0;
   app.selectedCell = null;
+  app.lastMergedCell = null;
   audio.chime();
-  showToast(`비우기 완료 · 젤리 +${price}`);
+  if (!opts.silent) showToast(`비우기 완료 · 젤리 +${price}`);
   saveState(app.state);
-  render();
+  updateMergeDOM();
 }
 
 // ===== 고양이 쓰다듬기 & 간식 =====
@@ -1294,7 +1571,7 @@ document.addEventListener('click', (e) => {
         return;
 
       case 'auto-merge':
-        runAutoMerge();
+        toggleAutoCooking();
         return;
 
       case 'deliver-order':
@@ -1908,12 +2185,16 @@ document.addEventListener('click', (e) => {
   const mergeCell = e.target.closest('.merge-cell');
   if (mergeCell) {
     if (app.justDragged) return;
+    if (app.autoCooking) {
+      stopAutoCooking('수동 조작으로 전환했어요.');
+    }
     const idx = Number(mergeCell.dataset.cellIdx);
     if (app.selectedCell === null) {
       if (app.state.mergeBoard[idx]) {
         audio.pop();
         app.selectedCell = idx;
-        render();
+        app.lastMergedCell = null;
+        updateMergeDOM();
       }
     } else {
       tryMergeOrMove(app.selectedCell, idx);

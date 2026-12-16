@@ -8,7 +8,7 @@ import {
 } from '../data.js';
 import { getTodayKey } from '../art/hiddenStages.js';
 import { renderCatSVG } from '../art/cats.js';
-import { renderRoomSVG, getTimePeriod, getTimeLabel } from '../art/room.js';
+import { renderRoomSVG, renderFurniturePixelBadge, getTimePeriod, getTimeLabel } from '../art/room.js';
 import { icon } from '../art/icons.js';
 import { canFulfillOrder } from './mergeView.js';
 
@@ -166,8 +166,8 @@ export function renderRoomView(ctx) {
 
             return `
               <div class="decor-card compact ${isEquipped ? 'is-equipped' : ''} ${isPreviewing ? 'is-previewing' : ''} ${item.isHidden ? 'is-legendary' : ''}">
-                <div class="decor-swatch big" style="background:${item.previewColor}">
-                  <span class="decor-swatch-icon">${item.icon || '✦'}</span>
+                <div class="decor-swatch big pixepal-swatch">
+                  ${renderFurniturePixelBadge(item)}
                   ${item.isHidden ? '<span class="legendary-mini-tag">전설</span>' : ''}
                 </div>
                 <div class="decor-body">

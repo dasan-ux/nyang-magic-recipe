@@ -2,7 +2,7 @@
 
 import {
   roundRect, drawCatSprite, drawStarShape,
-  drawLivesHUD, drawTimeBar, getSprite
+  drawLivesHUD, drawTimeBar, drawDifficultyBadge, getSprite
 } from './arcadeEngine.js';
 import {
   drawBevelBox, drawFluffyCloud, drawGummyJelly, drawFacetedGem
@@ -283,6 +283,7 @@ export function createPuzzleGame(id, env) {
         ctx.font = '600 10.5px sans-serif';
         ctx.fillStyle = '#A86E80';
         ctx.fillText('타이밍 맞춰 터치!', 58, 55);
+        drawDifficultyBadge(ctx, env.getScore(), CW - 54, 22);
       }
     };
   }
@@ -419,6 +420,7 @@ export function createPuzzleGame(id, env) {
         ctx.font = '700 12.5px Jua, sans-serif';
         ctx.textAlign = 'left';
         ctx.fillText(`LV.${getStage()} · 같은 색 젤리 터치!`, 56, 52);
+        drawDifficultyBadge(ctx, env.getScore(), CW - 114, 37);
         roundRect(ctx, CW - 66, 36, 52, 22, 11, '#FFFFFF', PIXEL_INK, 1.4);
         ctx.textAlign = 'center';
         ctx.fillStyle = '#C97B1E';
@@ -645,6 +647,7 @@ export function createPuzzleGame(id, env) {
         ctx.font = '700 12.5px Jua, sans-serif';
         ctx.textAlign = 'left';
         ctx.fillText(`LV.${getStage()} · 보석 3개 맞추기!`, 56, 52);
+        drawDifficultyBadge(ctx, env.getScore(), CW - 114, 37);
         roundRect(ctx, CW - 66, 36, 52, 22, 11, '#FFFFFF', PIXEL_INK, 1.4);
         ctx.textAlign = 'center';
         ctx.fillStyle = '#2A876A';
@@ -922,11 +925,12 @@ export function createPuzzleGame(id, env) {
         ctx.fillStyle = '#9C7B5E';
         ctx.fillText('상하좌우 스와이프', 60, 54);
 
-        drawBevelBox(ctx, CW - 94, 24, 80, 28, 9, '#FFF3E4', '#C9AD8E', '#FFFFFF', PIXEL_INK);
+        drawDifficultyBadge(ctx, env.getScore(), CW - 54, 4);
+        drawBevelBox(ctx, CW - 94, 26, 80, 28, 9, '#FFF3E4', '#C9AD8E', '#FFFFFF', PIXEL_INK);
         ctx.fillStyle = '#5E432C';
         ctx.font = '700 11.5px Jua, sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText('정산하기', CW - 54, 42);
+        ctx.fillText('정산하기', CW - 54, 44);
 
         drawBevelBox(ctx, GX - 8, GY - 8, N * CELL + 16, N * CELL + 16, 16, '#D9C0A6', '#AD9072', 'rgba(255,255,255,0.28)', PIXEL_INK);
 
@@ -1228,6 +1232,7 @@ export function createPuzzleGame(id, env) {
         ctx.fillRect(0, 0, CW, CH);
 
         drawLivesHUD(ctx, lives, 2, 14, 20);
+        drawDifficultyBadge(ctx, env.getScore(), CW - 56, 8);
 
         roundRect(ctx, 14, 34, CW - 28, 46, 13, '#FFFFFF', PIXEL_INK, 1.6);
         drawCatSprite(ctx, catImg, 38, 57, 38);
@@ -1420,6 +1425,7 @@ export function createPuzzleGame(id, env) {
           ? `기억하세요! (${previewTimer.toFixed(1)}초)`
           : `STAGE ${stage} · 카드 짝맞추기`;
         ctx.fillText(subText, 56, 52);
+        drawDifficultyBadge(ctx, env.getScore(), CW - 114, 37);
         roundRect(ctx, CW - 66, 36, 52, 22, 11, '#FFFFFF', PIXEL_INK, 1.4);
         ctx.textAlign = 'center';
         ctx.fillStyle = '#6D4FB0';
@@ -1669,6 +1675,7 @@ export function createPuzzleGame(id, env) {
         }
 
         drawLivesHUD(ctx, lives, 3, 16, 36);
+        drawDifficultyBadge(ctx, env.getScore(), CW - 54, 26);
 
         ctx.fillStyle = '#FFF6E8';
         ctx.font = '700 15px Jua, sans-serif';
@@ -1819,6 +1826,7 @@ export function createPuzzleGame(id, env) {
         ctx.fillRect(0, 0, CW, CH);
 
         drawLivesHUD(ctx, lives, 2, 16, 22);
+        drawDifficultyBadge(ctx, env.getScore(), CW - 54, 12);
         ctx.fillStyle = '#4A382B';
         ctx.font = '700 14.5px Jua, sans-serif';
         ctx.textAlign = 'center';
@@ -1968,6 +1976,7 @@ export function createPuzzleGame(id, env) {
         ctx.fillRect(0, 0, CW, CH);
         drawTimeBar(ctx, qTime / qMaxTime, '#D48A28');
         drawLivesHUD(ctx, lives, 3, 16, 36);
+        drawDifficultyBadge(ctx, env.getScore(), CW - 92, 28);
 
         drawCatSprite(ctx, catImg, CW - 34, 42, 38);
 
@@ -2183,6 +2192,7 @@ export function createPuzzleGame(id, env) {
 
         drawTimeBar(ctx, timeLeft / 35, '#3E9655');
         drawLivesHUD(ctx, lives, 3, 16, 38);
+        drawDifficultyBadge(ctx, env.getScore(), CW - 54, 54);
 
         roundRect(ctx, 104, 28, CW - 118, 22, 11, 'rgba(255,255,255,0.9)', PIXEL_INK, 1.4);
         ctx.fillStyle = '#2F5938';

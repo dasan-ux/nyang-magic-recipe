@@ -34,6 +34,7 @@ export function renderMinigameView(ctx) {
           </div>
 
           <div class="arc-play-right">
+            <span class="arc-lv-pill" id="arcadeLiveLv" title="현재 난이도 단계 (300/600/900점마다 상승)">LV.1</span>
             <div class="arc-score-pill">
               <small>SCORE</small>
               <strong id="arcadeLiveScore">0</strong>

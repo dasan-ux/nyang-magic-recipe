@@ -2,7 +2,7 @@
 
 import {
   roundRect, drawCatSprite, drawStarShape,
-  drawLivesHUD, getSprite
+  drawLivesHUD, drawDifficultyBadge, getSprite
 } from './arcadeEngine.js';
 import {
   drawBevelBox, drawFluffyCloud, drawSpringPad, drawStormCloud,
@@ -520,12 +520,7 @@ export function createActionGame(id, env) {
           scaleY
         );
 
-        const lv = getDifficultyTier(maxH);
-        roundRect(ctx, CW - 54, 10, 42, 20, 6, 'rgba(58, 40, 56, 0.65)', PIXEL_INK, 1.5);
-        ctx.fillStyle = '#FFF5C2';
-        ctx.font = '800 11px Jua, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText(`LV.${lv}`, CW - 33, 24);
+        drawDifficultyBadge(ctx, maxH);
       }
     };
   }
@@ -822,13 +817,7 @@ export function createActionGame(id, env) {
         roundRect(ctx, CW / 2 + 5, padY, CW / 2 - 15, 22, 7, 'rgba(71,46,34,0.42)');
         ctx.fillText('우측 하단: 점프 ▶', CW / 2 + 5 + (CW / 2 - 15) / 2, padY + 15);
 
-        const curScore = env.getScore();
-        const lv = getDifficultyTier(curScore);
-        roundRect(ctx, CW - 54, 10, 42, 20, 6, 'rgba(71, 46, 34, 0.72)', '#472E22', 1.5);
-        ctx.fillStyle = '#FFF5C2';
-        ctx.font = '800 11px Jua, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText(`LV.${lv}`, CW - 33, 24);
+        drawDifficultyBadge(ctx, env.getScore());
       }
     };
   }
@@ -964,13 +953,7 @@ export function createActionGame(id, env) {
         const sy = flapAnim > 0 ? 1 + 0.14 * Math.sin((flapAnim / 0.18) * Math.PI) : 1;
         drawCatSprite(ctx, catImg, 86, py, 46, false, Math.max(-0.38, Math.min(0.42, vy * 0.0011)), 1, sy);
 
-        const sc = env.getScore();
-        const lv = getDifficultyTier(sc);
-        roundRect(ctx, CW - 54, 10, 42, 20, 6, 'rgba(71, 46, 34, 0.72)', '#472E22', 1.5);
-        ctx.fillStyle = '#FFF5C2';
-        ctx.font = '800 11px Jua, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText(`LV.${lv}`, CW - 33, 24);
+        drawDifficultyBadge(ctx, env.getScore());
       }
     };
   }
@@ -1156,6 +1139,7 @@ export function createActionGame(id, env) {
         const catScale = hitFlash > 0 ? 0.88 : 1.04;
         drawCatSprite(ctx, catImg, px, 100, 46, false, tilt * 0.6, catScale, 2 - catScale);
         drawLivesHUD(ctx, lives, 3);
+        drawDifficultyBadge(ctx, env.getScore());
       }
     };
   }
@@ -1336,6 +1320,7 @@ export function createActionGame(id, env) {
         drawCatSprite(ctx, catImg, px, CH - 64, 58, false, 0, catSx, catSy);
         drawWickerBasket(ctx, px, CH - 42, 1 + cWave * 0.16, 1 - cWave * 0.12);
         drawLivesHUD(ctx, lives, 3, 16, 36);
+        drawDifficultyBadge(ctx, env.getScore(), CW - 54, 24);
       }
     };
   }
@@ -1497,6 +1482,7 @@ export function createActionGame(id, env) {
         ctx.beginPath(); ctx.ellipse(curX, CH - 40, 18, 6, 0, 0, Math.PI * 2); ctx.fill();
         drawCatSprite(ctx, catImg, curX, CH - 62, 54, dx < -0.5, tilt, 1 + stretch, 1 - stretch * 0.6);
         drawLivesHUD(ctx, lives, 3);
+        drawDifficultyBadge(ctx, env.getScore());
       }
     };
   }
@@ -1695,6 +1681,7 @@ export function createActionGame(id, env) {
           }
         }
         drawLivesHUD(ctx, lives, 3);
+        drawDifficultyBadge(ctx, env.getScore());
       }
     };
   }
@@ -2008,11 +1995,12 @@ export function createActionGame(id, env) {
         }
 
         drawLivesHUD(ctx, lives, 3);
-        roundRect(ctx, CW - 78, 10, 66, 20, 6, 'rgba(46, 43, 82, 0.78)', '#FFF5C2', 1.2);
+        roundRect(ctx, CW - 124, 10, 66, 20, 6, 'rgba(46, 43, 82, 0.78)', '#FFF5C2', 1.2);
         ctx.fillStyle = '#FFF5C2';
         ctx.font = '800 10.5px Jua, sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText(`STG ${stageNum}/10`, CW - 45, 24);
+        ctx.fillText(`STG ${stageNum}/10`, CW - 91, 24);
+        drawDifficultyBadge(ctx, env.getScore());
       }
     };
   }
@@ -2166,6 +2154,7 @@ export function createActionGame(id, env) {
         ctx.fillText('▶', CW / 2 + 57, cy + 3);
         ctx.fillText('▲', CW / 2, cy - 11);
         ctx.fillText('▼', CW / 2, cy + 18);
+        drawDifficultyBadge(ctx, env.getScore(), CW - 54, 4);
       }
     };
   }

@@ -1,4 +1,4 @@
-// Vercel Serverless Function: 8마리 고양이 성격별 만능 AI 챗봇 (Gemini API + 토큰 사용량 표시 · 멀티턴 역할 정규화)
+// Vercel Serverless Function: 8마리 고양이 성격별 만능 AI 챗봇 (Gemini API 무료 최신 모델 자동 탐색 · 멀티턴 역할 정규화)
 
 const CAT_PERSONAS = {
   mochi: {
@@ -35,13 +35,11 @@ const CAT_PERSONAS = {
   }
 };
 
-const PRIMARY_MODELS = [
-  'gemini-2.5-flash',
-  'gemini-2.5-flash-lite',
-  'gemini-2.0-flash'
-];
-
+// 특정 모델을 하드코딩하지 않고 Gemini ListModels API에서 무료 티어(Flash / Flash-Lite) 최신 모델을 자동 탐색해 캐싱
+let cachedDiscoveredModels = null;
+let cachedAt = 0;
 let cachedWorkingModel = null;
+const DISCOVERY_TTL_MS = 10 * 60 * 1000; // 10분마다 최신 모델 목록 자동 갱신
 
 function buildFallbackReply(catId, nickname) {
   const persona = CAT_PERSONAS[catId] || CAT_PERSONAS.mochi;
@@ -59,6 +57,69 @@ function parseRequestBody(rawBody) {
     }
   }
   return {};
+}
+
+// 모델 이름에서 버전 숫자 추출 (예: gemini-3.0-flash -> 3.0, gemini-2.5-flash -> 2.5)
+function parseModelVersionScore(name) {
+  const verMatch = name.match(/gemini-(\d+(?:\.\d+)?)/i);
+  const ver = verMatch ? parseFloat(verMatch[1]) : (name.includes('latest') ? 99 : 0);
+  const isStable = !/exp|preview|thinking/i.test(name) ? 1 : 0;
+  const isStandardFlash = !/lite|8b/i.test(name) ? 1 : 0;
+  return { ver, isStable, isStandardFlash };
+}
+
+async function discoverLatestFreeModels(apiKey, forceRefresh = false) {
+  const now = Date.now();
+  if (!forceRefresh && cachedDiscoveredModels && cachedDiscoveredModels.length > 0 && (now - cachedAt) < DISCOVERY_TTL_MS) {
+    return cachedDiscoveredModels;
+  }
+
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 4500);
+    try {
+      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${apiKey}`, {
+        signal: controller.signal
+      });
+      if (!res.ok) return cachedDiscoveredModels || [];
+      const data = await res.json();
+
+      // 무료 티어로 제공되는 일반 텍스트 생성용 Flash / Flash-Lite 계열만 필터링 (유료 전용 Pro/Ultra 및 특수 모달리티 제외)
+      const candidates = (data.models || [])
+        .filter(m =>
+          Array.isArray(m.supportedGenerationMethods) &&
+          m.supportedGenerationMethods.includes('generateContent') &&
+          /gemini/i.test(m.name) &&
+          /flash/i.test(m.name) &&
+          !/pro|ultra|tts|image|imagen|audio|embedding|veo|live|robotics|computer-use|learnlm|aqa/i.test(m.name)
+        )
+        .map(m => m.name.replace(/^models\//, ''));
+
+      // 최신 메이저/마이너 버전 우선 -> 정식(stable) 우선 -> 일반 Flash 우선 -> Lite 폴백 순으로 정렬
+      candidates.sort((a, b) => {
+        const sa = parseModelVersionScore(a);
+        const sb = parseModelVersionScore(b);
+        // 'latest' 별칭은 버전 숫자가 있는 최신 모델 바로 다음 순위로 배치
+        const va = sa.ver === 99 ? -1 : sa.ver;
+        const vb = sb.ver === 99 ? -1 : sb.ver;
+        if (vb !== va) return vb - va;
+        if (sb.isStable !== sa.isStable) return sb.isStable - sa.isStable;
+        if (sb.isStandardFlash !== sa.isStandardFlash) return sb.isStandardFlash - sa.isStandardFlash;
+        return b.localeCompare(a);
+      });
+
+      const unique = Array.from(new Set(candidates)).slice(0, 6);
+      if (unique.length > 0) {
+        cachedDiscoveredModels = unique;
+        cachedAt = now;
+      }
+      return unique;
+    } finally {
+      clearTimeout(timer);
+    }
+  } catch {
+    return cachedDiscoveredModels || [];
+  }
 }
 
 // Gemini 멀티턴 API 필수 조건: 첫 메시지는 반드시 'user', 동일 role 연속 불가
@@ -91,41 +152,6 @@ function buildSanitizedContents(history, currentMessage) {
     merged.push({ role: 'user', parts: [{ text: currentMessage.slice(0, 1200) }] });
   }
   return merged;
-}
-
-async function discoverFlashModels(apiKey) {
-  try {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 4500);
-    try {
-      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${apiKey}`, {
-        signal: controller.signal
-      });
-      if (!res.ok) return [];
-      const data = await res.json();
-      const names = (data.models || [])
-        .filter(m =>
-          Array.isArray(m.supportedGenerationMethods) &&
-          m.supportedGenerationMethods.includes('generateContent') &&
-          /gemini/i.test(m.name) &&
-          /flash/i.test(m.name) &&
-          !/tts|image|audio|embedding|live|robotics|computer-use|1\.5/i.test(m.name)
-        )
-        .map(m => m.name.replace(/^models\//, ''));
-
-      names.sort((a, b) => {
-        const aStable = /preview|exp/i.test(a) ? 1 : 0;
-        const bStable = /preview|exp/i.test(b) ? 1 : 0;
-        if (aStable !== bStable) return aStable - bStable;
-        return b.localeCompare(a);
-      });
-      return names.slice(0, 3);
-    } finally {
-      clearTimeout(timer);
-    }
-  } catch {
-    return [];
-  }
 }
 
 async function callGemini(apiKey, model, systemPrompt, contents) {
@@ -221,10 +247,18 @@ module.exports = async function handler(req, res) {
 
   const contents = buildSanitizedContents(history, trimmed);
 
+  // API 키에서 현재 사용 가능한 무료 최신 모델들을 실시간 조회(10분 캐시)하여 최신순으로 시도
+  const discovered = await discoverLatestFreeModels(apiKey);
   const candidates = [];
-  if (cachedWorkingModel) candidates.push(cachedWorkingModel);
-  for (const m of PRIMARY_MODELS) {
+  if (cachedWorkingModel && discovered.includes(cachedWorkingModel)) {
+    candidates.push(cachedWorkingModel);
+  }
+  for (const m of discovered) {
     if (!candidates.includes(m)) candidates.push(m);
+  }
+  // 만약 ListModels 네트워크 호출만 일시 실패했을 경우 최신 공식 별칭('gemini-flash-latest') 사용
+  if (!candidates.includes('gemini-flash-latest')) {
+    candidates.push('gemini-flash-latest');
   }
 
   const errors = [];
@@ -239,9 +273,9 @@ module.exports = async function handler(req, res) {
     }
   }
 
-  // 기본 모델들이 모두 실패했을 때만 동적 모델 목록 조회 폴백 실행
-  const discovered = await discoverFlashModels(apiKey);
-  for (const model of discovered) {
+  // 캐시된 모델이 만료·할당량 초과된 경우 강제 재탐색 1회
+  const refreshed = await discoverLatestFreeModels(apiKey, true);
+  for (const model of refreshed) {
     if (candidates.includes(model)) continue;
     candidates.push(model);
     try {

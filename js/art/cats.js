@@ -1,6 +1,8 @@
-// 냥이네 마법의 레시피 - 수채화 고양이 렌더러 & 100+ 코스튬 고양이별 정밀 앵커 시스템
+// 냥이네 마법의 레시피 - 수채화 고양이 렌더러 & Kenney Pixepal 스타일 102종 코스튬/배지 아트워크 시스템
 
 import { COSTUMES } from '../catalog.js';
+
+const PIXEL_INK = '#3A2838';
 
 export function getCatImgPath(catId) {
   return `./assets/cats/${catId}.png`;
@@ -74,457 +76,543 @@ export const CAT_ANCHORS = {
   }
 };
 
-function renderCostumeShape(co, uid) {
+// Kenney Pixepal 감성: 선명한 다크 픽셀 아웃라인(#3A2838) + 계단형 블록/베벨 하이라이트 + 흰색 픽셀 도트 광택
+function renderCostumeShape(co, filterAttr = '') {
   const c1 = co.primary || '#FFC2D1';
   const c2 = co.secondary || '#FF8DA5';
   const c3 = co.accent || '#FFE699';
-  const sh = `filter="url(#sh_${uid})"`;
-  const grad = `url(#g_${uid})`;
-  const ink = '#65493A';
+  const ink = PIXEL_INK;
 
   switch (co.shape) {
-    // ===== 리본 · 머리핀 =====
+    // ===== 1. 리본 · 머리핀 (Pixepal 청키 블록 리본 & 도트 핀) =====
     case 'bow':
     case 'bow_dot':
     case 'bow_pearl':
       return `
-        <g ${sh}>
-          <path d="M-4 3 L-13 18 L-6 15 L-2 20 L0 5 Z" fill="${c2}" stroke="${ink}" stroke-width="2.1" stroke-linejoin="round"/>
-          <path d="M4 3 L13 18 L6 15 L2 20 L0 5 Z" fill="${c2}" stroke="${ink}" stroke-width="2.1" stroke-linejoin="round"/>
-          <ellipse cx="-15" cy="-1" rx="14" ry="9" transform="rotate(-14 -15 -1)" fill="${grad}" stroke="${ink}" stroke-width="2.3"/>
-          <ellipse cx="15" cy="-1" rx="14" ry="9" transform="rotate(14 15 -1)" fill="${grad}" stroke="${ink}" stroke-width="2.3"/>
+        <g ${filterAttr} shape-rendering="geometricPrecision">
+          <polygon points="-4,4 -14,19 -7,16 -2,21 0,6" fill="${c2}" stroke="${ink}" stroke-width="2.6" stroke-linejoin="round"/>
+          <polygon points="4,4 14,19 7,16 2,21 0,6" fill="${c2}" stroke="${ink}" stroke-width="2.6" stroke-linejoin="round"/>
+          <rect x="-26" y="-11" width="21" height="19" rx="5" transform="rotate(-10 -15 0)" fill="${c1}" stroke="${ink}" stroke-width="2.8"/>
+          <rect x="5" y="-11" width="21" height="19" rx="5" transform="rotate(10 15 0)" fill="${c1}" stroke="${ink}" stroke-width="2.8"/>
+          <rect x="-22" y="-8" width="9" height="4" rx="1.5" transform="rotate(-10 -15 0)" fill="#FFFFFF" opacity="0.72"/>
+          <rect x="9" y="-8" width="9" height="4" rx="1.5" transform="rotate(10 15 0)" fill="#FFFFFF" opacity="0.72"/>
           ${co.shape === 'bow_dot' ? `
-            <circle cx="-18" cy="-3" r="2.2" fill="${c3}" opacity="0.9"/>
-            <circle cx="-11" cy="2" r="2" fill="${c3}" opacity="0.9"/>
-            <circle cx="18" cy="-3" r="2.2" fill="${c3}" opacity="0.9"/>
-            <circle cx="11" cy="2" r="2" fill="${c3}" opacity="0.9"/>
+            <rect x="-20" y="-1" width="4" height="4" fill="${c3}"/>
+            <rect x="-13" y="2" width="4" height="4" fill="${c3}"/>
+            <rect x="16" y="-1" width="4" height="4" fill="${c3}"/>
+            <rect x="9" y="2" width="4" height="4" fill="${c3}"/>
           ` : ''}
-          <circle cx="0" cy="0" r="6.5" fill="${c3}" stroke="${ink}" stroke-width="2.1"/>
-          ${co.shape === 'bow_pearl' ? `<circle cx="0" cy="0" r="3.2" fill="#FFFFFF" stroke="#D5C2B4" stroke-width="1"/>` : `<circle cx="-1.5" cy="-1.5" r="2" fill="#FFFFFF" opacity="0.8"/>`}
+          <rect x="-7" y="-7" width="14" height="14" rx="4" fill="${c3}" stroke="${ink}" stroke-width="2.8"/>
+          ${co.shape === 'bow_pearl'
+            ? `<rect x="-3.5" y="-3.5" width="7" height="7" rx="2" fill="#FFFFFF" stroke="${ink}" stroke-width="1.4"/>`
+            : `<rect x="-4" y="-4" width="4" height="4" fill="#FFFFFF" opacity="0.85"/>`}
         </g>
       `;
+
     case 'pin_cherry':
       return `
-        <g ${sh}>
-          <path d="M-9 6 Q-2 -14 3 -14 Q10 -12 10 6" fill="none" stroke="${c2}" stroke-width="2.8" stroke-linecap="round"/>
-          <ellipse cx="7" cy="-14" rx="7" ry="3.5" transform="rotate(-22 7 -14)" fill="${c2}" stroke="${ink}" stroke-width="1.6"/>
-          <circle cx="-10" cy="6" r="8" fill="${c1}" stroke="${ink}" stroke-width="2.2"/>
-          <circle cx="10" cy="7" r="8" fill="${c1}" stroke="${ink}" stroke-width="2.2"/>
-          <circle cx="-12.5" cy="3.5" r="2.2" fill="#FFFFFF" opacity="0.75"/>
-          <circle cx="7.5" cy="4.5" r="2.2" fill="#FFFFFF" opacity="0.75"/>
+        <g ${filterAttr}>
+          <path d="M-10 4 L-4 -12 L3 -14 L10 4" fill="none" stroke="${c2}" stroke-width="3.2" stroke-linejoin="round" stroke-linecap="round"/>
+          <polygon points="3,-14 14,-19 16,-12 6,-9" fill="${c2}" stroke="${ink}" stroke-width="2.2" stroke-linejoin="round"/>
+          <rect x="-18" y="-1" width="15" height="15" rx="5" fill="${c1}" stroke="${ink}" stroke-width="2.6"/>
+          <rect x="3" y="0" width="15" height="15" rx="5" fill="${c1}" stroke="${ink}" stroke-width="2.6"/>
+          <rect x="-15" y="2" width="4" height="4" fill="#FFFFFF" opacity="0.88"/>
+          <rect x="6" y="3" width="4" height="4" fill="#FFFFFF" opacity="0.88"/>
         </g>
       `;
+
     case 'pin_star':
       return `
-        <g ${sh}>
-          <polygon points="0,-16 4.8,-5 16,-4 7,3.5 10,15 0,9 -10,15 -7,3.5 -16,-4 -4.8,-5"
-                   fill="${grad}" stroke="${ink}" stroke-width="2.2" stroke-linejoin="round"/>
-          <circle cx="-2" cy="-3" r="2.4" fill="#FFFFFF" opacity="0.8"/>
+        <g ${filterAttr}>
+          <polygon points="0,-17 5,-6 17,-5 8,3 11,15 0,9 -11,15 -8,3 -17,-5 -5,-6"
+                   fill="${c1}" stroke="${ink}" stroke-width="2.8" stroke-linejoin="round"/>
+          <rect x="-4" y="-6" width="5" height="5" fill="#FFFFFF" opacity="0.82"/>
+          <rect x="-2" y="1" width="4" height="4" fill="${c2}" opacity="0.65"/>
         </g>
       `;
+
     case 'pin_berry':
       return `
-        <g ${sh}>
-          <path d="M0 15 C-13 10 -14 -8 0 -10 C14 -8 13 10 0 15 Z" fill="${c1}" stroke="${ink}" stroke-width="2.2"/>
-          <path d="M-9 -9 Q0 -4 9 -9 Q4 -15 0 -12 Q-4 -15 -9 -9 Z" fill="${c2}" stroke="${ink}" stroke-width="1.8"/>
-          <circle cx="-4" cy="-1" r="1.4" fill="${c3}"/><circle cx="4" cy="0" r="1.4" fill="${c3}"/><circle cx="0" cy="6" r="1.4" fill="${c3}"/>
+        <g ${filterAttr}>
+          <polygon points="-13,-6 13,-6 15,4 7,15 -7,15 -15,4" fill="${c1}" stroke="${ink}" stroke-width="2.8" stroke-linejoin="round"/>
+          <polygon points="-11,-7 -4,-13 0,-9 4,-13 11,-7 5,-3 -5,-3" fill="${c2}" stroke="${ink}" stroke-width="2.3" stroke-linejoin="round"/>
+          <rect x="-6" y="0" width="3" height="3" fill="${c3}"/>
+          <rect x="3" y="1" width="3" height="3" fill="${c3}"/>
+          <rect x="-2" y="7" width="3" height="3" fill="${c3}"/>
+          <rect x="-10" y="-2" width="3" height="5" fill="#FFFFFF" opacity="0.7"/>
         </g>
       `;
+
     case 'pin_heart':
       return `
-        <g ${sh}>
-          <path d="M0 13 C-16 2 -18 -13 -7 -14 C-2 -14 0 -8 0 -8 C0 -8 2 -14 7 -14 C18 -13 16 2 0 13 Z"
-                fill="${grad}" stroke="${ink}" stroke-width="2.2" stroke-linejoin="round"/>
-          <circle cx="-6" cy="-7" r="2.4" fill="#FFFFFF" opacity="0.75"/>
+        <g ${filterAttr}>
+          <polygon points="0,14 -15,1 -15,-9 -9,-14 -2,-14 0,-9 2,-14 9,-14 15,-9 15,1"
+                   fill="${c1}" stroke="${ink}" stroke-width="2.8" stroke-linejoin="round"/>
+          <rect x="-10" y="-10" width="5" height="4" fill="#FFFFFF" opacity="0.85"/>
         </g>
       `;
+
     case 'pin_butterfly':
       return `
-        <g ${sh}>
-          <ellipse cx="-11" cy="-5" rx="11" ry="8" transform="rotate(-18 -11 -5)" fill="${c1}" stroke="${ink}" stroke-width="2"/>
-          <ellipse cx="11" cy="-5" rx="11" ry="8" transform="rotate(18 11 -5)" fill="${c1}" stroke="${ink}" stroke-width="2"/>
-          <ellipse cx="-8" cy="6" rx="7" ry="6" fill="${c2}" stroke="${ink}" stroke-width="1.8"/>
-          <ellipse cx="8" cy="6" rx="7" ry="6" fill="${c2}" stroke="${ink}" stroke-width="1.8"/>
-          <rect x="-2" y="-11" width="4" height="20" rx="2" fill="${c3}" stroke="${ink}" stroke-width="1.6"/>
+        <g ${filterAttr}>
+          <rect x="-22" y="-13" width="18" height="13" rx="4" transform="rotate(-12 -13 -6)" fill="${c1}" stroke="${ink}" stroke-width="2.5"/>
+          <rect x="4" y="-13" width="18" height="13" rx="4" transform="rotate(12 13 -6)" fill="${c1}" stroke="${ink}" stroke-width="2.5"/>
+          <rect x="-16" y="0" width="13" height="11" rx="4" fill="${c2}" stroke="${ink}" stroke-width="2.4"/>
+          <rect x="3" y="0" width="13" height="11" rx="4" fill="${c2}" stroke="${ink}" stroke-width="2.4"/>
+          <rect x="-18" y="-9" width="5" height="3" fill="#FFFFFF" opacity="0.75"/>
+          <rect x="13" y="-9" width="5" height="3" fill="#FFFFFF" opacity="0.75"/>
+          <rect x="-3" y="-12" width="6" height="23" rx="3" fill="${c3}" stroke="${ink}" stroke-width="2.3"/>
         </g>
       `;
 
-    // ===== 모자 · 베레모 =====
+    // ===== 2. 모자 · 베레모 (Pixepal 계단형 블록 모자) =====
     case 'chef':
       return `
-        <g ${sh}>
-          <path d="M-21 4 L-21 -8 C-34 -11 -33 -32 -15 -31 C-11 -44 11 -44 15 -31 C33 -32 34 -11 21 -8 L21 4 Z"
-                fill="${grad}" stroke="${ink}" stroke-width="2.4" stroke-linejoin="round"/>
-          <path d="M-21 -3 Q0 3 21 -3 L21 6 Q0 12 -21 6 Z" fill="${c2}" stroke="${ink}" stroke-width="2.2" stroke-linejoin="round"/>
-          <circle cx="0" cy="3" r="3" fill="${c3}"/>
+        <g ${filterAttr}>
+          <rect x="-27" y="-28" width="16" height="18" rx="6" fill="${c1}" stroke="${ink}" stroke-width="2.8"/>
+          <rect x="11" y="-28" width="16" height="18" rx="6" fill="${c1}" stroke="${ink}" stroke-width="2.8"/>
+          <rect x="-16" y="-38" width="32" height="26" rx="8" fill="${c1}" stroke="${ink}" stroke-width="2.8"/>
+          <rect x="-11" y="-34" width="12" height="4" rx="2" fill="#FFFFFF" opacity="0.85"/>
+          <rect x="-21" y="-10" width="42" height="14" rx="4" fill="${c2}" stroke="${ink}" stroke-width="2.8"/>
+          <rect x="-4" y="-6" width="8" height="6" rx="2" fill="${c3}" stroke="${ink}" stroke-width="1.8"/>
         </g>
       `;
+
     case 'straw':
       return `
-        <g ${sh}>
-          <ellipse cx="0" cy="2" rx="39" ry="10.5" fill="${grad}" stroke="${ink}" stroke-width="2.3"/>
-          <path d="M-22 1 Q-20 -22 0 -22 Q20 -22 22 1 Z" fill="${grad}" stroke="${ink}" stroke-width="2.3"/>
-          <path d="M-22 -2 Q0 5 22 -2" fill="none" stroke="${c3}" stroke-width="5.2" stroke-linecap="round"/>
-          <circle cx="16" cy="-2" r="5.2" fill="#FFFDF9" stroke="${ink}" stroke-width="1.8"/>
-          <circle cx="16" cy="-2" r="2.2" fill="#FFE066"/>
+        <g ${filterAttr}>
+          <rect x="-38" y="-2" width="76" height="10" rx="5" fill="${c2}" stroke="${ink}" stroke-width="2.8"/>
+          <rect x="-23" y="-21" width="46" height="22" rx="7" fill="${c1}" stroke="${ink}" stroke-width="2.8"/>
+          <rect x="-17" y="-17" width="16" height="4" rx="2" fill="#FFFFFF" opacity="0.72"/>
+          <rect x="-23" y="-6" width="46" height="7" fill="${c3}" stroke="${ink}" stroke-width="2.3"/>
+          <rect x="11" y="-9" width="11" height="11" rx="3" fill="#FFFFFF" stroke="${ink}" stroke-width="2.2"/>
+          <rect x="14.5" y="-5.5" width="4" height="4" fill="#FFE066"/>
         </g>
       `;
+
     case 'beret':
       return `
-        <g ${sh}>
-          <path d="M0 -24 Q2 -30 6 -28" fill="none" stroke="${ink}" stroke-width="2.6" stroke-linecap="round"/>
-          <ellipse cx="0" cy="-10" rx="30" ry="14" fill="${grad}" stroke="${ink}" stroke-width="2.4"/>
-          <path d="M-22 0 Q0 7 22 0" fill="none" stroke="${c2}" stroke-width="5" stroke-linecap="round"/>
-          <circle cx="-12" cy="-14" r="3" fill="${c3}" opacity="0.7"/>
+        <g ${filterAttr}>
+          <rect x="-2" y="-29" width="6" height="7" rx="2" fill="${c2}" stroke="${ink}" stroke-width="2.2"/>
+          <rect x="-29" y="-22" width="58" height="22" rx="10" fill="${c1}" stroke="${ink}" stroke-width="2.8"/>
+          <rect x="-21" y="-18" width="18" height="4" rx="2" fill="#FFFFFF" opacity="0.72"/>
+          <rect x="-22" y="-4" width="44" height="8" rx="3" fill="${c2}" stroke="${ink}" stroke-width="2.5"/>
+          <rect x="11" y="-15" width="5" height="5" rx="1" fill="${c3}"/>
         </g>
       `;
+
     case 'beanie':
       return `
-        <g ${sh}>
-          <circle cx="0" cy="-28" r="8" fill="${c3}" stroke="${ink}" stroke-width="2.2"/>
-          <path d="M-24 2 C-24 -26 24 -26 24 2 Z" fill="${grad}" stroke="${ink}" stroke-width="2.4"/>
-          <rect x="-26" y="-4" width="52" height="10" rx="5" fill="${c2}" stroke="${ink}" stroke-width="2.2"/>
-          <path d="M-12 -2 L-12 5 M0 -2 L0 5 M12 -2 L12 5" stroke="${c3}" stroke-width="2" opacity="0.65"/>
+        <g ${filterAttr}>
+          <rect x="-8" y="-35" width="16" height="13" rx="5" fill="${c3}" stroke="${ink}" stroke-width="2.6"/>
+          <rect x="-23" y="-23" width="46" height="24" rx="10" fill="${c1}" stroke="${ink}" stroke-width="2.8"/>
+          <rect x="-15" y="-19" width="14" height="4" rx="2" fill="#FFFFFF" opacity="0.68"/>
+          <rect x="-26" y="-5" width="52" height="11" rx="4" fill="${c2}" stroke="${ink}" stroke-width="2.8"/>
+          <line x1="-12" y1="-4" x2="-12" y2="5" stroke="${ink}" stroke-width="2.2"/>
+          <line x1="0" y1="-4" x2="0" y2="5" stroke="${ink}" stroke-width="2.2"/>
+          <line x1="12" y1="-4" x2="12" y2="5" stroke="${ink}" stroke-width="2.2"/>
         </g>
       `;
+
     case 'sailor':
       return `
-        <g ${sh}>
-          <path d="M-26 2 L-22 -18 Q0 -25 22 -18 L26 2 Z" fill="${c1}" stroke="${ink}" stroke-width="2.3" stroke-linejoin="round"/>
-          <path d="M-25 1 Q0 7 25 1 L25 -5 Q0 1 -25 -5 Z" fill="${c2}" stroke="${ink}" stroke-width="2"/>
-          <circle cx="0" cy="-11" r="4.5" fill="${c3}" stroke="${ink}" stroke-width="1.5"/>
+        <g ${filterAttr}>
+          <polygon points="-26,3 -22,-19 22,-19 26,3" fill="${c1}" stroke="${ink}" stroke-width="2.8" stroke-linejoin="round"/>
+          <rect x="-17" y="-15" width="16" height="3.5" fill="#FFFFFF" opacity="0.8"/>
+          <rect x="-26" y="-4" width="52" height="8" rx="3" fill="${c2}" stroke="${ink}" stroke-width="2.6"/>
+          <rect x="-4.5" y="-14" width="9" height="9" rx="2.5" fill="${c3}" stroke="${ink}" stroke-width="2.1"/>
         </g>
       `;
+
     case 'detective':
       return `
-        <g ${sh}>
-          <ellipse cx="0" cy="1" rx="34" ry="8" fill="${c2}" stroke="${ink}" stroke-width="2.2"/>
-          <path d="M-22 0 C-20 -24 20 -24 22 0 Z" fill="${grad}" stroke="${ink}" stroke-width="2.3"/>
-          <path d="M-16 -12 L16 -12 M0 -18 L0 0" stroke="${c3}" stroke-width="1.6" opacity="0.45"/>
-          <circle cx="0" cy="-19" r="3" fill="${c3}"/>
+        <g ${filterAttr}>
+          <rect x="-34" y="-3" width="68" height="8" rx="4" fill="${c2}" stroke="${ink}" stroke-width="2.6"/>
+          <rect x="-22" y="-22" width="44" height="22" rx="9" fill="${c1}" stroke="${ink}" stroke-width="2.8"/>
+          <line x1="-18" y1="-11" x2="18" y2="-11" stroke="${c3}" stroke-width="2.2" opacity="0.6"/>
+          <line x1="0" y1="-21" x2="0" y2="-1" stroke="${c3}" stroke-width="2.2" opacity="0.6"/>
+          <rect x="-4" y="-26" width="8" height="5" rx="2" fill="${c2}" stroke="${ink}" stroke-width="2"/>
         </g>
       `;
+
     case 'acorn':
       return `
-        <g ${sh}>
-          <path d="M0 -24 L2 -33" stroke="${ink}" stroke-width="3.2" stroke-linecap="round"/>
-          <ellipse cx="9" cy="-28" rx="6" ry="3.2" transform="rotate(-20 9 -28)" fill="${c3}" stroke="${ink}" stroke-width="1.5"/>
-          <path d="M-26 2 C-24 -26 24 -26 26 2 Q0 9 -26 2 Z" fill="${grad}" stroke="${ink}" stroke-width="2.4"/>
-          <path d="M-18 -10 L18 -10 M-12 -18 L12 -18" stroke="${c2}" stroke-width="1.8" opacity="0.5"/>
+        <g ${filterAttr}>
+          <rect x="-2.5" y="-34" width="5" height="11" rx="2" fill="${c2}" stroke="${ink}" stroke-width="2.2"/>
+          <polygon points="3,-30 15,-33 14,-25 4,-24" fill="${c3}" stroke="${ink}" stroke-width="2.1" stroke-linejoin="round"/>
+          <rect x="-25" y="-23" width="50" height="25" rx="10" fill="${c1}" stroke="${ink}" stroke-width="2.8"/>
+          <rect x="-27" y="-5" width="54" height="9" rx="4" fill="${c2}" stroke="${ink}" stroke-width="2.6"/>
+          <rect x="-16" y="-18" width="12" height="4" rx="1.5" fill="#FFFFFF" opacity="0.6"/>
         </g>
       `;
+
     case 'animal_bear':
       return `
-        <g ${sh}>
-          <circle cx="-18" cy="-19" r="10" fill="${c1}" stroke="${ink}" stroke-width="2.3"/>
-          <circle cx="-18" cy="-19" r="5" fill="${c3}"/>
-          <circle cx="18" cy="-19" r="10" fill="${c1}" stroke="${ink}" stroke-width="2.3"/>
-          <circle cx="18" cy="-19" r="5" fill="${c3}"/>
-          <path d="M-25 4 C-23 -18 23 -18 25 4 Q0 10 -25 4 Z" fill="${grad}" stroke="${ink}" stroke-width="2.3"/>
+        <g ${filterAttr}>
+          <rect x="-27" y="-29" width="16" height="16" rx="6" fill="${c1}" stroke="${ink}" stroke-width="2.7"/>
+          <rect x="-23" y="-25" width="8" height="8" rx="3" fill="${c3}"/>
+          <rect x="11" y="-29" width="16" height="16" rx="6" fill="${c1}" stroke="${ink}" stroke-width="2.7"/>
+          <rect x="15" y="-25" width="8" height="8" rx="3" fill="${c3}"/>
+          <rect x="-24" y="-18" width="48" height="23" rx="10" fill="${c1}" stroke="${ink}" stroke-width="2.8"/>
+          <rect x="-14" y="-14" width="14" height="4" rx="2" fill="#FFFFFF" opacity="0.65"/>
         </g>
       `;
+
     case 'animal_bunny':
       return `
-        <g ${sh}>
-          <ellipse cx="-12" cy="-28" rx="7" ry="18" transform="rotate(-12 -12 -28)" fill="${c1}" stroke="${ink}" stroke-width="2.2"/>
-          <ellipse cx="-12" cy="-27" rx="3.5" ry="12" transform="rotate(-12 -12 -27)" fill="${c3}"/>
-          <ellipse cx="12" cy="-28" rx="7" ry="18" transform="rotate(12 12 -28)" fill="${c1}" stroke="${ink}" stroke-width="2.2"/>
-          <ellipse cx="12" cy="-27" rx="3.5" ry="12" transform="rotate(12 12 -27)" fill="${c3}"/>
-          <path d="M-24 3 Q0 -10 24 3 Q0 10 -24 3 Z" fill="${c2}" stroke="${ink}" stroke-width="2.2"/>
+        <g ${filterAttr}>
+          <rect x="-19" y="-43" width="12" height="30" rx="6" transform="rotate(-8 -13 -28)" fill="${c1}" stroke="${ink}" stroke-width="2.6"/>
+          <rect x="-16" y="-38" width="6" height="20" rx="3" transform="rotate(-8 -13 -28)" fill="${c3}"/>
+          <rect x="7" y="-43" width="12" height="30" rx="6" transform="rotate(8 13 -28)" fill="${c1}" stroke="${ink}" stroke-width="2.6"/>
+          <rect x="10" y="-38" width="6" height="20" rx="3" transform="rotate(8 13 -28)" fill="${c3}"/>
+          <rect x="-24" y="-14" width="48" height="19" rx="8" fill="${c1}" stroke="${ink}" stroke-width="2.8"/>
+          <rect x="-14" y="-10" width="12" height="3.5" rx="1.5" fill="#FFFFFF" opacity="0.75"/>
         </g>
       `;
 
-    // ===== 마법 · 판타지 =====
+    // ===== 3. 마법 · 판타지 =====
     case 'wizard':
       return `
-        <g ${sh}>
-          <ellipse cx="0" cy="3" rx="36" ry="9" fill="${grad}" stroke="${ink}" stroke-width="2.4"/>
-          <path d="M-21 1 L-4 -39 L12 -14 L21 1 Z" fill="${grad}" stroke="${ink}" stroke-width="2.4" stroke-linejoin="round"/>
-          <path d="M-19 -2 Q0 4 19 -2" fill="none" stroke="${c3}" stroke-width="4.2" stroke-linecap="round"/>
-          <path d="M-4 -20 L-2.5 -15.5 L2 -14 L-2.5 -12.5 L-4 -8 L-5.5 -12.5 L-10 -14 L-5.5 -15.5 Z" fill="${c3}"/>
-          <circle cx="8" cy="-8" r="2.6" fill="${c3}"/>
+        <g ${filterAttr}>
+          <rect x="-36" y="-1" width="72" height="9" rx="4.5" fill="${c2}" stroke="${ink}" stroke-width="2.8"/>
+          <polygon points="-21,0 -5,-39 9,-34 6,-22 21,0" fill="${c1}" stroke="${ink}" stroke-width="2.8" stroke-linejoin="round"/>
+          <rect x="-21" y="-5" width="42" height="6" rx="2" fill="${c3}" stroke="${ink}" stroke-width="2.2"/>
+          <rect x="-5" y="-19" width="6" height="6" fill="${c3}" stroke="${ink}" stroke-width="1.6"/>
+          <rect x="5" y="-11" width="4" height="4" fill="#FFFFFF" opacity="0.85"/>
         </g>
       `;
+
     case 'halo':
       return `
-        <g ${sh}>
-          <ellipse cx="0" cy="-20" rx="22" ry="6.5" fill="none" stroke="${c2}" stroke-width="5.5"/>
-          <ellipse cx="0" cy="-20" rx="22" ry="6.5" fill="none" stroke="${c1}" stroke-width="2.8"/>
-          <circle cx="-18" cy="-22" r="2.2" fill="${c3}"/>
+        <g ${filterAttr}>
+          <rect x="-23" y="-26" width="46" height="12" rx="6" fill="none" stroke="${ink}" stroke-width="6.8"/>
+          <rect x="-23" y="-26" width="46" height="12" rx="6" fill="none" stroke="${c1}" stroke-width="3.6"/>
+          <rect x="-15" y="-27" width="10" height="2.5" fill="#FFFFFF"/>
         </g>
       `;
+
     case 'horns':
       return `
-        <g ${sh}>
-          <path d="M-22 2 C-30 -10 -26 -24 -16 -24 C-18 -14 -14 -4 -8 2 Z" fill="${grad}" stroke="${ink}" stroke-width="2.2" stroke-linejoin="round"/>
-          <path d="M22 2 C30 -10 26 -24 16 -24 C18 -14 14 -4 8 2 Z" fill="${grad}" stroke="${ink}" stroke-width="2.2" stroke-linejoin="round"/>
+        <g ${filterAttr}>
+          <polygon points="-22,3 -29,-11 -24,-24 -14,-19 -10,3" fill="${c1}" stroke="${ink}" stroke-width="2.7" stroke-linejoin="round"/>
+          <polygon points="22,3 29,-11 24,-24 14,-19 10,3" fill="${c1}" stroke="${ink}" stroke-width="2.7" stroke-linejoin="round"/>
+          <rect x="-24" y="-16" width="4" height="4" fill="${c3}" opacity="0.85"/>
+          <rect x="20" y="-16" width="4" height="4" fill="${c3}" opacity="0.85"/>
         </g>
       `;
+
     case 'unicorn':
       return `
-        <g ${sh}>
-          <polygon points="0,-38 -9,2 9,2" fill="${grad}" stroke="${ink}" stroke-width="2.2" stroke-linejoin="round"/>
-          <path d="M-6 -10 L6 -14 M-4 -20 L4 -24" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round" opacity="0.8"/>
-          <circle cx="-11" cy="2" r="5" fill="${c1}" stroke="${ink}" stroke-width="1.6"/>
-          <circle cx="11" cy="2" r="5" fill="${c2}" stroke="${ink}" stroke-width="1.6"/>
-          <circle cx="0" cy="4" r="5.5" fill="${c3}" stroke="${ink}" stroke-width="1.6"/>
+        <g ${filterAttr}>
+          <polygon points="0,-39 -10,2 10,2" fill="${c1}" stroke="${ink}" stroke-width="2.8" stroke-linejoin="round"/>
+          <line x1="-6" y1="-10" x2="6" y2="-14" stroke="${ink}" stroke-width="2.2"/>
+          <line x1="-4" y1="-21" x2="4" y2="-25" stroke="${ink}" stroke-width="2.2"/>
+          <rect x="-16" y="-3" width="10" height="10" rx="3" fill="${c2}" stroke="${ink}" stroke-width="2.2"/>
+          <rect x="6" y="-3" width="10" height="10" rx="3" fill="${c2}" stroke="${ink}" stroke-width="2.2"/>
+          <rect x="-5" y="-2" width="10" height="10" rx="3" fill="${c3}" stroke="${ink}" stroke-width="2.2"/>
         </g>
       `;
+
     case 'sprout':
       return `
-        <g ${sh}>
-          <path d="M0 4 Q0 -14 0 -22" fill="none" stroke="${c2}" stroke-width="3.6" stroke-linecap="round"/>
-          <ellipse cx="-11" cy="-22" rx="11" ry="6" transform="rotate(-24 -11 -22)" fill="${c1}" stroke="${ink}" stroke-width="2"/>
-          <ellipse cx="11" cy="-22" rx="11" ry="6" transform="rotate(24 11 -22)" fill="${c1}" stroke="${ink}" stroke-width="2"/>
-          <circle cx="0" cy="-23" r="3" fill="${c3}"/>
+        <g ${filterAttr}>
+          <rect x="-2" y="-22" width="4" height="25" rx="2" fill="${c2}" stroke="${ink}" stroke-width="2.2"/>
+          <rect x="-21" y="-28" width="19" height="11" rx="5" transform="rotate(-18 -11 -22)" fill="${c1}" stroke="${ink}" stroke-width="2.5"/>
+          <rect x="2" y="-28" width="19" height="11" rx="5" transform="rotate(18 11 -22)" fill="${c1}" stroke="${ink}" stroke-width="2.5"/>
+          <rect x="-15" y="-26" width="6" height="2.5" transform="rotate(-18 -11 -22)" fill="#FFFFFF" opacity="0.8"/>
         </g>
       `;
+
     case 'crescent':
       return `
-        <g ${sh}>
-          <path d="M6 -32 A15 15 0 1 0 6 -2 A11 11 0 1 1 6 -32 Z" fill="${grad}" stroke="${ink}" stroke-width="2.1" stroke-linejoin="round"/>
-          <circle cx="10" cy="-16" r="3" fill="${c3}"/>
+        <g ${filterAttr}>
+          <path d="M7 -32 A15 15 0 1 0 7 -2 A10.5 10.5 0 1 1 7 -32 Z" fill="${c1}" stroke="${ink}" stroke-width="2.7" stroke-linejoin="round"/>
+          <rect x="8" y="-19" width="5" height="5" fill="${c3}" stroke="${ink}" stroke-width="1.6"/>
         </g>
       `;
+
     case 'crystal':
       return `
-        <g ${sh}>
-          <path d="M-28 4 Q0 -6 28 4" fill="none" stroke="${c2}" stroke-width="3.4" stroke-linecap="round"/>
-          <polygon points="0,-19 8,-4 0,6 -8,-4" fill="${grad}" stroke="${ink}" stroke-width="2.1" stroke-linejoin="round"/>
-          <polygon points="0,-14 3,-5 0,1 -3,-5" fill="${c3}" opacity="0.7"/>
+        <g ${filterAttr}>
+          <rect x="-28" y="-2" width="56" height="6" rx="3" fill="${c2}" stroke="${ink}" stroke-width="2.3"/>
+          <polygon points="0,-21 10,-5 0,8 -10,-5" fill="${c1}" stroke="${ink}" stroke-width="2.7" stroke-linejoin="round"/>
+          <polygon points="0,-16 4,-5 0,2 -4,-5" fill="#FFFFFF" opacity="0.78"/>
         </g>
       `;
+
     case 'rainbow':
       return `
-        <g ${sh}>
-          <path d="M-28 4 A28 24 0 0 1 28 4" fill="none" stroke="${c1}" stroke-width="5.5" stroke-linecap="round"/>
-          <path d="M-22 4 A22 19 0 0 1 22 4" fill="none" stroke="${c2}" stroke-width="5" stroke-linecap="round"/>
-          <path d="M-16 4 A16 14 0 0 1 16 4" fill="none" stroke="${c3}" stroke-width="4.5" stroke-linecap="round"/>
-          <circle cx="-26" cy="4" r="6" fill="#FFFFFF" stroke="${ink}" stroke-width="1.6"/>
-          <circle cx="26" cy="4" r="6" fill="#FFFFFF" stroke="${ink}" stroke-width="1.6"/>
+        <g ${filterAttr}>
+          <path d="M-27 4 A27 23 0 0 1 27 4" fill="none" stroke="${ink}" stroke-width="17" stroke-linecap="square"/>
+          <path d="M-27 4 A27 23 0 0 1 27 4" fill="none" stroke="${c1}" stroke-width="12"/>
+          <path d="M-21 4 A21 18 0 0 1 21 4" fill="none" stroke="${c2}" stroke-width="7"/>
+          <path d="M-16 4 A16 13 0 0 1 16 4" fill="none" stroke="${c3}" stroke-width="3.5"/>
+          <rect x="-33" y="-2" width="13" height="10" rx="4" fill="#FFFFFF" stroke="${ink}" stroke-width="2.4"/>
+          <rect x="20" y="-2" width="13" height="10" rx="4" fill="#FFFFFF" stroke="${ink}" stroke-width="2.4"/>
         </g>
       `;
 
-    // ===== 왕관 · 티아라 =====
+    // ===== 4. 왕관 · 티아라 (Pixepal 아케이드 킹 크라운) =====
     case 'crown':
       return `
-        <g ${sh}>
-          <path d="M-19 5 L-24 -18 L-9 -7 L0 -24 L9 -7 L24 -18 L19 5 Q0 10 -19 5 Z"
-                fill="${grad}" stroke="${ink}" stroke-width="2.3" stroke-linejoin="round"/>
-          <circle cx="0" cy="-24" r="3.6" fill="${c3}" stroke="${ink}" stroke-width="1.5"/>
-          <circle cx="-13" cy="-2" r="2.6" fill="#FFFFFF" opacity="0.85"/>
-          <circle cx="0" cy="-1" r="3.6" fill="${c3}"/>
-          <circle cx="13" cy="-2" r="2.6" fill="#FFFFFF" opacity="0.85"/>
+        <g ${filterAttr}>
+          <polygon points="-20,6 -25,-19 -10,-7 0,-25 10,-7 25,-19 20,6"
+                   fill="${c1}" stroke="${ink}" stroke-width="2.8" stroke-linejoin="round"/>
+          <rect x="-20" y="0" width="40" height="7" rx="2" fill="${c2}" stroke="${ink}" stroke-width="2.4"/>
+          <rect x="-4" y="-12" width="8" height="8" rx="2" fill="${c3}" stroke="${ink}" stroke-width="2"/>
+          <rect x="-15" y="-9" width="5" height="5" rx="1" fill="#FFFFFF" stroke="${ink}" stroke-width="1.5"/>
+          <rect x="10" y="-9" width="5" height="5" rx="1" fill="#FFFFFF" stroke="${ink}" stroke-width="1.5"/>
         </g>
       `;
+
     case 'tiara':
       return `
-        <g ${sh}>
-          <path d="M-26 5 Q-18 -14 -8 -4 Q0 -26 8 -4 Q18 -14 26 5 Q0 10 -26 5 Z"
-                fill="${grad}" stroke="${ink}" stroke-width="2.2" stroke-linejoin="round"/>
-          <circle cx="0" cy="-11" r="4" fill="${c3}" stroke="${ink}" stroke-width="1.5"/>
-          <circle cx="-14" cy="-3" r="2.5" fill="${c3}"/>
-          <circle cx="14" cy="-3" r="2.5" fill="${c3}"/>
+        <g ${filterAttr}>
+          <polygon points="-26,6 -19,-13 -9,-4 0,-25 9,-4 19,-13 26,6"
+                   fill="${c1}" stroke="${ink}" stroke-width="2.7" stroke-linejoin="round"/>
+          <rect x="-4.5" y="-13" width="9" height="9" rx="2.5" fill="${c3}" stroke="${ink}" stroke-width="2"/>
+          <rect x="-17" y="-5" width="5" height="5" rx="1.5" fill="${c2}" stroke="${ink}" stroke-width="1.5"/>
+          <rect x="12" y="-5" width="5" height="5" rx="1.5" fill="${c2}" stroke="${ink}" stroke-width="1.5"/>
         </g>
       `;
 
-    // ===== 화관 =====
+    // ===== 5. 화관 (Pixepal 블록 플라워 화관) =====
     case 'flower':
       return `
-        <g ${sh}>
-          <path d="M-32 7 Q0 -8 32 7" fill="none" stroke="${c3}" stroke-width="5" stroke-linecap="round"/>
-          <ellipse cx="-26" cy="2" rx="6" ry="3.2" transform="rotate(-24 -26 2)" fill="${c3}" stroke="${ink}" stroke-width="1.3"/>
-          <ellipse cx="26" cy="2" rx="6" ry="3.2" transform="rotate(24 26 2)" fill="${c3}" stroke="${ink}" stroke-width="1.3"/>
-          <g transform="translate(-19, 1)"><circle r="7.2" fill="${c1}" stroke="${ink}" stroke-width="1.8"/><circle r="2.8" fill="#FFE066"/></g>
-          <g transform="translate(0, -4)"><circle r="8.6" fill="${c2}" stroke="${ink}" stroke-width="1.8"/><circle r="3.3" fill="#FFE066"/></g>
-          <g transform="translate(19, 1)"><circle r="7.2" fill="${c1}" stroke="${ink}" stroke-width="1.8"/><circle r="2.8" fill="#FFE066"/></g>
+        <g ${filterAttr}>
+          <rect x="-32" y="-2" width="64" height="8" rx="4" fill="${c3}" stroke="${ink}" stroke-width="2.5"/>
+          <g transform="translate(-19, 1)">
+            <rect x="-7.5" y="-7.5" width="15" height="15" rx="4.5" fill="${c1}" stroke="${ink}" stroke-width="2.4"/>
+            <rect x="-3" y="-3" width="6" height="6" rx="1.5" fill="#FFE066" stroke="${ink}" stroke-width="1.4"/>
+          </g>
+          <g transform="translate(0, -3)">
+            <rect x="-9" y="-9" width="18" height="18" rx="5" fill="${c2}" stroke="${ink}" stroke-width="2.6"/>
+            <rect x="-3.5" y="-3.5" width="7" height="7" rx="2" fill="#FFE066" stroke="${ink}" stroke-width="1.5"/>
+          </g>
+          <g transform="translate(19, 1)">
+            <rect x="-7.5" y="-7.5" width="15" height="15" rx="4.5" fill="${c1}" stroke="${ink}" stroke-width="2.4"/>
+            <rect x="-3" y="-3" width="6" height="6" rx="1.5" fill="#FFE066" stroke="${ink}" stroke-width="1.4"/>
+          </g>
         </g>
       `;
 
-    // ===== 안경 · 선글라스 =====
+    // ===== 6. 안경 · 선글라스 (Pixepal 도트 프레임 안경) =====
     case 'round':
       return `
-        <g ${sh}>
-          <path d="M-36 -3 L-30 -2 M30 -2 L36 -3" stroke="${c1}" stroke-width="2.8" stroke-linecap="round"/>
-          <circle cx="-19" cy="0" r="12.5" fill="${c2}" stroke="${c1}" stroke-width="3"/>
-          <circle cx="19" cy="0" r="12.5" fill="${c2}" stroke="${c1}" stroke-width="3"/>
-          <path d="M-6.5 -1 Q0 -4.5 6.5 -1" fill="none" stroke="${c1}" stroke-width="3" stroke-linecap="round"/>
-          <path d="M-25 -5 Q-22 -8 -18 -7 M13 -5 Q16 -8 20 -7" fill="none" stroke="${c3}" stroke-width="2" stroke-linecap="round" opacity="0.75"/>
-        </g>
-      `;
-    case 'heart':
-      return `
-        <g ${sh}>
-          <path d="M-19 10 C-32 1 -33 -11 -24 -12 C-20 -12 -19 -7 -19 -7 C-19 -7 -18 -12 -14 -12 C-5 -11 -6 1 -19 10 Z"
-                fill="${c2}" stroke="${c1}" stroke-width="2.8"/>
-          <path d="M19 10 C6 1 5 -11 14 -12 C18 -12 19 -7 19 -7 C19 -7 20 -12 24 -12 C33 -11 32 1 19 10 Z"
-                fill="${c2}" stroke="${c1}" stroke-width="2.8"/>
-          <line x1="-7" y1="-2" x2="7" y2="-2" stroke="${c1}" stroke-width="2.8"/>
-        </g>
-      `;
-    case 'star':
-      return `
-        <g ${sh}>
-          <polygon points="-19,-13 -15,-4 -6,-3 -13,3 -11,12 -19,7 -27,12 -25,3 -32,-3 -23,-4"
-                   fill="${c2}" stroke="${c1}" stroke-width="2.5" stroke-linejoin="round"/>
-          <polygon points="19,-13 23,-4 32,-3 25,3 27,12 19,7 11,12 13,3 6,-3 15,-4"
-                   fill="${c2}" stroke="${c1}" stroke-width="2.5" stroke-linejoin="round"/>
-          <line x1="-6" y1="-1" x2="6" y2="-1" stroke="${c1}" stroke-width="2.8"/>
-        </g>
-      `;
-    case 'sunglass':
-      return `
-        <g ${sh}>
-          <path d="M-34 -7 L-6 -7 L-9 9 Q-20 12 -31 6 Z" fill="${c2}" stroke="${c1}" stroke-width="2.8" stroke-linejoin="round"/>
-          <path d="M6 -7 L34 -7 L31 6 Q20 12 9 9 Z" fill="${c2}" stroke="${c1}" stroke-width="2.8" stroke-linejoin="round"/>
-          <line x1="-6" y1="-5" x2="6" y2="-5" stroke="${c1}" stroke-width="3"/>
-          <path d="M-27 -3 L-21 4 M13 -3 L19 4" stroke="${c3}" stroke-width="2.2" stroke-linecap="round" opacity="0.65"/>
-        </g>
-      `;
-    case 'monocle':
-      return `
-        <g ${sh}>
-          <circle cx="19" cy="0" r="13" fill="${c2}" stroke="${c1}" stroke-width="3.2"/>
-          <path d="M31 4 Q35 16 28 24" fill="none" stroke="${c1}" stroke-width="2" stroke-dasharray="3 2"/>
-          <path d="M13 -5 Q16 -8 20 -7" fill="none" stroke="${c3}" stroke-width="2" stroke-linecap="round"/>
+        <g ${filterAttr}>
+          <line x1="-36" y1="-2" x2="-30" y2="-2" stroke="${ink}" stroke-width="3.6" stroke-linecap="square"/>
+          <line x1="30" y1="-2" x2="36" y2="-2" stroke="${ink}" stroke-width="3.6" stroke-linecap="square"/>
+          <rect x="-31" y="-12" width="24" height="22" rx="7" fill="${c2}" stroke="${ink}" stroke-width="3.2"/>
+          <rect x="-29" y="-10" width="20" height="18" rx="5" fill="none" stroke="${c1}" stroke-width="2"/>
+          <rect x="7" y="-12" width="24" height="22" rx="7" fill="${c2}" stroke="${ink}" stroke-width="3.2"/>
+          <rect x="9" y="-10" width="20" height="18" rx="5" fill="none" stroke="${c1}" stroke-width="2"/>
+          <rect x="-7" y="-4" width="14" height="4" fill="${ink}"/>
+          <rect x="-26" y="-7" width="6" height="3" fill="#FFFFFF" opacity="0.85"/>
+          <rect x="12" y="-7" width="6" height="3" fill="#FFFFFF" opacity="0.85"/>
         </g>
       `;
 
-    // ===== 목도리 · 스카프 · 목걸이 =====
+    case 'heart':
+      return `
+        <g ${filterAttr}>
+          <polygon points="-19,11 -32,0 -32,-9 -26,-13 -21,-13 -19,-9 -17,-13 -12,-13 -6,-9 -6,0"
+                   fill="${c2}" stroke="${ink}" stroke-width="2.8" stroke-linejoin="round"/>
+          <polygon points="19,11 6,0 6,-9 12,-13 17,-13 19,-9 21,-13 26,-13 32,-9 32,0"
+                   fill="${c2}" stroke="${ink}" stroke-width="2.8" stroke-linejoin="round"/>
+          <rect x="-6" y="-4" width="12" height="4" fill="${c1}" stroke="${ink}" stroke-width="1.8"/>
+          <rect x="-27" y="-8" width="5" height="3" fill="#FFFFFF" opacity="0.85"/>
+          <rect x="11" y="-8" width="5" height="3" fill="#FFFFFF" opacity="0.85"/>
+        </g>
+      `;
+
+    case 'star':
+      return `
+        <g ${filterAttr}>
+          <polygon points="-19,-14 -15,-4 -5,-3 -13,3 -11,13 -19,8 -27,13 -25,3 -33,-3 -23,-4"
+                   fill="${c2}" stroke="${ink}" stroke-width="2.7" stroke-linejoin="round"/>
+          <polygon points="19,-14 23,-4 33,-3 25,3 27,13 19,8 11,13 13,3 5,-3 15,-4"
+                   fill="${c2}" stroke="${ink}" stroke-width="2.7" stroke-linejoin="round"/>
+          <rect x="-6" y="-3" width="12" height="4" fill="${c1}" stroke="${ink}" stroke-width="1.8"/>
+        </g>
+      `;
+
+    case 'sunglass':
+      return `
+        <g ${filterAttr}>
+          <rect x="-35" y="-9" width="70" height="5" rx="2" fill="${ink}"/>
+          <rect x="-33" y="-8" width="26" height="17" rx="3" fill="${ink}"/>
+          <rect x="-31" y="-6" width="22" height="13" rx="2" fill="${c1}"/>
+          <rect x="7" y="-8" width="26" height="17" rx="3" fill="${ink}"/>
+          <rect x="9" y="-6" width="22" height="13" rx="2" fill="${c1}"/>
+          <rect x="-28" y="-4" width="8" height="3" fill="#FFFFFF" opacity="0.85"/>
+          <rect x="-28" y="1" width="4" height="3" fill="#FFFFFF" opacity="0.85"/>
+          <rect x="12" y="-4" width="8" height="3" fill="#FFFFFF" opacity="0.85"/>
+          <rect x="12" y="1" width="4" height="3" fill="#FFFFFF" opacity="0.85"/>
+        </g>
+      `;
+
+    case 'monocle':
+      return `
+        <g ${filterAttr}>
+          <rect x="7" y="-12" width="24" height="24" rx="7" fill="${c2}" stroke="${ink}" stroke-width="3.2"/>
+          <rect x="9" y="-10" width="20" height="20" rx="5" fill="none" stroke="${c1}" stroke-width="2"/>
+          <path d="M31 4 L34 14 L29 24" fill="none" stroke="${c1}" stroke-width="2.6" stroke-dasharray="3 2"/>
+          <rect x="12" y="-7" width="6" height="3" fill="#FFFFFF" opacity="0.85"/>
+        </g>
+      `;
+
+    // ===== 7. 목도리 · 스카프 · 목걸이 =====
     case 'scarf':
       return `
-        <g ${sh}>
-          <path d="M10 4 L18 28 L6 26 L2 6 Z" fill="${c2}" stroke="${ink}" stroke-width="2.2" stroke-linejoin="round"/>
-          <path d="M-30 -6 Q0 8 30 -6 L28 8 Q0 20 -28 8 Z" fill="${grad}" stroke="${ink}" stroke-width="2.3" stroke-linejoin="round"/>
-          <path d="M-16 2 L-16 11 M0 6 L0 14 M16 2 L16 11" stroke="${c3}" stroke-width="2.4" opacity="0.75"/>
+        <g ${filterAttr}>
+          <rect x="6" y="4" width="13" height="23" rx="3" transform="rotate(-8 12 15)" fill="${c2}" stroke="${ink}" stroke-width="2.6"/>
+          <rect x="-29" y="-6" width="58" height="16" rx="6" fill="${c1}" stroke="${ink}" stroke-width="2.8"/>
+          <rect x="-18" y="-5" width="7" height="14" fill="${c3}" opacity="0.8"/>
+          <rect x="-3" y="-5" width="7" height="14" fill="${c3}" opacity="0.8"/>
+          <rect x="12" y="-5" width="7" height="14" fill="${c3}" opacity="0.8"/>
+          <rect x="-29" y="-6" width="58" height="16" rx="6" fill="none" stroke="${ink}" stroke-width="2.8"/>
         </g>
       `;
+
     case 'bell':
       return `
-        <g ${sh}>
-          <path d="M-28 -5 Q0 10 28 -5" fill="none" stroke="${c1}" stroke-width="6.5" stroke-linecap="round"/>
-          <path d="M-28 -5 Q0 10 28 -5" fill="none" stroke="${ink}" stroke-width="2" stroke-linecap="round" opacity="0.35"/>
-          <circle cx="0" cy="8" r="8.5" fill="${c2}" stroke="${ink}" stroke-width="2.2"/>
-          <line x1="-5" y1="10" x2="5" y2="10" stroke="${ink}" stroke-width="1.8"/>
-          <circle cx="0" cy="10" r="2" fill="${ink}"/>
-          <circle cx="-2.5" cy="5" r="2" fill="#FFFFFF" opacity="0.75"/>
+        <g ${filterAttr}>
+          <rect x="-27" y="-4" width="54" height="8" rx="4" fill="${c1}" stroke="${ink}" stroke-width="2.6"/>
+          <rect x="-9" y="0" width="18" height="17" rx="6" fill="${c2}" stroke="${ink}" stroke-width="2.7"/>
+          <line x1="-6" y1="10" x2="6" y2="10" stroke="${ink}" stroke-width="2.2"/>
+          <rect x="-2" y="9" width="4" height="5" fill="${ink}"/>
+          <rect x="-5" y="3" width="4" height="3" fill="#FFFFFF" opacity="0.85"/>
         </g>
       `;
+
     case 'pearl':
       return `
-        <g ${sh}>
-          ${[-22, -13, -4, 4, 13, 22].map((px, i) => {
-            const py = Math.round(Math.cos((px / 24) * 1.3) * 8) - 2;
-            return `<circle cx="${px}" cy="${py}" r="4.6" fill="${c1}" stroke="${ink}" stroke-width="1.6"/>`;
+        <g ${filterAttr}>
+          ${[-22, -13, -4, 5, 14, 23].map(px => {
+            const py = Math.round(Math.cos((px / 24) * 1.3) * 7) - 1;
+            return `<rect x="${px - 4.5}" y="${py - 4.5}" width="9" height="9" rx="3" fill="${c1}" stroke="${ink}" stroke-width="2.2"/>`;
           }).join('')}
         </g>
       `;
+
     case 'bowtie':
       return `
-        <g ${sh}>
-          <path d="M-26 -4 Q0 8 26 -4" fill="none" stroke="${c2}" stroke-width="4.5" stroke-linecap="round"/>
-          <polygon points="-2,4 -18,-5 -18,13" fill="${grad}" stroke="${ink}" stroke-width="2.1" stroke-linejoin="round"/>
-          <polygon points="2,4 18,-5 18,13" fill="${grad}" stroke="${ink}" stroke-width="2.1" stroke-linejoin="round"/>
-          <circle cx="0" cy="4" r="4.5" fill="${c3}" stroke="${ink}" stroke-width="2"/>
-        </g>
-      `;
-    case 'cape':
-      return `
-        <g ${sh}>
-          <path d="M-30 -6 Q0 6 30 -6 L36 16 Q18 28 0 22 Q-18 28 -36 16 Z" fill="${grad}" stroke="${ink}" stroke-width="2.3" stroke-linejoin="round"/>
-          <path d="M-32 12 Q-16 23 0 18 Q16 23 32 12" fill="none" stroke="${c3}" stroke-width="3" stroke-dasharray="5 3"/>
-          <circle cx="0" cy="4" r="4.5" fill="${c3}" stroke="${ink}" stroke-width="1.7"/>
+        <g ${filterAttr}>
+          <rect x="-25" y="-2" width="50" height="6" rx="3" fill="${c2}" stroke="${ink}" stroke-width="2.3"/>
+          <polygon points="-2,4 -19,-6 -19,14" fill="${c1}" stroke="${ink}" stroke-width="2.7" stroke-linejoin="round"/>
+          <polygon points="2,4 19,-6 19,14" fill="${c1}" stroke="${ink}" stroke-width="2.7" stroke-linejoin="round"/>
+          <rect x="-5" y="-1" width="10" height="10" rx="3" fill="${c3}" stroke="${ink}" stroke-width="2.5"/>
         </g>
       `;
 
-    // ===== 특수 오라 · 날개 =====
+    case 'cape':
+      return `
+        <g ${filterAttr}>
+          <polygon points="-30,-5 30,-5 37,18 16,25 0,20 -16,25 -37,18"
+                   fill="${c1}" stroke="${ink}" stroke-width="2.8" stroke-linejoin="round"/>
+          <line x1="-29" y1="14" x2="29" y2="14" stroke="${c3}" stroke-width="3.2" stroke-dasharray="5 4"/>
+          <rect x="-5" y="-2" width="10" height="10" rx="3" fill="${c3}" stroke="${ink}" stroke-width="2.3"/>
+        </g>
+      `;
+
+    // ===== 8. 특수 오라 · 날개 (Pixepal 도트 파티클 오라) =====
     case 'aura_stars':
       return `
-        <g class="costume-aura-anim">
-          <path d="M-32 -22 L-30 -16 L-24 -14 L-30 -12 L-32 -6 L-34 -12 L-40 -14 L-34 -16 Z" fill="${c1}" stroke="${ink}" stroke-width="0.9"/>
-          <path d="M32 -16 L34 -11 L39 -9 L34 -7 L32 -2 L30 -7 L25 -9 L30 -11 Z" fill="${c2}" stroke="${ink}" stroke-width="0.9"/>
-          <circle cx="-34" cy="14" r="3" fill="${c3}"/>
-          <circle cx="34" cy="18" r="3.4" fill="${c1}"/>
-          <circle cx="0" cy="-32" r="2.6" fill="${c2}"/>
+        <g class="costume-aura-anim" ${filterAttr}>
+          <rect x="-36" y="-20" width="8" height="8" rx="1.5" fill="${c1}" stroke="${ink}" stroke-width="2"/>
+          <rect x="28" y="-15" width="8" height="8" rx="1.5" fill="${c2}" stroke="${ink}" stroke-width="2"/>
+          <rect x="-38" y="11" width="6" height="6" fill="${c3}" stroke="${ink}" stroke-width="1.8"/>
+          <rect x="31" y="14" width="7" height="7" fill="${c1}" stroke="${ink}" stroke-width="1.8"/>
+          <rect x="-3" y="-35" width="6" height="6" fill="${c2}" stroke="${ink}" stroke-width="1.8"/>
         </g>
       `;
+
     case 'aura_hearts':
       return `
-        <g class="costume-aura-anim">
-          <path d="M-30 -12 C-36 -17 -37 -23 -32 -23 C-30 -23 -30 -20 -30 -20 C-30 -20 -30 -23 -28 -23 C-23 -23 -24 -17 -30 -12 Z" fill="${c1}"/>
-          <path d="M31 -8 C25 -13 24 -19 29 -19 C31 -19 31 -16 31 -16 C31 -16 31 -19 33 -19 C38 -19 37 -13 31 -8 Z" fill="${c2}"/>
-          <path d="M-33 14 C-37 10 -38 6 -34 6 C-33 6 -33 8 -33 8 C-33 8 -33 6 -32 6 C-28 6 -29 10 -33 14 Z" fill="${c1}"/>
-          <circle cx="33" cy="16" r="2.6" fill="${c3}"/>
+        <g class="costume-aura-anim" ${filterAttr}>
+          <polygon points="-31,-11 -37,-17 -37,-22 -33,-24 -31,-21 -29,-24 -25,-22 -25,-17" fill="${c1}" stroke="${ink}" stroke-width="1.8"/>
+          <polygon points="31,-7 25,-13 25,-18 29,-20 31,-17 33,-20 37,-18 37,-13" fill="${c2}" stroke="${ink}" stroke-width="1.8"/>
+          <rect x="-36" y="11" width="6" height="6" rx="1.5" fill="${c1}" stroke="${ink}" stroke-width="1.8"/>
+          <rect x="30" y="13" width="6" height="6" rx="1.5" fill="${c3}" stroke="${ink}" stroke-width="1.8"/>
         </g>
       `;
+
     case 'aura_petals':
       return `
-        <g class="costume-aura-anim">
-          <ellipse cx="-32" cy="-16" rx="5.5" ry="3.2" transform="rotate(-35 -32 -16)" fill="${c1}" stroke="${ink}" stroke-width="0.8"/>
-          <ellipse cx="32" cy="-12" rx="5.5" ry="3.2" transform="rotate(28 32 -12)" fill="${c2}" stroke="${ink}" stroke-width="0.8"/>
-          <ellipse cx="-35" cy="14" rx="5" ry="3" transform="rotate(22 -35 14)" fill="${c2}" stroke="${ink}" stroke-width="0.8"/>
-          <ellipse cx="34" cy="16" rx="5" ry="3" transform="rotate(-30 34 16)" fill="${c1}" stroke="${ink}" stroke-width="0.8"/>
-          <circle cx="0" cy="-31" r="2.5" fill="${c3}"/>
+        <g class="costume-aura-anim" ${filterAttr}>
+          <rect x="-37" y="-19" width="9" height="6" rx="2" transform="rotate(-30 -32 -16)" fill="${c1}" stroke="${ink}" stroke-width="1.8"/>
+          <rect x="28" y="-15" width="9" height="6" rx="2" transform="rotate(25 32 -12)" fill="${c2}" stroke="${ink}" stroke-width="1.8"/>
+          <rect x="-39" y="11" width="8" height="5" rx="2" transform="rotate(20 -35 14)" fill="${c2}" stroke="${ink}" stroke-width="1.8"/>
+          <rect x="30" y="13" width="8" height="5" rx="2" transform="rotate(-25 34 16)" fill="${c1}" stroke="${ink}" stroke-width="1.8"/>
         </g>
       `;
+
     case 'aura_bubbles':
       return `
-        <g class="costume-aura-anim">
-          <circle cx="-32" cy="-14" r="6" fill="${c1}" fill-opacity="0.45" stroke="#FFFFFF" stroke-width="1.4"/>
-          <circle cx="33" cy="-8" r="5" fill="${c2}" fill-opacity="0.45" stroke="#FFFFFF" stroke-width="1.4"/>
-          <circle cx="-35" cy="14" r="4" fill="${c2}" fill-opacity="0.5" stroke="#FFFFFF" stroke-width="1.2"/>
-          <circle cx="34" cy="16" r="6.5" fill="${c1}" fill-opacity="0.45" stroke="#FFFFFF" stroke-width="1.4"/>
+        <g class="costume-aura-anim" ${filterAttr}>
+          <rect x="-38" y="-20" width="11" height="11" rx="4" fill="${c1}" fill-opacity="0.72" stroke="${ink}" stroke-width="2"/>
+          <rect x="28" y="-14" width="10" height="10" rx="3.5" fill="${c2}" fill-opacity="0.72" stroke="${ink}" stroke-width="2"/>
+          <rect x="-39" y="11" width="8" height="8" rx="3" fill="${c2}" fill-opacity="0.75" stroke="${ink}" stroke-width="1.8"/>
+          <rect x="29" y="11" width="11" height="11" rx="4" fill="${c1}" fill-opacity="0.72" stroke="${ink}" stroke-width="2"/>
         </g>
       `;
+
     case 'aura_notes':
       return `
-        <g class="costume-aura-anim" font-size="12" font-weight="700" text-anchor="middle">
-          <text x="-32" y="-12" fill="${c1}">♪</text>
-          <text x="33" y="-6" fill="${c2}">♫</text>
-          <text x="-34" y="18" fill="${c3}">♪</text>
-          <text x="34" y="20" fill="${c1}">♬</text>
+        <g class="costume-aura-anim" ${filterAttr} font-size="13" font-weight="900" text-anchor="middle">
+          <text x="-32" y="-11" fill="${c1}" stroke="${ink}" stroke-width="0.9">♪</text>
+          <text x="33" y="-5" fill="${c2}" stroke="${ink}" stroke-width="0.9">♫</text>
+          <text x="-34" y="18" fill="${c3}" stroke="${ink}" stroke-width="0.9">♪</text>
+          <text x="34" y="20" fill="${c1}" stroke="${ink}" stroke-width="0.9">♬</text>
         </g>
       `;
+
     case 'aura_snow':
       return `
-        <g class="costume-aura-anim" stroke="${c2}" stroke-width="1.6" stroke-linecap="round">
-          <g transform="translate(-32,-14)"><line x1="-5" y1="0" x2="5" y2="0"/><line x1="0" y1="-5" x2="0" y2="5"/><line x1="-3.5" y1="-3.5" x2="3.5" y2="3.5"/><line x1="3.5" y1="-3.5" x2="-3.5" y2="3.5"/></g>
-          <g transform="translate(33,-10)"><line x1="-5" y1="0" x2="5" y2="0"/><line x1="0" y1="-5" x2="0" y2="5"/><line x1="-3.5" y1="-3.5" x2="3.5" y2="3.5"/><line x1="3.5" y1="-3.5" x2="-3.5" y2="3.5"/></g>
-          <circle cx="-34" cy="15" r="2.8" fill="${c1}" stroke="none"/>
-          <circle cx="34" cy="17" r="3" fill="${c1}" stroke="none"/>
+        <g class="costume-aura-anim" ${filterAttr}>
+          <rect x="-36" y="-18" width="8" height="8" rx="2" fill="${c1}" stroke="${ink}" stroke-width="1.8"/>
+          <rect x="29" y="-14" width="8" height="8" rx="2" fill="${c2}" stroke="${ink}" stroke-width="1.8"/>
+          <rect x="-37" y="12" width="6" height="6" fill="#FFFFFF" stroke="${ink}" stroke-width="1.7"/>
+          <rect x="31" y="14" width="6" height="6" fill="#FFFFFF" stroke="${ink}" stroke-width="1.7"/>
         </g>
       `;
+
     case 'aura_butterflies':
       return `
-        <g class="costume-aura-anim">
-          <g transform="translate(-32,-16) scale(0.55)">
-            <ellipse cx="-7" cy="-3" rx="8" ry="5" fill="${c1}" stroke="${ink}" stroke-width="1.4"/>
-            <ellipse cx="7" cy="-3" rx="8" ry="5" fill="${c1}" stroke="${ink}" stroke-width="1.4"/>
+        <g class="costume-aura-anim" ${filterAttr}>
+          <g transform="translate(-32,-15)">
+            <rect x="-7" y="-5" width="6" height="7" rx="2" fill="${c1}" stroke="${ink}" stroke-width="1.8"/>
+            <rect x="1" y="-5" width="6" height="7" rx="2" fill="${c1}" stroke="${ink}" stroke-width="1.8"/>
           </g>
-          <g transform="translate(33,-10) scale(0.55)">
-            <ellipse cx="-7" cy="-3" rx="8" ry="5" fill="${c2}" stroke="${ink}" stroke-width="1.4"/>
-            <ellipse cx="7" cy="-3" rx="8" ry="5" fill="${c2}" stroke="${ink}" stroke-width="1.4"/>
+          <g transform="translate(33,-9)">
+            <rect x="-7" y="-5" width="6" height="7" rx="2" fill="${c2}" stroke="${ink}" stroke-width="1.8"/>
+            <rect x="1" y="-5" width="6" height="7" rx="2" fill="${c2}" stroke="${ink}" stroke-width="1.8"/>
           </g>
-          <circle cx="34" cy="16" r="2.6" fill="${c3}"/>
+          <rect x="31" y="13" width="5" height="5" fill="${c3}" stroke="${ink}" stroke-width="1.6"/>
         </g>
       `;
+
     case 'aura_halo':
       return `
-        <g class="costume-aura-anim">
-          <circle cx="0" cy="0" r="38" fill="none" stroke="${c1}" stroke-width="3" stroke-dasharray="6 5" opacity="0.72"/>
-          <circle cx="-34" cy="-16" r="3" fill="${c3}"/>
-          <circle cx="34" cy="-16" r="3" fill="${c2}"/>
+        <g class="costume-aura-anim" ${filterAttr}>
+          <rect x="-37" y="-37" width="74" height="74" rx="22" fill="none" stroke="${c1}" stroke-width="3.6" stroke-dasharray="7 5"/>
+          <rect x="-37" y="-19" width="6" height="6" fill="${c3}" stroke="${ink}" stroke-width="1.7"/>
+          <rect x="31" y="-19" width="6" height="6" fill="${c2}" stroke="${ink}" stroke-width="1.7"/>
         </g>
       `;
+
     case 'aura_wings':
       return `
-        <g class="costume-aura-anim" ${sh}>
-          <path d="M-16 8 C-46 -18 -54 8 -34 20 C-48 26 -38 40 -18 24 Z" fill="${c1}" fill-opacity="0.82" stroke="${ink}" stroke-width="1.6" stroke-linejoin="round"/>
-          <path d="M16 8 C46 -18 54 8 34 20 C48 26 38 40 18 24 Z" fill="${c2}" fill-opacity="0.82" stroke="${ink}" stroke-width="1.6" stroke-linejoin="round"/>
-          <circle cx="-34" cy="4" r="2.6" fill="${c3}"/>
-          <circle cx="34" cy="4" r="2.6" fill="${c3}"/>
+        <g class="costume-aura-anim" ${filterAttr}>
+          <polygon points="-16,8 -44,-14 -46,6 -33,16 -43,25 -33,35 -17,22"
+                   fill="${c1}" stroke="${ink}" stroke-width="2.6" stroke-linejoin="round"/>
+          <polygon points="16,8 44,-14 46,6 33,16 43,25 33,35 17,22"
+                   fill="${c2}" stroke="${ink}" stroke-width="2.6" stroke-linejoin="round"/>
+          <rect x="-38" y="-3" width="6" height="6" fill="#FFFFFF" opacity="0.8"/>
+          <rect x="32" y="-3" width="6" height="6" fill="#FFFFFF" opacity="0.8"/>
         </g>
       `;
+
     default:
       return '';
   }
@@ -532,7 +620,7 @@ function renderCostumeShape(co, uid) {
 
 let costumeSvgSeq = 0;
 
-// 고양이별 정밀 앵커가 적용된 수채화풍 코스튬 SVG (100x100 통합 좌표계)
+// 고양이별 정밀 앵커가 적용된 Pixepal 아케이드 코스튬 SVG (흰색 스티커 외곽 림 + 픽셀 드롭섀도우)
 export function renderCostumeOverlay(costumeId, catId = 'mochi') {
   if (!costumeId || costumeId === 'none') return '';
   const co = COSTUMES.find(c => c.id === costumeId);
@@ -541,21 +629,25 @@ export function renderCostumeOverlay(costumeId, catId = 'mochi') {
   const anchors = CAT_ANCHORS[catId] || CAT_ANCHORS.mochi;
   const a = anchors[co.slot] || anchors.hat;
   costumeSvgSeq = (costumeSvgSeq + 1) % 100000;
-  const uid = `${catId}_${costumeId}_${costumeSvgSeq}`;
+  const uid = `pxc_${catId}_${costumeSvgSeq}`;
 
+  // Kenney Pixepal 오브젝트 특유의 바깥쪽 깔끔한 흰색 테두리(White Sticker Outline) + 하드 블록 그림자
   const defs = `
     <defs>
-      <filter id="sh_${uid}" x="-35%" y="-35%" width="170%" height="170%">
-        <feDropShadow dx="0" dy="2" stdDeviation="1.6" flood-color="#5B4232" flood-opacity="0.26"/>
+      <filter id="${uid}" x="-35%" y="-35%" width="170%" height="170%">
+        <feMorphology in="SourceAlpha" operator="dilate" radius="1.15" result="dilated"/>
+        <feFlood flood-color="#FFFFFF" flood-opacity="0.95" result="white"/>
+        <feComposite in="white" in2="dilated" operator="in" result="outline"/>
+        <feDropShadow in="outline" dx="0" dy="1.8" stdDeviation="0.4" flood-color="${PIXEL_INK}" flood-opacity="0.32" result="shadowed"/>
+        <feMerge>
+          <feMergeNode in="shadowed"/>
+          <feMergeNode in="SourceGraphic"/>
+        </feMerge>
       </filter>
-      <linearGradient id="g_${uid}" x1="0" y1="0" x2="0.8" y2="1">
-        <stop offset="0%" stop-color="${co.primary || '#FFF'}"/>
-        <stop offset="100%" stop-color="${co.secondary || '#EEE'}"/>
-      </linearGradient>
     </defs>
   `;
 
-  const shape = renderCostumeShape(co, uid);
+  const shape = renderCostumeShape(co, `filter="url(#${uid})"`);
   const behindClass = co.shape === 'aura_wings' ? 'behind-cat' : '';
 
   return `
@@ -564,6 +656,30 @@ export function renderCostumeOverlay(costumeId, catId = 'mochi') {
       <g transform="translate(${a.x}, ${a.y}) rotate(${a.rot}) scale(${a.s})">
         ${shape}
       </g>
+    </svg>
+  `;
+}
+
+// 옷장 타일용 Pixepal 스타일 아이템 아이콘 배지 (시스템 이모지 대신 실제 Pixepal 코스튬 아트워크 표시!)
+export function renderCostumePixelBadge(co) {
+  if (!co || co.id === 'none') {
+    return `
+      <svg viewBox="-36 -36 72 72" class="pixepal-item-svg" aria-hidden="true">
+        <rect x="-18" y="-14" width="36" height="28" rx="9" fill="#FFCB9A" stroke="${PIXEL_INK}" stroke-width="3"/>
+        <polygon points="-16,-11 -18,-25 -5,-14" fill="#FFCB9A" stroke="${PIXEL_INK}" stroke-width="3" stroke-linejoin="round"/>
+        <polygon points="16,-11 18,-25 5,-14" fill="#FFCB9A" stroke="${PIXEL_INK}" stroke-width="3" stroke-linejoin="round"/>
+        <rect x="-9" y="-3" width="4" height="5" rx="1.5" fill="${PIXEL_INK}"/>
+        <rect x="5" y="-3" width="4" height="5" rx="1.5" fill="${PIXEL_INK}"/>
+        <rect x="-2.5" y="2" width="5" height="3.5" rx="1.5" fill="#FF85A1"/>
+      </svg>
+    `;
+  }
+
+  const isTall = /chef|wizard|animal_bunny|unicorn|acorn|beanie/.test(co.shape);
+  const viewBox = isTall ? '-44 -48 88 68' : '-44 -38 88 70';
+  return `
+    <svg viewBox="${viewBox}" class="pixepal-item-svg" aria-hidden="true">
+      ${renderCostumeShape(co)}
     </svg>
   `;
 }
@@ -581,7 +697,7 @@ export function renderCatSVG(catId, options = {}) {
   `;
 }
 
-// 하우스 씬용 입체 고양이 렌더러 (원본 수채화 일러스트 + 3D 입체 광택 + 코스튬)
+// 하우스 씬용 입체 고양이 렌더러 (원본 수채화 일러스트 + 3D 입체 광택 + Pixepal 코스튬)
 export function render3DCatActorInner(catId, dispName, costume = 'none') {
   return `
     <div class="cat-3d-torso">

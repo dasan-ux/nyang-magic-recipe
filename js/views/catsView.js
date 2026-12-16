@@ -5,7 +5,7 @@ import {
   getCatLevelInfo, getCatEffectiveRate, getCatDisplayName,
   getCostumeInventoryInfo, getCatCareStatus, formatNum
 } from '../data.js';
-import { renderCatSVG } from '../art/cats.js';
+import { renderCatSVG, renderCostumePixelBadge } from '../art/cats.js';
 import { icon } from '../art/icons.js';
 
 export function renderCatsView(ctx) {
@@ -144,7 +144,7 @@ export function renderCatsView(ctx) {
                           data-costume-id="${co.id}"
                           data-from-cat="${wornByOtherIds[0] || ''}">
                     ${!isNone && inv.owned > 0 ? `<span class="co-qty-badge">×${inv.owned}</span>` : ''}
-                    <span class="co-swatch" style="background:${co.primary || '#F7EFE6'}">${co.icon}</span>
+                    <span class="co-swatch pixepal-co-swatch">${renderCostumePixelBadge(co)}</span>
                     <span class="co-name">${isHiddenLocked ? '???' : co.name}</span>
                     ${co.bonusPct > 0 ? `<span class="co-bonus ${co.isHidden ? 'leg' : ''}">+${co.bonusPct}%</span>` : ''}
                     <span class="co-state">${stateText}</span>

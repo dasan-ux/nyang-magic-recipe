@@ -1,4 +1,4 @@
-// 냥이네 마법의 레시피 - 5x5 마법요리 머지 보드 (스튜디오 클린 UI · 모바일 한 화면 최적화)
+// 냥이네 마법의 레시피 - 5x5 마법요리 머지 보드 (흔들림 없는 고정 레이아웃 · 스마트 자동 요리/합성/배달)
 
 import {
   CATS, MERGE_CHAINS,
@@ -19,7 +19,7 @@ export function canFulfillOrder(board, order) {
 }
 
 export function renderMergeView(ctx) {
-  const { state, selectedCell, lastMergedCell, mergeMagicNote } = ctx;
+  const { state, selectedCell, lastMergedCell, mergeMagicNote, autoCooking } = ctx;
   const board = state.mergeBoard;
   const maxE = getMaxEnergy(state);
   const recSec = getEnergyRecoverIntervalSec(state);
@@ -33,29 +33,22 @@ export function renderMergeView(ctx) {
   const selectedMeta = selectedItem ? getMergeItemMeta(selectedItem) : null;
   const canUpgradeSelected = selectedMeta && selectedMeta.level < selectedMeta.maxLevel;
 
-  let hasMergeablePair = false;
-  const seen = {};
-  for (const cell of board) {
-    if (!cell) continue;
-    const m = getMergeItemMeta(cell);
-    if (m && m.level < m.maxLevel) {
-      if (seen[cell]) { hasMergeablePair = true; break; }
-      seen[cell] = true;
-    }
-  }
-
-  const ordersHtml = state.orders.map(order => {
+  const ordersHtml = state.orders.map((order, orderIdx) => {
     const ready = canFulfillOrder(board, order);
     const cat = CATS.find(c => c.id === order.catId) || CATS[0];
     const dispName = getCatDisplayName(cat, state);
     const costume = (state.catCostumes && state.catCostumes[cat.id]) || 'none';
 
     const tempBoard = [...board];
+    let haveCount = 0;
     const reqChips = order.reqs.map(reqId => {
       const meta = getMergeItemMeta(reqId);
       const foundIdx = tempBoard.indexOf(reqId);
       const hasIt = foundIdx !== -1;
-      if (hasIt) tempBoard[foundIdx] = null;
+      if (hasIt) {
+        tempBoard[foundIdx] = null;
+        haveCount++;
+      }
       return `
         <span class="order-req ${hasIt ? 'have' : ''}" title="${meta?.name || ''}">
           <img src="./assets/items/${reqId}.png" alt="${meta?.name || ''}" class="order-req-img" draggable="false" />
@@ -65,7 +58,7 @@ export function renderMergeView(ctx) {
     }).join('');
 
     return `
-      <div class="order-card ${ready ? 'ready' : ''}">
+      <div class="order-card ${ready ? 'ready' : ''}" data-order-slot="${orderIdx}" data-order-id="${order.id}">
         <div class="order-top-row">
           <div class="order-cat-mini">
             ${renderCatSVG(cat.id, { mood: ready ? 'happy' : 'idle', costume })}
@@ -78,7 +71,7 @@ export function renderMergeView(ctx) {
         <div class="order-reqs">${reqChips}</div>
         ${ready
           ? `<button type="button" class="order-deliver-btn" data-action="deliver-order" data-order-id="${order.id}">배달하기</button>`
-          : ''
+          : `<div class="order-status-slot">재료 ${haveCount}/${order.reqs.length}</div>`
         }
       </div>
     `;
@@ -115,9 +108,9 @@ export function renderMergeView(ctx) {
       <div class="merge-inspector active">
         <div class="insp-left">
           <img src="./assets/items/${selectedMeta.id}.png" alt="${selectedMeta.name}" class="insp-item-img" />
-          <div>
-            <strong>${selectedMeta.name}</strong> <span class="insp-lv">Lv.${selectedMeta.level}</span>
-            <div class="insp-sub">${nextItem ? `합치면 → ${nextItem.name}` : '최고 등급 완성'}</div>
+          <div class="insp-text">
+            <div><strong>${selectedMeta.name}</strong> <span class="insp-lv">Lv.${selectedMeta.level}</span></div>
+            <div class="insp-sub">${nextItem ? `합치면 → ${nextItem.name}` : '최고 등급 완성! 주문서에 배달해요'}</div>
           </div>
         </div>
         <button type="button" class="insp-sell-btn" data-action="sell-merge-cell" data-cell-idx="${selectedCell}">
@@ -125,27 +118,39 @@ export function renderMergeView(ctx) {
         </button>
       </div>
     `;
+  } else {
+    inspectorHtml = `
+      <div class="merge-inspector idle">
+        <span class="insp-idle-hint">
+          ${autoCooking
+            ? '✨ 냥이 셰프가 주문 재료를 자동으로 생성·조합·배달하고 있어요!'
+            : '재료를 탭하거나 드래그해 합쳐보세요 · [자동 합치기]로 주문 자동 완성!'}
+        </span>
+      </div>
+    `;
   }
 
   return `
-    <section class="view-merge">
+    <section class="view-merge ${autoCooking ? 'is-auto-cooking' : ''}" id="mergeViewRoot">
       <div class="orders-strip">
         ${ordersHtml}
       </div>
 
-      ${mergeMagicNote ? `<div class="magic-toast-banner">${mergeMagicNote}</div>` : ''}
-
       <div class="merge-board-card">
+        ${mergeMagicNote ? `<div class="magic-toast-floating">${mergeMagicNote}</div>` : ''}
         <div class="merge-board-head">
           <span class="energy-pill">${icon('bolt')} <strong>${state.energy}/${maxE}</strong> <small>${recSec}s</small></span>
           ${combo > 0 ? `<span class="combo-pill">${combo}콤보 ×${comboMult}</span>` : ''}
-          <button type="button" class="auto-merge-btn ${hasMergeablePair ? '' : 'dim'}" data-action="auto-merge">
-            자동 합치기
+          <button type="button" class="auto-merge-btn ${autoCooking ? 'running' : ''}" data-action="auto-merge">
+            ${autoCooking ? '⏹ 자동 멈춤' : '✨ 자동 합치기'}
           </button>
         </div>
 
-        <div class="merge-grid" id="mergeGrid">
-          ${cellsHtml}
+        <div class="merge-grid-stage">
+          <div class="merge-grid" id="mergeGrid">
+            ${cellsHtml}
+          </div>
+          <div class="merge-fx-layer" id="mergeFxLayer"></div>
         </div>
 
         ${inspectorHtml}
@@ -153,7 +158,7 @@ export function renderMergeView(ctx) {
 
       <div class="generators-bar">
         ${Object.values(MERGE_CHAINS).map(ch => `
-          <button type="button" class="gen-btn" style="--gen-tint:${ch.tint};--gen-accent:${ch.accent}" data-action="spawn-item" data-chain="${ch.id}">
+          <button type="button" class="gen-btn" data-gen-chain="${ch.id}" style="--gen-tint:${ch.tint};--gen-accent:${ch.accent}" data-action="spawn-item" data-chain="${ch.id}">
             <img src="./assets/items/gen_${ch.id}.png" alt="${ch.generatorName}" class="gen-item-img" draggable="false" />
             <div class="gen-meta">
               <span class="gen-name">${ch.generatorName}</span>

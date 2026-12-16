@@ -1,4 +1,4 @@
-// 냥이네 마법의 레시피 - Pou · 미니게임천국 스타일 액션 · 점프 10종 미니게임 (dt 물리 · Game Juice · 3단계 난이도)
+// 냥이네 마법의 레시피 - Pou · 미니게임천국 스타일 액션 · 점프 미니게임 (dt 물리 · Game Juice · 300/600/900 난이도)
 
 import {
   roundRect, drawCatSprite, drawStarShape,
@@ -10,11 +10,18 @@ import {
   drawYarnBall, drawMeadowBackdrop
 } from './arcadeArt.js';
 
+function getDifficultyTier(score) {
+  if (score < 300) return 1;
+  if (score < 600) return 2;
+  if (score < 900) return 3;
+  return 4;
+}
+
 export function createActionGame(id, env) {
   const { CW, CH, catImg, audio } = env;
 
   // =========================================================================
-  // 1. 스카이 점프 (Pixepal 스타일 · dt 물리 보정 · 스쿼시&스트레치 · 3단계 난이도)
+  // 1. 스카이 점프 (Pixepal 스타일 · dt 물리 보정 · 스쿼시&스트레치 · 300/600/900 난이도)
   // =========================================================================
   if (id === 'sky_jump') {
     const PIXEL_INK = '#3A2838';
@@ -62,8 +69,8 @@ export function createActionGame(id, env) {
     }
 
     function makePlat(y, scoreNow) {
-      const stage = scoreNow < 500 ? 1 : (scoreNow < 1500 ? 2 : 3);
-      const progress = Math.min(1, scoreNow / 2500);
+      const stage = getDifficultyTier(scoreNow);
+      const progress = Math.min(1, scoreNow / 1400);
       const w = Math.max(44, Math.round(70 - progress * 22));
 
       let type = 'normal';
@@ -73,21 +80,21 @@ export function createActionGame(id, env) {
       if (stage === 1) {
         type = 'normal';
       } else if (stage === 2) {
-        const moveChance = Math.min(0.45, 0.18 + ((scoreNow - 500) / 1000) * 0.25);
+        const moveChance = Math.min(0.45, 0.2 + ((scoreNow - 300) / 300) * 0.22);
         if (Math.random() < moveChance) {
           type = 'move';
-          const spd = 58 + ((scoreNow - 500) / 1000) * 48;
+          const spd = 60 + ((scoreNow - 300) / 300) * 45;
           moveVx = (Math.random() < 0.5 ? 1 : -1) * spd;
-        } else if (Math.random() < 0.22) {
+        } else if (Math.random() < 0.24) {
           spring = true;
         }
       } else {
         const r = Math.random();
-        if (r < 0.24) {
+        if (r < (stage === 4 ? 0.28 : 0.22)) {
           type = 'crumble';
-        } else if (r < 0.62) {
+        } else if (r < 0.64) {
           type = 'move';
-          const spd = 92 + Math.min(68, ((scoreNow - 1500) / 1500) * 68);
+          const spd = stage === 4 ? 135 : 98 + Math.min(40, ((scoreNow - 600) / 300) * 35);
           moveVx = (Math.random() < 0.5 ? 1 : -1) * spd;
         } else if (Math.random() < 0.24) {
           spring = true;
@@ -112,11 +119,11 @@ export function createActionGame(id, env) {
     }
 
     const crows = [];
-    let crowSpawnCooldown = 2.4;
+    let crowSpawnCooldown = 2.2;
 
     function spawnCrow(yPos, scoreNow) {
       const goRight = Math.random() < 0.5;
-      const spd = 82 + Math.min(65, ((scoreNow - 1500) / 1500) * 65);
+      const spd = 88 + Math.min(75, Math.max(0, (scoreNow - 600) / 600) * 65);
       crows.push({
         x: goRight ? -24 : CW + 24,
         y: yPos,
@@ -226,9 +233,9 @@ export function createActionGame(id, env) {
           if (p.star && Math.hypot(px - (p.x + p.w / 2), py - (p.y - 24)) < 26) {
             p.star = false;
             audio.found();
-            maxH += 15;
+            maxH += 20;
             env.setScore(maxH);
-            env.popup('+15', p.x + p.w / 2, p.y - camY - 26, '#FFCA45');
+            env.popup('+20', p.x + p.w / 2, p.y - camY - 26, '#FFCA45');
             env.burst(p.x + p.w / 2, p.y - camY - 22, '#FFCA45', 8);
           }
 
@@ -247,12 +254,12 @@ export function createActionGame(id, env) {
           }
         }
 
-        if (maxH >= 1500) {
+        if (maxH >= 600) {
           crowSpawnCooldown -= dt;
-          if (crowSpawnCooldown <= 0 && crows.length < 2) {
+          if (crowSpawnCooldown <= 0 && crows.length < (maxH >= 900 ? 3 : 2)) {
             const spawnY = camY - 24 - Math.random() * 90;
             spawnCrow(spawnY, maxH);
-            crowSpawnCooldown = Math.max(1.8, 3.3 - ((maxH - 1500) / 1500) * 1.1);
+            crowSpawnCooldown = Math.max(1.5, 3.0 - ((maxH - 600) / 600) * 1.1);
           }
         }
 
@@ -268,10 +275,10 @@ export function createActionGame(id, env) {
           if (!cr.stomped && dx < 22 && Math.abs(dy) < 20) {
             if (vy > 0 && dy < 2) {
               cr.stomped = true;
-              maxH += 35;
+              maxH += 40;
               env.setScore(maxH);
               triggerJump(-560, cr.x, cr.y + 10, true);
-              env.popup('+35 까마귀 밟기!', cr.x, cr.y - camY - 24, '#FFE066');
+              env.popup('+40 까마귀 밟기!', cr.x, cr.y - camY - 24, '#FFE066');
             } else {
               audio.miss();
               if (env.shake) env.shake(9);
@@ -294,7 +301,7 @@ export function createActionGame(id, env) {
         if (py - camY < CH * 0.42) {
           camY = py - CH * 0.42;
         }
-        const heightScore = Math.max(0, Math.floor(-camY / 10));
+        const heightScore = Math.max(0, Math.floor(-camY / 8));
         if (heightScore > maxH) {
           maxH = heightScore;
           env.setScore(maxH);
@@ -304,9 +311,9 @@ export function createActionGame(id, env) {
         for (const p of plats) {
           if (!p.crumbling && p.y < topY) topY = p.y;
         }
-        const stage = maxH < 500 ? 1 : (maxH < 1500 ? 2 : 3);
+        const stage = getDifficultyTier(maxH);
         while (topY > camY - 60) {
-          const gapBase = stage === 1 ? 45 : (stage === 2 ? 48 : 52);
+          const gapBase = stage === 1 ? 45 : (stage === 2 ? 49 : 53);
           const gapRand = stage === 1 ? 12 : (stage === 2 ? 18 : 24);
           topY -= gapBase + Math.random() * gapRand;
           plats.push(makePlat(topY, maxH));
@@ -324,7 +331,7 @@ export function createActionGame(id, env) {
         }
       },
       draw(ctx) {
-        const hRatio = Math.min(1, maxH / 1800);
+        const hRatio = Math.min(1, maxH / 1200);
         const grad = ctx.createLinearGradient(0, 0, 0, CH);
         if (hRatio < 0.45) {
           grad.addColorStop(0, '#6EC1F5');
@@ -513,24 +520,26 @@ export function createActionGame(id, env) {
           scaleY
         );
 
-        const stageLabel = maxH < 500 ? 'LV.1' : (maxH < 1500 ? 'LV.2' : 'LV.3');
+        const lv = getDifficultyTier(maxH);
         roundRect(ctx, CW - 54, 10, 42, 20, 6, 'rgba(58, 40, 56, 0.65)', PIXEL_INK, 1.5);
         ctx.fillStyle = '#FFF5C2';
         ctx.font = '800 11px Jua, sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText(stageLabel, CW - 33, 24);
+        ctx.fillText(`LV.${lv}`, CW - 33, 24);
       }
     };
   }
 
   // =========================================================================
-  // 2. 절벽 질주 (dt 물리 보정 · 2단 점프 먼지/탄성 · 3단계 난이도)
+  // 2. 절벽 질주 (좌측 하단 슬라이드 / 우측 하단 점프 · 300/600/900 난이도)
   // =========================================================================
   if (id === 'cliff_dash') {
     const groundY = 290;
     let py = groundY, vy = 0, jumps = 0;
-    let speed = 185, dist = 0;
+    let speed = 195, dist = 0;
     let stretchTimer = 0;
+    let slideTimer = 0;
+    const SLIDE_DURATION = 0.48;
     const obs = [];
     const dust = [];
     let nextSpawn = 1.0;
@@ -548,7 +557,17 @@ export function createActionGame(id, env) {
       }
     }
 
+    function doSlide() {
+      if (py >= groundY - 2) {
+        slideTimer = SLIDE_DURATION;
+        jumps = 0;
+        spawnDashDust(66, groundY, 6);
+        audio.pop();
+      }
+    }
+
     function doJump() {
+      slideTimer = 0;
       if (jumps < 2) {
         vy = jumps === 0 ? -435 : -385;
         jumps++;
@@ -557,6 +576,11 @@ export function createActionGame(id, env) {
         if (jumps === 2 && env.ring) env.ring(76, py - 10, '#FFE082', 26);
         audio.pop();
       }
+    }
+
+    function handleBottomTouch(x) {
+      if (x < CW * 0.5) doSlide();
+      else doJump();
     }
 
     function drawCliffSegment(ctx, x1, x2) {
@@ -571,6 +595,16 @@ export function createActionGame(id, env) {
     }
 
     function drawRockOrCrate(ctx, o) {
+      if (o.kind === 'overhead') {
+        const barBottom = groundY - 28;
+        const barTop = barBottom - o.h;
+        drawBevelBox(ctx, o.x, barTop, o.w, o.h, 6, '#E58A5E', '#9E4B28', 'rgba(255,255,255,0.35)', '#472E22');
+        ctx.fillStyle = '#FFE082';
+        ctx.font = '800 10px Jua, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('SLIDE', o.x + o.w / 2, barBottom - 7);
+        return;
+      }
       const topY = groundY - o.h;
       if (o.kind === 'crate') {
         drawBevelBox(ctx, o.x, topY, o.w, o.h, 5, '#D99B5E', '#9C6634', 'rgba(255,255,255,0.35)', '#472E22');
@@ -611,17 +645,24 @@ export function createActionGame(id, env) {
     }
 
     return {
-      onDown: doJump,
-      onKey(k) { if (k === ' ' || k === 'ArrowUp') doJump(); },
+      onDown(x) { handleBottomTouch(x); },
+      onKey(k) {
+        if (k === 'ArrowDown' || k === 's' || k === 'S') doSlide();
+        if (k === ' ' || k === 'ArrowUp' || k === 'w' || k === 'W') doJump();
+      },
       update(dt) {
         const curScore = env.getScore();
-        const stage = curScore < 120 ? 1 : (curScore < 320 ? 2 : 3);
-        const maxSpd = stage === 1 ? 235 : (stage === 2 ? 295 : 355);
-        speed = Math.min(maxSpd, 185 + curScore * (stage === 1 ? 0.65 : (stage === 2 ? 0.95 : 1.2)));
+        const stage = getDifficultyTier(curScore);
+        const maxSpd = stage === 1 ? 245 : (stage === 2 ? 295 : (stage === 3 ? 345 : 395));
+        speed = Math.min(maxSpd, 195 + curScore * (0.18 + stage * 0.08));
         dist += speed * dt;
-        env.setScore(Math.floor(dist / 22));
+        env.setScore(Math.floor(dist / 10));
 
         if (stretchTimer > 0) stretchTimer = Math.max(0, stretchTimer - dt);
+        if (slideTimer > 0) {
+          slideTimer = Math.max(0, slideTimer - dt);
+          if (Math.random() < 0.45) spawnDashDust(64, groundY, 1);
+        }
 
         vy += 1050 * dt;
         py += vy * dt;
@@ -650,11 +691,20 @@ export function createActionGame(id, env) {
 
         nextSpawn -= dt;
         if (nextSpawn <= 0) {
-          const gapChance = stage === 1 ? 0.24 : (stage === 2 ? 0.36 : 0.45);
+          const gapChance = stage === 1 ? 0.24 : (stage === 2 ? 0.34 : 0.42);
           const isGap = Math.random() < gapChance;
           if (isGap) {
-            const gw = stage === 1 ? (54 + Math.random() * 18) : (stage === 2 ? (62 + Math.random() * 24) : (72 + Math.random() * 28));
+            const gw = stage === 1 ? (54 + Math.random() * 18) : (stage === 2 ? (64 + Math.random() * 22) : (72 + Math.random() * 28));
             obs.push({ type: 'gap', x: CW + 20, w: gw });
+          } else if (stage >= 2 && Math.random() < 0.32) {
+            obs.push({
+              type: 'rock',
+              kind: 'overhead',
+              x: CW + 20,
+              w: 44,
+              h: 22,
+              star: Math.random() < 0.4
+            });
           } else {
             const oh = stage === 1 ? (24 + Math.random() * 8) : (stage === 2 ? (28 + Math.random() * 12) : (32 + Math.random() * 14));
             obs.push({
@@ -666,9 +716,13 @@ export function createActionGame(id, env) {
               star: Math.random() < 0.55
             });
           }
-          const minGapSec = stage === 1 ? 1.05 : (stage === 2 ? 0.85 : 0.72);
-          nextSpawn = minGapSec + Math.random() * 0.55;
+          const minGapSec = stage === 1 ? 1.02 : (stage === 2 ? 0.85 : (stage === 3 ? 0.72 : 0.62));
+          nextSpawn = minGapSec + Math.random() * 0.5;
         }
+
+        const isSliding = slideTimer > 0 && py >= groundY - 2;
+        const catTop = isSliding ? py - 20 : py - 42;
+        const catBottom = py - 4;
 
         for (let i = obs.length - 1; i >= 0; i--) {
           const o = obs[i];
@@ -677,11 +731,21 @@ export function createActionGame(id, env) {
             if (o.star && Math.hypot(76 - (o.x + 14), (py - 22) - (groundY - o.h - 36)) < 27) {
               o.star = false;
               audio.found();
-              dist += 110;
-              env.popup('+5', 76, py - 46, '#FFCA45');
+              dist += 180;
+              env.popup('+18', 76, py - 46, '#FFCA45');
               env.burst(76, py - 40, '#FFCA45', 8);
             }
-            if (Math.abs(76 - (o.x + o.w / 2)) < 19 && py - 8 > groundY - o.h) {
+            if (o.kind === 'overhead') {
+              const barBottom = groundY - 28;
+              const barTop = barBottom - o.h;
+              if (76 + 14 > o.x && 76 - 14 < o.x + o.w && catTop < barBottom && catBottom > barTop) {
+                audio.miss();
+                if (env.shake) env.shake(9);
+                if (env.flash) env.flash('#FF6B6B', 0.25);
+                env.gameOver('낮은 장애물에 부딪혔어요!');
+                return;
+              }
+            } else if (Math.abs(76 - (o.x + o.w / 2)) < 18 && catBottom > groundY - o.h) {
               audio.miss();
               if (env.shake) env.shake(9);
               if (env.flash) env.flash('#FF6B6B', 0.25);
@@ -735,24 +799,42 @@ export function createActionGame(id, env) {
         }
         ctx.globalAlpha = 1;
 
+        const isSliding = slideTimer > 0 && py >= groundY - 2;
         const sRatio = stretchTimer / 0.14;
-        const sy = stretchTimer > 0 ? 1 + 0.18 * Math.sin(sRatio * Math.PI * 0.5) : 1;
-        const sx = stretchTimer > 0 ? 1 - 0.1 * Math.sin(sRatio * Math.PI * 0.5) : 1;
-        drawCatSprite(ctx, catImg, 76, py - 22, 50, false, vy * 0.0005, sx, sy);
+        const sy = isSliding
+          ? 0.58
+          : (stretchTimer > 0 ? 1 + 0.18 * Math.sin(sRatio * Math.PI * 0.5) : 1);
+        const sx = isSliding
+          ? 1.28
+          : (stretchTimer > 0 ? 1 - 0.1 * Math.sin(sRatio * Math.PI * 0.5) : 1);
+        const catCenterY = isSliding ? py - 13 : py - 22;
+        const catTilt = isSliding ? -0.18 : vy * 0.0005;
+        drawCatSprite(ctx, catImg, 76, catCenterY, 50, false, catTilt, sx, sy);
+
+        // 하단 좌/우 컨트롤 가이드 패드
+        const padY = CH - 30;
+        roundRect(ctx, 10, padY, CW / 2 - 15, 22, 7, isSliding ? 'rgba(255,202,69,0.75)' : 'rgba(71,46,34,0.42)');
+        ctx.fillStyle = '#FFFFFF';
+        ctx.font = '700 10.5px Jua, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('◀ 좌측 하단: 슬라이드', 10 + (CW / 2 - 15) / 2, padY + 15);
+
+        roundRect(ctx, CW / 2 + 5, padY, CW / 2 - 15, 22, 7, 'rgba(71,46,34,0.42)');
+        ctx.fillText('우측 하단: 점프 ▶', CW / 2 + 5 + (CW / 2 - 15) / 2, padY + 15);
 
         const curScore = env.getScore();
-        const lvTxt = curScore < 120 ? 'LV.1' : (curScore < 320 ? 'LV.2' : 'LV.3');
+        const lv = getDifficultyTier(curScore);
         roundRect(ctx, CW - 54, 10, 42, 20, 6, 'rgba(71, 46, 34, 0.72)', '#472E22', 1.5);
         ctx.fillStyle = '#FFF5C2';
         ctx.font = '800 11px Jua, sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText(lvTxt, CW - 33, 24);
+        ctx.fillText(`LV.${lv}`, CW - 33, 24);
       }
     };
   }
 
   // =========================================================================
-  // 3. 구름 날기 (dt 물리 보정 · 날개짓 탄성/파티클 · 3단계 난이도)
+  // 3. 구름 날기 (점수 상향 · 300/600/900 난이도)
   // =========================================================================
   if (id === 'cloud_flap') {
     let py = CH / 2, vy = -120, scroll = 0;
@@ -792,8 +874,8 @@ export function createActionGame(id, env) {
       onKey(k) { if (k === ' ' || k === 'ArrowUp') flap(); },
       update(dt) {
         const sc = env.getScore();
-        const stage = sc < 25 ? 1 : (sc < 65 ? 2 : 3);
-        const moveSpd = stage === 1 ? 145 : (stage === 2 ? 172 : 200);
+        const stage = getDifficultyTier(sc);
+        const moveSpd = stage === 1 ? 148 : (stage === 2 ? 176 : (stage === 3 ? 205 : 232));
 
         scroll += moveSpd * dt;
         vy += 760 * dt;
@@ -802,10 +884,10 @@ export function createActionGame(id, env) {
 
         spawnT -= dt;
         if (spawnT <= 0) {
-          const baseGap = stage === 1 ? 132 : (stage === 2 ? 116 : 102);
-          const gapH = Math.max(96, baseGap - sc * 0.45);
+          const baseGap = stage === 1 ? 132 : (stage === 2 ? 118 : (stage === 3 ? 106 : 98));
+          const gapH = Math.max(94, baseGap - Math.min(24, sc * 0.02));
           const gapY = 64 + Math.random() * (CH - 144 - gapH);
-          const bobAmp = stage >= 2 ? (stage === 3 ? 18 : 10) : 0;
+          const bobAmp = stage >= 2 ? (stage === 4 ? 22 : (stage === 3 ? 16 : 10)) : 0;
           gates.push({
             x: CW + 20,
             baseGapY: gapY,
@@ -815,7 +897,7 @@ export function createActionGame(id, env) {
             bobAmp,
             passed: false
           });
-          spawnT = stage === 1 ? 1.48 : (stage === 2 ? 1.32 : 1.18);
+          spawnT = stage === 1 ? 1.45 : (stage === 2 ? 1.3 : (stage === 3 ? 1.16 : 1.04));
         }
 
         for (let i = gates.length - 1; i >= 0; i--) {
@@ -828,7 +910,8 @@ export function createActionGame(id, env) {
           if (!g.passed && g.x + 22 < 86) {
             g.passed = true;
             audio.found();
-            env.addScore(1, 86, py - 26, '#FFCA45');
+            const pts = stage === 1 ? 10 : (stage === 2 ? 15 : (stage === 3 ? 20 : 25));
+            env.addScore(pts, 86, py - 26, '#FFCA45');
           }
           if (86 + 15 > g.x && 86 - 15 < g.x + 44) {
             if (py - 15 < g.gapY || py + 15 > g.gapY + g.gapH) {
@@ -882,22 +965,22 @@ export function createActionGame(id, env) {
         drawCatSprite(ctx, catImg, 86, py, 46, false, Math.max(-0.38, Math.min(0.42, vy * 0.0011)), 1, sy);
 
         const sc = env.getScore();
-        const lvTxt = sc < 25 ? 'LV.1' : (sc < 65 ? 'LV.2' : 'LV.3');
+        const lv = getDifficultyTier(sc);
         roundRect(ctx, CW - 54, 10, 42, 20, 6, 'rgba(71, 46, 34, 0.72)', '#472E22', 1.5);
         ctx.fillStyle = '#FFF5C2';
         ctx.font = '800 11px Jua, sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText(lvTxt, CW - 33, 24);
+        ctx.fillText(`LV.${lv}`, CW - 33, 24);
       }
     };
   }
 
   // =========================================================================
-  // 4. 스카이 낙하 (dt 물리 보정 · 낙하산 흔들림/피격 피드백 · 3단계 난이도)
+  // 4. 스카이 낙하 (풍선 점수 + 낙하 거리 점수 · 300/600/900 난이도)
   // =========================================================================
   if (id === 'free_fall') {
     let px = CW / 2, targetX = CW / 2;
-    let fallDist = 0, lives = 3, hitFlash = 0;
+    let fallDist = 0, distScoreAcc = 0, lives = 3, hitFlash = 0;
     const objs = [];
     let spawnT = 0.3;
 
@@ -984,21 +1067,29 @@ export function createActionGame(id, env) {
         if (hitFlash > 0) hitFlash = Math.max(0, hitFlash - dt);
 
         const sc = env.getScore();
-        const stage = sc < 250 ? 1 : (sc < 650 ? 2 : 3);
-        const spd = (stage === 1 ? 165 : (stage === 2 ? 205 : 245)) + Math.min(95, sc * 0.45);
-        fallDist += spd * dt;
+        const stage = getDifficultyTier(sc);
+        const spd = (stage === 1 ? 170 : (stage === 2 ? 210 : (stage === 3 ? 250 : 290))) + Math.min(90, sc * 0.15);
+        const stepDist = spd * dt;
+        fallDist += stepDist;
+        distScoreAcc += stepDist;
+        if (distScoreAcc >= 55) {
+          const gained = Math.floor(distScoreAcc / 55) * (2 + stage);
+          distScoreAcc %= 55;
+          env.addScore(gained);
+        }
+
         spawnT -= dt;
         if (spawnT <= 0) {
-          const stormChance = stage === 1 ? 0.34 : (stage === 2 ? 0.46 : 0.56);
+          const stormChance = stage === 1 ? 0.32 : (stage === 2 ? 0.44 : (stage === 3 ? 0.54 : 0.62));
           const isStorm = Math.random() < stormChance;
           objs.push({
             type: isStorm ? 'storm' : 'star',
             x: 30 + Math.random() * (CW - 60),
             y: CH + 28,
-            vx: isStorm && stage >= 2 ? (Math.random() < 0.5 ? 1 : -1) * (stage === 3 ? 52 : 28) : 0,
+            vx: isStorm && stage >= 2 ? (Math.random() < 0.5 ? 1 : -1) * (stage >= 3 ? 56 : 32) : 0,
             col: BALLOON_COLS[Math.floor(Math.random() * BALLOON_COLS.length)]
           });
-          spawnT = stage === 1 ? 0.48 : (stage === 2 ? 0.4 : 0.34);
+          spawnT = stage === 1 ? 0.46 : (stage === 2 ? 0.38 : (stage === 3 ? 0.32 : 0.27));
         }
 
         for (let i = objs.length - 1; i >= 0; i--) {
@@ -1010,7 +1101,7 @@ export function createActionGame(id, env) {
           }
           if (o.type === 'star' && Math.hypot(px - o.x, 96 - o.y) < 29) {
             audio.found();
-            env.addScore(10, o.x, o.y, '#FFCA45');
+            env.addScore(15 + stage * 3, o.x, o.y, '#FFCA45');
             env.burst(o.x, o.y, o.col, 10);
             objs.splice(i, 1);
             continue;
@@ -1070,11 +1161,19 @@ export function createActionGame(id, env) {
   }
 
   // =========================================================================
-  // 5. 먹보 냥이 (dt 물리 보정 · 바구니 포획 탄성/파티클 · 3단계 난이도)
+  // 5. 먹보 냥이 (마법요리 레벨 차등 점수 + 점수 상향 · 300/600/900 난이도)
   // =========================================================================
   if (id === 'food_drop') {
-    const foodSprites = ['soup_2', 'soup_5', 'bakery_2', 'bakery_3', 'bakery_4', 'tea_3', 'tea_4']
-      .map(k => getSprite(`./assets/items/${k}.png`));
+    const foodCatalog = [
+      { key: 'bakery_2', lv: 1, pts: 12 },
+      { key: 'bakery_3', lv: 1, pts: 15 },
+      { key: 'soup_2',   lv: 2, pts: 24 },
+      { key: 'bakery_4', lv: 2, pts: 28 },
+      { key: 'tea_3',    lv: 3, pts: 40 },
+      { key: 'soup_5',   lv: 3, pts: 45 },
+      { key: 'tea_4',    lv: 4, pts: 60 }
+    ].map(item => ({ ...item, img: getSprite(`./assets/items/${item.key}.png`) }));
+
     let px = CW / 2, targetX = CW / 2, lives = 3, elapsed = 0, catchAnim = 0;
     const drops = [];
     let spawnT = 0.3;
@@ -1117,23 +1216,27 @@ export function createActionGame(id, env) {
         px = Math.max(30, Math.min(CW - 30, px));
 
         const sc = env.getScore();
-        const stage = sc < 90 ? 1 : (sc < 240 ? 2 : 3);
+        const stage = getDifficultyTier(sc);
 
         spawnT -= dt;
         if (spawnT <= 0) {
-          const bombChance = stage === 1 ? 0.18 : (stage === 2 ? 0.27 : 0.35);
+          const bombChance = stage === 1 ? 0.16 : (stage === 2 ? 0.24 : (stage === 3 ? 0.31 : 0.37));
           const bad = Math.random() < bombChance;
-          const baseVy = stage === 1 ? 140 : (stage === 2 ? 175 : 210);
+          const baseVy = stage === 1 ? 145 : (stage === 2 ? 180 : (stage === 3 ? 215 : 245));
+          const maxPool = Math.min(foodCatalog.length, 3 + stage);
+          const pick = foodCatalog[Math.floor(Math.random() * maxPool)];
           drops.push({
             x: 28 + Math.random() * (CW - 56),
             y: -20,
-            vy: baseVy + Math.min(130, sc * 1.4) + Math.random() * 42,
+            vy: baseVy + Math.min(130, sc * 0.25) + Math.random() * 42,
             rot: (Math.random() - 0.5) * 0.3,
             bad,
-            img: foodSprites[Math.floor(Math.random() * foodSprites.length)]
+            lv: pick.lv,
+            pts: pick.pts,
+            img: pick.img
           });
-          const minInterval = stage === 1 ? 0.48 : (stage === 2 ? 0.38 : 0.3);
-          spawnT = Math.max(minInterval, 0.72 - sc * 0.003);
+          const minInterval = stage === 1 ? 0.46 : (stage === 2 ? 0.38 : (stage === 3 ? 0.31 : 0.26));
+          spawnT = Math.max(minInterval, 0.68 - Math.min(0.32, sc * 0.0004));
         }
 
         for (let i = drops.length - 1; i >= 0; i--) {
@@ -1154,8 +1257,9 @@ export function createActionGame(id, env) {
             } else {
               audio.found();
               catchAnim = 0.14;
-              env.addScore(3, d.x, d.y - 12, '#FF8A3D');
-              env.burst(d.x, d.y, '#FFD166', 8);
+              const col = d.lv >= 4 ? '#FFCA45' : (d.lv === 3 ? '#FF8A3D' : '#65B87A');
+              env.addScore(d.pts, d.x, d.y - 12, col);
+              env.burst(d.x, d.y, '#FFD166', 6 + d.lv * 2);
             }
             drops.splice(i, 1);
             continue;
@@ -1208,12 +1312,19 @@ export function createActionGame(id, env) {
             ctx.save();
             ctx.translate(d.x, d.y);
             ctx.rotate(d.rot);
-            ctx.fillStyle = 'rgba(255, 224, 140, 0.35)';
+            const auraCol = d.lv >= 4 ? 'rgba(255, 202, 69, 0.5)' : (d.lv === 3 ? 'rgba(255, 145, 77, 0.4)' : 'rgba(255, 224, 140, 0.3)');
+            ctx.fillStyle = auraCol;
             ctx.beginPath(); ctx.arc(0, 0, 19, 0, Math.PI * 2); ctx.fill();
             if (d.img && d.img.complete && d.img.naturalWidth > 0) {
               ctx.drawImage(d.img, -19, -19, 38, 38);
             } else {
               drawPlumpFish(ctx, 0, 0, 14);
+            }
+            if (d.lv >= 2) {
+              ctx.fillStyle = d.lv >= 4 ? '#D9534F' : '#8C4A1E';
+              ctx.font = '800 9.5px Jua, sans-serif';
+              ctx.textAlign = 'center';
+              ctx.fillText(`★${d.lv}`, 0, -21);
             }
             ctx.restore();
           }
@@ -1230,11 +1341,11 @@ export function createActionGame(id, env) {
   }
 
   // =========================================================================
-  // 6. 3레인 산책 (dt 물리 보정 · 차선 전환 기믹/파티클 · 3단계 난이도)
+  // 6. 3레인 산책 (달린 거리 점수 추가 · 300/600/900 난이도)
   // =========================================================================
   if (id === 'garden_dash') {
     const lanes = [CW * 0.24, CW * 0.5, CW * 0.76];
-    let lane = 1, curX = lanes[1], prevX = lanes[1], lives = 3, scrollY = 0;
+    let lane = 1, curX = lanes[1], prevX = lanes[1], lives = 3, scrollY = 0, distScoreAcc = 0;
     const items = [];
     let spawnT = 0.3;
 
@@ -1279,24 +1390,31 @@ export function createActionGame(id, env) {
         curX += (lanes[lane] - curX) * Math.min(1, dt * 15);
 
         const sc = env.getScore();
-        const stage = sc < 120 ? 1 : (sc < 300 ? 2 : 3);
-        const spd = (stage === 1 ? 185 : (stage === 2 ? 235 : 285)) + Math.min(95, sc * 0.55);
-        scrollY += spd * dt;
+        const stage = getDifficultyTier(sc);
+        const spd = (stage === 1 ? 190 : (stage === 2 ? 235 : (stage === 3 ? 280 : 325))) + Math.min(90, sc * 0.15);
+        const step = spd * dt;
+        scrollY += step;
+        distScoreAcc += step;
+        if (distScoreAcc >= 50) {
+          const distPts = Math.floor(distScoreAcc / 50) * (2 + stage);
+          distScoreAcc %= 50;
+          env.addScore(distPts);
+        }
 
         spawnT -= dt;
         if (spawnT <= 0) {
           const l = Math.floor(Math.random() * 3);
-          const obsChance = stage === 1 ? 0.36 : (stage === 2 ? 0.48 : 0.58);
+          const obsChance = stage === 1 ? 0.34 : (stage === 2 ? 0.45 : (stage === 3 ? 0.54 : 0.6));
           const isObstacle = Math.random() < obsChance;
           items.push({
             lane: l,
             x: lanes[l],
             y: -26,
             bad: isObstacle,
-            gold: !isObstacle && Math.random() < 0.28
+            gold: !isObstacle && Math.random() < 0.3
           });
-          const minSpawn = stage === 1 ? 0.48 : (stage === 2 ? 0.36 : 0.28);
-          spawnT = Math.max(minSpawn, 0.72 - sc * 0.0025);
+          const minSpawn = stage === 1 ? 0.46 : (stage === 2 ? 0.36 : (stage === 3 ? 0.29 : 0.24));
+          spawnT = Math.max(minSpawn, 0.7 - Math.min(0.32, sc * 0.0004));
         }
 
         for (let i = items.length - 1; i >= 0; i--) {
@@ -1315,7 +1433,7 @@ export function createActionGame(id, env) {
               }
             } else {
               audio.found();
-              const pts = it.gold ? 8 : 4;
+              const pts = it.gold ? 20 : 10;
               env.addScore(pts, it.x, it.y, '#FFCA45');
               env.burst(it.x, it.y, '#FFCA45', 8);
             }
@@ -1384,200 +1502,18 @@ export function createActionGame(id, env) {
   }
 
   // =========================================================================
-  // 7. 슈팅 스타 골 (dt 물리 보정 · 골인 팡파레/파티클 · 3단계 난이도)
-  // =========================================================================
-  if (id === 'penalty_flick') {
-    const goalieImg = getSprite('./assets/cats/oreo.png');
-    let bx = CW / 2, by = CH - 66, bvx = 0, bvy = 0, ballRot = 0, shooting = false;
-    let kx = CW / 2, kDir = 1, lives = 3;
-
-    function resetBall() {
-      bx = 72 + Math.random() * (CW - 144);
-      by = CH - 66;
-      bvx = 0; bvy = 0;
-      shooting = false;
-    }
-
-    function drawSoccerBall(ctx, x, y, r, rot) {
-      ctx.fillStyle = 'rgba(20, 65, 30, 0.25)';
-      ctx.beginPath();
-      ctx.ellipse(x, y + r * 0.88, r * 0.9, r * 0.36, 0, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.save();
-      ctx.translate(x, y);
-      ctx.rotate(rot);
-
-      const bg = ctx.createRadialGradient(-r * 0.3, -r * 0.3, r * 0.1, 0, 0, r);
-      bg.addColorStop(0, '#FFFFFF');
-      bg.addColorStop(0.75, '#E9EEF4');
-      bg.addColorStop(1, '#C5D1DE');
-      ctx.fillStyle = bg;
-      ctx.strokeStyle = '#472E22';
-      ctx.lineWidth = 1.8;
-      ctx.beginPath();
-      ctx.arc(0, 0, r, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-
-      ctx.fillStyle = '#2F3947';
-      ctx.beginPath();
-      for (let i = 0; i < 5; i++) {
-        const a = (i * 72 - 90) * (Math.PI / 180);
-        const px = Math.cos(a) * r * 0.42;
-        const py = Math.sin(a) * r * 0.42;
-        if (i === 0) ctx.moveTo(px, py);
-        else ctx.lineTo(px, py);
-      }
-      ctx.closePath();
-      ctx.fill();
-
-      ctx.strokeStyle = 'rgba(47, 57, 71, 0.55)';
-      ctx.lineWidth = 1.1;
-      for (let i = 0; i < 5; i++) {
-        const a = (i * 72 - 90) * (Math.PI / 180);
-        ctx.beginPath();
-        ctx.moveTo(Math.cos(a) * r * 0.4, Math.sin(a) * r * 0.4);
-        ctx.lineTo(Math.cos(a) * r * 0.95, Math.sin(a) * r * 0.95);
-        ctx.stroke();
-      }
-      ctx.restore();
-    }
-
-    return {
-      onSwipe(_dir, dx, dy) {
-        if (shooting || dy >= -15) return;
-        shooting = true;
-        bvx = Math.max(-240, Math.min(240, dx * 2.2));
-        bvy = Math.min(-350, Math.max(-520, dy * 2.8));
-        env.burst(bx, by, '#FFFFFF', 5);
-        audio.pop();
-      },
-      onDown(x, y) {
-        if (!shooting && y < CH - 120) {
-          shooting = true;
-          bvx = (x - bx) * 1.9;
-          bvy = -430;
-          env.burst(bx, by, '#FFFFFF', 5);
-          audio.pop();
-        }
-      },
-      update(dt) {
-        const sc = env.getScore();
-        const stage = sc < 5 ? 1 : (sc < 12 ? 2 : 3);
-        const baseKSpd = stage === 1 ? 95 : (stage === 2 ? 140 : 185);
-        const kSpd = baseKSpd + Math.min(90, sc * 7);
-
-        kx += kDir * kSpd * dt;
-        if (kx < 88) { kx = 88; kDir = 1; }
-        if (kx > CW - 88) { kx = CW - 88; kDir = -1; }
-
-        if (shooting) {
-          bx += bvx * dt;
-          by += bvy * dt;
-          ballRot += 10 * dt;
-
-          if (Math.abs(by - 108) < 22 && Math.abs(bx - kx) < 31) {
-            audio.miss();
-            lives--;
-            if (env.shake) env.shake(7);
-            env.popup('골키퍼 선방!', kx, 88, '#FF5964');
-            if (lives <= 0) { env.gameOver('3번 막혔어요!'); return; }
-            resetBall();
-            return;
-          }
-
-          if (by <= 76) {
-            if (bx >= 64 && bx <= CW - 64) {
-              audio.fanfare();
-              env.addScore(1, bx, 70, '#FFCA45');
-              env.popup('GOAL!', bx, 58, '#FFCA45');
-              env.burst(bx, 72, '#FFCA45', 16);
-              if (env.ring) env.ring(bx, 72, '#FFE066', 40);
-            } else {
-              audio.miss();
-              lives--;
-              if (env.shake) env.shake(6);
-              env.popup('골대 밖!', Math.max(44, Math.min(CW - 44, bx)), 76, '#FF5964');
-              if (lives <= 0) { env.gameOver('슛 기회를 모두 썼어요!'); return; }
-            }
-            resetBall();
-          }
-        }
-      },
-      draw(ctx) {
-        ctx.fillStyle = '#D9EEFF';
-        ctx.fillRect(0, 0, CW, 56);
-        drawBevelBox(ctx, 8, 28, CW - 16, 26, 6, '#5A7EB8', '#3B588A', 'rgba(255,255,255,0.25)', '#472E22');
-
-        for (let r = 0; r < 9; r++) {
-          ctx.fillStyle = r % 2 === 0 ? '#78C77E' : '#6BBA72';
-          ctx.fillRect(0, 54 + r * 40, CW, 40);
-        }
-
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.75)';
-        ctx.lineWidth = 2.2;
-        ctx.strokeRect(44, 74, CW - 88, 114);
-        ctx.beginPath();
-        ctx.arc(CW / 2, 188, 42, 0, Math.PI);
-        ctx.stroke();
-
-        const gx = 58, gy = 36, gw = CW - 116, gh = 42;
-        roundRect(ctx, gx, gy, gw, gh, 6, 'rgba(255, 255, 255, 0.22)');
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.48)';
-        ctx.lineWidth = 1;
-        for (let nx = gx + 10; nx < gx + gw; nx += 12) {
-          ctx.beginPath(); ctx.moveTo(nx, gy); ctx.lineTo(nx, gy + gh); ctx.stroke();
-        }
-        for (let ny = gy + 10; ny < gy + gh; ny += 10) {
-          ctx.beginPath(); ctx.moveTo(gx, ny); ctx.lineTo(gx + gw, ny); ctx.stroke();
-        }
-        ctx.strokeStyle = '#FFFFFF';
-        ctx.lineWidth = 5;
-        ctx.lineJoin = 'round';
-        ctx.beginPath();
-        ctx.moveTo(gx, gy + gh);
-        ctx.lineTo(gx, gy);
-        ctx.lineTo(gx + gw, gy);
-        ctx.lineTo(gx + gw, gy + gh);
-        ctx.stroke();
-
-        ctx.fillStyle = 'rgba(20, 65, 30, 0.22)';
-        ctx.beginPath(); ctx.ellipse(kx, 128, 20, 6, 0, 0, Math.PI * 2); ctx.fill();
-        drawCatSprite(ctx, goalieImg, kx, 106, 50, kDir < 0);
-        roundRect(ctx, kx - 26, 103, 11, 11, 5.5, '#FFFFFF', '#472E22', 1.5);
-        roundRect(ctx, kx + 15, 103, 11, 11, 5.5, '#FFFFFF', '#472E22', 1.5);
-
-        if (!shooting) {
-          ctx.strokeStyle = 'rgba(255, 255, 255, 0.6)';
-          ctx.lineWidth = 2;
-          ctx.setLineDash([4, 5]);
-          ctx.beginPath();
-          ctx.moveTo(bx, by - 18);
-          ctx.lineTo(CW / 2, by - 62);
-          ctx.stroke();
-          ctx.setLineDash([]);
-
-          roundRect(ctx, CW / 2 - 86, CH - 32, 172, 22, 11, 'rgba(30, 65, 38, 0.45)');
-          ctx.fillStyle = '#FFFFFF';
-          ctx.font = '700 11.5px Jua, sans-serif';
-          ctx.textAlign = 'center';
-          ctx.fillText('공을 골대 쪽으로 스와이프!', CW / 2, CH - 17);
-        }
-
-        const scaleR = shooting ? Math.max(10, 15 - (CH - 66 - by) * 0.015) : 15;
-        drawSoccerBall(ctx, bx, by, scaleR, ballRot);
-        drawLivesHUD(ctx, lives, 3);
-      }
-    };
-  }
-
-  // =========================================================================
-  // 8. 간식 슬라이스 (dt 물리 보정 · 절단/검기 이펙트 · 3단계 난이도)
+  // 7. 간식 슬라이스 (먹보 냥이와 동일 등급 차등 점수 + 상향 · 300/600/900 난이도)
   // =========================================================================
   if (id === 'snack_slice') {
-    const treatSprites = ['bakery_2', 'bakery_3', 'bakery_4', 'soup_2', 'tea_3', 'tea_4']
-      .map(k => getSprite(`./assets/items/${k}.png`));
+    const treatCatalog = [
+      { key: 'bakery_2', lv: 1, pts: 12, color: '#F4B740' },
+      { key: 'bakery_3', lv: 1, pts: 15, color: '#FF8DA5' },
+      { key: 'soup_2',   lv: 2, pts: 24, color: '#FFA852' },
+      { key: 'bakery_4', lv: 2, pts: 28, color: '#FF7896' },
+      { key: 'tea_3',    lv: 3, pts: 40, color: '#6AC496' },
+      { key: 'tea_4',    lv: 4, pts: 60, color: '#8AB6F9' }
+    ].map(t => ({ ...t, img: getSprite(`./assets/items/${t.key}.png`) }));
+
     const items = [];
     const halves = [];
     const trail = [];
@@ -1600,8 +1536,8 @@ export function createActionGame(id, env) {
               return;
             }
             audio.found();
-            env.addScore(3, it.x, it.y, '#FF8DA5');
-            env.burst(it.x, it.y, it.color, 11);
+            env.addScore(it.pts, it.x, it.y, '#FF8DA5');
+            env.burst(it.x, it.y, it.color, 9 + it.lv * 2);
             for (const dir of [-1, 1]) {
               halves.push({
                 x: it.x + dir * 6,
@@ -1621,17 +1557,18 @@ export function createActionGame(id, env) {
       update(dt) {
         elapsed += dt;
         const sc = env.getScore();
-        const stage = sc < 90 ? 1 : (sc < 240 ? 2 : 3);
+        const stage = getDifficultyTier(sc);
 
         spawnT -= dt;
         if (spawnT <= 0) {
-          const extraChance = stage === 1 ? 0.22 : (stage === 2 ? 0.38 : 0.55);
+          const extraChance = stage === 1 ? 0.24 : (stage === 2 ? 0.38 : (stage === 3 ? 0.52 : 0.64));
           const count = 1 + (Math.random() < extraChance ? 1 : 0);
-          const bombChance = stage === 1 ? 0.14 : (stage === 2 ? 0.22 : 0.3);
-          const minVy = stage === 1 ? 425 : (stage === 2 ? 465 : 505);
-          const colors = ['#FF8DA5', '#F4B740', '#6AC496', '#8AB6F9'];
+          const bombChance = stage === 1 ? 0.14 : (stage === 2 ? 0.2 : (stage === 3 ? 0.26 : 0.32));
+          const minVy = stage === 1 ? 430 : (stage === 2 ? 465 : (stage === 3 ? 500 : 535));
+          const maxPool = Math.min(treatCatalog.length, 3 + stage);
 
           for (let k = 0; k < count; k++) {
+            const pick = treatCatalog[Math.floor(Math.random() * maxPool)];
             const x = 52 + Math.random() * (CW - 104);
             items.push({
               x, y: CH + 22,
@@ -1640,12 +1577,14 @@ export function createActionGame(id, env) {
               rot: 0,
               vrot: (Math.random() - 0.5) * 4,
               bomb: Math.random() < bombChance,
-              color: colors[Math.floor(Math.random() * colors.length)],
-              img: treatSprites[Math.floor(Math.random() * treatSprites.length)],
+              lv: pick.lv,
+              pts: pick.pts,
+              color: pick.color,
+              img: pick.img,
               sliced: false
             });
           }
-          spawnT = stage === 1 ? 1.05 : (stage === 2 ? 0.88 : 0.74);
+          spawnT = stage === 1 ? 1.02 : (stage === 2 ? 0.86 : (stage === 3 ? 0.74 : 0.64));
         }
 
         for (let i = items.length - 1; i >= 0; i--) {
@@ -1724,6 +1663,12 @@ export function createActionGame(id, env) {
             } else {
               drawPlumpFish(ctx, 0, 0, 17, it.color);
             }
+            if (it.lv >= 2) {
+              ctx.fillStyle = it.lv >= 4 ? '#C93B3B' : '#7D3E16';
+              ctx.font = '800 9.5px Jua, sans-serif';
+              ctx.textAlign = 'center';
+              ctx.fillText(`★${it.lv}`, 0, -22);
+            }
             ctx.restore();
           }
         }
@@ -1755,23 +1700,112 @@ export function createActionGame(id, env) {
   }
 
   // =========================================================================
-  // 9. 별빛 벽돌깨기 (dt 물리 보정 · 혜성 궤적/파괴 파티클 · 3단계 난이도)
+  // 8. 별빛 벽돌깨기 (아이템 3종 + 10스테이지 패턴 + 점수 상향 · 300/600/900 난이도)
   // =========================================================================
   if (id === 'star_breaker') {
-    let padX = CW / 2, bx = CW / 2, by = CH - 75;
-    let bvx = 145, bvy = -230;
-    let wave = 1, bricks = [], lives = 3;
+    let padX = CW / 2, padHalfW = 40, wideTimer = 0;
+    let balls = [{ x: CW / 2, y: CH - 75, vx: 155, vy: -240 }];
+    let stageNum = 1, bricks = [], powerups = [], lives = 3;
     const ballTrail = [];
     const cols = 6, bw = (CW - 36) / cols;
 
-    function applyWaveSpeed(speedMult) {
-      const mag = Math.hypot(bvx, bvy) || 270;
-      const targetMag = (272 * speedMult);
-      bvx = (bvx / mag) * targetMag;
-      bvy = (bvy / mag) * targetMag;
+    const STAGE_PATTERNS = [
+      // 1: 기본 4줄 일렬
+      [
+        [1, 1, 1, 1, 1, 1],
+        [1, 1, 1, 1, 1, 1],
+        [1, 1, 1, 1, 1, 1],
+        [1, 1, 1, 1, 1, 1]
+      ],
+      // 2: 다이아몬드 형태
+      [
+        [0, 0, 1, 1, 0, 0],
+        [0, 1, 1, 1, 1, 0],
+        [1, 1, 1, 1, 1, 1],
+        [0, 1, 1, 1, 1, 0],
+        [0, 0, 1, 1, 0, 0]
+      ],
+      // 3: 성곽/기둥 형태
+      [
+        [2, 0, 1, 1, 0, 2],
+        [2, 1, 1, 1, 1, 2],
+        [1, 1, 0, 0, 1, 1],
+        [1, 1, 1, 1, 1, 1]
+      ],
+      // 4: 지그재그 파도
+      [
+        [1, 1, 0, 1, 1, 0],
+        [0, 1, 1, 0, 1, 1],
+        [1, 0, 1, 1, 0, 1],
+        [0, 1, 1, 0, 1, 1],
+        [1, 1, 0, 1, 1, 0]
+      ],
+      // 5: 피라미드
+      [
+        [0, 0, 2, 2, 0, 0],
+        [0, 1, 2, 2, 1, 0],
+        [1, 1, 1, 1, 1, 1],
+        [1, 1, 1, 1, 1, 1]
+      ],
+      // 6: 좌우 쌍방어벽
+      [
+        [2, 2, 0, 0, 2, 2],
+        [1, 1, 1, 1, 1, 1],
+        [1, 0, 1, 1, 0, 1],
+        [1, 1, 1, 1, 1, 1],
+        [2, 2, 0, 0, 2, 2]
+      ],
+      // 7: 체스/격자
+      [
+        [2, 1, 2, 1, 2, 1],
+        [1, 2, 1, 2, 1, 2],
+        [2, 1, 2, 1, 2, 1],
+        [1, 2, 1, 2, 1, 2],
+        [1, 1, 1, 1, 1, 1]
+      ],
+      // 8: 왕관 형태
+      [
+        [2, 0, 1, 1, 0, 2],
+        [2, 1, 2, 2, 1, 2],
+        [1, 1, 1, 1, 1, 1],
+        [1, 2, 1, 1, 2, 1],
+        [1, 1, 1, 1, 1, 1]
+      ],
+      // 9: 역피라미드
+      [
+        [2, 2, 2, 2, 2, 2],
+        [1, 2, 1, 1, 2, 1],
+        [0, 1, 2, 2, 1, 0],
+        [0, 0, 1, 1, 0, 0],
+        [1, 1, 1, 1, 1, 1]
+      ],
+      // 10: 풀 요새(단단한 별 보강)
+      [
+        [2, 2, 2, 2, 2, 2],
+        [2, 1, 2, 2, 1, 2],
+        [1, 2, 1, 1, 2, 1],
+        [2, 1, 2, 2, 1, 2],
+        [1, 1, 1, 1, 1, 1]
+      ]
+    ];
+
+    function getStageSpeedMult() {
+      const tier = getDifficultyTier(env.getScore());
+      return (1 + Math.min(0.45, (stageNum - 1) * 0.05)) * (1 + (tier - 1) * 0.08);
     }
 
-    function buildWave(waveNum) {
+    function applyBallsSpeed(speedMult) {
+      for (const b of balls) {
+        const mag = Math.hypot(b.vx, b.vy) || 285;
+        const targetMag = 285 * speedMult;
+        b.vx = (b.vx / mag) * targetMag;
+        b.vy = (b.vy / mag) * targetMag;
+      }
+    }
+
+    function buildStage(num) {
+      const idx = (num - 1) % STAGE_PATTERNS.length;
+      const pattern = STAGE_PATTERNS[idx];
       const palette = [
         ['#FF8BA7', '#C95472'],
         ['#FFB940', '#C78016'],
@@ -1779,88 +1813,141 @@ export function createActionGame(id, env) {
         ['#69A6F5', '#3B6EB8'],
         ['#A682ED', '#6B49B3']
       ];
-      const rows = waveNum === 1 ? 4 : 5;
       bricks = [];
-      for (let r = 0; r < rows; r++) {
-        const [main, dark] = palette[r % palette.length];
+      for (let r = 0; r < pattern.length; r++) {
+        const [main, dark] = palette[(r + idx) % palette.length];
         for (let c = 0; c < cols; c++) {
-          const hp = (waveNum >= 3 && r === 0 && (c === 1 || c === 4)) ? 2 : 1;
+          const cellVal = pattern[r][c];
+          if (!cellVal) continue;
+          const hp = cellVal >= 2 || (num >= 6 && r === 0) ? 2 : 1;
           bricks.push({
             x: 18 + c * bw + 2,
-            y: 50 + r * 24,
+            y: 50 + r * 22,
             w: bw - 4,
-            h: 18,
+            h: 17,
             color: main,
             dark,
             hp
           });
         }
       }
+      balls = [{ x: padX, y: CH - 72, vx: 155 * getStageSpeedMult(), vy: -240 * getStageSpeedMult() }];
     }
-    buildWave(wave);
+
+    function maybeSpawnPowerup(x, y) {
+      if (Math.random() > 0.24 || powerups.length >= 3) return;
+      const kinds = ['wide', 'multi', 'star'];
+      const kind = kinds[Math.floor(Math.random() * kinds.length)];
+      powerups.push({ x, y, vy: 115, kind });
+    }
+
+    buildStage(stageNum);
 
     return {
       onDown(x) { padX = x; },
       onMove(x, _y, _dx, _dy, down) { if (down) padX = x; },
       update(dt) {
         if (env.pointer.down) padX = env.pointer.x;
-        padX = Math.max(40, Math.min(CW - 40, padX));
+        if (wideTimer > 0) {
+          wideTimer = Math.max(0, wideTimer - dt);
+          padHalfW = wideTimer > 0 ? 58 : 40;
+        } else {
+          padHalfW = 40;
+        }
+        padX = Math.max(padHalfW, Math.min(CW - padHalfW, padX));
 
-        ballTrail.push({ x: bx, y: by, life: 0.16 });
+        for (let i = powerups.length - 1; i >= 0; i--) {
+          const p = powerups[i];
+          p.y += p.vy * dt;
+          if (Math.abs(p.x - padX) < padHalfW + 10 && Math.abs(p.y - (CH - 41)) < 18) {
+            audio.found();
+            if (p.kind === 'wide') {
+              wideTimer = 9;
+              env.popup('와이드 패들!', p.x, CH - 64, '#A682ED');
+            } else if (p.kind === 'multi') {
+              const src = balls[0] || { x: padX, y: CH - 70, vx: 150, vy: -240 };
+              balls.push({ x: src.x, y: src.y, vx: -src.vx || 150, vy: src.vy });
+              env.popup('멀티볼!', p.x, CH - 64, '#56C794');
+            } else {
+              env.addScore(35, p.x, CH - 64, '#FFCA45');
+              env.popup('+35 별 아이템!', p.x, CH - 78, '#FFCA45');
+            }
+            env.burst(p.x, p.y, '#FFE885', 10);
+            powerups.splice(i, 1);
+            continue;
+          }
+          if (p.y > CH + 24) powerups.splice(i, 1);
+        }
+
+        if (balls.length > 0) {
+          ballTrail.push({ x: balls[0].x, y: balls[0].y, life: 0.16 });
+        }
         for (let i = ballTrail.length - 1; i >= 0; i--) {
           ballTrail[i].life -= dt;
           if (ballTrail[i].life <= 0) ballTrail.splice(i, 1);
         }
 
-        bx += bvx * dt;
-        by += bvy * dt;
-        if (bx < 11) { bx = 11; bvx = Math.abs(bvx); }
-        if (bx > CW - 11) { bx = CW - 11; bvx = -Math.abs(bvx); }
-        if (by < 11) { by = 11; bvy = Math.abs(bvy); }
+        for (let bi = balls.length - 1; bi >= 0; bi--) {
+          const b = balls[bi];
+          b.x += b.vx * dt;
+          b.y += b.vy * dt;
+          if (b.x < 11) { b.x = 11; b.vx = Math.abs(b.vx); }
+          if (b.x > CW - 11) { b.x = CW - 11; b.vx = -Math.abs(b.vx); }
+          if (b.y < 11) { b.y = 11; b.vy = Math.abs(b.vy); }
 
-        if (bvy > 0 && by >= CH - 56 && by <= CH - 40 && Math.abs(bx - padX) < 44) {
-          by = CH - 56;
-          bvy = -Math.abs(bvy);
-          bvx = (bx - padX) * 5.2;
-          env.burst(bx, CH - 50, '#FFE885', 5);
-          audio.pop();
-        }
+          if (b.vy > 0 && b.y >= CH - 56 && b.y <= CH - 40 && Math.abs(b.x - padX) < padHalfW + 4) {
+            b.y = CH - 56;
+            b.vy = -Math.abs(b.vy);
+            b.vx = (b.x - padX) * 5.2;
+            env.burst(b.x, CH - 50, '#FFE885', 5);
+            audio.pop();
+          }
 
-        for (let i = bricks.length - 1; i >= 0; i--) {
-          const b = bricks[i];
-          if (bx + 8 > b.x && bx - 8 < b.x + b.w && by + 8 > b.y && by - 8 < b.y + b.h) {
-            bvy *= -1;
-            b.hp -= 1;
-            audio.found();
-            if (b.hp <= 0) {
-              env.addScore(2, b.x + b.w / 2, b.y, b.color);
-              env.burst(b.x + b.w / 2, b.y + 9, b.color, 8);
-              bricks.splice(i, 1);
-            } else {
-              env.popup('단단한 별!', b.x + b.w / 2, b.y, '#FFE066');
-              env.burst(b.x + b.w / 2, b.y + 9, '#FFFFFF', 5);
+          for (let i = bricks.length - 1; i >= 0; i--) {
+            const br = bricks[i];
+            if (b.x + 8 > br.x && b.x - 8 < br.x + br.w && b.y + 8 > br.y && b.y - 8 < br.y + br.h) {
+              b.vy *= -1;
+              br.hp -= 1;
+              audio.found();
+              if (br.hp <= 0) {
+                const cx = br.x + br.w / 2;
+                const cy = br.y + br.h / 2;
+                env.addScore(15, cx, br.y, br.color);
+                env.burst(cx, cy, br.color, 8);
+                maybeSpawnPowerup(cx, cy);
+                bricks.splice(i, 1);
+              } else {
+                env.popup('단단한 별!', br.x + br.w / 2, br.y, '#FFE066');
+                env.burst(br.x + br.w / 2, br.y + 9, '#FFFFFF', 5);
+              }
+
+              if (bricks.length === 0) {
+                stageNum++;
+                audio.fanfare();
+                const clearBonus = 60 + stageNum * 15;
+                env.addScore(clearBonus, CW / 2, CH / 2, '#FFCA45');
+                env.popup(`STAGE ${stageNum} (+${clearBonus})`, CW / 2, CH / 2 - 22, '#FFE066');
+                if (env.ring) env.ring(CW / 2, CH / 2, '#FFCA45', 48);
+                buildStage(stageNum);
+                applyBallsSpeed(getStageSpeedMult());
+              }
+              break;
             }
-            if (bricks.length === 0) {
-              wave++;
-              audio.fanfare();
-              env.addScore(20, CW / 2, CH / 2, '#FFCA45');
-              if (env.ring) env.ring(CW / 2, CH / 2, '#FFCA45', 48);
-              buildWave(wave);
-              applyWaveSpeed(1 + Math.min(0.45, (wave - 1) * 0.14));
-            }
-            break;
+          }
+
+          if (b.y > CH + 20) {
+            balls.splice(bi, 1);
           }
         }
 
-        if (by > CH + 20) {
+        if (balls.length === 0) {
           lives--;
           audio.miss();
           if (env.shake) env.shake(8);
           if (env.flash) env.flash('#FF5964', 0.24);
           if (lives <= 0) { env.gameOver('별공을 모두 놓쳤어요!'); return; }
-          bx = padX; by = CH - 72;
-          bvx = 135 * (1 + Math.min(0.4, (wave - 1) * 0.12));
-          bvy = -235 * (1 + Math.min(0.4, (wave - 1) * 0.12));
+          const mult = getStageSpeedMult();
+          balls = [{ x: padX, y: CH - 72, vx: 145 * mult, vy: -240 * mult }];
         }
       },
       draw(ctx) {
@@ -1881,19 +1968,29 @@ export function createActionGame(id, env) {
         drawCatSprite(ctx, catImg, CW - 28, CH - 18, 36);
         ctx.globalAlpha = 1;
 
-        for (const b of bricks) {
-          drawBevelBox(ctx, b.x, b.y, b.w, b.h, 6, b.color, b.dark, 'rgba(255,255,255,0.5)', '#472E22');
-          if (b.hp > 1) {
+        for (const br of bricks) {
+          drawBevelBox(ctx, br.x, br.y, br.w, br.h, 6, br.color, br.dark, 'rgba(255,255,255,0.5)', '#472E22');
+          if (br.hp > 1) {
             ctx.strokeStyle = '#FFF5C2';
             ctx.lineWidth = 1.6;
-            ctx.strokeRect(b.x + 3, b.y + 3, b.w - 6, b.h - 6);
+            ctx.strokeRect(br.x + 3, br.y + 3, br.w - 6, br.h - 6);
           }
         }
 
-        drawBevelBox(ctx, padX - 40, CH - 48, 80, 14, 7, '#9B7CF2', '#5F41B0', 'rgba(255,255,255,0.55)', '#472E22');
+        for (const p of powerups) {
+          const col = p.kind === 'wide' ? '#A682ED' : (p.kind === 'multi' ? '#56C794' : '#FFCA45');
+          const tag = p.kind === 'wide' ? 'W' : (p.kind === 'multi' ? 'M' : '★');
+          roundRect(ctx, p.x - 11, p.y - 11, 22, 22, 11, col, '#472E22', 1.6);
+          ctx.fillStyle = '#FFFFFF';
+          ctx.font = '800 11px Jua, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(tag, p.x, p.y + 4);
+        }
+
+        drawBevelBox(ctx, padX - padHalfW, CH - 48, padHalfW * 2, 14, 7, '#9B7CF2', '#5F41B0', 'rgba(255,255,255,0.55)', '#472E22');
         ctx.fillStyle = '#FFD15C';
-        ctx.beginPath(); ctx.arc(padX - 33, CH - 41, 4, 0, Math.PI * 2); ctx.fill();
-        ctx.beginPath(); ctx.arc(padX + 33, CH - 41, 4, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(padX - padHalfW + 7, CH - 41, 4, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(padX + padHalfW - 7, CH - 41, 4, 0, Math.PI * 2); ctx.fill();
         drawStarShape(ctx, padX, CH - 41, 5.5, '#FFE885');
 
         for (const t of ballTrail) {
@@ -1902,19 +1999,26 @@ export function createActionGame(id, env) {
           ctx.arc(t.x, t.y, 6 * (t.life / 0.16), 0, Math.PI * 2);
           ctx.fill();
         }
-        ctx.fillStyle = '#FFF5CC';
-        ctx.strokeStyle = '#472E22';
-        ctx.lineWidth = 1.8;
-        ctx.beginPath(); ctx.arc(bx, by, 8.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-        drawStarShape(ctx, bx, by, 6.5, '#FFAE2B');
+        for (const b of balls) {
+          ctx.fillStyle = '#FFF5CC';
+          ctx.strokeStyle = '#472E22';
+          ctx.lineWidth = 1.8;
+          ctx.beginPath(); ctx.arc(b.x, b.y, 8.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          drawStarShape(ctx, b.x, b.y, 6.5, '#FFAE2B');
+        }
 
         drawLivesHUD(ctx, lives, 3);
+        roundRect(ctx, CW - 78, 10, 66, 20, 6, 'rgba(46, 43, 82, 0.78)', '#FFF5C2', 1.2);
+        ctx.fillStyle = '#FFF5C2';
+        ctx.font = '800 10.5px Jua, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(`STG ${stageNum}/10`, CW - 45, 24);
       }
     };
   }
 
   // =========================================================================
-  // 10. 털실 꼬리잡기 (dt 물리 보정 · 꼬리 포획 파티클/탄성 · 3단계 난이도)
+  // 9. 털실 꼬리잡기 (점수 상향 · 300/600/900 난이도)
   // =========================================================================
   if (id === 'yarn_snake') {
     const cols = 15, rows = 15, cell = 20;
@@ -1967,10 +2071,10 @@ export function createActionGame(id, env) {
       update(dt) {
         stepT += dt;
         const sc = env.getScore();
-        const stage = sc < 12 ? 1 : (sc < 28 ? 2 : 3);
-        const baseInterval = stage === 1 ? 0.165 : (stage === 2 ? 0.135 : 0.112);
-        const minInterval = stage === 1 ? 0.125 : (stage === 2 ? 0.102 : 0.082);
-        const interval = Math.max(minInterval, baseInterval - sc * 0.0018);
+        const stage = getDifficultyTier(sc);
+        const baseInterval = stage === 1 ? 0.165 : (stage === 2 ? 0.14 : (stage === 3 ? 0.118 : 0.098));
+        const minInterval = stage === 1 ? 0.125 : (stage === 2 ? 0.105 : (stage === 3 ? 0.088 : 0.074));
+        const interval = Math.max(minInterval, baseInterval - Math.min(0.03, sc * 0.00005));
 
         if (stepT < interval) return;
         stepT = 0;
@@ -1989,7 +2093,8 @@ export function createActionGame(id, env) {
           audio.found();
           const hx = ox + head.x * cell + cell / 2;
           const hy = oy + head.y * cell + cell / 2;
-          env.addScore(1, hx, hy - 8, '#FFCA45');
+          const pts = 12 + stage * 4;
+          env.addScore(pts, hx, hy - 8, '#FFCA45');
           env.burst(hx, hy, '#FFCA45', 9);
           if (env.ring) env.ring(hx, hy, '#FFBE3B', 22);
           food = spawnFood();

@@ -3532,3 +3532,58 @@ button {
   opacity: 1;
   transform: translate(-50%, 0);
 }
+
+/* 꾸미기·옷장 미리보기 바 & 선택 강조 */
+.preview-action-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  margin: 4px 0 8px;
+  border-radius: 11px;
+  background: var(--amber-soft);
+  border: 1.5px solid var(--amber);
+}
+.pab-info {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  flex-wrap: wrap;
+  font-size: 11.5px;
+}
+.pab-info strong { color: var(--ink); font-weight: 800; }
+.pab-info small { color: var(--ink-muted); font-size: 10.5px; }
+.pab-badge {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--amber);
+  color: #FFFFFF;
+  font-size: 10px;
+  font-weight: 800;
+}
+.pab-btns, .wp-preview-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+.wp-preview-actions { margin-top: 6px; }
+.decor-card.is-previewing,
+.costume-tile.previewing,
+.wardrobe-preview-stage.is-previewing {
+  border-color: var(--amber);
+  background: var(--amber-soft);
+}
+.decor-btn.preview {
+  background: var(--surface);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.decor-btn.previewing {
+  background: var(--amber);
+  border-color: var(--amber);
+  color: #FFFFFF;
+}

@@ -484,14 +484,10 @@ function handleArcadeGameOver(gameId, { score, reason }) {
     app.state.stats.arcadeSGrades = (app.state.stats.arcadeSGrades || 0) + 1;
   }
 
-  const extraRecordStars = isNewBest && prevBest > 0 ? 2 : 0;
-  const totalStars = rewards.stars + extraRecordStars;
+  const extraRecordEnergy = isNewBest && prevBest > 0 ? 5 : 0;
+  const totalEnergy = rewards.energy + extraRecordEnergy;
 
-  app.state.jelly += rewards.jelly;
-  app.state.stars += totalStars;
-  app.state.energy = Math.min(getMaxEnergy(app.state) + 20, app.state.energy + rewards.energy);
-  app.state.hearts += rewards.hearts;
-  app.state.stats.totalJellyEarned += rewards.jelly;
+  app.state.energy = Math.min(getMaxEnergy(app.state) + 40, app.state.energy + totalEnergy);
 
   const ownedIds = app.state.ownedCats?.length ? app.state.ownedCats : ['mochi'];
   const playerCatId = ownedIds.includes(app.state.arcadeSelectedCat) ? app.state.arcadeSelectedCat : ownedIds[0];
@@ -510,10 +506,7 @@ function handleArcadeGameOver(gameId, { score, reason }) {
       badge: `깜짝 응원 티켓 획득! (${newCoupon.triggerLabel})`,
       title: newCoupon.title,
       desc: `${newCoupon.desc} (${game.title} ${formatNum(score)}점 보상도 함께 지급되었어요!)`,
-      stars: totalStars,
-      jelly: rewards.jelly,
-      energy: rewards.energy,
-      hearts: rewards.hearts,
+      stars: 0, jelly: 0, energy: totalEnergy, hearts: 0
       btnText: '고마워!'
     });
     renderModal();
@@ -536,10 +529,7 @@ function handleArcadeGameOver(gameId, { score, reason }) {
     badge: badgeParts.join(' · '),
     title: `${game.title} 완료`,
     desc: reason || '즐거운 한 판이었어요! 획득한 보상을 확인하세요.',
-    stars: totalStars,
-    jelly: rewards.jelly,
-    energy: rewards.energy,
-    hearts: rewards.hearts
+    stars: 0, jelly: 0, energy: totalEnergy, hearts: 0
   };
   renderModal();
 }
@@ -721,8 +711,6 @@ function tryMergeOrMove(fromIdx, toIdx) {
       app.lastMergedCell = toIdx;
       app.state.stats.totalMerges = (app.state.stats.totalMerges || 0) + 1;
       app.state.daily.merges = (app.state.daily.merges || 0) + 1;
-      app.state.jelly += 2;
-      app.state.stats.totalJellyEarned += 2;
 
       if (app.state.ownedCats.includes('kong') && Math.random() < 0.16) {
         app.state.energy = Math.min(getMaxEnergy(app.state), app.state.energy + 2);
@@ -782,25 +770,20 @@ function deliverOrder(orderId) {
   }
 
   const starMult = app.state.ownedCats.includes('latte') ? 1.2 : 1.0;
-  const jellyMult = app.state.ownedCats.includes('snow') ? 1.25 : 1.0;
   const nextCombo = Math.min(4, (app.state.orderCombo || 0) + 1);
   app.state.orderCombo = nextCombo;
   const comboMult = getOrderComboMult(nextCombo);
 
   const gainedStars = Math.round(order.rewardStars * starMult * comboMult);
-  const gainedJelly = Math.round(order.rewardJelly * jellyMult * comboMult);
 
   app.state.stars += gainedStars;
-  app.state.jelly += gainedJelly;
-  app.state.hearts += 3;
-  app.state.stats.totalJellyEarned += gainedJelly;
   app.state.stats.ordersCompleted = (app.state.stats.ordersCompleted || 0) + 1;
   app.state.daily.orders = (app.state.daily.orders || 0) + 1;
 
   app.state.orders[idx] = generateOrder(app.state, idx + 1);
   app.selectedCell = null;
   audio.fanfare();
-  showToast(`배달 완료!${nextCombo >= 2 ? ` (${nextCombo}콤보)` : ''} ★+${gainedStars} · 젤리+${gainedJelly}`);
+  showToast(`배달 완료!${nextCombo >= 2 ? ` (${nextCombo}콤보)` : ''} ★+${gainedStars}`);
   saveState(app.state);
   render();
 }
@@ -838,14 +821,11 @@ function petCat(catId, fromRoom = true, posPct = null) {
   let gainedHeart = 0;
   if (readyForReward) {
     app.catPetCooldowns[catId] = now + 6000;
-    bonusJelly = Math.max(2, Math.round(cat.jellyPerSec * 1.4));
     gainedHeart = cat.heartPerPet;
-    app.state.jelly += bonusJelly;
     app.state.hearts += gainedHeart;
     app.state.catExp[catId] = (app.state.catExp[catId] || 0) + 4;
     app.state.stats.totalPets += 1;
     app.state.daily.pets = (app.state.daily.pets || 0) + 1;
-    app.state.stats.totalJellyEarned += bonusJelly;
   } else {
     app.state.catExp[catId] = (app.state.catExp[catId] || 0) + 1;
   }
@@ -870,7 +850,7 @@ function petCat(catId, fromRoom = true, posPct = null) {
       if (app.activeTab === 'room') render();
     }, 3200);
     render();
-    spawnParticle(readyForReward ? `♥+${gainedHeart} · +${bonusJelly}` : '갸르릉 ♪', xPct, yPct - 10);
+    spawnParticle(readyForReward ? `♥+${gainedHeart}` : '갸르릉 ♪', xPct, yPct - 10);
   } else {
     const quote = cat.quotes[Math.floor(Math.random() * cat.quotes.length)];
     showToast(`${dispName}: "${quote}"`);
@@ -884,13 +864,10 @@ function petAllCats() {
   audio.chime();
   const now = Date.now();
   if (!app.state.catCare) app.state.catCare = {};
-  let totalJ = 0;
   let totalH = 0;
   app.state.ownedCats.forEach(catId => {
     const cat = CATS.find(c => c.id === catId);
     if (!cat) return;
-    const j = Math.max(2, Math.round(cat.jellyPerSec * 1.5));
-    totalJ += j;
     totalH += cat.heartPerPet;
     app.state.catExp[catId] = (app.state.catExp[catId] || 0) + 5;
     app.state.catCare[catId] = { ...(app.state.catCare[catId] || {}), lastPetAt: now };
@@ -899,9 +876,7 @@ function petAllCats() {
     app.happyCats.add(catId);
     triggerCatAffection(catId, 'jump', 2200);
   });
-  app.state.jelly += totalJ;
   app.state.hearts += totalH;
-  app.state.stats.totalJellyEarned += totalJ;
   app.allPetCooldown = 12;
 
   app.speechBubble = { name: '셰어하우스 냥이들', text: '다 같이 갸르릉~ 컨디션 최고다옹!', xPct: 50, yPct: 68 };
@@ -913,7 +888,7 @@ function petAllCats() {
   }, 2400);
 
   render();
-  spawnParticle(`모두 쓰담 +${totalJ}`, 50, 56);
+  spawnParticle(`모두 쓰담 ♥+${totalH}`, 50, 56);
   saveState(app.state);
 }
 

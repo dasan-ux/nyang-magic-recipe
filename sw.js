@@ -80,6 +80,7 @@ self.addEventListener('activate', (event) => {
 });
 
 self.addEventListener('fetch', (event) => {
+  if (e.request.url.includes('/api/')) return;
   if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
   const isStaticImg = /\.(png|jpg|jpeg|svg|webp)$/i.test(url.pathname);

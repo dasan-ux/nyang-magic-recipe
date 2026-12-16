@@ -506,7 +506,7 @@ function handleArcadeGameOver(gameId, { score, reason }) {
       badge: `깜짝 응원 티켓 획득! (${newCoupon.triggerLabel})`,
       title: newCoupon.title,
       desc: `${newCoupon.desc} (${game.title} ${formatNum(score)}점 보상도 함께 지급되었어요!)`,
-      stars: 0, jelly: 0, energy: totalEnergy, hearts: 0
+      stars: 0, jelly: 0, energy: totalEnergy, hearts: 0,
       btnText: '고마워!'
     });
     renderModal();

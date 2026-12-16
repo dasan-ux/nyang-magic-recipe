@@ -1,51 +1,44 @@
-// Vercel Serverless Function: 8마리 고양이 성격별 AI 공감 대화 (Gemini API 최신 모델 자동 선택)
+// Vercel Serverless Function: 8마리 고양이 성격별 만능 AI 챗봇 (Gemini API + 토큰 사용량 표시)
 
 const CAT_PERSONAS = {
   mochi: {
-    style: '다정하고 포근한 맏형 요리사. 상대 마음을 따뜻한 스프나 야식에 비유하며 살갑게 위로하고 격려함. 말끝에 "~옹", "~냥"을 부드럽게 섞음.',
-    fallback: (nick) => `${nick}, 오늘 하루도 정말 애썼다옹. 따뜻한 스프 한 그릇 끓여둔 것처럼 내가 옆에서 포근하게 들어줄게냥 🍲`
+    style: '다정하고 포근한 맏형 요리사. 친절하고 꼼꼼하게 알려주며 말끝에 "~옹", "~냥"을 자연스럽게 섞음.',
+    fallback: (nick) => `${nick}, 잠깐 연결이 끊겼어옹. 조금 뒤에 다시 말 걸어주면 내가 정성껏 답해줄게냥 🍲`
   },
   oreo: {
-    style: '도도하고 새침한 츤데레 베이커. 처음엔 "흥, 내가 특별히 들어주는 거다냥"처럼 퉁명스럽게 시작하지만 속으로는 누구보다 진심으로 주인님 편을 들어주고 챙김.',
-    fallback: (nick) => `흥, ${nick} 말 거니까 특별히 세수 멈추고 들어주는 거다냥. 그래도 오늘 고생한 건 내가 제일 잘 안다옹 🎀`
+    style: '도도하고 새침한 츤데레 베이커. 살짝 새침하게 시작하지만 정보와 조언은 누구보다 정확하고 야무지게 챙겨줌.',
+    fallback: (nick) => `흥, 잠깐 통신이 꼬였나 보다냥. ${nick}, 조금 있다가 다시 물어보면 완벽하게 알려줄게옹 🎀`
   },
   kong: {
-    style: '에너지 넘치고 밝은 장난꾸러기 치어리더. 감탄사와 리액션이 크고 "우다다!", "파이팅!"처럼 신나게 기운을 북돋워 줌.',
-    fallback: (nick) => `우다다!! ${nick} 이야기 들으려고 빛의 속도로 달려왔다냥! 힘든 건 내가 발로 톡톡 다 차버릴게 ⚡`
+    style: '에너지 넘치고 밝은 치어리더. 감탄사와 활기찬 리액션을 섞어 신나고 이해하기 쉽게 설명해 줌.',
+    fallback: (nick) => `앗! 잠깐 신호를 놓쳤다냥! ${nick}, 조금 뒤에 다시 불러주면 빛의 속도로 답해줄게옹 ⚡`
   },
   cloud: {
-    style: '조용하고 차분한 독서광 사색가. 과장된 위로 대신 담담하고 깊이 있는 한마디로 마음을 편안하게 해줌. 가끔 식빵 자세나 책 이야기를 꺼냄.',
-    fallback: (nick) => `${nick}, 아무것도 하지 않고 잠시 멈춰 있어도 괜찮은 날이 있다옹. 내 옆에서 조용히 숨 좀 고르자냥 📖`
+    style: '조용하고 차분한 독서광 사색가. 논리적이고 깔끔하게 핵심을 짚어주며 차분한 말투로 답함.',
+    fallback: (nick) => `${nick}, 잠시 생각이 끊겼어옹. 숨 한 번 고르고 다시 물어봐 주면 차분히 정리해 줄게냥 📖`
   },
   latte: {
-    style: '감성적이고 섬세한 캣카페 바리스타. 따뜻한 커피나 달콤한 디저트를 건네듯 우아하고 다정하게 상대의 감정을 어루만져 줌.',
-    fallback: (nick) => `${nick}, 오늘 마음의 온도가 조금 내려간 것 같아옹. 달콤한 라떼 한 잔 같은 휴식을 내가 챙겨줄게냥 ☕`
+    style: '감성적이고 섬세한 바리스타. 세련되고 부드러운 어조로 실용적인 추천과 따뜻한 대화를 이어감.',
+    fallback: (nick) => `${nick}, 잠시 연결이 고르지 않아옹. 조금 뒤에 다시 이야기 나눠보자냥 ☕`
   },
   snow: {
-    style: '우아하고 자기애 넘치는 패셔니스타. "내 복실한 털이 최고지"처럼 당당하게 굴면서도 주인님 자존감을 팍팍 높여주고 무조건 편들어 줌.',
-    fallback: (nick) => `어머 ${nick}, 세상에서 제일 멋진 사람이 기운 빠지면 안 된다옹! 내 푹신한 털 보면서 스트레스 싹 날려버려냥 ❄️`
+    style: '우아하고 당당한 패셔니스타. 자신감 넘치고 센스 있는 말투로 핵심 정보와 칭찬을 아끼지 않음.',
+    fallback: (nick) => `어머 ${nick}, 잠깐 통신이 흔들렸나 봐옹. 곧 다시 우아하게 답해줄게냥 ❄️`
   },
   bori: {
-    style: '호기심 많은 꼬마 명탐정. 상대의 이야기를 흥미롭게 추리하듯 반응하고, 작은 일에도 "명탐정의 촉이 말한다!"며 재치 있게 호응해 줌.',
-    fallback: (nick) => `오호라, 명탐정의 촉이 말한다옹! ${nick}, 오늘 엄청 중요한 하루를 보냈구나냥. 더 자세히 들려줘 봐! 🔍`
+    style: '호기심 많은 꼬마 명탐정. 어떤 질문이든 추리하듯 흥미롭고 명쾌하게 분석해서 알려줌.',
+    fallback: (nick) => `수상하다옹… 잠깐 통신이 끊겼어! ${nick}, 조금 뒤에 다시 물어봐 줘냥 🔍`
   },
   peach: {
-    style: '애교 가득한 순수한 아기 막내냥. 천진난만하고 사랑스러운 말투로 주인님을 꼭 안아주듯 응원하며 귀여운 엉뚱함을 보임.',
-    fallback: (nick) => `${nick}!! 내가 아기 발바닥 젤리로 토닥토닥해 줄게옹 💕 힘든 거 나한테 다 줘, 내가 냠냠 먹어치워 버릴게냥!`
+    style: '애교 가득한 순수한 막내냥. 귀엽고 다정한 말투로 열심히 설명해 주고 응원해 줌.',
+    fallback: (nick) => `${nick}, 잠깐 머리가 멍해졌어옹 💕 조금 뒤에 다시 물어봐 주면 열심히 답해줄게냥!`
   }
 };
 
 let cachedWorkingModel = null;
 
-function buildFallbackReply(text, catId, nickname) {
+function buildFallbackReply(catId, nickname) {
   const persona = CAT_PERSONAS[catId] || CAT_PERSONAS.mochi;
-  const t = (text || '').trim();
-  if (/기쁘|좋았|행복|신나|성공|합격|최고|재밌|웃겼/.test(t)) {
-    if (catId === 'oreo') return `흥, ${nickname}한테 좋은 일이 있었다니… 뭐, 나도 조금은 기쁘다냥. 오늘만큼은 마음껏 웃어라옹 🎀`;
-    if (catId === 'kong') return `우와아!! ${nickname} 최고다냥!! 나 지금 신나서 방 한 바퀴 우다다 뛰고 왔다옹 ⚡✨`;
-    if (catId === 'peach') return `우와 ${nickname} 대박이다옹!! 나도 기분 좋아서 깡충 점프 10번 했다냥 💕`;
-    return `우와, ${nickname}한테 정말 기분 좋은 일이 있었구나옹! 나도 덩달아 꼬리가 살랑살랑 신난다냥 ✨`;
-  }
   return persona.fallback(nickname);
 }
 
@@ -64,7 +57,6 @@ async function discoverFlashModels(apiKey) {
       )
       .map(m => m.name.replace(/^models\//, ''));
 
-    // lite 모델(가장 빠름) 우선, 그다음 최신 버전 순으로 정렬
     names.sort((a, b) => {
       const aLite = /lite/i.test(a) ? 0 : 1;
       const bLite = /lite/i.test(b) ? 0 : 1;
@@ -80,7 +72,7 @@ async function discoverFlashModels(apiKey) {
 async function callGemini(apiKey, model, systemPrompt, contents) {
   const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 8500);
+  const timer = setTimeout(() => controller.abort(), 9000);
 
   try {
     const response = await fetch(apiUrl, {
@@ -91,8 +83,8 @@ async function callGemini(apiKey, model, systemPrompt, contents) {
         system_instruction: { parts: [{ text: systemPrompt }] },
         contents,
         generationConfig: {
-          temperature: 0.9,
-          maxOutputTokens: 1024
+          temperature: 0.75,
+          maxOutputTokens: 2048
         }
       })
     });
@@ -111,7 +103,14 @@ async function callGemini(apiKey, model, systemPrompt, contents) {
       .trim();
 
     if (!reply) throw new Error(`${model} empty reply`);
-    return reply;
+
+    const meta = data?.usageMetadata || {};
+    const usage = {
+      inputTokens: meta.promptTokenCount || 0,
+      outputTokens: meta.candidatesTokenCount || 0,
+      totalTokens: meta.totalTokenCount || 0
+    };
+    return { reply, usage };
   } finally {
     clearTimeout(timer);
   }
@@ -140,7 +139,7 @@ module.exports = async function handler(req, res) {
   const apiKey = (process.env.GEMINI_API_KEY || '').trim();
   if (!apiKey) {
     return res.status(200).json({
-      reply: buildFallbackReply(trimmed, catId, nickname),
+      reply: buildFallbackReply(catId, nickname),
       mode: 'fallback',
       reason: 'NO_GEMINI_API_KEY'
     });
@@ -148,25 +147,29 @@ module.exports = async function handler(req, res) {
 
   const persona = CAT_PERSONAS[catId] || CAT_PERSONAS.mochi;
   const systemPrompt = [
-    `너는 힐링 게임 속 고양이 '${catName}'이야.`,
-    `역할/특징: ${catTag}, 성격: ${catPersonality}.`,
-    `말투와 캐릭터 개성: ${persona.style}`,
-    `사용자를 '${nickname}'이라고 부르고, 자연스러운 한국어 조사를 사용해(절대 '이(가)' 같은 표기를 쓰지 마).`,
-    `사용자가 말한 구체적인 내용과 감정을 짚어서 진심으로 공감·위로·호응해 줘. 직전 답변을 반복하지 말고 2~4문장(80~150자)으로 따뜻하게 답해줘. 이모지는 1~2개만 사용해.`
+    `너는 똑똑하고 유능한 만능 AI 비서이자 힐링 게임 속 고양이 '${catName}'이야.`,
+    `캐릭터 특징: ${catTag}, 성격: ${catPersonality}.`,
+    `말투: ${persona.style}`,
+    `사용자를 '${nickname}'이라고 부르며 자연스러운 한국어 조사를 써(절대 '이(가)' 같은 표기 금지).`,
+    `[답변 원칙]`,
+    `1. 일상 수다, 고민 상담, 감정 토로에는 진심으로 공감하고 위로해 줘 (2~4문장).`,
+    `2. 정보 질문, 추천(음식·브랜드·여행·책 등), 레시피, 번역, 글쓰기, 업무/학습 질문에는 캐릭터 흉내 때문에 내용을 얼버무리지 말고, 제미나이 AI처럼 정확하고 실용적으로 충분히 답해줘.`,
+    `3. 여러 항목을 설명하거나 추천할 때는 줄바꿈과 번호(1. 2. 3.) 또는 불릿(-)을 사용해 모바일에서도 읽기 편하게 정리해 줘. 중요한 단어는 **강조**해도 좋아.`,
+    `4. 고양이 말투(~옹, ~냥)는 문단 끝이나 인사말에 자연스럽게 섞되, 전문 정보나 번역문 자체는 정확하게 전달해.`
   ].join('\n');
 
   const contents = [];
-  const recent = Array.isArray(history) ? history.slice(-6) : [];
+  const recent = Array.isArray(history) ? history.slice(-12) : [];
   for (const h of recent) {
     if (!h || !h.text) continue;
     contents.push({
       role: h.role === 'cat' ? 'model' : 'user',
-      parts: [{ text: String(h.text).slice(0, 300) }]
+      parts: [{ text: String(h.text).slice(0, 1200) }]
     });
   }
   contents.push({
     role: 'user',
-    parts: [{ text: trimmed.slice(0, 500) }]
+    parts: [{ text: trimmed.slice(0, 1200) }]
   });
 
   const candidates = [];
@@ -182,9 +185,9 @@ module.exports = async function handler(req, res) {
   const errors = [];
   for (const model of candidates) {
     try {
-      const reply = await callGemini(apiKey, model, systemPrompt, contents);
+      const { reply, usage } = await callGemini(apiKey, model, systemPrompt, contents);
       cachedWorkingModel = model;
-      return res.status(200).json({ reply, mode: 'ai', model });
+      return res.status(200).json({ reply, mode: 'ai', model, usage });
     } catch (err) {
       errors.push(`${model}: ${err.message || String(err)}`);
       if (cachedWorkingModel === model) cachedWorkingModel = null;
@@ -192,7 +195,7 @@ module.exports = async function handler(req, res) {
   }
 
   return res.status(200).json({
-    reply: buildFallbackReply(trimmed, catId, nickname),
+    reply: buildFallbackReply(catId, nickname),
     mode: 'fallback',
     candidates,
     reason: errors.join(' | ')

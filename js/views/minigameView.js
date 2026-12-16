@@ -37,11 +37,14 @@ export function renderMinigameView(ctx) {
           </div>
 
           <div class="arc-play-right">
-            <span class="arc-lv-pill" id="arcadeLiveLv" title="현재 난이도 단계 (300/600/900점마다 상승)">LV.1</span>
+            <span class="arc-lv-pill" id="arcadeLiveLv" title="현재 난이도 단계">LV.1</span>
             <div class="arc-score-pill">
               <small>SCORE</small>
               <strong id="arcadeLiveScore">0</strong>
             </div>
+            <button type="button" class="arc-finish-btn" data-action="finish-arcade" title="현재 점수로 종료 및 보상 정산">
+              정산
+            </button>
             <button type="button" class="arc-icon-only" data-action="restart-arcade" title="다시 시작" aria-label="다시 시작">
               ${icon('refresh')}
             </button>

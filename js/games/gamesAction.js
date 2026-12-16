@@ -363,18 +363,6 @@ export function createActionGame(id, env) {
             ctx.fillStyle = `rgba(255, 246, 194, ${(starAlpha * blink).toFixed(2)})`;
             ctx.fillRect(st.x, sy, st.size, st.size);
           }
-          ctx.fillStyle = '#FFE98A';
-          ctx.fillRect(CW - 64, 44, 24, 24);
-          ctx.fillStyle = hRatio < 0.8 ? '#7B69B0' : '#1E284B';
-          ctx.fillRect(CW - 56, 40, 20, 20);
-        } else {
-          ctx.fillStyle = 'rgba(255, 238, 155, 0.35)';
-          ctx.fillRect(CW - 72, 38, 36, 36);
-          ctx.fillStyle = '#FFE066';
-          ctx.strokeStyle = PIXEL_INK;
-          ctx.lineWidth = 2;
-          ctx.fillRect(CW - 66, 44, 24, 24);
-          ctx.strokeRect(CW - 66, 44, 24, 24);
         }
 
         ctx.save();

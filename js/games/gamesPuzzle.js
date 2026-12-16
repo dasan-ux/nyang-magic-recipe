@@ -952,14 +952,7 @@ export function createPuzzleGame(id, env) {
     return {
       controls: {
         mode: 'dpad',
-        extraLabel: '정산하기',
-        onDir(dir) { move(dir); },
-        onExtra() { env.gameOver('디저트 트레이 완성!'); }
-      },
-      onDown(x, y) {
-        if (x >= CW - 98 && x <= CW - 14 && y >= 22 && y <= 54) {
-          env.gameOver('디저트 트레이 완성!');
-        }
+        onDir(dir) { move(dir); }
       },
       onSwipe(dir) { move(dir); },
       onKey(k) {
@@ -1004,14 +997,9 @@ export function createPuzzleGame(id, env) {
         ctx.fillText(`LV.${getStage()} · 디저트 합치기`, 60, 38);
         ctx.font = '600 11px sans-serif';
         ctx.fillStyle = '#9C7B5E';
-        ctx.fillText('상하좌우 스와이프', 60, 54);
+        ctx.fillText('십자키 또는 스와이프 패드로 이동', 60, 54);
 
-        drawDifficultyBadge(ctx, env.getScore(), CW - 54, 4);
-        drawBevelBox(ctx, CW - 94, 26, 80, 28, 9, '#FFF3E4', '#C9AD8E', '#FFFFFF', PIXEL_INK);
-        ctx.fillStyle = '#5E432C';
-        ctx.font = '700 11.5px Jua, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText('정산하기', CW - 54, 44);
+        drawDifficultyBadge(ctx, env.getScore(), CW - 54, 16);
 
         drawBevelBox(ctx, GX - 8, GY - 8, N * CELL + 16, N * CELL + 16, 16, '#D9C0A6', '#AD9072', 'rgba(255,255,255,0.28)', PIXEL_INK);
 
@@ -1940,7 +1928,7 @@ export function createPuzzleGame(id, env) {
       controls: {
         mode: 'buttons',
         getState: () => ({
-          cols: 4,
+          cols: 2,
           buttons: PADS.map((p, i) => ({
             id: i,
             sub: p.note,
@@ -2134,7 +2122,7 @@ export function createPuzzleGame(id, env) {
       controls: {
         mode: 'buttons',
         getState: () => ({
-          cols: 4,
+          cols: 2,
           buttons: btnOrder.map((itemIdx, slot) => ({
             id: slot,
             label: ITEMS[itemIdx].name,

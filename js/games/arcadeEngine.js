@@ -247,17 +247,20 @@ function mountBottomControlDeck(controlEl, spec, env, game, isEnded) {
   };
 
   // 1) 좌우 연속 조향 슬라이드 패드 (sky_jump, free_fall, food_drop, star_breaker)
+  // 상단 안내 라벨과 하단 노브 이동 트랙을 완전히 분리하여 노브가 글자를 절대 가리지 않음!
   if (spec.mode === 'slider') {
-    const label = spec.label || '좌우로 밀거나 버튼을 눌러 이동';
+    const label = spec.label || '좌우로 밀거나 ◀ ▶ 버튼으로 이동';
     controlEl.innerHTML = `
-      <div class="acd-shell acd-slider">
-        <button type="button" class="acd-step-btn" data-step="-1" aria-label="왼쪽 이동">◀</button>
-        <div class="acd-track" id="acdSliderTrack">
-          <div class="acd-track-rail"></div>
-          <span class="acd-track-hint">${label}</span>
-          <div class="acd-thumb" id="acdSliderThumb" style="left:50%">🐾</div>
+      <div class="acd-shell acd-slider-box">
+        <div class="acd-top-guide">${label}</div>
+        <div class="acd-slider-row">
+          <button type="button" class="acd-step-btn" data-step="-1" aria-label="왼쪽 이동">◀</button>
+          <div class="acd-track" id="acdSliderTrack">
+            <div class="acd-track-rail"></div>
+            <div class="acd-thumb" id="acdSliderThumb" style="left:50%">🐾</div>
+          </div>
+          <button type="button" class="acd-step-btn" data-step="1" aria-label="오른쪽 이동">▶</button>
         </div>
-        <button type="button" class="acd-step-btn" data-step="1" aria-label="오른쪽 이동">▶</button>
       </div>
     `;
     const track = controlEl.querySelector('#acdSliderTrack');
@@ -440,63 +443,73 @@ function mountBottomControlDeck(controlEl, spec, env, game, isEnded) {
     };
   }
 
-  // 5) 4방향 D-Pad + 스와이프 + 보조 액션 (yarn_snake, pastry_2048)
+  // 5) 정통 십자(+) D-Pad + 우측 엄지 스와이프 패드 듀얼 구성 (yarn_snake, pastry_2048)
   if (spec.mode === 'dpad') {
     controlEl.innerHTML = `
-      <div class="acd-shell acd-dpad-wrap" id="acdDpadWrap">
-        <div class="acd-dpad-grid">
-          <button type="button" class="acd-dpad-btn left" data-dir="left" aria-label="왼쪽">◀</button>
-          <div class="acd-dpad-mid">
-            <button type="button" class="acd-dpad-btn up" data-dir="up" aria-label="위">▲</button>
-            <button type="button" class="acd-dpad-btn down" data-dir="down" aria-label="아래">▼</button>
-          </div>
-          <button type="button" class="acd-dpad-btn right" data-dir="right" aria-label="오른쪽">▶</button>
+      <div class="acd-shell acd-dpad-dual" id="acdDpadWrap">
+        <div class="acd-cross-pad" aria-label="십자 방향키">
+          <span class="acd-cross-spacer"></span>
+          <button type="button" class="acd-cross-btn up" data-dir="up" aria-label="위">▲</button>
+          <span class="acd-cross-spacer"></span>
+          <button type="button" class="acd-cross-btn left" data-dir="left" aria-label="왼쪽">◀</button>
+          <span class="acd-cross-center">🐾</span>
+          <button type="button" class="acd-cross-btn right" data-dir="right" aria-label="오른쪽">▶</button>
+          <span class="acd-cross-spacer"></span>
+          <button type="button" class="acd-cross-btn down" data-dir="down" aria-label="아래">▼</button>
+          <span class="acd-cross-spacer"></span>
         </div>
-        ${spec.extraLabel ? `
-          <button type="button" class="acd-extra-btn" id="acdDpadExtra">${spec.extraLabel}</button>
-        ` : `<div class="acd-dpad-tip">방향 버튼 또는<br/>패드 스와이프</div>`}
+        <div class="acd-swipe-zone" id="acdSwipeZone">
+          <div class="acd-sz-arrows">▲<br/>◀ &nbsp; ▶<br/>▼</div>
+          <span>스와이프 패드</span>
+        </div>
       </div>
     `;
-    const wrap = controlEl.querySelector('#acdDpadWrap');
+    const swipeZone = controlEl.querySelector('#acdSwipeZone');
     let startPt = null;
 
-    controlEl.querySelectorAll('.acd-dpad-btn').forEach((btn) => {
+    const triggerDir = (dir) => {
+      if (isEnded() || !dir) return;
+      if (spec.onDir) spec.onDir(dir);
+      else if (game.onSwipe) game.onSwipe(dir);
+    };
+
+    controlEl.querySelectorAll('.acd-cross-btn').forEach((btn) => {
       addEvt(btn, 'pointerdown', (e) => {
         if (isEnded()) return;
         e.preventDefault();
         btn.classList.add('pressed');
-        const dir = btn.dataset.dir;
-        if (spec.onDir) spec.onDir(dir);
-        else if (game.onSwipe) game.onSwipe(dir);
+        triggerDir(btn.dataset.dir);
       }, { passive: false });
       ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => {
         addEvt(btn, ev, () => btn.classList.remove('pressed'));
       });
     });
 
-    const extraBtn = controlEl.querySelector('#acdDpadExtra');
-    if (extraBtn && spec.onExtra) {
-      addEvt(extraBtn, 'pointerdown', (e) => {
-        if (isEnded()) return;
-        e.preventDefault();
-        spec.onExtra();
-      }, { passive: false });
-    }
+    addEvt(swipeZone, 'pointerdown', (e) => {
+      if (isEnded()) return;
+      e.preventDefault();
+      try { swipeZone.setPointerCapture(e.pointerId); } catch (_) {}
+      swipeZone.classList.add('active');
+      startPt = { x: e.clientX, y: e.clientY, fired: false };
+    }, { passive: false });
 
-    addEvt(wrap, 'pointerdown', (e) => {
-      startPt = { x: e.clientX, y: e.clientY };
-    });
-    addEvt(wrap, 'pointerup', (e) => {
-      if (!startPt || isEnded()) return;
+    addEvt(swipeZone, 'pointermove', (e) => {
+      if (!startPt || startPt.fired || isEnded()) return;
       const dx = e.clientX - startPt.x;
       const dy = e.clientY - startPt.y;
-      startPt = null;
-      if (Math.hypot(dx, dy) >= 22) {
+      if (Math.hypot(dx, dy) >= 18) {
+        startPt.fired = true;
         const dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up');
-        if (spec.onDir) spec.onDir(dir);
-        else if (game.onSwipe) game.onSwipe(dir);
+        triggerDir(dir);
       }
-    });
+    }, { passive: false });
+
+    const endSwipe = () => {
+      startPt = null;
+      swipeZone.classList.remove('active');
+    };
+    addEvt(swipeZone, 'pointerup', endSwipe);
+    addEvt(swipeZone, 'pointercancel', endSwipe);
 
     return { tick() {}, destroy() { cleanups.forEach(fn => fn()); } };
   }
@@ -582,9 +595,11 @@ function mountBottomControlDeck(controlEl, spec, env, game, isEnded) {
       lastSig = sig;
 
       const cols = state.cols || 4;
-      const compact = (state.buttons?.length || 0) >= 9;
+      const total = state.buttons?.length || 0;
+      const rows = Math.max(1, Math.ceil(total / cols));
+      const sizeClass = rows >= 4 ? 'rows-4' : (rows === 3 ? 'rows-3' : (rows === 2 ? 'rows-2' : 'rows-1'));
       controlEl.innerHTML = `
-        <div class="acd-shell acd-btn-grid ${compact ? 'is-compact' : ''}" style="--acd-cols:${cols}">
+        <div class="acd-shell acd-btn-grid ${sizeClass}" style="--acd-cols:${cols}">
           ${(state.buttons || []).map((b, idx) => `
             <button type="button"
                     class="acd-cell-btn ${b.lit ? 'lit' : ''} ${b.done ? 'done' : ''} ${b.disabled ? 'disabled' : ''}"
@@ -629,6 +644,12 @@ export function stopArcadeGame() {
   if (activeSession) {
     activeSession.destroy();
     activeSession = null;
+  }
+}
+
+export function finishArcadeGame(reason = '게임을 마치고 현재 점수를 정산했어요!') {
+  if (activeSession && activeSession.finish) {
+    activeSession.finish(reason);
   }
 }
 
@@ -907,6 +928,9 @@ export function startArcadeGame({ canvas, controlEl, gameId, catId, onScore, onG
   rafId = requestAnimationFrame(loop);
 
   activeSession = {
+    finish(reason) {
+      env.gameOver(reason);
+    },
     destroy() {
       destroyed = true;
       ended = true;

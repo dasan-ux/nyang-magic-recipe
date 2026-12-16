@@ -2738,18 +2738,19 @@ button {
 .arc-play-right {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
+  flex-shrink: 0;
 }
 
 .arc-lv-pill {
-  height: 34px;
-  padding: 0 9px;
-  border-radius: 10px;
+  height: 33px;
+  padding: 0 7px;
+  border-radius: 9px;
   background: #3A2838;
   border: 1.5px solid #EBD494;
   color: #FFF5C2;
   font-family: var(--font-display);
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 700;
   display: inline-flex;
   align-items: center;
@@ -2758,33 +2759,55 @@ button {
 }
 
 .arc-score-pill {
-  height: 34px;
-  padding: 0 11px;
-  border-radius: 10px;
+  height: 33px;
+  padding: 0 9px;
+  border-radius: 9px;
   background: var(--ink);
   color: #FFFFFF;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   font-variant-numeric: tabular-nums;
 }
 
 .arc-score-pill small {
-  font-size: 9.5px;
+  font-size: 9px;
   font-weight: 700;
   opacity: 0.7;
 }
 
 .arc-score-pill strong {
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 800;
 }
 
+.arc-finish-btn {
+  height: 33px;
+  padding: 0 9px;
+  border-radius: 9px;
+  border: 1.5px solid #3A2838;
+  background: #FFE499;
+  box-shadow: 0 2px 0 #C78512;
+  color: #3A2838;
+  font-family: var(--font-display);
+  font-size: 12.5px;
+  font-weight: 400;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.arc-finish-btn:active {
+  transform: translateY(1px);
+  box-shadow: 0 1px 0 #C78512;
+}
+
 .arc-icon-only {
-  width: 34px;
-  height: 34px;
+  width: 33px;
+  height: 33px;
   padding: 0;
-  border-radius: 10px;
+  border-radius: 9px;
   border: 1px solid var(--border-strong);
   background: var(--surface);
   color: var(--ink-sub);
@@ -2807,7 +2830,7 @@ button {
 
 #arcadeCanvas {
   width: 100%;
-  max-width: min(340px, calc((100dvh - 302px) * 0.85));
+  max-width: min(340px, calc((100dvh - 344px) * 0.85));
   aspect-ratio: 340 / 400;
   height: auto;
   display: block;
@@ -2829,8 +2852,8 @@ button {
 
 .acd-shell {
   width: 100%;
-  min-height: 96px;
-  padding: 8px;
+  min-height: 112px;
+  padding: 9px;
   border-radius: 16px;
   background: #EFE7DC;
   border: 2px solid #3A2838;
@@ -2839,15 +2862,36 @@ button {
   touch-action: none;
 }
 
-/* 1) 좌우 슬라이드 조향 바 */
-.acd-slider {
+/* 1) 좌우 슬라이드 조향 바 (상단 안내 문구 줄 + 하단 슬라이드 레일 완전 분리) */
+.acd-slider-box {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 8px 9px 10px;
+}
+
+.acd-top-guide {
+  width: 100%;
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: rgba(255, 253, 249, 0.86);
+  border: 1px solid rgba(58, 40, 56, 0.16);
+  font-size: 11.5px;
+  font-weight: 800;
+  color: var(--ink);
+  text-align: center;
+  box-sizing: border-box;
+  line-height: 1.25;
+}
+
+.acd-slider-row {
   display: flex;
   align-items: center;
   gap: 8px;
 }
 
 .acd-step-btn {
-  width: 48px;
+  width: 50px;
   height: 76px;
   border-radius: 12px;
   border: 2px solid #3A2838;
@@ -2884,40 +2928,31 @@ button {
 
 .acd-track-rail {
   position: absolute;
-  left: 16px;
-  right: 16px;
-  height: 8px;
+  left: 18px;
+  right: 18px;
+  top: 50%;
+  transform: translateY(-50%);
+  height: 10px;
   border-radius: 999px;
   background: #E2D3C0;
-  border: 1.5px solid rgba(58, 40, 56, 0.25);
-}
-
-.acd-track-hint {
-  position: relative;
-  z-index: 1;
-  margin-top: 38px;
-  font-size: 10.5px;
-  font-weight: 800;
-  color: var(--ink-muted);
-  pointer-events: none;
-  white-space: nowrap;
+  border: 1.5px solid rgba(58, 40, 56, 0.28);
 }
 
 .acd-thumb {
   position: absolute;
-  top: 44%;
+  top: 50%;
   left: 50%;
   transform: translate(-50%, -50%);
-  width: 42px;
-  height: 42px;
-  border-radius: 12px;
+  width: 46px;
+  height: 46px;
+  border-radius: 13px;
   background: #FFCA45;
   border: 2px solid #3A2838;
   box-shadow: 0 3px 0 #C78512, inset 0 2px 0 #FFF3B0;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 18px;
+  font-size: 20px;
   pointer-events: none;
   z-index: 2;
 }
@@ -2929,7 +2964,7 @@ button {
 
 .acd-big-action {
   width: 100%;
-  height: 78px;
+  height: 94px;
   border-radius: 13px;
   border: 2px solid #3A2838;
   background: var(--acd-col, #5CC89C);
@@ -2949,7 +2984,7 @@ button {
 }
 
 .acd-ba-ico {
-  font-size: 26px;
+  font-size: 28px;
 }
 
 .acd-ba-txt {
@@ -2961,15 +2996,15 @@ button {
 
 .acd-ba-txt strong {
   font-family: var(--font-display);
-  font-size: 17px;
+  font-size: 18px;
   font-weight: 400;
   text-shadow: 0 1.5px 0 rgba(58, 40, 56, 0.45);
 }
 
 .acd-ba-txt small {
-  font-size: 11px;
+  font-size: 11.5px;
   font-weight: 700;
-  opacity: 0.92;
+  opacity: 0.94;
 }
 
 /* 3) 듀얼 액션 패드 (슬라이드 / 점프) */
@@ -2980,7 +3015,7 @@ button {
 }
 
 .acd-dual-btn {
-  height: 78px;
+  height: 94px;
   border-radius: 13px;
   border: 2px solid #3A2838;
   background: var(--acd-col, #56C794);
@@ -2990,7 +3025,7 @@ button {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2px;
+  gap: 3px;
   touch-action: none;
 }
 
@@ -3001,13 +3036,13 @@ button {
 }
 
 .acd-db-ico {
-  font-size: 20px;
+  font-size: 22px;
   line-height: 1;
 }
 
 .acd-dual-btn strong {
   font-family: var(--font-display);
-  font-size: 15.5px;
+  font-size: 16px;
   font-weight: 400;
   text-shadow: 0 1.5px 0 rgba(58, 40, 56, 0.4);
 }
@@ -3020,13 +3055,13 @@ button {
 }
 
 .acd-lane-btn {
-  height: 76px;
+  height: 92px;
   border-radius: 12px;
   border: 2px solid #3A2838;
   background: #FFFDF9;
   box-shadow: 0 3px 0 #C5B39E;
   font-family: var(--font-display);
-  font-size: 14px;
+  font-size: 14.5px;
   color: #3A2838;
   touch-action: none;
 }
@@ -3037,80 +3072,105 @@ button {
   color: #FFFFFF;
 }
 
-/* 5) 4방향 D-Pad 패드 */
-.acd-dpad-wrap {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-}
-
-.acd-dpad-grid {
-  flex: 1;
+/* 5) 정통 십자(+) D-Pad + 우측 엄지 스와이프 패드 듀얼 구성 */
+.acd-dpad-dual {
   display: grid;
-  grid-template-columns: 1fr 1fr 1fr;
-  gap: 6px;
-  align-items: center;
+  grid-template-columns: 156px 1fr;
+  gap: 10px;
+  align-items: stretch;
+  padding: 9px;
 }
 
-.acd-dpad-mid {
+.acd-cross-pad {
+  display: grid;
+  grid-template-columns: repeat(3, 48px);
+  grid-template-rows: repeat(3, 44px);
+  gap: 4px;
+  align-items: stretch;
+  justify-content: center;
+}
+
+.acd-cross-spacer {
+  pointer-events: none;
+}
+
+.acd-cross-center {
+  border-radius: 10px;
+  background: rgba(58, 40, 56, 0.08);
+  border: 1.5px dashed rgba(58, 40, 56, 0.22);
   display: flex;
-  flex-direction: column;
-  gap: 6px;
+  align-items: center;
+  justify-content: center;
+  font-size: 15px;
+  pointer-events: none;
 }
 
-.acd-dpad-btn {
-  height: 44px;
+.acd-cross-btn {
   border-radius: 11px;
   border: 2px solid #3A2838;
   background: #FFFDF9;
   box-shadow: 0 3px 0 #C5B39E, inset 0 2px 0 #FFFFFF;
   color: #3A2838;
-  font-size: 17px;
+  font-size: 18px;
   font-weight: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   touch-action: none;
 }
 
-.acd-dpad-btn.left,
-.acd-dpad-btn.right {
-  height: 76px;
-}
-
-.acd-dpad-btn.pressed,
-.acd-dpad-btn:active {
+.acd-cross-btn.pressed,
+.acd-cross-btn:active {
   transform: translateY(2px);
   box-shadow: 0 1px 0 #C5B39E;
   background: #FFCA45;
 }
 
-.acd-dpad-tip {
-  font-size: 10.5px;
-  font-weight: 800;
-  color: var(--ink-sub);
-  text-align: center;
-  line-height: 1.35;
-  padding: 0 6px;
-  flex-shrink: 0;
+.acd-swipe-zone {
+  position: relative;
+  border-radius: 13px;
+  border: 2px solid #3A2838;
+  background-color: #FFF9F0;
+  background-image: radial-gradient(rgba(58, 40, 56, 0.14) 1.3px, transparent 1.3px);
+  background-size: 15px 15px;
+  box-shadow: inset 0 3px 6px rgba(58, 40, 56, 0.08);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  touch-action: none;
 }
 
-.acd-extra-btn {
-  height: 76px;
-  padding: 0 13px;
-  border-radius: 12px;
-  border: 2px solid #3A2838;
-  background: #FFE499;
-  box-shadow: 0 3px 0 #C78512;
-  font-family: var(--font-display);
-  font-size: 13.5px;
-  color: #3A2838;
-  flex-shrink: 0;
-  touch-action: none;
+.acd-swipe-zone.active {
+  background-color: #FFF2CC;
+  border-color: #C78512;
+}
+
+.acd-sz-arrows {
+  font-size: 15px;
+  font-weight: 900;
+  line-height: 1.15;
+  color: #8C6D50;
+  text-align: center;
+  pointer-events: none;
+}
+
+.acd-swipe-zone span {
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.9);
+  border: 1px solid rgba(58, 40, 56, 0.18);
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--ink-sub);
+  pointer-events: none;
 }
 
 /* 6) 2차원 스마트 트랙패드 */
 .acd-trackpad {
   position: relative;
-  height: 96px;
+  height: 118px;
   padding: 0;
   background: #FFF9F0;
   overflow: hidden;
@@ -3130,9 +3190,9 @@ button {
 .acd-tp-label {
   position: relative;
   z-index: 1;
-  padding: 5px 12px;
+  padding: 6px 13px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.88);
+  background: rgba(255, 255, 255, 0.9);
   border: 1.5px dashed rgba(58, 40, 56, 0.25);
   font-size: 11.5px;
   font-weight: 800;
@@ -3142,8 +3202,8 @@ button {
 
 .acd-tp-dot {
   position: absolute;
-  width: 28px;
-  height: 28px;
+  width: 30px;
+  height: 30px;
   border-radius: 50%;
   background: rgba(255, 202, 69, 0.55);
   border: 2.5px solid #3A2838;
@@ -3159,57 +3219,74 @@ button {
   transform: translate(-50%, -50%) scale(1);
 }
 
-/* 7) 동적 버튼 그리드 패드 (사목 1~7열, 야바위 잔, 오르골 4음, 색깔 4버튼, 두더지 3x3, 기억력 카드) */
+/* 7) 동적 버튼 그리드 패드 (행 개수별로 큼직한 터치 높이 적용!) */
 .acd-btn-grid {
   display: grid;
   grid-template-columns: repeat(var(--acd-cols, 4), 1fr);
-  gap: 6px;
+  gap: 7px;
   align-items: stretch;
-}
-
-.acd-btn-grid.is-compact {
-  gap: 4px;
-  padding: 6px;
+  padding: 8px;
 }
 
 .acd-cell-btn {
-  min-height: 74px;
-  padding: 4px 2px;
-  border-radius: 11px;
+  min-height: 82px;
+  padding: 5px 4px;
+  border-radius: 12px;
   border: 2px solid #3A2838;
   background: var(--btn-bg, #FFFDF9);
-  box-shadow: 0 3px 0 var(--btn-dark, #B8A48E), inset 0 2px 0 rgba(255, 255, 255, 0.4);
+  box-shadow: 0 3px 0 var(--btn-dark, #B8A48E), inset 0 2px 0 rgba(255, 255, 255, 0.42);
   color: var(--btn-fg, #3A2838);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 1px;
+  gap: 2px;
   touch-action: none;
 }
 
-.acd-btn-grid.is-compact .acd-cell-btn {
-  min-height: 27px;
-  border-radius: 8px;
-  box-shadow: 0 2px 0 var(--btn-dark, #B8A48E);
+/* 2줄 패드: 오르골 멜로디(2x2), 색깔 순발력(2x2), 기억력 카드(3x2) */
+.acd-btn-grid.rows-2 .acd-cell-btn {
+  min-height: 64px;
+}
+
+/* 3줄 패드: 장난감 쥐돌이(3x3), 기억력 카드(4x3) */
+.acd-btn-grid.rows-3 {
+  gap: 6px;
+}
+.acd-btn-grid.rows-3 .acd-cell-btn {
+  min-height: 48px;
+  border-radius: 11px;
+}
+
+/* 4줄 패드: 기억력 카드(4x4) */
+.acd-btn-grid.rows-4 {
+  gap: 5px;
+}
+.acd-btn-grid.rows-4 .acd-cell-btn {
+  min-height: 39px;
+  border-radius: 10px;
 }
 
 .acd-cell-btn small {
-  font-size: 9.5px;
+  font-size: 11px;
   font-weight: 800;
-  opacity: 0.88;
+  opacity: 0.92;
   line-height: 1;
 }
 
 .acd-cell-btn strong {
   font-family: var(--font-display);
-  font-size: 14px;
+  font-size: 16px;
   font-weight: 400;
   line-height: 1.15;
 }
 
-.acd-btn-grid.is-compact .acd-cell-btn strong {
-  font-size: 11.5px;
+.acd-btn-grid.rows-3 .acd-cell-btn strong {
+  font-size: 14px;
+}
+
+.acd-btn-grid.rows-4 .acd-cell-btn strong {
+  font-size: 13.5px;
 }
 
 .acd-cell-btn.lit {

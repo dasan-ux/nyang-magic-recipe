@@ -17,7 +17,7 @@ import { FLOOR_SPOTS, getTimePeriod } from './art/room.js';
 import { getTodayKey } from './art/hiddenStages.js';
 import { icon } from './art/icons.js';
 import { ARCADE_GAMES, getTodayBonusGameIds, calcArcadeRewards } from './games/arcadeCatalog.js';
-import { startArcadeGame, stopArcadeGame } from './games/arcadeEngine.js';
+import { startArcadeGame, stopArcadeGame, finishArcadeGame } from './games/arcadeEngine.js';
 import { renderRoomView } from './views/roomView.js';
 import { renderMergeView, canFulfillOrder } from './views/mergeView.js';
 import { renderCatsView } from './views/catsView.js';
@@ -1773,6 +1773,11 @@ document.addEventListener('click', (e) => {
         stopArcadeGame();
         app.modal = null;
         render();
+        return;
+
+      case 'finish-arcade':
+        audio.pop();
+        finishArcadeGame('게임을 마치고 현재 점수를 정산했어요!');
         return;
 
       case 'select-arcade-cat':

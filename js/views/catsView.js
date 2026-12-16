@@ -108,7 +108,7 @@ export function renderCatsView(ctx) {
               return `
                 <div class="costume-tile-wrap">
                   <button type="button"
-                          class="costume-tile ${isWearing ? 'wearing' : ''} ${busyByOther ? 'busy' : ''} ${co.isHidden ? 'legendary' : ''} ${!isOwned && !canBuy ? 'dim' : ''}"
+                          class="costume-tile ${isWearing ? 'wearing' : ''} ${busyByOther ? 'busy' : ''} ${co.isHidden ? 'legendary' : ''} ${!isOwned && !canBuy ? 'dim' : ''} ${isPreviewing ? 'previewing' : ''}"
                           data-action="${actionAttr}"
                           data-cat-id="${cat.id}"
                           data-costume-id="${co.id}"
@@ -139,7 +139,7 @@ export function renderCatsView(ctx) {
                 <span class="diary-lv">Lv.${d.lv}</span>
                 <span class="diary-title">${unlocked ? d.title : `친밀도 Lv.${d.lv} 달성 시 해금`}</span>
               </div>
-              ${unlocked ? `<p class="diary-text">${d.text.replace(/엄마/g, nickname)}</p>` : ''}
+              ${unlocked ? `<p class="diary-text">${d.text.replace(/엄마|주인님/g, nickname)}</p>` : ''}
             </div>
           `;
         }).join('')}

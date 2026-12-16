@@ -40,6 +40,8 @@ const app = {
   previewCostumeId: null,
   chatCatId: 'mochi',
   chatSending: false,
+  chatSecretMode: false,
+  secretChats: {},
   // 오락실 상태
   activeArcadeId: null,
   arcadeCatFilter: 'all',
@@ -367,18 +369,21 @@ async function sendCatChatMessage() {
   const rawNick = app.state.settings.nickname;
   const nickname = (!rawNick || rawNick === '엄마') ? '주인님' : rawNick;
 
-  if (!app.state.catChats) app.state.catChats = {};
-  if (!Array.isArray(app.state.catChats[catId])) app.state.catChats[catId] = [];
+  const isSecret = !!app.chatSecretMode;
+  const store = isSecret
+    ? app.secretChats
+    : (app.state.catChats || (app.state.catChats = {}));
+  if (!Array.isArray(store[catId])) store[catId] = [];
 
-  const historySnapshot = app.state.catChats[catId].slice(-12);
-  app.state.catChats[catId].push({ role: 'user', text, at: Date.now() });
-  if (app.state.catChats[catId].length > 30) {
-    app.state.catChats[catId] = app.state.catChats[catId].slice(-30);
+  const historySnapshot = store[catId].slice(-12);
+  store[catId].push({ role: 'user', text, at: Date.now() });
+  if (store[catId].length > 30) {
+    store[catId] = store[catId].slice(-30);
   }
 
   app.chatSending = true;
   audio.pop();
-  saveState(app.state);
+  if (!isSecret) saveState(app.state);
   renderModal();
   scrollCatChatBottom();
 
@@ -399,19 +404,19 @@ async function sendCatChatMessage() {
     const data = await res.json();
     const reply = data?.reply || `${nickname}, 이야기 들려줘서 고맙다옹 🐾`;
 
-    app.state.catChats[catId].push({ role: 'cat', text: reply, at: Date.now() });
+    store[catId].push({ role: 'cat', text: reply, at: Date.now() });
     app.state.catExp[catId] = (app.state.catExp[catId] || 0) + 3;
     if (!app.state.catCare) app.state.catCare = {};
     app.state.catCare[catId] = { ...(app.state.catCare[catId] || {}), lastPetAt: Date.now() };
     audio.chime();
     saveState(app.state);
   } catch (e) {
-    app.state.catChats[catId].push({
+    store[catId].push({
       role: 'cat',
       text: `${nickname}, 지금 살짝 멍때렸어옹… 그래도 네 이야기 옆에서 다 듣고 있다냥 🐾`,
       at: Date.now()
     });
-    saveState(app.state);
+    if (!isSecret) saveState(app.state);
   } finally {
     app.chatSending = false;
     if (app.modal && app.modal.type === 'cat-chat') {

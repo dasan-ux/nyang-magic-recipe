@@ -3780,3 +3780,38 @@ button {
   border-radius: 11px;
   flex-shrink: 0;
 }
+
+/* 비밀 대화 토글 & 하단 개인정보 안내 문구 */
+.chat-secret-btn {
+  height: 28px;
+  padding: 0 9px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface-soft);
+  color: var(--ink-sub);
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+.chat-secret-btn.active {
+  background: #3E3356;
+  border-color: #3E3356;
+  color: #FFFFFF;
+}
+.cat-chat-modal.is-secret .chat-messages {
+  background: #F4F1FA;
+  border-color: #D7CCF0;
+}
+.chat-privacy-note {
+  margin-top: -3px;
+  font-size: 10.5px;
+  line-height: 1.35;
+  color: var(--ink-muted);
+  text-align: center;
+  word-break: keep-all;
+}
+.chat-privacy-note.secret {
+  color: #5C478A;
+  font-weight: 700;
+}

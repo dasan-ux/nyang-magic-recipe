@@ -364,7 +364,8 @@ async function sendCatChatMessage() {
     : (app.state.ownedCats[0] || 'mochi');
   const cat = CATS.find(c => c.id === catId) || CATS[0];
   const dispName = getCatDisplayName(cat, app.state);
-  const nickname = app.state.settings.nickname || '주인님';
+  const rawNick = app.state.settings.nickname;
+  const nickname = (!rawNick || rawNick === '엄마') ? '주인님' : rawNick;
 
   if (!app.state.catChats) app.state.catChats = {};
   if (!Array.isArray(app.state.catChats[catId])) app.state.catChats[catId] = [];
@@ -393,7 +394,6 @@ async function sendCatChatMessage() {
         catTag: cat.tag,
         nickname,
         history: historySnapshot
-      })
       })
     });
     const data = await res.json();

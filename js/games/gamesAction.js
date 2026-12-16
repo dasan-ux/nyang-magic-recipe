@@ -1,12 +1,12 @@
-// 냥이네 마법의 레시피 - Pou 스타일 액션 · 점프 12종 미니게임 (캐주얼 2D 일러스트 그래픽 업그레이드)
+// 냥이네 마법의 레시피 - Pou · 미니게임천국 스타일 액션 · 점프 10종 미니게임 (dt 물리 · Game Juice · 3단계 난이도)
 
 import {
   roundRect, drawCatSprite, drawStarShape,
-  drawLivesHUD, drawTimeBar, getSprite
+  drawLivesHUD, getSprite
 } from './arcadeEngine.js';
 import {
   drawBevelBox, drawFluffyCloud, drawSpringPad, drawStormCloud,
-  drawLilyPad, drawShinyCoin, drawPlumpFish, drawCartoonBomb,
+  drawShinyCoin, drawPlumpFish, drawCartoonBomb,
   drawYarnBall, drawMeadowBackdrop
 } from './arcadeArt.js';
 
@@ -28,12 +28,9 @@ export function createActionGame(id, env) {
     let camY = 0;
     let maxH = 0;
 
-    // 점프 시 0.15초간 세로 1.2배 늘어나는 스트레치 타이머
     const STRETCH_DURATION = 0.15;
     let stretchTimer = 0;
-    let dustTimer = 0;
 
-    // 픽셀/패럴랙스 배경 요소
     const bgStars = Array.from({ length: 24 }, (_, i) => ({
       x: Math.floor(((i * 53 + 19) % CW) / PIXEL_STEP) * PIXEL_STEP,
       y: Math.floor(((i * 79 + 31) % CH) / PIXEL_STEP) * PIXEL_STEP,
@@ -46,7 +43,24 @@ export function createActionGame(id, env) {
       { x: 145, y: 340, w: 74, h: 20, speed: 14, dir: 1 }
     ];
 
-    // 발판 생성 (점수 구간별 3단계 난이도 적용)
+    const dustParticles = [];
+
+    function spawnWhiteDust5(worldX, worldY) {
+      for (let i = 0; i < 5; i++) {
+        const ang = -Math.PI + (i / 4) * Math.PI + (Math.random() - 0.5) * 0.25;
+        const spd = 34 + Math.random() * 48;
+        dustParticles.push({
+          x: worldX + (i - 2) * 5,
+          y: worldY,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd - 12,
+          r: 4 + (i % 2) * 1.5,
+          life: 0.36 + Math.random() * 0.1,
+          maxLife: 0.46
+        });
+      }
+    }
+
     function makePlat(y, scoreNow) {
       const stage = scoreNow < 500 ? 1 : (scoreNow < 1500 ? 2 : 3);
       const progress = Math.min(1, scoreNow / 2500);
@@ -97,7 +111,6 @@ export function createActionGame(id, env) {
       };
     }
 
-    // 1,500점 이상 구간 방해꾼(까마귀) 생성
     const crows = [];
     let crowSpawnCooldown = 2.4;
 
@@ -114,32 +127,6 @@ export function createActionGame(id, env) {
       });
     }
 
-    // 하얀 먼지 파티클 5개 생성 헬퍼
-    function spawnWhiteDust5(worldX, worldY) {
-      const screenY = worldY - camY;
-      for (let i = 0; i < 5; i++) {
-        const ang = -Math.PI + (i / 4) * Math.PI + (Math.random() - 0.5) * 0.25;
-        const spd = 34 + Math.random() * 48;
-        env.burst(worldX, screenY, '#FFFFFF', 0);
-        // 직접 하얀 먼지 입자 5개를 스파크/버스트와 별도로 선명하게 추가
-        const dx = Math.cos(ang) * spd;
-        const dy = Math.sin(ang) * spd - 12;
-        // env.burst는 고정 개수를 생성하므로 아래 draw에서 전용 먼지 배열로 렌더링
-        dustParticles.push({
-          x: worldX + (i - 2) * 5,
-          y: worldY,
-          vx: dx,
-          vy: dy,
-          r: 4 + (i % 2) * 1.5,
-          life: 0.36 + Math.random() * 0.1,
-          maxLife: 0.46
-        });
-      }
-    }
-
-    const dustParticles = [];
-
-    // 초기 발판 세팅
     const plats = [
       {
         x: CW / 2 - 40,
@@ -162,23 +149,18 @@ export function createActionGame(id, env) {
     function triggerJump(jumpVel, platX, platY, isSpring = false) {
       vy = jumpVel;
       stretchTimer = STRETCH_DURATION;
-      dustTimer = 0.22;
       spawnWhiteDust5(platX, platY);
       if (isSpring) {
         audio.found();
-        env.ring(platX, platY - camY, '#FFCA45', 32);
+        if (env.ring) env.ring(platX, platY - camY, '#FFCA45', 32);
       } else {
         audio.pop();
       }
     }
 
     return {
-      onDown(x) {
-        targetX = x;
-      },
-      onMove(x, _y, _dx, _dy, isDown) {
-        if (isDown) targetX = x;
-      },
+      onDown(x) { targetX = x; },
+      onMove(x, _y, _dx, _dy, isDown) { if (isDown) targetX = x; },
       onKey(k) {
         if (k === 'ArrowLeft') targetX -= 38;
         if (k === 'ArrowRight') targetX += 38;
@@ -186,31 +168,23 @@ export function createActionGame(id, env) {
       update(dt) {
         if (env.pointer.down) targetX = env.pointer.x;
 
-        // 1. dt 기반 수평·수직 물리 보정
         const steer = Math.max(-14, Math.min(14, (targetX - px) * 0.11));
         vx = steer * 110;
         px = Math.max(20, Math.min(CW - 20, px + vx * dt));
 
-        const gravity = 940;
-        vy += gravity * dt;
+        vy += 940 * dt;
         py += vy * dt;
 
-        // 2. 스쿼시 & 스트레치 타이머 갱신 (0.15초 세로 1.2배 늘어난 뒤 복귀)
         if (stretchTimer > 0) {
           stretchTimer = Math.max(0, stretchTimer - dt);
         }
-        if (dustTimer > 0) {
-          dustTimer = Math.max(0, dustTimer - dt);
-        }
 
-        // 배경 패럴랙스 구름 이동
         for (const fc of farClouds) {
-          fc.x += fc.vx * fc.dir * dt;
+          fc.x += fc.speed * fc.dir * dt;
           if (fc.x < -55) fc.x = CW + 55;
           if (fc.x > CW + 55) fc.x = -55;
         }
 
-        // 하얀 먼지 파티클 5개 물리 갱신
         for (let i = dustParticles.length - 1; i >= 0; i--) {
           const dp = dustParticles[i];
           dp.life -= dt;
@@ -224,7 +198,6 @@ export function createActionGame(id, env) {
           dp.vy += 90 * dt;
         }
 
-        // 3. 발판 이동 · 별 획득 · 점프 판정
         for (let i = plats.length - 1; i >= 0; i--) {
           const p = plats[i];
 
@@ -250,7 +223,6 @@ export function createActionGame(id, env) {
             continue;
           }
 
-          // 기본 별 수집
           if (p.star && Math.hypot(px - (p.x + p.w / 2), py - (p.y - 24)) < 26) {
             p.star = false;
             audio.found();
@@ -260,7 +232,6 @@ export function createActionGame(id, env) {
             env.burst(p.x + p.w / 2, p.y - camY - 22, '#FFCA45', 8);
           }
 
-          // 하강 중 발판 착지
           if (vy > 0 && py + 18 >= p.y && py + 18 <= p.y + 18 && px >= p.x - 10 && px <= p.x + p.w + 10) {
             py = p.y - 18;
             if (p.type === 'crumble') {
@@ -276,7 +247,6 @@ export function createActionGame(id, env) {
           }
         }
 
-        // 4. 3단계(1,500점 이상) 방해꾼 까마귀 스폰 & 충돌 판정
         if (maxH >= 1500) {
           crowSpawnCooldown -= dt;
           if (crowSpawnCooldown <= 0 && crows.length < 2) {
@@ -296,7 +266,6 @@ export function createActionGame(id, env) {
           const dy = py - cr.y;
 
           if (!cr.stomped && dx < 22 && Math.abs(dy) < 20) {
-            // 까마귀 위에서 밟으면 튕겨 오르며 보너스 점수!
             if (vy > 0 && dy < 2) {
               cr.stomped = true;
               maxH += 35;
@@ -304,7 +273,6 @@ export function createActionGame(id, env) {
               triggerJump(-560, cr.x, cr.y + 10, true);
               env.popup('+35 까마귀 밟기!', cr.x, cr.y - camY - 24, '#FFE066');
             } else {
-              // 옆이나 아래에서 까마귀와 부딪히면 추락
               audio.miss();
               if (env.shake) env.shake(9);
               if (env.flash) env.flash('#FF6B6B', 0.25);
@@ -323,7 +291,6 @@ export function createActionGame(id, env) {
           }
         }
 
-        // 5. 카메라 상승 & 점수 업데이트 (10px 상승당 1점)
         if (py - camY < CH * 0.42) {
           camY = py - CH * 0.42;
         }
@@ -333,7 +300,6 @@ export function createActionGame(id, env) {
           env.setScore(maxH);
         }
 
-        // 상단 새 발판 생성 및 하단 이탈 발판 정리
         let topY = Infinity;
         for (const p of plats) {
           if (!p.crumbling && p.y < topY) topY = p.y;
@@ -358,7 +324,6 @@ export function createActionGame(id, env) {
         }
       },
       draw(ctx) {
-        // Pixepal 스타일 고도별 하늘 그라데이션 (낮 -> 노을 -> 밤하늘)
         const hRatio = Math.min(1, maxH / 1800);
         const grad = ctx.createLinearGradient(0, 0, 0, CH);
         if (hRatio < 0.45) {
@@ -377,7 +342,6 @@ export function createActionGame(id, env) {
         ctx.fillStyle = grad;
         ctx.fillRect(0, 0, CW, CH);
 
-        // 픽셀 스타일 반짝이는 별 & 초승달/태양
         const tSec = performance.now() * 0.004;
         if (hRatio >= 0.35) {
           const starAlpha = Math.min(0.9, (hRatio - 0.35) * 1.6);
@@ -387,13 +351,11 @@ export function createActionGame(id, env) {
             ctx.fillStyle = `rgba(255, 246, 194, ${(starAlpha * blink).toFixed(2)})`;
             ctx.fillRect(st.x, sy, st.size, st.size);
           }
-          // 픽셀 초승달
           ctx.fillStyle = '#FFE98A';
           ctx.fillRect(CW - 64, 44, 24, 24);
           ctx.fillStyle = hRatio < 0.8 ? '#7B69B0' : '#1E284B';
           ctx.fillRect(CW - 56, 40, 20, 20);
         } else {
-          // 픽셀 스타일 해
           ctx.fillStyle = 'rgba(255, 238, 155, 0.35)';
           ctx.fillRect(CW - 72, 38, 36, 36);
           ctx.fillStyle = '#FFE066';
@@ -403,7 +365,6 @@ export function createActionGame(id, env) {
           ctx.strokeRect(CW - 66, 44, 24, 24);
         }
 
-        // 패럴랙스 원경 구름 레이어
         ctx.save();
         ctx.globalAlpha = 0.55;
         for (const fc of farClouds) {
@@ -418,7 +379,6 @@ export function createActionGame(id, env) {
         }
         ctx.restore();
 
-        // 하얀 먼지 파티클 5개 렌더링 (발판 밟을 때 퍼짐)
         for (const dp of dustParticles) {
           const sy = dp.y - camY;
           const a = Math.max(0, dp.life / dp.maxLife);
@@ -434,7 +394,6 @@ export function createActionGame(id, env) {
           ctx.restore();
         }
 
-        // 발판 렌더링 (고정 / 이동 / 부서지는 구름 / 스프링)
         for (const p of plats) {
           const sy = p.y - camY;
           const cx = p.x + p.w / 2;
@@ -443,7 +402,6 @@ export function createActionGame(id, env) {
           ctx.globalAlpha = p.alpha;
 
           if (p.type === 'crumble') {
-            // 점선/균열 느낌의 부서지는 구름 발판
             drawFluffyCloud(ctx, cx, sy + 6, p.w, 18, {
               fill: '#FFE8D6',
               shade: '#E8B896',
@@ -488,7 +446,6 @@ export function createActionGame(id, env) {
           ctx.restore();
         }
 
-        // 1,500점 이상 구간 방해꾼(까마귀) 렌더링
         for (const cr of crows) {
           const sy = cr.y - camY;
           const flapY = Math.sin(cr.wingPhase) * 9;
@@ -496,13 +453,11 @@ export function createActionGame(id, env) {
           ctx.translate(cr.x, sy);
           if (cr.vx < 0) ctx.scale(-1, 1);
 
-          // 그림자/경계 오라
           ctx.fillStyle = 'rgba(255, 95, 95, 0.16)';
           ctx.beginPath();
           ctx.arc(0, 0, 19, 0, Math.PI * 2);
           ctx.fill();
 
-          // 날개
           ctx.fillStyle = '#382B47';
           ctx.strokeStyle = PIXEL_INK;
           ctx.lineWidth = 1.8;
@@ -514,14 +469,12 @@ export function createActionGame(id, env) {
           ctx.fill();
           ctx.stroke();
 
-          // 까마귀 몸통
           ctx.fillStyle = '#4A395C';
           ctx.beginPath();
           ctx.ellipse(0, 1, 13, 10, 0, 0, Math.PI * 2);
           ctx.fill();
           ctx.stroke();
 
-          // 노란 부리 & 뾰로통한 눈
           ctx.fillStyle = '#FFB830';
           ctx.beginPath();
           ctx.moveTo(11, -1);
@@ -539,11 +492,9 @@ export function createActionGame(id, env) {
           ctx.restore();
         }
 
-        // 고양이 캐릭터 렌더링 (점프 시 0.15초간 세로 1.2배 늘어나다 복귀)
         let scaleX = 1;
         let scaleY = 1;
         if (stretchTimer > 0) {
-          // 0.15초 동안 세로 1.2배까지 쭉 늘어난 뒤 부드럽게 1.0으로 복귀
           const ratio = stretchTimer / STRETCH_DURATION;
           const easeOut = Math.sin(ratio * Math.PI * 0.5);
           scaleY = 1 + 0.2 * easeOut;
@@ -562,7 +513,6 @@ export function createActionGame(id, env) {
           scaleY
         );
 
-        // 현재 난이도 단계 배지 (우측 상단 컴팩트 표시)
         const stageLabel = maxH < 500 ? 'LV.1' : (maxH < 1500 ? 'LV.2' : 'LV.3');
         roundRect(ctx, CW - 54, 10, 42, 20, 6, 'rgba(58, 40, 56, 0.65)', PIXEL_INK, 1.5);
         ctx.fillStyle = '#FFF5C2';
@@ -574,158 +524,37 @@ export function createActionGame(id, env) {
   }
 
   // =========================================================================
-  // 2. 워터 홉 (Pou Water Hop - 강변 풍경 · 연꽃 연잎 · 물결 파문 · 입체 발판 버튼)
-  // =========================================================================
-  if (id === 'water_hop') {
-    const pads = [true];
-    for (let i = 1; i < 30; i++) {
-      if (!pads[i - 1]) pads.push(true);
-      else pads.push(Math.random() < 0.62);
-    }
-    let idx = 0;
-    let timer = 1.0;
-    let hopAnim = 0;
-    let waveTime = 0;
-    const ripples = [];
-
-    function extendPads() {
-      while (pads.length < idx + 25) {
-        const last = pads[pads.length - 1];
-        if (!last) pads.push(true);
-        else pads.push(Math.random() < 0.56);
-      }
-    }
-
-    function jump(step) {
-      idx += step;
-      hopAnim = 1;
-      extendPads();
-      if (!pads[idx]) {
-        audio.miss();
-        env.burst(72, 255, '#89D8F0', 16);
-        env.gameOver('풍덩! 연잎이 없는 물속으로 뛰었어요');
-        return;
-      }
-      ripples.push({ r: 16, alpha: 0.75 });
-      audio.pop();
-      env.addScore(1, 72, 210, '#2A916E');
-      timer = Math.min(1.0, timer + 0.24);
-    }
-
-    return {
-      onDown(x) { jump(x < CW / 2 ? 1 : 2); },
-      onKey(k) {
-        if (k === 'ArrowLeft') jump(1);
-        if (k === 'ArrowRight' || k === ' ') jump(2);
-      },
-      update(dt) {
-        waveTime += dt;
-        const speed = 0.22 + Math.min(0.32, env.getScore() * 0.004);
-        timer -= speed * dt;
-        if (hopAnim > 0) hopAnim = Math.max(0, hopAnim - dt * 5);
-        for (let i = ripples.length - 1; i >= 0; i--) {
-          ripples[i].r += 48 * dt;
-          ripples[i].alpha -= 1.2 * dt;
-          if (ripples[i].alpha <= 0) ripples.splice(i, 1);
-        }
-        if (timer <= 0) {
-          audio.miss();
-          env.gameOver('제한 시간이 다 되었어요!');
-        }
-      },
-      draw(ctx) {
-        // 맑은 연못 그라데이션
-        const g = ctx.createLinearGradient(0, 0, 0, CH);
-        g.addColorStop(0, '#96DCF0');
-        g.addColorStop(0.22, '#78CCE6');
-        g.addColorStop(1, '#4EA8C7');
-        ctx.fillStyle = g;
-        ctx.fillRect(0, 0, CW, CH);
-
-        // 상단 강둑 잔디 & 갈대 풍경
-        ctx.fillStyle = '#8CCB84';
-        ctx.beginPath();
-        ctx.moveTo(0, 0);
-        ctx.lineTo(CW, 0);
-        ctx.lineTo(CW, 52);
-        ctx.quadraticCurveTo(CW * 0.65, 64, CW * 0.35, 50);
-        ctx.quadraticCurveTo(CW * 0.15, 44, 0, 56);
-        ctx.closePath();
-        ctx.fill();
-
-        ctx.fillStyle = '#6DB365';
-        for (let rx = 24; rx < CW; rx += 54) {
-          ctx.beginPath();
-          ctx.arc(rx, 46, 11, Math.PI, 0);
-          ctx.arc(rx + 12, 48, 8, Math.PI, 0);
-          ctx.fill();
-        }
-
-        // 반짝이는 수면 물결 라인
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.28)';
-        ctx.lineWidth = 1.6;
-        ctx.lineCap = 'round';
-        for (let wy = 95; wy < CH - 75; wy += 42) {
-          const wx = ((wy * 37 - idx * 24 + waveTime * 18) % (CW + 60) + (CW + 60)) % (CW + 60) - 30;
-          ctx.beginPath();
-          ctx.moveTo(wx, wy);
-          ctx.quadraticCurveTo(wx + 16, wy - 4, wx + 32, wy);
-          ctx.stroke();
-        }
-
-        const baseX = 72;
-        const stepX = 56;
-        const padY = 252;
-
-        // 착지 물결 이펙트
-        for (const rp of ripples) {
-          ctx.strokeStyle = `rgba(255, 255, 255, ${rp.alpha.toFixed(2)})`;
-          ctx.lineWidth = 2;
-          ctx.beginPath();
-          ctx.ellipse(baseX, padY + 2, rp.r, rp.r * 0.48, 0, 0, Math.PI * 2);
-          ctx.stroke();
-        }
-
-        // 연잎 & 연꽃 그리기
-        for (let i = idx - 1; i <= idx + 5; i++) {
-          if (i < 0 || !pads[i]) continue;
-          const x = baseX + (i - idx) * stepX;
-          drawLilyPad(ctx, x, padY, 24, 11.5, i > 0 && i % 3 === 0, i === idx);
-        }
-
-        const bounceY = Math.sin(hopAnim * Math.PI) * 36;
-        drawCatSprite(ctx, catImg, baseX, padY - 22 - bounceY, 54, false, hopAnim * 0.14);
-
-        // 하단 입체 조작 버튼 2개
-        const bw = CW / 2 - 22;
-        drawBevelBox(ctx, 16, CH - 66, bw, 46, 13, '#FBFDF9', '#BDD9C8', '#FFFFFF', '#7AB898');
-        drawBevelBox(ctx, CW / 2 + 6, CH - 66, bw, 46, 13, '#E8FAF0', '#A4D4BA', '#FFFFFF', '#4CA87E');
-
-        ctx.fillStyle = '#25664D';
-        ctx.font = '700 14px Jua, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText('1칸 껑충', 16 + bw / 2, CH - 38);
-        ctx.fillText('2칸 폴짝 ▶', CW / 2 + 6 + bw / 2, CH - 38);
-
-        drawTimeBar(ctx, timer, '#2FA884');
-      }
-    };
-  }
-
-  // =========================================================================
-  // 3. 절벽 질주 (Pou Cliff Dash - 패럴랙스 초원 · 절벽 섬 지형 · 이끼 바위 & 나무상자)
+  // 2. 절벽 질주 (dt 물리 보정 · 2단 점프 먼지/탄성 · 3단계 난이도)
   // =========================================================================
   if (id === 'cliff_dash') {
     const groundY = 290;
     let py = groundY, vy = 0, jumps = 0;
     let speed = 185, dist = 0;
+    let stretchTimer = 0;
     const obs = [];
+    const dust = [];
     let nextSpawn = 1.0;
+
+    function spawnDashDust(x, y, count = 5) {
+      for (let i = 0; i < count; i++) {
+        dust.push({
+          x: x + (Math.random() - 0.5) * 14,
+          y: y + (Math.random() - 0.5) * 4,
+          vx: -speed * 0.35 - Math.random() * 45,
+          vy: -25 - Math.random() * 45,
+          r: 3.5 + Math.random() * 2,
+          life: 0.35
+        });
+      }
+    }
 
     function doJump() {
       if (jumps < 2) {
-        vy = jumps === 0 ? -435 : -375;
+        vy = jumps === 0 ? -435 : -385;
         jumps++;
+        stretchTimer = 0.14;
+        spawnDashDust(76, py, jumps === 2 ? 7 : 5);
+        if (jumps === 2 && env.ring) env.ring(76, py - 10, '#FFE082', 26);
         audio.pop();
       }
     }
@@ -733,32 +562,28 @@ export function createActionGame(id, env) {
     function drawCliffSegment(ctx, x1, x2) {
       const w = x2 - x1;
       if (w <= 2) return;
-      // 흙 단면
-      roundRect(ctx, x1, groundY + 6, w, CH - groundY, 8, '#B8845A', '#8C5E3B', 1.5);
-      // 지층 음영 줄무늬 & 자갈 디테일
+      roundRect(ctx, x1, groundY + 6, w, CH - groundY, 8, '#B8845A', '#472E22', 1.8);
       ctx.fillStyle = 'rgba(120, 74, 42, 0.25)';
       ctx.fillRect(x1 + 3, groundY + 32, Math.max(0, w - 6), 10);
       ctx.fillRect(x1 + 3, groundY + 62, Math.max(0, w - 6), 14);
-      // 상단 잔디 덮개
-      roundRect(ctx, x1 - 2, groundY - 2, w + 4, 16, 7, '#7CC46E', '#4F9143', 1.5);
+      roundRect(ctx, x1 - 2, groundY - 2, w + 4, 16, 7, '#7CC46E', '#472E22', 1.8);
       roundRect(ctx, x1 + 2, groundY, Math.max(0, w - 4), 5, 2.5, '#A5E096');
     }
 
     function drawRockOrCrate(ctx, o) {
       const topY = groundY - o.h;
       if (o.kind === 'crate') {
-        drawBevelBox(ctx, o.x, topY, o.w, o.h, 5, '#D99B5E', '#9C6634', 'rgba(255,255,255,0.3)', '#784B22');
-        ctx.strokeStyle = '#9C6634';
+        drawBevelBox(ctx, o.x, topY, o.w, o.h, 5, '#D99B5E', '#9C6634', 'rgba(255,255,255,0.35)', '#472E22');
+        ctx.strokeStyle = '#784B22';
         ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.moveTo(o.x + 4, topY + 4); ctx.lineTo(o.x + o.w - 4, topY + o.h - 4);
         ctx.moveTo(o.x + o.w - 4, topY + 4); ctx.lineTo(o.x + 4, topY + o.h - 4);
         ctx.stroke();
       } else {
-        // 다각형 이끼 바위
         ctx.fillStyle = '#7E8791';
-        ctx.strokeStyle = '#4B5259';
-        ctx.lineWidth = 1.6;
+        ctx.strokeStyle = '#472E22';
+        ctx.lineWidth = 1.8;
         ctx.beginPath();
         ctx.moveTo(o.x, groundY);
         ctx.lineTo(o.x + 3, topY + 9);
@@ -769,7 +594,6 @@ export function createActionGame(id, env) {
         ctx.fill();
         ctx.stroke();
 
-        // 바위 밝은 면
         ctx.fillStyle = '#A4AEB8';
         ctx.beginPath();
         ctx.moveTo(o.x + 4, topY + 10);
@@ -779,7 +603,6 @@ export function createActionGame(id, env) {
         ctx.closePath();
         ctx.fill();
 
-        // 바위 위 작은 풀
         ctx.fillStyle = '#76C268';
         ctx.beginPath();
         ctx.arc(o.x + o.w * 0.45, topY + 2, 5, Math.PI, 0);
@@ -791,12 +614,25 @@ export function createActionGame(id, env) {
       onDown: doJump,
       onKey(k) { if (k === ' ' || k === 'ArrowUp') doJump(); },
       update(dt) {
-        speed = Math.min(340, 185 + env.getScore() * 1.1);
+        const curScore = env.getScore();
+        const stage = curScore < 120 ? 1 : (curScore < 320 ? 2 : 3);
+        const maxSpd = stage === 1 ? 235 : (stage === 2 ? 295 : 355);
+        speed = Math.min(maxSpd, 185 + curScore * (stage === 1 ? 0.65 : (stage === 2 ? 0.95 : 1.2)));
         dist += speed * dt;
         env.setScore(Math.floor(dist / 22));
 
+        if (stretchTimer > 0) stretchTimer = Math.max(0, stretchTimer - dt);
+
         vy += 1050 * dt;
         py += vy * dt;
+
+        for (let i = dust.length - 1; i >= 0; i--) {
+          const d = dust[i];
+          d.life -= dt;
+          if (d.life <= 0) { dust.splice(i, 1); continue; }
+          d.x += d.vx * dt;
+          d.y += d.vy * dt;
+        }
 
         let overGap = false;
         for (const o of obs) {
@@ -806,6 +642,7 @@ export function createActionGame(id, env) {
         }
 
         if (!overGap && py >= groundY && py - vy * dt <= groundY + 14) {
+          if (vy > 180) spawnDashDust(76, groundY, 4);
           py = groundY;
           vy = 0;
           jumps = 0;
@@ -813,20 +650,24 @@ export function createActionGame(id, env) {
 
         nextSpawn -= dt;
         if (nextSpawn <= 0) {
-          const isGap = Math.random() < 0.36;
+          const gapChance = stage === 1 ? 0.24 : (stage === 2 ? 0.36 : 0.45);
+          const isGap = Math.random() < gapChance;
           if (isGap) {
-            obs.push({ type: 'gap', x: CW + 20, w: 60 + Math.random() * 26 });
+            const gw = stage === 1 ? (54 + Math.random() * 18) : (stage === 2 ? (62 + Math.random() * 24) : (72 + Math.random() * 28));
+            obs.push({ type: 'gap', x: CW + 20, w: gw });
           } else {
+            const oh = stage === 1 ? (24 + Math.random() * 8) : (stage === 2 ? (28 + Math.random() * 12) : (32 + Math.random() * 14));
             obs.push({
               type: 'rock',
               kind: Math.random() < 0.45 ? 'crate' : 'boulder',
               x: CW + 20,
               w: 28,
-              h: 28 + Math.random() * 12,
+              h: oh,
               star: Math.random() < 0.55
             });
           }
-          nextSpawn = 0.95 + Math.random() * 0.65;
+          const minGapSec = stage === 1 ? 1.05 : (stage === 2 ? 0.85 : 0.72);
+          nextSpawn = minGapSec + Math.random() * 0.55;
         }
 
         for (let i = obs.length - 1; i >= 0; i--) {
@@ -837,11 +678,13 @@ export function createActionGame(id, env) {
               o.star = false;
               audio.found();
               dist += 110;
-              env.popup('+5', 76, py - 46, '#E09219');
+              env.popup('+5', 76, py - 46, '#FFCA45');
               env.burst(76, py - 40, '#FFCA45', 8);
             }
             if (Math.abs(76 - (o.x + o.w / 2)) < 19 && py - 8 > groundY - o.h) {
               audio.miss();
+              if (env.shake) env.shake(9);
+              if (env.flash) env.flash('#FF6B6B', 0.25);
               env.gameOver('장애물에 부딪혔어요!');
               return;
             }
@@ -851,13 +694,13 @@ export function createActionGame(id, env) {
 
         if (py > CH + 30) {
           audio.miss();
+          if (env.shake) env.shake(7);
           env.gameOver('절벽 아래로 떨어졌어요!');
         }
       },
       draw(ctx) {
         drawMeadowBackdrop(ctx, CW, CH, groundY + 12, dist, '#FFE3C8', '#FFF8EC');
 
-        // 중경 패럴랙스 나무
         for (let i = 0; i < 4; i++) {
           const tx = ((CW + 80) - ((dist * 0.55 + i * 110) % (CW + 80))) - 40;
           ctx.fillStyle = '#9C724E';
@@ -868,7 +711,6 @@ export function createActionGame(id, env) {
           ctx.beginPath(); ctx.arc(tx - 4, groundY - 34, 8, 0, Math.PI * 2); ctx.fill();
         }
 
-        // 구덩이(gap) 구간을 제외한 절벽 섬 세그먼트 계산
         const gaps = obs.filter(o => o.type === 'gap').sort((a, b) => a.x - b.x);
         let curX = -10;
         for (const g of gaps) {
@@ -877,7 +719,6 @@ export function createActionGame(id, env) {
         }
         drawCliffSegment(ctx, curX, CW + 12);
 
-        // 바위/나무상자 및 코인 렌더링
         for (const o of obs) {
           if (o.type === 'rock') {
             drawRockOrCrate(ctx, o);
@@ -885,74 +726,115 @@ export function createActionGame(id, env) {
           }
         }
 
-        drawCatSprite(ctx, catImg, 76, py - 22, 50, false, vy * 0.0005);
+        for (const d of dust) {
+          ctx.globalAlpha = Math.max(0, d.life / 0.35) * 0.85;
+          ctx.fillStyle = '#FFFFFF';
+          ctx.beginPath();
+          ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+
+        const sRatio = stretchTimer / 0.14;
+        const sy = stretchTimer > 0 ? 1 + 0.18 * Math.sin(sRatio * Math.PI * 0.5) : 1;
+        const sx = stretchTimer > 0 ? 1 - 0.1 * Math.sin(sRatio * Math.PI * 0.5) : 1;
+        drawCatSprite(ctx, catImg, 76, py - 22, 50, false, vy * 0.0005, sx, sy);
+
+        const curScore = env.getScore();
+        const lvTxt = curScore < 120 ? 'LV.1' : (curScore < 320 ? 'LV.2' : 'LV.3');
+        roundRect(ctx, CW - 54, 10, 42, 20, 6, 'rgba(71, 46, 34, 0.72)', '#472E22', 1.5);
+        ctx.fillStyle = '#FFF5C2';
+        ctx.font = '800 11px Jua, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(lvTxt, CW - 33, 24);
       }
     };
   }
 
   // =========================================================================
-  // 4. 구름 날기 (Pou Cloud Flap - 덩굴 정원 원통 기둥 · 퍼덕이는 천사 날개)
+  // 3. 구름 날기 (dt 물리 보정 · 날개짓 탄성/파티클 · 3단계 난이도)
   // =========================================================================
   if (id === 'cloud_flap') {
     let py = CH / 2, vy = -120, scroll = 0;
+    let flapAnim = 0;
     const gates = [];
     let spawnT = 0.4;
 
     function flap() {
-      vy = -285;
+      vy = -290;
+      flapAnim = 0.18;
+      env.burst(74, py + 4, '#FFFFFF', 5);
       audio.pop();
     }
 
     function drawGardenPillar(ctx, x, y, w, h, capAtBottom) {
       if (h <= 0) return;
-      // 원통 기둥 입체 그라데이션
       const pg = ctx.createLinearGradient(x, 0, x + w, 0);
       pg.addColorStop(0, '#72B87D');
       pg.addColorStop(0.32, '#9CE0A6');
       pg.addColorStop(0.85, '#5FA66B');
       pg.addColorStop(1, '#478552');
-      roundRect(ctx, x, y, w, h, 6, pg, '#376B40', 1.5);
+      roundRect(ctx, x, y, w, h, 6, pg, '#472E22', 1.8);
 
-      // 기둥 세로 홈 & 덩굴 잎사귀 디테일
-      ctx.strokeStyle = 'rgba(255,255,255,0.32)';
+      ctx.strokeStyle = 'rgba(255,255,255,0.35)';
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.moveTo(x + 9, y + 4);
       ctx.lineTo(x + 9, y + h - 4);
       ctx.stroke();
 
-      // 입구 몰딩 캡 (마리오 파이프/정원 기둥 스타일)
       const capY = capAtBottom ? y + h - 18 : y;
-      drawBevelBox(ctx, x - 4, capY, w + 8, 18, 6, '#87CF92', '#478552', 'rgba(255,255,255,0.5)', '#376B40');
+      drawBevelBox(ctx, x - 4, capY, w + 8, 18, 6, '#87CF92', '#478552', 'rgba(255,255,255,0.55)', '#472E22');
     }
 
     return {
       onDown: flap,
       onKey(k) { if (k === ' ' || k === 'ArrowUp') flap(); },
       update(dt) {
-        scroll += 145 * dt;
+        const sc = env.getScore();
+        const stage = sc < 25 ? 1 : (sc < 65 ? 2 : 3);
+        const moveSpd = stage === 1 ? 145 : (stage === 2 ? 172 : 200);
+
+        scroll += moveSpd * dt;
         vy += 760 * dt;
         py += vy * dt;
+        if (flapAnim > 0) flapAnim = Math.max(0, flapAnim - dt);
 
         spawnT -= dt;
         if (spawnT <= 0) {
-          const gapH = Math.max(106, 132 - env.getScore() * 1.2);
+          const baseGap = stage === 1 ? 132 : (stage === 2 ? 116 : 102);
+          const gapH = Math.max(96, baseGap - sc * 0.45);
           const gapY = 64 + Math.random() * (CH - 144 - gapH);
-          gates.push({ x: CW + 20, gapY, gapH, passed: false });
-          spawnT = 1.45;
+          const bobAmp = stage >= 2 ? (stage === 3 ? 18 : 10) : 0;
+          gates.push({
+            x: CW + 20,
+            baseGapY: gapY,
+            gapY,
+            gapH,
+            bobPhase: Math.random() * Math.PI * 2,
+            bobAmp,
+            passed: false
+          });
+          spawnT = stage === 1 ? 1.48 : (stage === 2 ? 1.32 : 1.18);
         }
 
         for (let i = gates.length - 1; i >= 0; i--) {
           const g = gates[i];
-          g.x -= 145 * dt;
+          g.x -= moveSpd * dt;
+          if (g.bobAmp > 0) {
+            g.bobPhase += 2.6 * dt;
+            g.gapY = Math.max(54, Math.min(CH - 130 - g.gapH, g.baseGapY + Math.sin(g.bobPhase) * g.bobAmp));
+          }
           if (!g.passed && g.x + 22 < 86) {
             g.passed = true;
             audio.found();
-            env.addScore(1, 86, py - 26, '#478552');
+            env.addScore(1, 86, py - 26, '#FFCA45');
           }
           if (86 + 15 > g.x && 86 - 15 < g.x + 44) {
             if (py - 15 < g.gapY || py + 15 > g.gapY + g.gapH) {
               audio.miss();
+              if (env.shake) env.shake(9);
+              if (env.flash) env.flash('#FF6B6B', 0.25);
               env.gameOver('정원 기둥에 부딪혔어요!');
               return;
             }
@@ -962,13 +844,13 @@ export function createActionGame(id, env) {
 
         if (py < 14 || py > CH - 22) {
           audio.miss();
+          if (env.shake) env.shake(7);
           env.gameOver('하늘 경계를 벗어났어요!');
         }
       },
       draw(ctx) {
         drawMeadowBackdrop(ctx, CW, CH, CH - 18, scroll, '#BFE2FF', '#F2F8FF');
 
-        // 하단 잔디 띠
         ctx.fillStyle = '#7AC470';
         ctx.fillRect(0, CH - 18, CW, 18);
         ctx.fillStyle = '#5B9E52';
@@ -979,14 +861,14 @@ export function createActionGame(id, env) {
           drawGardenPillar(ctx, g.x, g.gapY + g.gapH, 44, CH - 18 - (g.gapY + g.gapH), false);
         }
 
-        // 고양이 등 뒤 퍼덕이는 하얀 날개
-        const wingAng = Math.max(-0.55, Math.min(0.55, vy * 0.0018));
+        const flapBoost = flapAnim > 0 ? Math.sin((flapAnim / 0.18) * Math.PI) * 0.55 : 0;
+        const wingAng = Math.max(-0.75, Math.min(0.55, vy * 0.0018 - flapBoost));
         ctx.save();
         ctx.translate(74, py - 2);
         ctx.rotate(-wingAng);
         ctx.fillStyle = '#FFFFFF';
-        ctx.strokeStyle = '#9BB0D1';
-        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = '#472E22';
+        ctx.lineWidth = 1.7;
         ctx.beginPath();
         ctx.moveTo(0, 0);
         ctx.quadraticCurveTo(-20, -16, -22, -3);
@@ -996,50 +878,55 @@ export function createActionGame(id, env) {
         ctx.stroke();
         ctx.restore();
 
-        drawCatSprite(ctx, catImg, 86, py, 46, false, Math.max(-0.38, Math.min(0.42, vy * 0.0011)));
+        const sy = flapAnim > 0 ? 1 + 0.14 * Math.sin((flapAnim / 0.18) * Math.PI) : 1;
+        drawCatSprite(ctx, catImg, 86, py, 46, false, Math.max(-0.38, Math.min(0.42, vy * 0.0011)), 1, sy);
+
+        const sc = env.getScore();
+        const lvTxt = sc < 25 ? 'LV.1' : (sc < 65 ? 'LV.2' : 'LV.3');
+        roundRect(ctx, CW - 54, 10, 42, 20, 6, 'rgba(71, 46, 34, 0.72)', '#472E22', 1.5);
+        ctx.fillStyle = '#FFF5C2';
+        ctx.font = '800 11px Jua, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(lvTxt, CW - 33, 24);
       }
     };
   }
 
   // =========================================================================
-  // 5. 스카이 낙하 (Pou Free Fall - 줄무늬 낙하산 · 번개 먹구름 · 광택 별풍선)
+  // 4. 스카이 낙하 (dt 물리 보정 · 낙하산 흔들림/피격 피드백 · 3단계 난이도)
   // =========================================================================
   if (id === 'free_fall') {
     let px = CW / 2, targetX = CW / 2;
-    let fallDist = 0, lives = 3;
+    let fallDist = 0, lives = 3, hitFlash = 0;
     const objs = [];
     let spawnT = 0.3;
 
     function drawStarBalloon(ctx, x, y, col) {
       ctx.save();
       ctx.translate(x, y);
-      // 풍선 끈
-      ctx.strokeStyle = 'rgba(110, 95, 130, 0.55)';
-      ctx.lineWidth = 1.3;
+      ctx.strokeStyle = 'rgba(71, 46, 34, 0.45)';
+      ctx.lineWidth = 1.4;
       ctx.beginPath();
       ctx.moveTo(0, 14);
       ctx.quadraticCurveTo(4, 21, -2, 27);
       ctx.stroke();
 
-      // 풍선 매듭
       ctx.fillStyle = col;
       ctx.beginPath();
       ctx.moveTo(-3, 14); ctx.lineTo(3, 14); ctx.lineTo(0, 11);
       ctx.closePath();
       ctx.fill();
 
-      // 풍선 몸통
       ctx.fillStyle = col;
-      ctx.strokeStyle = 'rgba(80, 50, 90, 0.25)';
-      ctx.lineWidth = 1.3;
+      ctx.strokeStyle = '#472E22';
+      ctx.lineWidth = 1.7;
       ctx.beginPath();
       ctx.ellipse(0, 0, 13.5, 15, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
 
-      // 중앙 별 & 좌상단 광택
-      drawStarShape(ctx, 0, 1, 6.8, '#FFF6CC');
-      ctx.fillStyle = 'rgba(255,255,255,0.68)';
+      drawStarShape(ctx, 0, 1, 6.8, '#FFF6CC', '#472E22');
+      ctx.fillStyle = 'rgba(255,255,255,0.72)';
       ctx.beginPath();
       ctx.ellipse(-5, -6, 3.5, 2, -0.6, 0, Math.PI * 2);
       ctx.fill();
@@ -1051,9 +938,8 @@ export function createActionGame(id, env) {
       ctx.translate(x, y);
       ctx.rotate(tilt);
 
-      // 낙하산 줄
-      ctx.strokeStyle = '#7D6B5D';
-      ctx.lineWidth = 1.4;
+      ctx.strokeStyle = '#472E22';
+      ctx.lineWidth = 1.5;
       for (const sx of [-24, -10, 10, 24]) {
         ctx.beginPath();
         ctx.moveTo(sx, -16);
@@ -1061,24 +947,21 @@ export function createActionGame(id, env) {
         ctx.stroke();
       }
 
-      // 줄무늬 캐노피 돔
       ctx.fillStyle = '#FF7E6B';
-      ctx.strokeStyle = '#B84637';
-      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = '#472E22';
+      ctx.lineWidth = 1.8;
       ctx.beginPath();
       ctx.arc(0, -16, 26, Math.PI, 0);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();
 
-      // 가운데 크림색 패널
       ctx.fillStyle = '#FFF5E4';
       ctx.beginPath();
       ctx.ellipse(0, -16, 11, 25.5, 0, Math.PI, 0);
       ctx.closePath();
       ctx.fill();
 
-      // 하단 물결 스캘럽 장식
       for (let i = -2; i <= 2; i++) {
         ctx.fillStyle = i % 2 === 0 ? '#FF7E6B' : '#FFF5E4';
         ctx.beginPath();
@@ -1098,35 +981,47 @@ export function createActionGame(id, env) {
         if (env.pointer.down) targetX = env.pointer.x;
         px += (targetX - px) * Math.min(1, dt * 11);
         px = Math.max(24, Math.min(CW - 24, px));
+        if (hitFlash > 0) hitFlash = Math.max(0, hitFlash - dt);
 
-        const spd = 165 + Math.min(140, env.getScore() * 0.9);
+        const sc = env.getScore();
+        const stage = sc < 250 ? 1 : (sc < 650 ? 2 : 3);
+        const spd = (stage === 1 ? 165 : (stage === 2 ? 205 : 245)) + Math.min(95, sc * 0.45);
         fallDist += spd * dt;
         spawnT -= dt;
         if (spawnT <= 0) {
-          const isStorm = Math.random() < 0.42;
+          const stormChance = stage === 1 ? 0.34 : (stage === 2 ? 0.46 : 0.56);
+          const isStorm = Math.random() < stormChance;
           objs.push({
             type: isStorm ? 'storm' : 'star',
             x: 30 + Math.random() * (CW - 60),
             y: CH + 28,
+            vx: isStorm && stage >= 2 ? (Math.random() < 0.5 ? 1 : -1) * (stage === 3 ? 52 : 28) : 0,
             col: BALLOON_COLS[Math.floor(Math.random() * BALLOON_COLS.length)]
           });
-          spawnT = 0.44;
+          spawnT = stage === 1 ? 0.48 : (stage === 2 ? 0.4 : 0.34);
         }
 
         for (let i = objs.length - 1; i >= 0; i--) {
           const o = objs[i];
           o.y -= spd * dt;
+          if (o.vx) {
+            o.x += o.vx * dt;
+            if (o.x < 28 || o.x > CW - 28) o.vx *= -1;
+          }
           if (o.type === 'star' && Math.hypot(px - o.x, 96 - o.y) < 29) {
             audio.found();
-            env.addScore(10, o.x, o.y, '#8765C9');
-            env.burst(o.x, o.y, o.col, 9);
+            env.addScore(10, o.x, o.y, '#FFCA45');
+            env.burst(o.x, o.y, o.col, 10);
             objs.splice(i, 1);
             continue;
           }
           if (o.type === 'storm' && Math.abs(px - o.x) < 34 && Math.abs(96 - o.y) < 22) {
             audio.miss();
             lives--;
-            env.burst(px, 96, '#6E6A7C', 10);
+            hitFlash = 0.25;
+            if (env.shake) env.shake(8);
+            if (env.flash) env.flash('#FF5964', 0.24);
+            env.burst(px, 96, '#656080', 11);
             objs.splice(i, 1);
             if (lives <= 0) {
               env.gameOver('번개 먹구름에 부딪혔어요!');
@@ -1145,8 +1040,7 @@ export function createActionGame(id, env) {
         ctx.fillStyle = g;
         ctx.fillRect(0, 0, CW, CH);
 
-        // 바람 속도선 & 원경 구름
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.58)';
         ctx.lineWidth = 1.6;
         for (let i = 0; i < 6; i++) {
           const wx = 30 + i * 56;
@@ -1168,233 +1062,30 @@ export function createActionGame(id, env) {
 
         const tilt = Math.max(-0.25, Math.min(0.25, (targetX - px) * 0.006));
         drawStripedParachute(ctx, px, 76, tilt);
-        drawCatSprite(ctx, catImg, px, 100, 46, false, tilt * 0.6);
+        const catScale = hitFlash > 0 ? 0.88 : 1.04;
+        drawCatSprite(ctx, catImg, px, 100, 46, false, tilt * 0.6, catScale, 2 - catScale);
         drawLivesHUD(ctx, lives, 3);
       }
     };
   }
 
   // =========================================================================
-  // 6. 언덕 카트 (Pou Hill Drive - 패럴랙스 들판 · 회전 바퀴 로드스터 카트 · 연료통)
-  // =========================================================================
-  if (id === 'hill_drive') {
-    let worldX = 0, speed = 80, angle = 0, angVel = 0;
-    let fuel = 1.0, nextCoinX = 200, nextFuelX = 650;
-    const coins = [];
-
-    function hillY(wx) {
-      return 274 + Math.sin(wx * 0.011) * 32 + Math.sin(wx * 0.023 + 1.2) * 16;
-    }
-
-    function drawFuelCan(ctx, cx, cy) {
-      ctx.save();
-      ctx.translate(cx, cy);
-      drawBevelBox(ctx, -10, -11, 20, 22, 5, '#46B57B', '#287D51', 'rgba(255,255,255,0.35)', '#226B45');
-      // 손잡이
-      roundRect(ctx, -5, -14, 10, 4, 2, '#287D51');
-      // 번개 마크
-      ctx.fillStyle = '#FFE47A';
-      ctx.beginPath();
-      ctx.moveTo(2, -6); ctx.lineTo(-4, 1); ctx.lineTo(0, 1);
-      ctx.lineTo(-2, 7); ctx.lineTo(5, 0); ctx.lineTo(1, 0);
-      ctx.closePath();
-      ctx.fill();
-      ctx.restore();
-    }
-
-    function drawKartWheel(ctx, x, y, r, rot) {
-      ctx.save();
-      ctx.translate(x, y);
-      ctx.rotate(rot);
-      // 타이어
-      ctx.fillStyle = '#332C28';
-      ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
-      // 휠 림
-      ctx.fillStyle = '#F5E6D3';
-      ctx.beginPath(); ctx.arc(0, 0, r * 0.56, 0, Math.PI * 2); ctx.fill();
-      // 스포크 십자선 (회전 시각 효과!)
-      ctx.strokeStyle = '#A38B73';
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.moveTo(-r * 0.5, 0); ctx.lineTo(r * 0.5, 0);
-      ctx.moveTo(0, -r * 0.5); ctx.lineTo(0, r * 0.5);
-      ctx.stroke();
-      ctx.restore();
-    }
-
-    return {
-      update(dt) {
-        const gas = env.pointer.down && env.pointer.x >= CW / 2;
-        const brake = env.pointer.down && env.pointer.x < CW / 2;
-
-        if (gas) { speed += 170 * dt; angVel -= 1.8 * dt; }
-        else if (brake) { speed -= 210 * dt; angVel += 2.0 * dt; }
-        else { speed -= 45 * dt; }
-
-        speed = Math.max(0, Math.min(285, speed));
-        worldX += speed * dt;
-
-        const y1 = hillY(worldX - 14);
-        const y2 = hillY(worldX + 14);
-        const targetAngle = Math.atan2(y2 - y1, 28);
-        angVel += (targetAngle - angle) * 9 * dt;
-        angVel *= 0.90;
-        angle += angVel * dt;
-
-        if (Math.abs(angle) > 1.28) {
-          audio.miss();
-          env.gameOver('카트가 뒤집어졌어요!');
-          return;
-        }
-
-        fuel -= dt * 0.055;
-        if (fuel <= 0) {
-          audio.miss();
-          env.gameOver('연료가 바닥났어요!');
-          return;
-        }
-
-        while (nextCoinX < worldX + CW) {
-          const isFuel = nextCoinX >= nextFuelX;
-          if (isFuel) nextFuelX += 650;
-          coins.push({ wx: nextCoinX, isFuel });
-          nextCoinX += 110 + Math.random() * 60;
-        }
-
-        for (let i = coins.length - 1; i >= 0; i--) {
-          const c = coins[i];
-          if (Math.abs(c.wx - worldX) < 28) {
-            if (c.isFuel) {
-              fuel = Math.min(1, fuel + 0.45);
-              audio.chime();
-              env.popup('연료 충전!', 95, hillY(worldX) - 48, '#2E9462');
-            } else {
-              audio.found();
-              env.addScore(10, 95, hillY(worldX) - 44, '#5CA64B');
-            }
-            coins.splice(i, 1);
-            continue;
-          }
-          if (c.wx < worldX - 120) coins.splice(i, 1);
-        }
-      },
-      draw(ctx) {
-        drawMeadowBackdrop(ctx, CW, CH, 265, worldX, '#C2E8FF', '#F5FBFF');
-
-        // 언덕 위 배경 나무
-        for (let tx = Math.floor((worldX - 120) / 180) * 180; tx < worldX + CW + 80; tx += 180) {
-          const sx = 95 + (tx - worldX);
-          const sy = hillY(tx);
-          ctx.fillStyle = '#9C704C';
-          ctx.fillRect(sx - 3, sy - 24, 6, 24);
-          ctx.fillStyle = '#75BD6C';
-          ctx.beginPath(); ctx.arc(sx, sy - 30, 14, 0, Math.PI * 2); ctx.fill();
-          ctx.fillStyle = '#92D689';
-          ctx.beginPath(); ctx.arc(sx - 4, sy - 34, 8, 0, Math.PI * 2); ctx.fill();
-        }
-
-        // 흙 지층 채우기
-        ctx.fillStyle = '#C28D62';
-        ctx.beginPath();
-        ctx.moveTo(0, CH);
-        for (let sx = 0; sx <= CW; sx += 8) {
-          ctx.lineTo(sx, hillY(worldX + (sx - 95)));
-        }
-        ctx.lineTo(CW, CH);
-        ctx.closePath();
-        ctx.fill();
-
-        // 어두운 하부 흙 단면
-        ctx.fillStyle = '#A67249';
-        ctx.beginPath();
-        ctx.moveTo(0, CH);
-        for (let sx = 0; sx <= CW; sx += 10) {
-          ctx.lineTo(sx, hillY(worldX + (sx - 95)) + 26);
-        }
-        ctx.lineTo(CW, CH);
-        ctx.closePath();
-        ctx.fill();
-
-        // 상단 두꺼운 잔디 라인
-        ctx.strokeStyle = '#72BF64';
-        ctx.lineWidth = 10;
-        ctx.lineCap = 'round';
-        ctx.beginPath();
-        for (let sx = -6; sx <= CW + 6; sx += 8) {
-          const sy = hillY(worldX + (sx - 95));
-          if (sx === -6) ctx.moveTo(sx, sy + 2);
-          else ctx.lineTo(sx, sy + 2);
-        }
-        ctx.stroke();
-
-        // 코인 & 연료 아이템
-        for (const c of coins) {
-          const sx = 95 + (c.wx - worldX);
-          const sy = hillY(c.wx) - 24;
-          if (c.isFuel) drawFuelCan(ctx, sx, sy);
-          else drawShinyCoin(ctx, sx, sy, 10.5);
-        }
-
-        // 클래식 로드스터 카트 + 고양이
-        const cy = hillY(worldX) - 17;
-        ctx.save();
-        ctx.translate(95, cy);
-        ctx.rotate(angle);
-
-        drawCatSprite(ctx, catImg, -2, -19, 44);
-
-        // 차체 바디
-        drawBevelBox(ctx, -26, -8, 52, 16, 7, '#E86348', '#A83E28', 'rgba(255,255,255,0.4)', '#6E2719');
-        // 전면 유리창 & 헤드라이트
-        ctx.strokeStyle = '#BEE6FF';
-        ctx.lineWidth = 2.5;
-        ctx.beginPath();
-        ctx.moveTo(10, -8);
-        ctx.lineTo(16, -16);
-        ctx.stroke();
-        ctx.fillStyle = '#FFF3A8';
-        ctx.beginPath(); ctx.arc(25, -1, 3.2, 0, Math.PI * 2); ctx.fill();
-
-        // 회전 바퀴 2개
-        const wheelRot = worldX * 0.08;
-        drawKartWheel(ctx, -15, 10, 8, wheelRot);
-        drawKartWheel(ctx, 15, 10, 8, wheelRot);
-        ctx.restore();
-
-        // 입체 페달 버튼 2개
-        const gasDown = env.pointer.down && env.pointer.x >= CW / 2;
-        const brkDown = env.pointer.down && env.pointer.x < CW / 2;
-        drawBevelBox(ctx, 14, CH - 54 + (brkDown ? 2 : 0), 108, 38, 11, '#FFF7F2', '#D9C2B2', '#FFFFFF', '#B89B87');
-        drawBevelBox(ctx, CW - 122, CH - 54 + (gasDown ? 2 : 0), 108, 38, 11, '#ECFAF0', '#A8D4B4', '#FFFFFF', '#5CA66F');
-        ctx.fillStyle = '#5E4638';
-        ctx.font = '700 13px Jua, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText('◀ 브레이크', 68, CH - 31 + (brkDown ? 2 : 0));
-        ctx.fillStyle = '#28663B';
-        ctx.fillText('가속 페달 ▶', CW - 68, CH - 31 + (gasDown ? 2 : 0));
-
-        drawTimeBar(ctx, fuel, '#5CA64B');
-      }
-    };
-  }
-
-  // =========================================================================
-  // 7. 먹보 냥이 (Pou Food Drop - 카페 어닝 인테리어 · 라탄 피크닉 바구니 · 심지 폭탄)
+  // 5. 먹보 냥이 (dt 물리 보정 · 바구니 포획 탄성/파티클 · 3단계 난이도)
   // =========================================================================
   if (id === 'food_drop') {
     const foodSprites = ['soup_2', 'soup_5', 'bakery_2', 'bakery_3', 'bakery_4', 'tea_3', 'tea_4']
       .map(k => getSprite(`./assets/items/${k}.png`));
-    let px = CW / 2, targetX = CW / 2, lives = 3, elapsed = 0;
+    let px = CW / 2, targetX = CW / 2, lives = 3, elapsed = 0, catchAnim = 0;
     const drops = [];
     let spawnT = 0.3;
 
-    function drawWickerBasket(ctx, x, y) {
+    function drawWickerBasket(ctx, x, y, sx = 1, sy = 1) {
       ctx.save();
       ctx.translate(x, y);
-      // 바구니 몸통
+      ctx.scale(sx, sy);
       ctx.fillStyle = '#D99B58';
-      ctx.strokeStyle = '#8C5828';
-      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = '#472E22';
+      ctx.lineWidth = 1.8;
       ctx.beginPath();
       ctx.moveTo(-22, -6);
       ctx.lineTo(22, -6);
@@ -1404,16 +1095,14 @@ export function createActionGame(id, env) {
       ctx.fill();
       ctx.stroke();
 
-      // 격자 라탄 무늬
-      ctx.strokeStyle = 'rgba(120, 70, 25, 0.35)';
+      ctx.strokeStyle = 'rgba(71, 46, 34, 0.35)';
       ctx.lineWidth = 1.2;
       for (let gx = -12; gx <= 12; gx += 8) {
         ctx.beginPath(); ctx.moveTo(gx, -5); ctx.lineTo(gx * 0.8, 10); ctx.stroke();
       }
       ctx.beginPath(); ctx.moveTo(-19, 2); ctx.lineTo(19, 2); ctx.stroke();
 
-      // 바구니 상단 테두리 림
-      roundRect(ctx, -24, -9, 48, 5.5, 2.7, '#F0B875', '#8C5828', 1.4);
+      drawBevelBox(ctx, -24, -9.5, 48, 6, 3, '#F0B875', '#B57B40', 'rgba(255,255,255,0.5)', '#472E22');
       ctx.restore();
     }
 
@@ -1422,22 +1111,29 @@ export function createActionGame(id, env) {
       onMove(x, _y, _dx, _dy, down) { if (down) targetX = x; },
       update(dt) {
         elapsed += dt;
+        if (catchAnim > 0) catchAnim = Math.max(0, catchAnim - dt);
         if (env.pointer.down) targetX = env.pointer.x;
         px += (targetX - px) * Math.min(1, dt * 14);
         px = Math.max(30, Math.min(CW - 30, px));
 
+        const sc = env.getScore();
+        const stage = sc < 90 ? 1 : (sc < 240 ? 2 : 3);
+
         spawnT -= dt;
         if (spawnT <= 0) {
-          const bad = Math.random() < 0.25;
+          const bombChance = stage === 1 ? 0.18 : (stage === 2 ? 0.27 : 0.35);
+          const bad = Math.random() < bombChance;
+          const baseVy = stage === 1 ? 140 : (stage === 2 ? 175 : 210);
           drops.push({
             x: 28 + Math.random() * (CW - 56),
             y: -20,
-            vy: 145 + Math.min(150, env.getScore() * 2.2) + Math.random() * 45,
+            vy: baseVy + Math.min(130, sc * 1.4) + Math.random() * 42,
             rot: (Math.random() - 0.5) * 0.3,
             bad,
             img: foodSprites[Math.floor(Math.random() * foodSprites.length)]
           });
-          spawnT = Math.max(0.34, 0.72 - env.getScore() * 0.004);
+          const minInterval = stage === 1 ? 0.48 : (stage === 2 ? 0.38 : 0.3);
+          spawnT = Math.max(minInterval, 0.72 - sc * 0.003);
         }
 
         for (let i = drops.length - 1; i >= 0; i--) {
@@ -1447,16 +1143,19 @@ export function createActionGame(id, env) {
             if (d.bad) {
               audio.miss();
               lives--;
-              env.burst(px, CH - 64, '#555', 12);
-              env.popup('앗 뜨거!', px, CH - 88, '#EF5D6C');
+              if (env.shake) env.shake(8);
+              if (env.flash) env.flash('#FF5964', 0.24);
+              env.burst(px, CH - 64, '#FF6E75', 12);
+              env.popup('앗 뜨거!', px, CH - 88, '#FF5964');
               if (lives <= 0) {
                 env.gameOver('폭탄을 바구니에 받았어요!');
                 return;
               }
             } else {
               audio.found();
-              env.addScore(3, d.x, d.y - 12, '#E88B38');
-              env.burst(d.x, d.y, '#FFD166', 7);
+              catchAnim = 0.14;
+              env.addScore(3, d.x, d.y - 12, '#FF8A3D');
+              env.burst(d.x, d.y, '#FFD166', 8);
             }
             drops.splice(i, 1);
             continue;
@@ -1465,6 +1164,7 @@ export function createActionGame(id, env) {
             if (!d.bad) {
               lives--;
               audio.miss();
+              if (env.shake) env.shake(5);
               if (lives <= 0) {
                 env.gameOver('간식을 너무 많이 놓쳤어요!');
                 return;
@@ -1475,7 +1175,6 @@ export function createActionGame(id, env) {
         }
       },
       draw(ctx) {
-        // 포근한 베이커리 스트라이프 벽지
         ctx.fillStyle = '#FFF9F0';
         ctx.fillRect(0, 0, CW, CH);
         ctx.fillStyle = 'rgba(244, 218, 190, 0.32)';
@@ -1483,7 +1182,6 @@ export function createActionGame(id, env) {
           ctx.fillRect(sx, 0, 14, CH - 46);
         }
 
-        // 상단 카페 어닝 차양막
         for (let i = 0; i < 9; i++) {
           const aw = CW / 9;
           ctx.fillStyle = i % 2 === 0 ? '#F2846E' : '#FFF7EE';
@@ -1493,7 +1191,6 @@ export function createActionGame(id, env) {
           ctx.fill();
         }
 
-        // 나무 마루바닥 & 걸레받이
         ctx.fillStyle = '#E0C3A2';
         ctx.fillRect(0, CH - 46, CW, 6);
         ctx.fillStyle = '#C99E74';
@@ -1504,7 +1201,6 @@ export function createActionGame(id, env) {
           ctx.beginPath(); ctx.moveTo(fx, CH - 40); ctx.lineTo(fx - 14, CH); ctx.stroke();
         }
 
-        // 떨어지는 간식 & 폭탄
         for (const d of drops) {
           if (d.bad) {
             drawCartoonBomb(ctx, d.x, d.y, 14, elapsed);
@@ -1512,7 +1208,6 @@ export function createActionGame(id, env) {
             ctx.save();
             ctx.translate(d.x, d.y);
             ctx.rotate(d.rot);
-            // 은은한 후광 원
             ctx.fillStyle = 'rgba(255, 224, 140, 0.35)';
             ctx.beginPath(); ctx.arc(0, 0, 19, 0, Math.PI * 2); ctx.fill();
             if (d.img && d.img.complete && d.img.naturalWidth > 0) {
@@ -1524,31 +1219,31 @@ export function createActionGame(id, env) {
           }
         }
 
-        // 고양이 & 앞에 든 피크닉 바구니
-        drawCatSprite(ctx, catImg, px, CH - 64, 58);
-        drawWickerBasket(ctx, px, CH - 42);
+        const cWave = catchAnim > 0 ? Math.sin((catchAnim / 0.14) * Math.PI) : 0;
+        const catSx = 1 + cWave * 0.12;
+        const catSy = 1 - cWave * 0.08;
+        drawCatSprite(ctx, catImg, px, CH - 64, 58, false, 0, catSx, catSy);
+        drawWickerBasket(ctx, px, CH - 42, 1 + cWave * 0.16, 1 - cWave * 0.12);
         drawLivesHUD(ctx, lives, 3, 16, 36);
       }
     };
   }
 
   // =========================================================================
-  // 8. 3레인 산책 (Pou Garden Dash - 꽃밭 정원 산책로 · 나무 허들 울타리 · 통통 연어)
+  // 6. 3레인 산책 (dt 물리 보정 · 차선 전환 기믹/파티클 · 3단계 난이도)
   // =========================================================================
   if (id === 'garden_dash') {
     const lanes = [CW * 0.24, CW * 0.5, CW * 0.76];
-    let lane = 1, curX = lanes[1], lives = 3, scrollY = 0;
+    let lane = 1, curX = lanes[1], prevX = lanes[1], lives = 3, scrollY = 0;
     const items = [];
     let spawnT = 0.3;
 
     function drawGardenFence(ctx, cx, cy) {
       ctx.save();
       ctx.translate(cx, cy);
-      // 그림자
       ctx.fillStyle = 'rgba(60, 45, 30, 0.16)';
       ctx.beginPath(); ctx.ellipse(0, 13, 25, 6, 0, 0, Math.PI * 2); ctx.fill();
 
-      // 수풀 베이스
       ctx.fillStyle = '#539E5A';
       ctx.beginPath();
       ctx.arc(-13, 6, 10, 0, Math.PI * 2);
@@ -1556,40 +1251,52 @@ export function createActionGame(id, env) {
       ctx.arc(13, 6, 10, 0, Math.PI * 2);
       ctx.fill();
 
-      // 좌우 나무 기둥
-      roundRect(ctx, -20, -14, 7, 26, 2.5, '#C98A55', '#7D4E27', 1.3);
-      roundRect(ctx, 13, -14, 7, 26, 2.5, '#C98A55', '#7D4E27', 1.3);
-      // 가로 허들 판자
-      drawBevelBox(ctx, -24, -8, 48, 10, 3.5, '#F27D63', '#B54832', 'rgba(255,255,255,0.4)', '#7D3222');
+      roundRect(ctx, -20, -14, 7, 26, 2.5, '#C98A55', '#472E22', 1.6);
+      roundRect(ctx, 13, -14, 7, 26, 2.5, '#C98A55', '#472E22', 1.6);
+      drawBevelBox(ctx, -24, -8, 48, 10, 3.5, '#F27D63', '#B54832', 'rgba(255,255,255,0.45)', '#472E22');
       ctx.restore();
     }
 
     return {
       onDown(x) {
-        if (x < CW * 0.36) lane = 0;
-        else if (x > CW * 0.64) lane = 2;
-        else lane = 1;
+        const nextLane = x < CW * 0.36 ? 0 : (x > CW * 0.64 ? 2 : 1);
+        if (nextLane !== lane) {
+          lane = nextLane;
+          env.burst(curX, CH - 44, '#A6E39B', 5);
+        }
         audio.pop();
       },
       onSwipe(dir) {
-        if (dir === 'left') lane = Math.max(0, lane - 1);
-        if (dir === 'right') lane = Math.min(2, lane + 1);
+        if (dir === 'left' && lane > 0) { lane--; env.burst(curX, CH - 44, '#A6E39B', 5); }
+        if (dir === 'right' && lane < 2) { lane++; env.burst(curX, CH - 44, '#A6E39B', 5); }
       },
       onKey(k) {
-        if (k === 'ArrowLeft') lane = Math.max(0, lane - 1);
-        if (k === 'ArrowRight') lane = Math.min(2, lane + 1);
+        if (k === 'ArrowLeft' && lane > 0) lane--;
+        if (k === 'ArrowRight' && lane < 2) lane++;
       },
       update(dt) {
+        prevX = curX;
         curX += (lanes[lane] - curX) * Math.min(1, dt * 15);
-        const spd = 190 + Math.min(160, env.getScore() * 2.2);
+
+        const sc = env.getScore();
+        const stage = sc < 120 ? 1 : (sc < 300 ? 2 : 3);
+        const spd = (stage === 1 ? 185 : (stage === 2 ? 235 : 285)) + Math.min(95, sc * 0.55);
         scrollY += spd * dt;
 
         spawnT -= dt;
         if (spawnT <= 0) {
           const l = Math.floor(Math.random() * 3);
-          const isObstacle = Math.random() < 0.45;
-          items.push({ lane: l, x: lanes[l], y: -26, bad: isObstacle, gold: !isObstacle && Math.random() < 0.25 });
-          spawnT = Math.max(0.36, 0.72 - env.getScore() * 0.004);
+          const obsChance = stage === 1 ? 0.36 : (stage === 2 ? 0.48 : 0.58);
+          const isObstacle = Math.random() < obsChance;
+          items.push({
+            lane: l,
+            x: lanes[l],
+            y: -26,
+            bad: isObstacle,
+            gold: !isObstacle && Math.random() < 0.28
+          });
+          const minSpawn = stage === 1 ? 0.48 : (stage === 2 ? 0.36 : 0.28);
+          spawnT = Math.max(minSpawn, 0.72 - sc * 0.0025);
         }
 
         for (let i = items.length - 1; i >= 0; i--) {
@@ -1599,7 +1306,9 @@ export function createActionGame(id, env) {
             if (it.bad) {
               audio.miss();
               lives--;
-              env.burst(curX, CH - 62, '#6BA368', 10);
+              if (env.shake) env.shake(8);
+              if (env.flash) env.flash('#FF5964', 0.24);
+              env.burst(curX, CH - 62, '#FF7D63', 10);
               if (lives <= 0) {
                 env.gameOver('정원 울타리에 걸렸어요!');
                 return;
@@ -1607,8 +1316,8 @@ export function createActionGame(id, env) {
             } else {
               audio.found();
               const pts = it.gold ? 8 : 4;
-              env.addScore(pts, it.x, it.y, '#3C945B');
-              env.burst(it.x, it.y, '#FFCA45', 7);
+              env.addScore(pts, it.x, it.y, '#FFCA45');
+              env.burst(it.x, it.y, '#FFCA45', 8);
             }
             items.splice(i, 1);
             continue;
@@ -1617,24 +1326,20 @@ export function createActionGame(id, env) {
         }
       },
       draw(ctx) {
-        // 좌우 초록 잔디 화단
         ctx.fillStyle = '#7EC476';
         ctx.fillRect(0, 0, CW, CH);
 
-        // 산책로 돌담 경계석 & 흙길
         ctx.fillStyle = '#D4C0A7';
         ctx.fillRect(34, 0, CW - 68, CH);
         ctx.fillStyle = '#F7EFE2';
         ctx.fillRect(40, 0, CW - 80, CH);
 
-        // 스크롤되는 보도블록 줄눈 & 좌우 꽃송이
         const stepOff = scrollY % 56;
         for (let y = -56 + stepOff; y < CH + 56; y += 56) {
           ctx.fillStyle = 'rgba(180, 155, 125, 0.22)';
           roundRect(ctx, 54, y, 42, 18, 5, 'rgba(185, 160, 130, 0.18)');
           roundRect(ctx, CW - 98, y + 28, 42, 18, 5, 'rgba(185, 160, 130, 0.18)');
 
-          // 좌우 잔디 위 꽃과 덤불
           ctx.fillStyle = '#5CA656';
           ctx.beginPath(); ctx.arc(17, y + 14, 10, 0, Math.PI * 2); ctx.fill();
           ctx.beginPath(); ctx.arc(CW - 17, y + 40, 10, 0, Math.PI * 2); ctx.fill();
@@ -1644,7 +1349,6 @@ export function createActionGame(id, env) {
           ctx.beginPath(); ctx.arc(CW - 19, y + 16, 4.5, 0, Math.PI * 2); ctx.fill();
         }
 
-        // 레인 점선 가이드
         ctx.strokeStyle = '#DFD0BC';
         ctx.lineWidth = 2;
         ctx.setLineDash([8, 8]);
@@ -1668,17 +1372,19 @@ export function createActionGame(id, env) {
           }
         }
 
-        // 고양이 발밑 그림자 & 스프라이트
+        const dx = curX - prevX;
+        const tilt = Math.max(-0.25, Math.min(0.25, dx * 0.04));
+        const stretch = Math.min(0.14, Math.abs(dx) * 0.025);
         ctx.fillStyle = 'rgba(60, 45, 30, 0.2)';
         ctx.beginPath(); ctx.ellipse(curX, CH - 40, 18, 6, 0, 0, Math.PI * 2); ctx.fill();
-        drawCatSprite(ctx, catImg, curX, CH - 62, 54);
+        drawCatSprite(ctx, catImg, curX, CH - 62, 54, dx < -0.5, tilt, 1 + stretch, 1 - stretch * 0.6);
         drawLivesHUD(ctx, lives, 3);
       }
     };
   }
 
   // =========================================================================
-  // 9. 슈팅 스타 골 (Pou Goal - 잔디 구장 줄무늬 · 그물망 골대 · 장갑 골키퍼 · 오각형 축구공)
+  // 7. 슈팅 스타 골 (dt 물리 보정 · 골인 팡파레/파티클 · 3단계 난이도)
   // =========================================================================
   if (id === 'penalty_flick') {
     const goalieImg = getSprite('./assets/cats/oreo.png');
@@ -1693,7 +1399,6 @@ export function createActionGame(id, env) {
     }
 
     function drawSoccerBall(ctx, x, y, r, rot) {
-      // 바닥 그림자
       ctx.fillStyle = 'rgba(20, 65, 30, 0.25)';
       ctx.beginPath();
       ctx.ellipse(x, y + r * 0.88, r * 0.9, r * 0.36, 0, 0, Math.PI * 2);
@@ -1703,20 +1408,18 @@ export function createActionGame(id, env) {
       ctx.translate(x, y);
       ctx.rotate(rot);
 
-      // 입체 흰 공
       const bg = ctx.createRadialGradient(-r * 0.3, -r * 0.3, r * 0.1, 0, 0, r);
       bg.addColorStop(0, '#FFFFFF');
       bg.addColorStop(0.75, '#E9EEF4');
       bg.addColorStop(1, '#C5D1DE');
       ctx.fillStyle = bg;
-      ctx.strokeStyle = '#2B333E';
-      ctx.lineWidth = 1.6;
+      ctx.strokeStyle = '#472E22';
+      ctx.lineWidth = 1.8;
       ctx.beginPath();
       ctx.arc(0, 0, r, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
 
-      // 중앙 오각형 패치 & 이음선
       ctx.fillStyle = '#2F3947';
       ctx.beginPath();
       for (let i = 0; i < 5; i++) {
@@ -1747,6 +1450,7 @@ export function createActionGame(id, env) {
         shooting = true;
         bvx = Math.max(-240, Math.min(240, dx * 2.2));
         bvy = Math.min(-350, Math.max(-520, dy * 2.8));
+        env.burst(bx, by, '#FFFFFF', 5);
         audio.pop();
       },
       onDown(x, y) {
@@ -1754,11 +1458,16 @@ export function createActionGame(id, env) {
           shooting = true;
           bvx = (x - bx) * 1.9;
           bvy = -430;
+          env.burst(bx, by, '#FFFFFF', 5);
           audio.pop();
         }
       },
       update(dt) {
-        const kSpd = 95 + Math.min(150, env.getScore() * 12);
+        const sc = env.getScore();
+        const stage = sc < 5 ? 1 : (sc < 12 ? 2 : 3);
+        const baseKSpd = stage === 1 ? 95 : (stage === 2 ? 140 : 185);
+        const kSpd = baseKSpd + Math.min(90, sc * 7);
+
         kx += kDir * kSpd * dt;
         if (kx < 88) { kx = 88; kDir = 1; }
         if (kx > CW - 88) { kx = CW - 88; kDir = -1; }
@@ -1771,7 +1480,8 @@ export function createActionGame(id, env) {
           if (Math.abs(by - 108) < 22 && Math.abs(bx - kx) < 31) {
             audio.miss();
             lives--;
-            env.popup('골키퍼 선방!', kx, 88, '#EF5D6C');
+            if (env.shake) env.shake(7);
+            env.popup('골키퍼 선방!', kx, 88, '#FF5964');
             if (lives <= 0) { env.gameOver('3번 막혔어요!'); return; }
             resetBall();
             return;
@@ -1780,13 +1490,15 @@ export function createActionGame(id, env) {
           if (by <= 76) {
             if (bx >= 64 && bx <= CW - 64) {
               audio.fanfare();
-              env.addScore(1, bx, 70, '#2B7CC4');
-              env.popup('GOAL!', bx, 58, '#F4B740');
-              env.burst(bx, 72, '#FFCA45', 14);
+              env.addScore(1, bx, 70, '#FFCA45');
+              env.popup('GOAL!', bx, 58, '#FFCA45');
+              env.burst(bx, 72, '#FFCA45', 16);
+              if (env.ring) env.ring(bx, 72, '#FFE066', 40);
             } else {
               audio.miss();
               lives--;
-              env.popup('골대 밖!', Math.max(44, Math.min(CW - 44, bx)), 76, '#EF5D6C');
+              if (env.shake) env.shake(6);
+              env.popup('골대 밖!', Math.max(44, Math.min(CW - 44, bx)), 76, '#FF5964');
               if (lives <= 0) { env.gameOver('슛 기회를 모두 썼어요!'); return; }
             }
             resetBall();
@@ -1794,18 +1506,15 @@ export function createActionGame(id, env) {
         }
       },
       draw(ctx) {
-        // 상단 관중석 펜스 & 하늘
         ctx.fillStyle = '#D9EEFF';
         ctx.fillRect(0, 0, CW, 56);
-        drawBevelBox(ctx, 8, 28, CW - 16, 26, 6, '#5A7EB8', '#3B588A', 'rgba(255,255,255,0.25)');
+        drawBevelBox(ctx, 8, 28, CW - 16, 26, 6, '#5A7EB8', '#3B588A', 'rgba(255,255,255,0.25)', '#472E22');
 
-        // 투톤 잔디 구장 스트라이프
         for (let r = 0; r < 9; r++) {
           ctx.fillStyle = r % 2 === 0 ? '#78C77E' : '#6BBA72';
           ctx.fillRect(0, 54 + r * 40, CW, 40);
         }
 
-        // 페널티 박스 백색 라인 & 아크
         ctx.strokeStyle = 'rgba(255, 255, 255, 0.75)';
         ctx.lineWidth = 2.2;
         ctx.strokeRect(44, 74, CW - 88, 114);
@@ -1813,7 +1522,6 @@ export function createActionGame(id, env) {
         ctx.arc(CW / 2, 188, 42, 0, Math.PI);
         ctx.stroke();
 
-        // 골대 그물망 (격자 메쉬)
         const gx = 58, gy = 36, gw = CW - 116, gh = 42;
         roundRect(ctx, gx, gy, gw, gh, 6, 'rgba(255, 255, 255, 0.22)');
         ctx.strokeStyle = 'rgba(255, 255, 255, 0.48)';
@@ -1824,7 +1532,6 @@ export function createActionGame(id, env) {
         for (let ny = gy + 10; ny < gy + gh; ny += 10) {
           ctx.beginPath(); ctx.moveTo(gx, ny); ctx.lineTo(gx + gw, ny); ctx.stroke();
         }
-        // 입체 골포스트 프레임
         ctx.strokeStyle = '#FFFFFF';
         ctx.lineWidth = 5;
         ctx.lineJoin = 'round';
@@ -1835,14 +1542,12 @@ export function createActionGame(id, env) {
         ctx.lineTo(gx + gw, gy + gh);
         ctx.stroke();
 
-        // 라이벌 골키퍼 고양이 + 골키퍼 장갑
         ctx.fillStyle = 'rgba(20, 65, 30, 0.22)';
         ctx.beginPath(); ctx.ellipse(kx, 128, 20, 6, 0, 0, Math.PI * 2); ctx.fill();
-        drawCatSprite(ctx, goalieImg, kx, 106, 50);
-        roundRect(ctx, kx - 26, 103, 11, 11, 5.5, '#FFFFFF', '#D9534F', 1.5);
-        roundRect(ctx, kx + 15, 103, 11, 11, 5.5, '#FFFFFF', '#D9534F', 1.5);
+        drawCatSprite(ctx, goalieImg, kx, 106, 50, kDir < 0);
+        roundRect(ctx, kx - 26, 103, 11, 11, 5.5, '#FFFFFF', '#472E22', 1.5);
+        roundRect(ctx, kx + 15, 103, 11, 11, 5.5, '#FFFFFF', '#472E22', 1.5);
 
-        // 조준 화살표 가이드
         if (!shooting) {
           ctx.strokeStyle = 'rgba(255, 255, 255, 0.6)';
           ctx.lineWidth = 2;
@@ -1860,7 +1565,6 @@ export function createActionGame(id, env) {
           ctx.fillText('공을 골대 쪽으로 스와이프!', CW / 2, CH - 17);
         }
 
-        // 축구공
         const scaleR = shooting ? Math.max(10, 15 - (CH - 66 - by) * 0.015) : 15;
         drawSoccerBall(ctx, bx, by, scaleR, ballRot);
         drawLivesHUD(ctx, lives, 3);
@@ -1869,7 +1573,7 @@ export function createActionGame(id, env) {
   }
 
   // =========================================================================
-  // 10. 간식 슬라이스 (Snack Slice - 원목 도마 배경 · 반쪽 절단 연출 · 검기 블레이드)
+  // 8. 간식 슬라이스 (dt 물리 보정 · 절단/검기 이펙트 · 3단계 난이도)
   // =========================================================================
   if (id === 'snack_slice') {
     const treatSprites = ['bakery_2', 'bakery_3', 'bakery_4', 'soup_2', 'tea_3', 'tea_4']
@@ -1889,14 +1593,15 @@ export function createActionGame(id, env) {
             it.sliced = true;
             if (it.bomb) {
               audio.miss();
+              if (env.shake) env.shake(10);
+              if (env.flash) env.flash('#FF5964', 0.3);
               env.burst(it.x, it.y, '#FF6B57', 18);
               env.gameOver('심지 폭탄을 베어버렸어요!');
               return;
             }
             audio.found();
-            env.addScore(3, it.x, it.y, '#DF5A78');
+            env.addScore(3, it.x, it.y, '#FF8DA5');
             env.burst(it.x, it.y, it.color, 11);
-            // 반으로 갈라져 떨어지는 조각 2개 생성!
             for (const dir of [-1, 1]) {
               halves.push({
                 x: it.x + dir * 6,
@@ -1915,25 +1620,32 @@ export function createActionGame(id, env) {
       },
       update(dt) {
         elapsed += dt;
+        const sc = env.getScore();
+        const stage = sc < 90 ? 1 : (sc < 240 ? 2 : 3);
+
         spawnT -= dt;
         if (spawnT <= 0) {
-          const count = 1 + (Math.random() < 0.36 ? 1 : 0);
+          const extraChance = stage === 1 ? 0.22 : (stage === 2 ? 0.38 : 0.55);
+          const count = 1 + (Math.random() < extraChance ? 1 : 0);
+          const bombChance = stage === 1 ? 0.14 : (stage === 2 ? 0.22 : 0.3);
+          const minVy = stage === 1 ? 425 : (stage === 2 ? 465 : 505);
           const colors = ['#FF8DA5', '#F4B740', '#6AC496', '#8AB6F9'];
+
           for (let k = 0; k < count; k++) {
             const x = 52 + Math.random() * (CW - 104);
             items.push({
               x, y: CH + 22,
               vx: (CW / 2 - x) * (0.4 + Math.random() * 0.4),
-              vy: -(445 + Math.random() * 100),
+              vy: -(minVy + Math.random() * 105),
               rot: 0,
               vrot: (Math.random() - 0.5) * 4,
-              bomb: Math.random() < 0.2,
+              bomb: Math.random() < bombChance,
               color: colors[Math.floor(Math.random() * colors.length)],
               img: treatSprites[Math.floor(Math.random() * treatSprites.length)],
               sliced: false
             });
           }
-          spawnT = 0.95;
+          spawnT = stage === 1 ? 1.05 : (stage === 2 ? 0.88 : 0.74);
         }
 
         for (let i = items.length - 1; i >= 0; i--) {
@@ -1946,6 +1658,7 @@ export function createActionGame(id, env) {
             if (!it.sliced && !it.bomb && it.vy > 0) {
               lives--;
               audio.miss();
+              if (env.shake) env.shake(6);
               if (lives <= 0) { env.gameOver('간식을 3번 놓쳤어요!'); return; }
             }
             items.splice(i, 1);
@@ -1967,14 +1680,12 @@ export function createActionGame(id, env) {
         }
       },
       draw(ctx) {
-        // 원목 키친 도마 배경
         const wg = ctx.createLinearGradient(0, 0, 0, CH);
         wg.addColorStop(0, '#E8C9A3');
         wg.addColorStop(1, '#D7B289');
         ctx.fillStyle = wg;
         ctx.fillRect(0, 0, CW, CH);
 
-        // 나무 판자 결 구분선
         ctx.strokeStyle = 'rgba(130, 88, 48, 0.16)';
         ctx.lineWidth = 1.5;
         for (let py = 56; py < CH; py += 64) {
@@ -1982,7 +1693,6 @@ export function createActionGame(id, env) {
         }
         roundRect(ctx, 8, 8, CW - 16, CH - 16, 12, null, 'rgba(120, 78, 40, 0.22)', 2);
 
-        // 반으로 잘린 조각 연출
         for (const h of halves) {
           ctx.save();
           ctx.translate(h.x, h.y);
@@ -1999,7 +1709,6 @@ export function createActionGame(id, env) {
           ctx.restore();
         }
 
-        // 날아오르는 간식 & 심지 폭탄
         for (const it of items) {
           if (it.sliced) continue;
           if (it.bomb) {
@@ -2019,7 +1728,6 @@ export function createActionGame(id, env) {
           }
         }
 
-        // 끝이 뾰족하게 모이는 투톤 검기(Blade Slash) 궤적
         if (trail.length > 1) {
           for (let i = 1; i < trail.length; i++) {
             const p0 = trail[i - 1];
@@ -2047,15 +1755,23 @@ export function createActionGame(id, env) {
   }
 
   // =========================================================================
-  // 11. 별빛 벽돌깨기 (Star Breaker - 별밤 아틀리에 · 3D 캔디 크리스탈 블록 · 혜성 별공)
+  // 9. 별빛 벽돌깨기 (dt 물리 보정 · 혜성 궤적/파괴 파티클 · 3단계 난이도)
   // =========================================================================
   if (id === 'star_breaker') {
-    let padX = CW / 2, bx = CW / 2, by = CH - 75, bvx = 145, bvy = -230;
-    let bricks = [], lives = 3;
+    let padX = CW / 2, bx = CW / 2, by = CH - 75;
+    let bvx = 145, bvy = -230;
+    let wave = 1, bricks = [], lives = 3;
     const ballTrail = [];
     const cols = 6, bw = (CW - 36) / cols;
 
-    function buildWave() {
+    function applyWaveSpeed(speedMult) {
+      const mag = Math.hypot(bvx, bvy) || 270;
+      const targetMag = (272 * speedMult);
+      bvx = (bvx / mag) * targetMag;
+      bvy = (bvy / mag) * targetMag;
+    }
+
+    function buildWave(waveNum) {
       const palette = [
         ['#FF8BA7', '#C95472'],
         ['#FFB940', '#C78016'],
@@ -2063,22 +1779,25 @@ export function createActionGame(id, env) {
         ['#69A6F5', '#3B6EB8'],
         ['#A682ED', '#6B49B3']
       ];
+      const rows = waveNum === 1 ? 4 : 5;
       bricks = [];
-      for (let r = 0; r < 5; r++) {
+      for (let r = 0; r < rows; r++) {
         const [main, dark] = palette[r % palette.length];
         for (let c = 0; c < cols; c++) {
+          const hp = (waveNum >= 3 && r === 0 && (c === 1 || c === 4)) ? 2 : 1;
           bricks.push({
             x: 18 + c * bw + 2,
             y: 50 + r * 24,
             w: bw - 4,
             h: 18,
             color: main,
-            dark
+            dark,
+            hp
           });
         }
       }
     }
-    buildWave();
+    buildWave(wave);
 
     return {
       onDown(x) { padX = x; },
@@ -2099,27 +1818,35 @@ export function createActionGame(id, env) {
         if (bx > CW - 11) { bx = CW - 11; bvx = -Math.abs(bvx); }
         if (by < 11) { by = 11; bvy = Math.abs(bvy); }
 
-        // 패들 충돌
         if (bvy > 0 && by >= CH - 56 && by <= CH - 40 && Math.abs(bx - padX) < 44) {
           by = CH - 56;
           bvy = -Math.abs(bvy);
           bvx = (bx - padX) * 5.2;
+          env.burst(bx, CH - 50, '#FFE885', 5);
           audio.pop();
         }
 
-        // 벽돌 충돌
         for (let i = bricks.length - 1; i >= 0; i--) {
           const b = bricks[i];
           if (bx + 8 > b.x && bx - 8 < b.x + b.w && by + 8 > b.y && by - 8 < b.y + b.h) {
             bvy *= -1;
+            b.hp -= 1;
             audio.found();
-            env.addScore(2, b.x + b.w / 2, b.y, b.color);
-            env.burst(b.x + b.w / 2, b.y + 9, b.color, 7);
-            bricks.splice(i, 1);
+            if (b.hp <= 0) {
+              env.addScore(2, b.x + b.w / 2, b.y, b.color);
+              env.burst(b.x + b.w / 2, b.y + 9, b.color, 8);
+              bricks.splice(i, 1);
+            } else {
+              env.popup('단단한 별!', b.x + b.w / 2, b.y, '#FFE066');
+              env.burst(b.x + b.w / 2, b.y + 9, '#FFFFFF', 5);
+            }
             if (bricks.length === 0) {
+              wave++;
               audio.fanfare();
               env.addScore(20, CW / 2, CH / 2, '#FFCA45');
-              buildWave();
+              if (env.ring) env.ring(CW / 2, CH / 2, '#FFCA45', 48);
+              buildWave(wave);
+              applyWaveSpeed(1 + Math.min(0.45, (wave - 1) * 0.14));
             }
             break;
           }
@@ -2128,19 +1855,21 @@ export function createActionGame(id, env) {
         if (by > CH + 20) {
           lives--;
           audio.miss();
+          if (env.shake) env.shake(8);
+          if (env.flash) env.flash('#FF5964', 0.24);
           if (lives <= 0) { env.gameOver('별공을 모두 놓쳤어요!'); return; }
-          bx = padX; by = CH - 72; bvx = 135; bvy = -235;
+          bx = padX; by = CH - 72;
+          bvx = 135 * (1 + Math.min(0.4, (wave - 1) * 0.12));
+          bvy = -235 * (1 + Math.min(0.4, (wave - 1) * 0.12));
         }
       },
       draw(ctx) {
-        // 별빛 밤하늘 그라데이션
         const bg = ctx.createLinearGradient(0, 0, 0, CH);
         bg.addColorStop(0, '#2E2B52');
         bg.addColorStop(1, '#4C437A');
         ctx.fillStyle = bg;
         ctx.fillRect(0, 0, CW, CH);
 
-        // 반짝이는 배경 별
         ctx.fillStyle = 'rgba(255, 244, 196, 0.45)';
         for (let i = 0; i < 16; i++) {
           ctx.beginPath();
@@ -2148,24 +1877,25 @@ export function createActionGame(id, env) {
           ctx.fill();
         }
 
-        // 우측 하단 응원 고양이
         ctx.globalAlpha = 0.85;
         drawCatSprite(ctx, catImg, CW - 28, CH - 18, 36);
         ctx.globalAlpha = 1;
 
-        // 3D 베벨 크리스탈 벽돌
         for (const b of bricks) {
-          drawBevelBox(ctx, b.x, b.y, b.w, b.h, 6, b.color, b.dark, 'rgba(255,255,255,0.5)');
+          drawBevelBox(ctx, b.x, b.y, b.w, b.h, 6, b.color, b.dark, 'rgba(255,255,255,0.5)', '#472E22');
+          if (b.hp > 1) {
+            ctx.strokeStyle = '#FFF5C2';
+            ctx.lineWidth = 1.6;
+            ctx.strokeRect(b.x + 3, b.y + 3, b.w - 6, b.h - 6);
+          }
         }
 
-        // 마법 쿠션 패들 (양끝 골드 캡 + 중앙 보석)
-        drawBevelBox(ctx, padX - 40, CH - 48, 80, 14, 7, '#9B7CF2', '#5F41B0', 'rgba(255,255,255,0.55)', '#FFF2C8');
+        drawBevelBox(ctx, padX - 40, CH - 48, 80, 14, 7, '#9B7CF2', '#5F41B0', 'rgba(255,255,255,0.55)', '#472E22');
         ctx.fillStyle = '#FFD15C';
         ctx.beginPath(); ctx.arc(padX - 33, CH - 41, 4, 0, Math.PI * 2); ctx.fill();
         ctx.beginPath(); ctx.arc(padX + 33, CH - 41, 4, 0, Math.PI * 2); ctx.fill();
         drawStarShape(ctx, padX, CH - 41, 5.5, '#FFE885');
 
-        // 혜성 꼬리 + 빛나는 별공
         for (const t of ballTrail) {
           ctx.fillStyle = `rgba(255, 214, 102, ${(t.life * 2.5).toFixed(2)})`;
           ctx.beginPath();
@@ -2173,7 +1903,7 @@ export function createActionGame(id, env) {
           ctx.fill();
         }
         ctx.fillStyle = '#FFF5CC';
-        ctx.strokeStyle = '#E89B1E';
+        ctx.strokeStyle = '#472E22';
         ctx.lineWidth = 1.8;
         ctx.beginPath(); ctx.arc(bx, by, 8.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
         drawStarShape(ctx, bx, by, 6.5, '#FFAE2B');
@@ -2184,7 +1914,7 @@ export function createActionGame(id, env) {
   }
 
   // =========================================================================
-  // 12. 털실 꼬리잡기 (Yarn Snake - 퀼트 체크 러그 · 이어진 털실 줄과 입체 실뭉치)
+  // 10. 털실 꼬리잡기 (dt 물리 보정 · 꼬리 포획 파티클/탄성 · 3단계 난이도)
   // =========================================================================
   if (id === 'yarn_snake') {
     const cols = 15, rows = 15, cell = 20;
@@ -2236,7 +1966,12 @@ export function createActionGame(id, env) {
       },
       update(dt) {
         stepT += dt;
-        const interval = Math.max(0.095, 0.165 - env.getScore() * 0.002);
+        const sc = env.getScore();
+        const stage = sc < 12 ? 1 : (sc < 28 ? 2 : 3);
+        const baseInterval = stage === 1 ? 0.165 : (stage === 2 ? 0.135 : 0.112);
+        const minInterval = stage === 1 ? 0.125 : (stage === 2 ? 0.102 : 0.082);
+        const interval = Math.max(minInterval, baseInterval - sc * 0.0018);
+
         if (stepT < interval) return;
         stepT = 0;
         dir = nextDir;
@@ -2244,24 +1979,28 @@ export function createActionGame(id, env) {
         const head = { x: snake[0].x + dir.x, y: snake[0].y + dir.y };
         if (head.x < 0 || head.x >= cols || head.y < 0 || head.y >= rows || snake.some(s => s.x === head.x && s.y === head.y)) {
           audio.miss();
+          if (env.shake) env.shake(8);
+          if (env.flash) env.flash('#FF5964', 0.24);
           env.gameOver('벽이나 털실 꼬리에 부딪혔어요!');
           return;
         }
         snake.unshift(head);
         if (head.x === food.x && head.y === food.y) {
           audio.found();
-          env.addScore(1, ox + head.x * cell + 10, oy + head.y * cell, '#D96B43');
-          env.burst(ox + head.x * cell + 10, oy + head.y * cell + 10, '#FFCA45', 7);
+          const hx = ox + head.x * cell + cell / 2;
+          const hy = oy + head.y * cell + cell / 2;
+          env.addScore(1, hx, hy - 8, '#FFCA45');
+          env.burst(hx, hy, '#FFCA45', 9);
+          if (env.ring) env.ring(hx, hy, '#FFBE3B', 22);
           food = spawnFood();
         } else {
           snake.pop();
         }
       },
       draw(ctx) {
-        // 원목 마루 외곽 & 스티치 퀼트 카펫 보드
         ctx.fillStyle = '#E6D2BA';
         ctx.fillRect(0, 0, CW, CH);
-        roundRect(ctx, ox - 5, oy - 5, cols * cell + 10, rows * cell + 10, 12, '#C7A98B', '#9E7D5D', 1.5);
+        roundRect(ctx, ox - 5, oy - 5, cols * cell + 10, rows * cell + 10, 12, '#C7A98B', '#472E22', 1.8);
 
         for (let r = 0; r < rows; r++) {
           for (let c = 0; c < cols; c++) {
@@ -2270,7 +2009,6 @@ export function createActionGame(id, env) {
           }
         }
 
-        // 먹이 황금 털실 + 풀린 실오라기
         const fx = ox + food.x * cell + cell / 2;
         const fy = oy + food.y * cell + cell / 2;
         ctx.strokeStyle = '#E09219';
@@ -2279,9 +2017,8 @@ export function createActionGame(id, env) {
         ctx.moveTo(fx + 5, fy + 5);
         ctx.quadraticCurveTo(fx + 12, fy + 9, fx + 9, fy + 2);
         ctx.stroke();
-        drawYarnBall(ctx, fx, fy, 8.5, '#FFBE3B', '#FFE9A3', '#B87714');
+        drawYarnBall(ctx, fx, fy, 8.5, '#FFBE3B', '#FFE9A3', '#472E22');
 
-        // 꼬리 털실들을 잇는 연결 실선
         if (snake.length > 1) {
           ctx.strokeStyle = '#E07A52';
           ctx.lineWidth = 4.5;
@@ -2297,26 +2034,24 @@ export function createActionGame(id, env) {
           ctx.stroke();
         }
 
-        // 꼬리부터 머리 고양이까지 렌더링
         for (let i = snake.length - 1; i >= 0; i--) {
           const s = snake[i];
           const sx = ox + s.x * cell + cell / 2;
           const sy = oy + s.y * cell + cell / 2;
           if (i === 0) {
-            drawCatSprite(ctx, catImg, sx, sy - 1, 28, dir.x < 0);
+            drawCatSprite(ctx, catImg, sx, sy - 1, 28, dir.x < 0, 0, 1.06, 0.94);
           } else {
             const [mc, hc, dc] = YARN_PALETTE[i % YARN_PALETTE.length];
             drawYarnBall(ctx, sx, sy, 8, mc, hc, dc);
           }
         }
 
-        // 하단 입체 방향키 패드
         const cy = CH - 37;
-        drawBevelBox(ctx, CW / 2 - 80, cy - 17, 46, 32, 9, '#FFF9F2', '#C9B39B', '#FFFFFF', '#A88F76');
-        drawBevelBox(ctx, CW / 2 + 34, cy - 17, 46, 32, 9, '#FFF9F2', '#C9B39B', '#FFFFFF', '#A88F76');
-        drawBevelBox(ctx, CW / 2 - 23, cy - 27, 46, 23, 8, '#FFF9F2', '#C9B39B', '#FFFFFF', '#A88F76');
-        drawBevelBox(ctx, CW / 2 - 23, cy + 2, 46, 23, 8, '#FFF9F2', '#C9B39B', '#FFFFFF', '#A88F76');
-        ctx.fillStyle = '#5E4735';
+        drawBevelBox(ctx, CW / 2 - 80, cy - 17, 46, 32, 9, '#FFF9F2', '#C9B39B', '#FFFFFF', '#472E22');
+        drawBevelBox(ctx, CW / 2 + 34, cy - 17, 46, 32, 9, '#FFF9F2', '#C9B39B', '#FFFFFF', '#472E22');
+        drawBevelBox(ctx, CW / 2 - 23, cy - 27, 46, 23, 8, '#FFF9F2', '#C9B39B', '#FFFFFF', '#472E22');
+        drawBevelBox(ctx, CW / 2 - 23, cy + 2, 46, 23, 8, '#FFF9F2', '#C9B39B', '#FFFFFF', '#472E22');
+        ctx.fillStyle = '#472E22';
         ctx.font = '700 12px sans-serif';
         ctx.textAlign = 'center';
         ctx.fillText('◀', CW / 2 - 57, cy + 3);

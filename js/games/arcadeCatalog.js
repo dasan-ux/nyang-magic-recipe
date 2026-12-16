@@ -258,19 +258,15 @@ export function getTodayBonusGameIds(dateKey) {
   return [...picks];
 }
 
-// 미니게임 점수 -> 정규화된 실력 등급 -> 젤리 & 별 & 에너지 보상 계산
 export function calcArcadeRewards(gameId, rawScore, isBonusToday = false) {
   const g = ARCADE_GAMES.find(x => x.id === gameId) || ARCADE_GAMES[0];
   const units = Math.max(0, rawScore / (g.scoreScale || 5));
   if (rawScore <= 0) {
-    return { jelly: 5, stars: 0, energy: 1, hearts: 1, grade: '도전' };
+    return { jelly: 0, stars: 0, energy: 2, hearts: 0, grade: '도전' };
   }
   const mult = isBonusToday ? 2 : 1;
   const capped = Math.min(24, units);
-  const jelly = Math.round((20 + capped * 11) * mult);
-  const stars = Math.round((Math.min(14, 1 + Math.floor(capped * 0.65))) * mult);
-  const energy = Math.min(15, 2 + Math.floor(capped * 0.5));
-  const hearts = Math.min(12, 2 + Math.floor(capped * 0.4));
+  const energy = Math.round(Math.min(20, 4 + Math.floor(capped * 0.7)) * mult);
   const grade = capped >= 15 ? 'S' : (capped >= 9 ? 'A' : (capped >= 4 ? 'B' : 'C'));
-  return { jelly, stars, energy, hearts, grade };
+  return { jelly: 0, stars: 0, energy, hearts: 0, grade };
 }

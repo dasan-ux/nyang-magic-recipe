@@ -9,8 +9,8 @@ import { renderCatSVG } from '../art/cats.js';
 import { icon } from '../art/icons.js';
 
 export function renderCatsView(ctx) {
-  const { state, selectedDiaryCatId, selectedWardrobeCatId, activeWardrobeCat = 'all' } = ctx;
-  const nickname = state.settings.nickname || '엄마';
+  const { state, selectedDiaryCatId, selectedWardrobeCatId, activeWardrobeCat = 'all', previewCostumeId } = ctx;
+  const nickname = state.settings.nickname || '주인님';
   const unlockedFloors = state.unlockedFloors || ['kitchen'];
   const totalCostumes = COSTUMES.length - 1;
   const ownedTypesCount = COSTUMES.filter(c => c.id !== 'none' && getCostumeInventoryInfo(c.id, state).owned > 0).length;
@@ -31,44 +31,36 @@ export function renderCatsView(ctx) {
 
     let wardrobeHtml = '';
     if (isWardrobeOpen) {
-      const filtered = COSTUMES.filter(co => {
-        if (co.id === 'none') return activeWardrobeCat === 'all';
-        if (activeWardrobeCat === 'all') return true;
-        return co.category === activeWardrobeCat;
-      });
-
-      const sorted = [...filtered].sort((a, b) => {
-        if (a.id === 'none') return -1;
-        if (b.id === 'none') return 1;
-        const aW = a.id === costumeId ? 1 : 0;
-        const bW = b.id === costumeId ? 1 : 0;
-        if (aW !== bW) return bW - aW;
-        const aO = getCostumeInventoryInfo(a.id, state).owned > 0 ? 1 : 0;
-        const bO = getCostumeInventoryInfo(b.id, state).owned > 0 ? 1 : 0;
-        if (aO !== bO) return bO - aO;
-        return 0;
-      });
+      const previewCo = previewCostumeId ? COSTUMES.find(c => c.id === previewCostumeId) : null;
+      const displayCostumeId = previewCo ? previewCo.id : costumeId;
+      const displayCostumeObj = previewCo || costumeObj;
+      const canBuyPreviewCo = previewCo && !previewCo.isHidden && (previewCo.costType === 'stars' ? state.stars >= previewCo.cost : state.jelly >= previewCo.cost);
+      const previewPriceLabel = previewCo ? (previewCo.costType === 'stars' ? `★ ${previewCo.cost}` : `${formatNum(previewCo.cost)} 젤리`) : '';
 
       wardrobeHtml = `
         <div class="wardrobe-box">
-          <div class="wardrobe-preview-stage ${costumeObj.isHidden ? 'is-legendary' : ''}">
+          <div class="wardrobe-preview-stage ${displayCostumeObj.isHidden ? 'is-legendary' : ''} ${previewCo ? 'is-previewing' : ''}">
             <div class="wardrobe-preview-cat">
-              ${renderCatSVG(cat.id, { mood: 'happy', costume: costumeId, sizeClass: 'preview-xl' })}
+              ${renderCatSVG(cat.id, { mood: 'happy', costume: displayCostumeId, sizeClass: 'preview-xl' })}
             </div>
             <div class="wardrobe-preview-meta">
-              <div class="wp-wearing"><strong>${costumeObj.name}</strong></div>
-              <div class="wp-bonus">${costumeObj.bonusPct > 0 ? `수익 보너스 +${costumeObj.bonusPct}%` : '기본 모습'}</div>
-              <div class="wp-stock-note">1개 보유당 1마리 착용 · 수집 ${ownedTypesCount}/${totalCostumes}</div>
+              <div class="wp-wearing">
+                ${previewCo ? '<span class="pab-badge">미리보기</span> ' : ''}
+                <strong>${displayCostumeObj.name}</strong>
+              </div>
+              <div class="wp-bonus">${displayCostumeObj.bonusPct > 0 ? `수익 보너스 +${displayCostumeObj.bonusPct}%` : '기본 모습'}</div>
+              ${previewCo ? `
+                <div class="wp-preview-actions">
+                  <button type="button" class="mini-btn outline" data-action="cancel-preview-costume">취소</button>
+                  <button type="button" class="mini-btn adopt ${canBuyPreviewCo ? '' : 'disabled'}"
+                          data-action="buy-costume" data-cat-id="${cat.id}" data-costume-id="${previewCo.id}">
+                    ${previewPriceLabel} 구매
+                  </button>
+                </div>
+              ` : `
+                <div class="wp-stock-note">1개 보유당 1마리 착용 · 수집 ${ownedTypesCount}/${totalCostumes}</div>
+              `}
             </div>
-          </div>
-
-          <div class="wardrobe-cat-tabs" role="tablist">
-            ${COSTUME_CATEGORIES.map(cc => `
-              <button type="button" class="wcat-pill ${activeWardrobeCat === cc.id ? 'active' : ''}"
-                      data-action="select-wardrobe-cat" data-wcat="${cc.id}">
-                ${cc.label}
-              </button>
-            `).join('')}
           </div>
 
           <div class="wardrobe-grid">
@@ -88,6 +80,8 @@ export function renderCatsView(ctx) {
               let stateText = '착용하기';
               let extraBuyBtn = '';
 
+              const isPreviewing = previewCostumeId === co.id;
+
               if (isWearing) {
                 actionAttr = 'equip-costume';
                 stateText = '착용중';
@@ -95,8 +89,8 @@ export function renderCatsView(ctx) {
                 actionAttr = 'hidden-item-hint';
                 stateText = '히든 전설';
               } else if (!isOwned) {
-                actionAttr = 'buy-costume';
-                stateText = priceLabel;
+                actionAttr = 'preview-costume';
+                stateText = isPreviewing ? '미리보기중' : priceLabel;
               } else if (busyByOther) {
                 actionAttr = 'swap-costume';
                 stateText = `${firstWearerName} → 교체`;

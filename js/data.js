@@ -489,36 +489,12 @@ export function getTodayGuest(dateKey) {
   return DAILY_GUESTS[sum % DAILY_GUESTS.length];
 }
 
-// 가족 전용 이스터에그 쿠폰 (남편만의 깜짝 응원!)
+// 스페셜 이스터에그 쿠폰
 export const FAMILY_COUPONS = [
-  {
-    id: 'coupon_free_1h',
-    title: '자유시간 1시간 쿠폰',
-    icon: '🎟️',
-    desc: '오늘도 육아 고생 많았어! 이 쿠폰을 남편에게 보여주면 1시간 동안 온전한 자유시간을 선물할게!',
-    triggerLabel: '오락실 누적 3판 플레이'
-  },
-  {
-    id: 'coupon_dish_bed',
-    title: '설거지 + 아이 재우기 당번권',
-    icon: '🌙',
-    desc: '오늘 밤 설거지랑 아이들 재우기는 남편이 전담할게! 여보는 푹 쉬어요.',
-    triggerLabel: '오락실 누적 7판 플레이'
-  },
-  {
-    id: 'coupon_coffee_chicken',
-    title: '최애 간식/커피 자유이용권',
-    icon: '🍗',
-    desc: '두 아이 돌보느라 진짜 고생했어! 오늘 먹고 싶은 치킨이나 달달한 커피 바로 시켜줄게.',
-    triggerLabel: '오락실 누적 15판 플레이'
-  },
-  {
-    id: 'coupon_secret_cat',
-    title: '우리 가족 사랑해 깜짝 쿠폰',
-    icon: '💝',
-    desc: '하우스에 숨겨진 반짝이를 찾았구나! 세상에서 제일 멋진 우리 와이프, 언제나 고맙고 사랑해!',
-    triggerLabel: '하우스 비밀 반짝이 터치'
-  }
+  { id: 'coupon_free_1h', title: '여유로운 휴식 티켓', icon: '🎟️', desc: '잠시 모든 걸 내려놓고 푹 쉬어가는 시간! 고양이들이 갸르릉 소리로 응원하고 있어요.', triggerLabel: '오락실 누적 3판 플레이' },
+  { id: 'coupon_dish_bed', title: '포근한 밤하늘 티켓', icon: '🌙', desc: '오늘 하루도 정말 수고 많았어요. 달콤하고 편안한 저녁 시간을 보내세요!', triggerLabel: '오락실 누적 7판 플레이' },
+  { id: 'coupon_coffee_chicken', title: '달콤한 간식 타임 티켓', icon: '☕', desc: '열심히 플레이한 주인님을 위한 작은 응원! 좋아하는 커피나 맛있는 간식으로 당 충전하세요.', triggerLabel: '오락실 누적 15판 플레이' },
+  { id: 'coupon_secret_cat', title: '비밀의 반짝이 티켓', icon: '💝', desc: '하우스에 숨겨진 반짝이를 찾았어요! 언제나 행운이 가득한 하루가 되길 바랄게요.', triggerLabel: '하우스 비밀 반짝이 터치' }
 ];
 
 // 오늘의 히든 보물 상자 해금 진행도 (오늘 오락실 서로 다른 게임 4종 + 일일 미션 6/6 모두 완료!)

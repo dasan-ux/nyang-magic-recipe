@@ -231,7 +231,7 @@ function renderStamps(state) {
       <div class="rank-banner">
         <span class="rank-lv">Lv.${rank.lv}</span>
         <div>
-          <strong>${state.settings.nickname || '엄마'} · ${rank.title}</strong>
+          <strong>${state.settings.nickname || '주인님'} · ${rank.title}</strong>
           <div class="rank-sub">함께한 지 ${days}일째 · 연속 출석 ${state.stats.dailyStreak || 0}일</div>
         </div>
       </div>

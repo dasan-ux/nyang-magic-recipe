@@ -36,6 +36,8 @@ const app = {
   showDecorPanel: false,
   activeDecorCat: 'wallpaper',
   activeWardrobeCat: 'all',
+  previewFurnId: null,
+  previewCostumeId: null,
   // 오락실 상태
   activeArcadeId: null,
   arcadeCatFilter: 'all',
@@ -588,6 +590,8 @@ function switchTab(newTab, extra = {}) {
   if (extra.albumSubTab) app.albumSubTab = extra.albumSubTab;
   render();
   mainEl.scrollTop = 0;
+  app.previewFurnId = null;
+  app.previewCostumeId = null;
 }
 
 function render() {

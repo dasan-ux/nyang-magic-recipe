@@ -1,4 +1,4 @@
-// 냥이네 마법의 레시피 - 메인 앱 컨트롤러 (v7 · Phase 3 가구 Hotspot 관찰 AI 반영)
+// 냥이네 마법의 레시피 - 메인 앱 컨트롤러 (v8 · Phase 4 머지 손맛 보너스 & 친밀도-최대에너지 연동)
 
 import {
   CATS, COSTUMES, HOUSE_FLOORS, FURNITURE, SNACKS, ACHIEVEMENTS,
@@ -82,6 +82,7 @@ const app = {
   // 머지 보드 UI 상태
   selectedCell: null,
   lastMergedCell: null,
+  lastMergeBurst: null,
   mergeMagicNote: null,
   magicNoteTimer: null,
   autoCooking: false,
@@ -139,6 +140,50 @@ function openRewardModal({ hero = '✦', title, desc, stars = 0, jelly = 0, ener
   };
 }
 
+// Phase 4: 고양이 친밀도 경험치 지급 + 레벨업 시 최대 에너지 영구 +2 연동
+function grantCatExp(catIds, amount, opts = {}) {
+  const list = Array.isArray(catIds) ? catIds : [catIds];
+  if (!list.length || !amount) return { leveledUpCats: [], energyGain: 0 };
+
+  if (!app.state.catExp) app.state.catExp = {};
+  const leveledUpCats = [];
+  let totalLevelUps = 0;
+
+  for (const catId of list) {
+    const prevExp = app.state.catExp[catId] || 0;
+    const prevLv = getCatLevelInfo(prevExp).lv;
+    const nextExp = prevExp + amount;
+    app.state.catExp[catId] = nextExp;
+    const nextLv = getCatLevelInfo(nextExp).lv;
+
+    if (nextLv > prevLv) {
+      const diff = nextLv - prevLv;
+      totalLevelUps += diff;
+      leveledUpCats.push({
+        catId,
+        name: getCatDisplayName(catId, app.state),
+        lv: nextLv,
+        diff
+      });
+    }
+  }
+
+  const energyGain = totalLevelUps * 2;
+  if (energyGain > 0) {
+    const maxE = getMaxEnergy(app.state);
+    app.state.energy = Math.min(maxE, (app.state.energy || 0) + energyGain);
+    if (!opts.silent) {
+      audio.fanfare();
+      const first = leveledUpCats[0];
+      const msg = leveledUpCats.length === 1
+        ? `🎉 ${first.name} 친밀도 Lv.${first.lv} 달성! 최대 에너지 영구 +${energyGain} (⚡${maxE})`
+        : `🎉 고양이 ${leveledUpCats.length}마리 친밀도 레벨업! 최대 에너지 영구 +${energyGain} (⚡${maxE})`;
+      showToast(msg);
+    }
+  }
+  return { leveledUpCats, energyGain };
+}
+
 // ===== 고양이 자유 이동 · 가구 관찰 · 우다다 달리기 · 애교 AI 컨트롤러 =====
 function ensureCatMotion(catId, idx = 0, floorId = 'kitchen') {
   const key = `${floorId}_${catId}`;
@@ -166,7 +211,7 @@ function pickAvailableHotspot(floorId, catsOnFloor, selfCatId) {
   if (!spots.length) return null;
 
   const busyIds = new Set();
-  catsOnFloor.forEach((other, i) => {
+  catsOnFloor.forEach((other) => {
     if (other.id === selfCatId) return;
     const om = app.catMotion[`${floorId}_${other.id}`];
     if (om && om.hotspot && om.phase !== 'free') {
@@ -659,6 +704,7 @@ function updateHeaderOnly() {
   jellyNumEl.textContent = formatNum(app.state.jelly);
   starNumEl.textContent = formatNum(app.state.stars || 0);
   energyNumEl.textContent = `${app.state.energy || 0}`;
+  energyNumEl.title = `최대 에너지 ${getMaxEnergy(app.state)}`;
   const rank = getChefRank(app.state);
   rateNumEl.textContent = `Lv.${rank.lv} · +${getIncomePerSec(app.state)}/s`;
   if (headerSoundIcon) {
@@ -750,13 +796,13 @@ async function sendCatChatMessage() {
     const reply = data?.reply || `${nickname}, 이야기 들려줘서 고맙다옹 🐾`;
 
     store[catId].push({ role: 'cat', text: reply, at: Date.now() });
-    app.state.catExp[catId] = (app.state.catExp[catId] || 0) + 3;
+    const expRes = grantCatExp(catId, 3);
     if (!app.state.catCare) app.state.catCare = {};
     app.state.catCare[catId] = { ...(app.state.catCare[catId] || {}), lastPetAt: Date.now() };
     if (!isSecret) {
       logUserActivity('chat', `${dispName}와 다정한 대화("${text.slice(0, 24)}${text.length > 24 ? '…' : ''}")를 나눔`, { catId });
     }
-    audio.chime();
+    if (!expRes.energyGain) audio.chime();
     saveState(app.state);
   } catch (e) {
     store[catId].push({
@@ -869,7 +915,7 @@ function renderModal() {
     scrollCatChatBottom();
     return;
   }
-  
+
   if (m.type === 'offline') {
     modalRoot.innerHTML = `
       <div class="modal-backdrop" data-modal-backdrop="true">
@@ -1001,7 +1047,7 @@ function handleArcadeGameOver(gameId, { score, reason }) {
   const ownedIds = app.state.ownedCats?.length ? app.state.ownedCats : ['mochi'];
   const playerCatId = ownedIds.includes(app.state.arcadeSelectedCat) ? app.state.arcadeSelectedCat : ownedIds[0];
   const playerName = getCatDisplayName(playerCatId, app.state);
-  app.state.catExp[playerCatId] = (app.state.catExp[playerCatId] || 0) + 6;
+  grantCatExp(playerCatId, 6);
   if (!app.state.catCare) app.state.catCare = {};
   app.state.catCare[playerCatId] = { ...(app.state.catCare[playerCatId] || {}), lastPetAt: Date.now() };
 
@@ -1275,6 +1321,36 @@ function playMergeFlyEffect(fromEl, toEl, itemId, durationMs = 250) {
   });
 }
 
+// Phase 4: 머지 합체 시 광원 링 & 보너스 버블 팝업 연출
+function spawnMergeBurstEffect(cellIdx, drops = [], isMaxLevel = false) {
+  const root = document.getElementById('mergeViewRoot');
+  const cellEl = root?.querySelector(`.merge-cell[data-cell-idx="${cellIdx}"]`);
+  if (!root || !cellEl) return;
+
+  const rootRect = root.getBoundingClientRect();
+  const r = cellEl.getBoundingClientRect();
+  if (!r.width) return;
+
+  const cx = r.left - rootRect.left + r.width / 2;
+  const cy = r.top - rootRect.top + r.height / 2;
+
+  const ring = document.createElement('div');
+  ring.className = `merge-burst-ring ${isMaxLevel ? 'is-max' : ''}`;
+  ring.style.left = `${cx}px`;
+  ring.style.top = `${cy}px`;
+  root.appendChild(ring);
+  setTimeout(() => ring.remove(), 580);
+
+  if (!drops.length) return;
+  const pill = document.createElement('div');
+  pill.className = `merge-drop-pill ${isMaxLevel ? 'is-max' : ''}`;
+  pill.textContent = drops.join(' ');
+  pill.style.left = `${cx}px`;
+  pill.style.top = `${cy - 10}px`;
+  root.appendChild(pill);
+  setTimeout(() => pill.remove(), 950);
+}
+
 function tryMergeOrMove(fromIdx, toIdx, opts = {}) {
   if (fromIdx === toIdx) {
     app.selectedCell = null;
@@ -1301,7 +1377,9 @@ function tryMergeOrMove(fromIdx, toIdx, opts = {}) {
   if (fromItem === toItem) {
     const meta = getMergeItemMeta(fromItem);
     if (meta && meta.level < meta.maxLevel) {
-      const upgradedId = `${meta.chainId}_${meta.level + 1}`;
+      const nextLv = meta.level + 1;
+      const upgradedId = `${meta.chainId}_${nextLv}`;
+      const isMaxLevel = nextLv >= meta.maxLevel;
       board[toIdx] = upgradedId;
       board[fromIdx] = null;
       app.selectedCell = null;
@@ -1309,19 +1387,60 @@ function tryMergeOrMove(fromIdx, toIdx, opts = {}) {
       app.state.stats.totalMerges = (app.state.stats.totalMerges || 0) + 1;
       app.state.daily.merges = (app.state.daily.merges || 0) + 1;
 
+      const drops = [];
+      const maxE = getMaxEnergy(app.state);
+
       if (app.state.ownedCats.includes('kong') && Math.random() < 0.16) {
-        app.state.energy = Math.min(getMaxEnergy(app.state), app.state.energy + 2);
+        app.state.energy = Math.min(maxE, app.state.energy + 2);
+        drops.push('⚡+2');
         showMagicNote('콩이의 응원 마법 발동 · 에너지 +2 회복!');
       }
       if (app.state.ownedCats.includes('bori')) {
         app.state.jelly += 6;
         app.state.stats.totalJellyEarned += 6;
+        drops.push('🐾+6');
       }
 
-      audio.found();
+      // Phase 4: 머지 손맛 보너스 버블·하트·에너지 소량 드롭
+      if (isMaxLevel) {
+        app.state.hearts += 2;
+        app.state.energy = Math.min(maxE + 15, app.state.energy + 2);
+        app.state.jelly += 30;
+        app.state.stats.totalJellyEarned += 30;
+        drops.push('✨완성!', '♥+2', '⚡+2', '🐾+30');
+        const nextMeta = getMergeItemMeta(upgradedId);
+        showMagicNote(`✨ 최고 등급 '${nextMeta?.name || '요리'}' 완성 보너스! ♥+2 · ⚡+2 · 🐾+30`);
+      } else {
+        // 하트 버블 드롭
+        const heartChance = nextLv >= 4 ? 0.30 : 0.18;
+        if (nextLv >= 2 && Math.random() < heartChance) {
+          const gainedH = nextLv >= 4 ? 2 : 1;
+          app.state.hearts += gainedH;
+          drops.push(`♥+${gainedH}`);
+        }
+        // 에너지 스파크 드롭
+        if (nextLv >= 3 && Math.random() < 0.20) {
+          app.state.energy = Math.min(maxE, app.state.energy + 1);
+          drops.push('⚡+1');
+        }
+        // 고단계 젤리 버블 드롭
+        if (nextLv >= 4 && Math.random() < 0.35) {
+          const gainedJ = 12 + nextLv * 3;
+          app.state.jelly += gainedJ;
+          app.state.stats.totalJellyEarned += gainedJ;
+          drops.push(`🐾+${gainedJ}`);
+        }
+      }
+
+      app.lastMergeBurst = { cellIdx: toIdx, level: nextLv, drops, isMaxLevel, at: Date.now() };
+      if (isMaxLevel) audio.fanfare();
+      else audio.found();
       recordRecipe(upgradedId);
       saveState(app.state);
-      if (!opts.skipRender) updateMergeDOM();
+      if (!opts.skipRender) {
+        updateMergeDOM();
+        spawnMergeBurstEffect(toIdx, drops, isMaxLevel);
+      }
       return true;
     } else {
       audio.pop();
@@ -1602,16 +1721,16 @@ function petCat(catId, fromRoom = true, posPct = null) {
   const readyForReward = !app.catPetCooldowns[catId] || now >= app.catPetCooldowns[catId];
 
   let gainedHeart = 0;
+  let gainedExp = 1;
   if (readyForReward) {
     app.catPetCooldowns[catId] = now + 6000;
     gainedHeart = cat.heartPerPet;
+    gainedExp = 4;
     app.state.hearts += gainedHeart;
-    app.state.catExp[catId] = (app.state.catExp[catId] || 0) + 4;
     app.state.stats.totalPets += 1;
     app.state.daily.pets = (app.state.daily.pets || 0) + 1;
-  } else {
-    app.state.catExp[catId] = (app.state.catExp[catId] || 0) + 1;
   }
+  const expRes = grantCatExp(catId, gainedExp);
 
   app.happyCats.add(catId);
   triggerCatAffection(catId, 'wink', 1700);
@@ -1636,10 +1755,18 @@ function petCat(catId, fromRoom = true, posPct = null) {
       if (app.activeTab === 'room') render();
     }, 3200);
     render();
-    spawnParticle(readyForReward ? `♥+${gainedHeart}` : '갸르릉 ♪', xPct, yPct - 10);
+    spawnParticle(
+      expRes.energyGain > 0
+        ? `Lv.UP! ⚡+${expRes.energyGain}`
+        : (readyForReward ? `♥+${gainedHeart}` : '갸르릉 ♪'),
+      xPct,
+      yPct - 10
+    );
   } else {
-    const quote = cat.quotes[Math.floor(Math.random() * cat.quotes.length)];
-    showToast(`${dispName}: "${quote}"`);
+    if (expRes.energyGain === 0) {
+      const quote = cat.quotes[Math.floor(Math.random() * cat.quotes.length)];
+      showToast(`${dispName}: "${quote}"`);
+    }
     render();
   }
   saveState(app.state);
@@ -1655,7 +1782,6 @@ function petAllCats() {
     const cat = CATS.find(c => c.id === catId);
     if (!cat) return;
     totalH += cat.heartPerPet;
-    app.state.catExp[catId] = (app.state.catExp[catId] || 0) + 5;
     app.state.catCare[catId] = { ...(app.state.catCare[catId] || {}), lastPetAt: now };
     app.state.stats.totalPets += 1;
     app.state.daily.pets = (app.state.daily.pets || 0) + 1;
@@ -1663,6 +1789,7 @@ function petAllCats() {
     triggerCatAffection(catId, 'jump', 2200);
   });
   app.state.hearts += totalH;
+  const expRes = grantCatExp(app.state.ownedCats, 5);
   app.allPetCooldown = 12;
   logUserActivity('pet', `셰어하우스 고양이 가족 모두를 쓰다듬어 줌 (♥+${totalH})`);
 
@@ -1675,7 +1802,11 @@ function petAllCats() {
   }, 2400);
 
   render();
-  spawnParticle(`모두 쓰담 ♥+${totalH}`, 50, 56);
+  spawnParticle(
+    expRes.energyGain > 0 ? `모두 쓰담 ♥+${totalH} · 최대⚡+${expRes.energyGain}` : `모두 쓰담 ♥+${totalH}`,
+    50,
+    56
+  );
   saveState(app.state);
 }
 
@@ -1695,11 +1826,11 @@ function giveSnack(snackId) {
   app.state.stats.snacksGiven += 1;
   app.state.daily.snacks = (app.state.daily.snacks || 0) + 1;
   app.state.ownedCats.forEach(id => {
-    app.state.catExp[id] = (app.state.catExp[id] || 0) + sn.exp;
     app.state.catCare[id] = { lastFedAt: now, lastPetAt: now };
     app.happyCats.add(id);
     triggerCatAffection(id, 'wink', 2200);
   });
+  const expRes = grantCatExp(app.state.ownedCats, sn.exp);
   logUserActivity('snack', `고양이들에게 맛있는 '${sn.name}' 간식을 챙겨줌`);
   app.showSnacks = false;
   app.speechBubble = { name: '냥이들', text: `${sn.name} 최고다옹! 수익 ×1.4 컨디션 발동!`, xPct: 50, yPct: 68 };
@@ -1710,7 +1841,9 @@ function giveSnack(snackId) {
     if (app.activeTab === 'room') render();
   }, 2400);
 
-  showToast(`포만감 100% 회복 · EXP +${sn.exp} · ♥+${sn.hearts}`);
+  if (expRes.energyGain === 0) {
+    showToast(`포만감 100% 회복 · EXP +${sn.exp} · ♥+${sn.hearts}`);
+  }
   saveState(app.state);
   render();
 }

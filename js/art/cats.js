@@ -700,10 +700,10 @@ export function renderCatSVG(catId, options = {}) {
 // ===== 포즈 스프라이트 세트 (원본과 같은 화풍의 추가 포즈 이미지) =====
 // 각 포즈 이미지는 448x448 정사각 프레임(투명 배경)이고, anchors는 프레임 기준(%) 코스튬 위치예요.
 // 포즈 이미지가 없는 고양이는 기존 원본 일러스트 + 말랑 모션으로 자동 대체돼요.
-const POSE_SETS = {
-  mochi: {
+function buildStandardPoseSet(catId) {
+  return {
     wink: {
-      src: './assets/cats/poses/mochi_wink.png',
+      src: `./assets/cats/poses/${catId}_wink.png`,
       anchors: {
         hat:     { x: 54.0, y: 11.0, s: 0.45, rot: 0 },
         ribbon:  { x: 43.0, y: 12.0, s: 0.36, rot: -22 },
@@ -714,7 +714,7 @@ const POSE_SETS = {
       }
     },
     walkA: {
-      src: './assets/cats/poses/mochi_walk_a.png',
+      src: `./assets/cats/poses/${catId}_walk_a.png`,
       anchors: {
         hat:     { x: 71.5, y: 28.0, s: 0.36, rot: 5 },
         ribbon:  { x: 60.0, y: 27.0, s: 0.30, rot: -22 },
@@ -725,7 +725,7 @@ const POSE_SETS = {
       }
     },
     walkB: {
-      src: './assets/cats/poses/mochi_walk_b.png',
+      src: `./assets/cats/poses/${catId}_walk_b.png`,
       anchors: {
         hat:     { x: 72.0, y: 30.0, s: 0.36, rot: 5 },
         ribbon:  { x: 61.0, y: 29.0, s: 0.30, rot: -22 },
@@ -736,7 +736,7 @@ const POSE_SETS = {
       }
     },
     run: {
-      src: './assets/cats/poses/mochi_run.png',
+      src: `./assets/cats/poses/${catId}_run.png`,
       anchors: {
         hat:     { x: 74.5, y: 39.0, s: 0.33, rot: 6 },
         ribbon:  { x: 63.0, y: 43.0, s: 0.28, rot: -22 },
@@ -747,7 +747,7 @@ const POSE_SETS = {
       }
     },
     sleep: {
-      src: './assets/cats/poses/mochi_sleep.png',
+      src: `./assets/cats/poses/${catId}_sleep.png`,
       anchors: {
         hat:     { x: 23.6, y: 50.0, s: 0.45, rot: -30 },
         ribbon:  { x: 41.0, y: 44.0, s: 0.36, rot: -10 },
@@ -757,7 +757,17 @@ const POSE_SETS = {
         aura:    { x: 50.0, y: 52.0, s: 0.95, rot: 0 }
       }
     }
-  }
+  };
+}
+
+const POSE_SETS = {
+  mochi: buildStandardPoseSet('mochi'),
+  oreo: buildStandardPoseSet('oreo'),
+  kong: buildStandardPoseSet('kong'),
+  cloud: buildStandardPoseSet('cloud'),
+  latte: buildStandardPoseSet('latte'),
+  snow: buildStandardPoseSet('snow'),
+  bori: buildStandardPoseSet('bori')
 };
 
 export const POSE_CAT_IDS = Object.keys(POSE_SETS);

@@ -1,6 +1,6 @@
-﻿// ?μ씠??留덈쾿???덉떆??- ?ㅽ봽?쇱씤 吏??& 理쒖떊 踰꾩쟾 ?먮룞 諛섏쁺 Service Worker (v11)
+// ?μ씠??留덈쾿???덉떆??- ?ㅽ봽?쇱씤 吏??& 理쒖떊 踰꾩쟾 ?먮룞 諛섏쁺 Service Worker (v11)
 
-const CACHE_NAME = 'nyang-magic-recipe-v31';
+const CACHE_NAME = 'nyang-magic-recipe-v32';
 const ASSETS = [
   './',
   './index.html',
@@ -42,6 +42,11 @@ const ASSETS = [
   './assets/cats/snow.png',
   './assets/cats/bori.png',
   './assets/cats/peach.png',
+  './assets/cats/poses/mochi_wink.png',
+  './assets/cats/poses/mochi_walk_a.png',
+  './assets/cats/poses/mochi_walk_b.png',
+  './assets/cats/poses/mochi_run.png',
+  './assets/cats/poses/mochi_sleep.png',
   './assets/items/soup_1.png',
   './assets/items/soup_2.png',
   './assets/items/soup_3.png',

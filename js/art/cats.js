@@ -621,12 +621,12 @@ function renderCostumeShape(co, filterAttr = '') {
 let costumeSvgSeq = 0;
 
 // 고양이별 정밀 앵커가 적용된 Pixepal 아케이드 코스튬 SVG (흰색 스티커 외곽 림 + 픽셀 드롭섀도우)
-export function renderCostumeOverlay(costumeId, catId = 'mochi') {
+export function renderCostumeOverlay(costumeId, catId = 'mochi', anchorSet = null) {
   if (!costumeId || costumeId === 'none') return '';
   const co = COSTUMES.find(c => c.id === costumeId);
   if (!co || co.shape === 'none') return '';
 
-  const anchors = CAT_ANCHORS[catId] || CAT_ANCHORS.mochi;
+  const anchors = anchorSet || CAT_ANCHORS[catId] || CAT_ANCHORS.mochi;
   const a = anchors[co.slot] || anchors.hat;
   costumeSvgSeq = (costumeSvgSeq + 1) % 100000;
   const uid = `pxc_${catId}_${costumeSvgSeq}`;
@@ -697,12 +697,101 @@ export function renderCatSVG(catId, options = {}) {
   `;
 }
 
-// 하우스 씬용 고양이 렌더러: 원본 수채화 일러스트 그대로 + 코스튬 (움직임은 CSS가 부드럽게 담당)
-export function render3DCatActorInner(catId, dispName, costume = 'none') {
+// ===== 포즈 스프라이트 세트 (원본과 같은 화풍의 추가 포즈 이미지) =====
+// 각 포즈 이미지는 448x448 정사각 프레임(투명 배경)이고, anchors는 프레임 기준(%) 코스튬 위치예요.
+// 포즈 이미지가 없는 고양이는 기존 원본 일러스트 + 말랑 모션으로 자동 대체돼요.
+const POSE_SETS = {
+  mochi: {
+    wink: {
+      src: './assets/cats/poses/mochi_wink.png',
+      anchors: {
+        hat:     { x: 54.0, y: 11.0, s: 0.45, rot: 0 },
+        ribbon:  { x: 43.0, y: 12.0, s: 0.36, rot: -22 },
+        flower:  { x: 54.0, y: 13.5, s: 0.47, rot: 0 },
+        glasses: { x: 56.0, y: 29.0, s: 0.43, rot: 0 },
+        neck:    { x: 56.0, y: 47.0, s: 0.50, rot: 0 },
+        aura:    { x: 54.0, y: 34.0, s: 0.92, rot: 0 }
+      }
+    },
+    walkA: {
+      src: './assets/cats/poses/mochi_walk_a.png',
+      anchors: {
+        hat:     { x: 71.5, y: 28.0, s: 0.36, rot: 5 },
+        ribbon:  { x: 60.0, y: 27.0, s: 0.30, rot: -22 },
+        flower:  { x: 71.0, y: 29.5, s: 0.38, rot: 5 },
+        glasses: { x: 77.0, y: 45.0, s: 0.35, rot: -3 },
+        neck:    { x: 67.0, y: 59.0, s: 0.40, rot: 20 },
+        aura:    { x: 55.0, y: 52.0, s: 0.90, rot: 0 }
+      }
+    },
+    walkB: {
+      src: './assets/cats/poses/mochi_walk_b.png',
+      anchors: {
+        hat:     { x: 72.0, y: 30.0, s: 0.36, rot: 5 },
+        ribbon:  { x: 61.0, y: 29.0, s: 0.30, rot: -22 },
+        flower:  { x: 71.5, y: 31.5, s: 0.38, rot: 5 },
+        glasses: { x: 77.0, y: 45.0, s: 0.35, rot: -3 },
+        neck:    { x: 67.0, y: 59.0, s: 0.40, rot: 20 },
+        aura:    { x: 55.0, y: 52.0, s: 0.90, rot: 0 }
+      }
+    },
+    run: {
+      src: './assets/cats/poses/mochi_run.png',
+      anchors: {
+        hat:     { x: 74.5, y: 39.0, s: 0.33, rot: 6 },
+        ribbon:  { x: 63.0, y: 43.0, s: 0.28, rot: -22 },
+        flower:  { x: 75.0, y: 41.0, s: 0.34, rot: 6 },
+        glasses: { x: 80.4, y: 54.0, s: 0.33, rot: -5 },
+        neck:    { x: 72.0, y: 68.0, s: 0.38, rot: 20 },
+        aura:    { x: 55.0, y: 60.0, s: 0.90, rot: 0 }
+      }
+    },
+    sleep: {
+      src: './assets/cats/poses/mochi_sleep.png',
+      anchors: {
+        hat:     { x: 23.6, y: 50.0, s: 0.45, rot: -30 },
+        ribbon:  { x: 41.0, y: 44.0, s: 0.36, rot: -10 },
+        flower:  { x: 24.0, y: 51.0, s: 0.47, rot: -30 },
+        glasses: { x: 33.0, y: 69.0, s: 0.43, rot: -24 },
+        neck:    { x: 52.0, y: 62.0, s: 0.45, rot: 65 },
+        aura:    { x: 50.0, y: 52.0, s: 0.95, rot: 0 }
+      }
+    }
+  }
+};
+
+export const POSE_CAT_IDS = Object.keys(POSE_SETS);
+
+function renderPoseLayer(cls, pose, catId, costume, alt) {
   return `
-    <div class="cat-3d-torso">
+    <div class="pose-layer ${cls}">
+      <img src="${pose.src}" alt="${alt}" class="pose-img" draggable="false" />
+      ${renderCostumeOverlay(costume, catId, pose.anchors)}
+    </div>
+  `;
+}
+
+// 하우스 씬용 고양이 렌더러: 원본 수채화 일러스트 + (포즈 세트가 있는 고양이는) 윙크·걷기·달리기·낮잠 포즈 레이어
+// 상태(.state-*)에 따라 CSS가 알맞은 포즈 레이어만 보여줘요.
+export function render3DCatActorInner(catId, dispName, costume = 'none') {
+  const set = POSE_SETS[catId];
+  const sit = `
+    <div class="pose-layer pose-sit">
       <img src="${getCatImgPath(catId)}" alt="${dispName}" class="room-cat-img" draggable="false" />
       ${renderCostumeOverlay(costume, catId)}
+    </div>
+  `;
+  if (!set) {
+    return `<div class="cat-3d-torso">${sit}</div>`;
+  }
+  return `
+    <div class="cat-3d-torso has-poses">
+      ${sit}
+      ${renderPoseLayer('pose-wink', set.wink, catId, costume, dispName)}
+      ${renderPoseLayer('pose-walk-a', set.walkA, catId, costume, dispName)}
+      ${renderPoseLayer('pose-walk-b', set.walkB, catId, costume, dispName)}
+      ${renderPoseLayer('pose-run', set.run, catId, costume, dispName)}
+      ${renderPoseLayer('pose-sleep', set.sleep, catId, costume, dispName)}
     </div>
   `;
 }

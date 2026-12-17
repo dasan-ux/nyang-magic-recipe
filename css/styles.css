@@ -4560,3 +4560,63 @@ button {
 @media (prefers-reduced-motion: reduce) {
   .room-cat-actor .room-cat-body, .room-cat-actor .room-cat-img { animation: none !important; }
 }
+
+
+/* ================= v32: 포즈 스프라이트 전환 (모찌 등 포즈 세트가 있는 고양이) ================= */
+.pose-layer {
+  position: absolute;
+  inset: 0;
+  transform-origin: 50% 100%;
+}
+/* 포즈가 없는 고양이는 기존처럼 프레임을 꽉 채움 */
+.cat-3d-torso > .pose-sit { position: relative; width: 100%; height: 100%; }
+.cat-3d-torso.has-poses > .pose-sit { position: absolute; }
+.pose-layer .room-cat-img { width: 100%; height: 100%; }
+.pose-img {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  filter: drop-shadow(0 4px 6px rgba(55, 36, 20, 0.24));
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+.pose-layer .cat-costume-overlay { position: absolute; inset: 0; }
+
+/* 기본: 앉은 포즈만 보임 */
+.has-poses > .pose-wink,
+.has-poses > .pose-walk-a,
+.has-poses > .pose-walk-b,
+.has-poses > .pose-run,
+.has-poses > .pose-sleep { display: none; }
+
+/* 상태별 포즈 전환 */
+.state-wink .has-poses > .pose-sit,
+.state-walk .has-poses > .pose-sit,
+.state-run .has-poses > .pose-sit,
+.state-sleep .has-poses > .pose-sit { display: none; }
+
+.state-wink .has-poses > .pose-wink { display: block; }
+.state-sleep .has-poses > .pose-sleep { display: block; }
+
+/* 걷기: 두 걸음 프레임을 번갈아 보여줘 발이 실제로 교대로 움직여요 */
+.state-walk .has-poses > .pose-walk-a,
+.state-walk .has-poses > .pose-walk-b { display: block; transform: scale(1.1); }
+.state-walk .has-poses > .pose-walk-a { animation: poseStepA 0.56s steps(1, end) infinite; }
+.state-walk .has-poses > .pose-walk-b { animation: poseStepB 0.56s steps(1, end) infinite; }
+@keyframes poseStepA { 0% { opacity: 1; } 50% { opacity: 0; } }
+@keyframes poseStepB { 0% { opacity: 0; } 50% { opacity: 1; } }
+
+/* 달리기: 쭉 뻗은 질주 포즈 */
+.state-run .has-poses > .pose-run { display: block; transform: scale(1.2); }
+
+/* 포즈 이미지가 이미 동작을 담고 있으니 몸 전체 흔들림은 가볍게 */
+.room-cat-actor.state-walk .room-cat-body:has(.has-poses) { animation: poseBobWalk 0.56s ease-in-out infinite; }
+.room-cat-actor.state-run .room-cat-body:has(.has-poses) { animation: poseBobRun 0.38s ease-in-out infinite; }
+.room-cat-actor.state-wink .room-cat-body:has(.has-poses) { animation: poseWinkSoft 1.8s ease-in-out infinite; }
+@keyframes poseBobWalk { 0%, 50%, 100% { transform: translateY(0); } 25%, 75% { transform: translateY(-2px); } }
+@keyframes poseBobRun { 0%, 100% { transform: translateY(0) scale(1.02, 0.98); } 45% { transform: translateY(-6px) scale(0.99, 1.02); } }
+@keyframes poseWinkSoft { 0%, 100% { transform: rotate(0deg) scale(1); } 50% { transform: rotate(-2deg) translateY(-1px) scale(1.015); } }

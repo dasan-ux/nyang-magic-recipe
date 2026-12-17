@@ -4768,3 +4768,779 @@ button {
   color: #B23A5A;
   font-size: 11.5px;
 }
+
+/* ==========================================================================
+   2D 자유 탐색 월드맵 & 건물 오버레이 시트 (v9)
+   ========================================================================== */
+
+body.world-body {
+  overflow: hidden;
+  overscroll-behavior: none;
+  background: #BCE0F5;
+}
+
+.app-shell.world-mode {
+  position: relative;
+  width: 100%;
+  max-width: 100%;
+  height: 100dvh;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  display: block;
+  background: transparent;
+  box-shadow: none;
+}
+
+/* 상단 플로팅 HUD (오버레이 열려도 재화 실시간 확인 가능) */
+.app-header.world-header {
+  position: fixed;
+  top: max(8px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(560px, calc(100% - 16px));
+  z-index: 50;
+  border-radius: 20px;
+  background: rgba(255, 250, 242, 0.90);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1.5px solid rgba(154, 114, 82, 0.28);
+  box-shadow: 0 8px 22px rgba(72, 48, 32, 0.14);
+}
+
+/* 풀스크린 2D 월드맵 메인 컨테이너 */
+.main-content.world-main {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100dvh;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+.world-stage-layer {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: grab;
+}
+
+.world-stage-layer:active {
+  cursor: grabbing;
+}
+
+.world-viewport {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #87BE6A;
+}
+
+.world-viewport.period-night {
+  background: #284137;
+}
+
+.world-viewport.period-sunset {
+  background: #719156;
+}
+
+.world-canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  will-change: transform;
+}
+
+.world-terrain-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+}
+
+/* ===== 중앙 3층 셰어하우스 랜드마크 ===== */
+.wm-house-landmark {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 520px;
+  z-index: 12;
+  background: rgba(255, 249, 240, 0.94);
+  border: 2.5px solid #B5855C;
+  border-radius: 26px;
+  padding: 12px 14px 12px;
+  box-shadow:
+    0 18px 36px rgba(58, 40, 24, 0.24),
+    0 4px 0 #9D6E48;
+}
+
+.wm-house-roof {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+  flex-wrap: wrap;
+}
+
+.wm-roof-sign {
+  font-family: 'Jua', 'Noto Sans KR', sans-serif;
+  font-size: 17px;
+  color: #5F4334;
+  background: #FFEED6;
+  border: 1.5px solid #D9B084;
+  border-radius: 999px;
+  padding: 4px 12px;
+  box-shadow: 0 2px 0 rgba(145, 102, 68, 0.25);
+}
+
+.wm-house-status-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.wm-floor-tabs {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.wm-floor-tabs .floor-tab {
+  flex: 1;
+  padding: 6px 8px;
+  font-size: 13px;
+}
+
+.wm-house-frame {
+  position: relative;
+  border-radius: 18px;
+  overflow: hidden;
+  border: 2px solid rgba(154, 114, 82, 0.35);
+  background: #F6EAD8;
+}
+
+.wm-room-wrap {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 11;
+  overflow: hidden;
+}
+
+.wm-room-wrap .anime-room-stage {
+  width: 100%;
+  height: 100%;
+}
+
+.wm-preview-banner {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  top: 10px;
+  z-index: 25;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 12px;
+  border-radius: 12px;
+  background: rgba(95, 67, 52, 0.88);
+  color: #FFF9F0;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.wm-preview-banner button {
+  background: #FFE29E;
+  color: #5F4334;
+  border: none;
+  border-radius: 8px;
+  padding: 3px 9px;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.wm-house-quickbar {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.wm-qbtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 8px 6px;
+  border-radius: 14px;
+  border: 1.5px solid rgba(140, 102, 74, 0.26);
+  background: #FFFDF8;
+  color: #5F4334;
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 3px 0 rgba(120, 88, 62, 0.2);
+  transition: transform 0.12s ease, background 0.15s ease;
+}
+
+.wm-qbtn:active {
+  transform: translateY(2px);
+}
+
+.wm-qbtn .ui-svg {
+  width: 16px;
+  height: 16px;
+}
+
+.wm-qbtn.tone-rose { background: #FFF0F3; color: #C24B6B; border-color: #F6BCCB; }
+.wm-qbtn.tone-amber { background: #FFF6E3; color: #A6651A; border-color: #F0CFA0; }
+.wm-qbtn.tone-violet { background: #F5F0FF; color: #6E4BB8; border-color: #D5C4F5; }
+.wm-qbtn.tone-sky { background: #EEF7FF; color: #2D6FA8; border-color: #BDDDF7; }
+
+.wm-qbtn.active {
+  outline: 2.5px solid #5F4334;
+  transform: translateY(-1px);
+}
+
+.wm-qbtn.cooldown {
+  opacity: 0.65;
+}
+
+/* ===== 마을 주변 건물 & 인터랙티브 랜드마크 ===== */
+.wm-landmark {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  z-index: 15;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 6px;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  transition: transform 0.16s ease;
+}
+
+.wm-landmark:hover {
+  transform: translate(-50%, -53%) scale(1.03);
+}
+
+.wm-landmark:active {
+  transform: translate(-50%, -49%) scale(0.97);
+}
+
+.wm-spot-label {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 6px 14px;
+  border-radius: 16px;
+  background: rgba(255, 250, 241, 0.94);
+  border: 1.8px solid #C69B72;
+  box-shadow: 0 5px 14px rgba(58, 40, 24, 0.18);
+  white-space: nowrap;
+}
+
+.wm-spot-label strong {
+  font-family: 'Jua', 'Noto Sans KR', sans-serif;
+  font-size: 16px;
+  color: #5F4334;
+  line-height: 1.2;
+}
+
+.wm-spot-label small {
+  font-size: 11px;
+  font-weight: 700;
+  color: #8D6A52;
+  margin-top: 2px;
+}
+
+.wm-alert-pill {
+  position: absolute;
+  top: -12px;
+  z-index: 20;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  color: #FFF;
+  box-shadow: 0 4px 10px rgba(45, 30, 20, 0.22);
+  animation: wmBounce 1.8s ease-in-out infinite;
+}
+
+.wm-alert-pill.mint { background: linear-gradient(135deg, #2EB886, #1F9A6E); }
+.wm-alert-pill.amber { background: linear-gradient(135deg, #F59E0B, #D97706); }
+.wm-alert-pill.rose { background: linear-gradient(135deg, #F45B7A, #DC3C5E); }
+
+@keyframes wmBounce {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-5px); }
+}
+
+/* 마법의 가마솥 광장 */
+.wm-spot-art.cauldron-art {
+  position: relative;
+  width: 148px;
+  height: 122px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 62%, rgba(255, 224, 130, 0.52), rgba(255, 210, 110, 0.08) 70%);
+}
+
+.wm-cauldron-img {
+  width: 126px;
+  height: auto;
+  display: block;
+  filter: drop-shadow(0 10px 14px rgba(55, 35, 20, 0.28));
+}
+
+.wm-emoji-fallback {
+  width: 96px;
+  height: 96px;
+  align-items: center;
+  justify-content: center;
+  font-size: 62px;
+  background: #FFF3D8;
+  border: 2px solid #D9A978;
+  border-radius: 50%;
+}
+
+.wm-spark {
+  position: absolute;
+  color: #FFE47A;
+  text-shadow: 0 0 8px rgba(255, 200, 70, 0.9);
+  font-size: 18px;
+  animation: wmSparkle 2.1s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.wm-spark.s1 { top: 8px; left: 26px; }
+.wm-spark.s2 { top: 4px; right: 24px; animation-delay: 0.9s; }
+
+@keyframes wmSparkle {
+  0%, 100% { opacity: 0.4; transform: translateY(0) scale(0.9); }
+  50% { opacity: 1; transform: translateY(-6px) scale(1.2); }
+}
+
+/* 건물 카드형 랜드마크 (의상실 · 오락실 · 게시판) */
+.wm-spot-building {
+  position: relative;
+  width: 164px;
+  min-height: 124px;
+  border-radius: 24px;
+  padding: 18px 12px 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 2.5px solid #A87B56;
+  box-shadow: 0 12px 24px rgba(55, 38, 22, 0.22), 0 4px 0 #8F6543;
+  overflow: hidden;
+}
+
+.boutique-bldg {
+  background: linear-gradient(180deg, #FFF5F8 0%, #FFE4EE 100%);
+  border-color: #D88EA6;
+  box-shadow: 0 12px 24px rgba(85, 42, 58, 0.2), 0 4px 0 #C4748F;
+}
+
+.wm-awning.pink {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 18px;
+  background: repeating-linear-gradient(90deg, #FF9EB8 0 18px, #FFF7FA 18px 36px);
+  border-bottom: 2px solid #D88EA6;
+}
+
+.arcade-bldg {
+  background: linear-gradient(180deg, #F3F0FF 0%, #E3DBFF 100%);
+  border-color: #8E7CC3;
+  box-shadow: 0 12px 24px rgba(54, 42, 92, 0.22), 0 4px 0 #705DA8;
+}
+
+.wm-tent-top {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 18px;
+  background: repeating-linear-gradient(90deg, #8B75D6 0 20px, #FFD97D 20px 40px);
+  border-bottom: 2px solid #705DA8;
+}
+
+.board-bldg {
+  width: 138px;
+  min-height: 108px;
+  background: linear-gradient(180deg, #FFF8EA 0%, #F2DEC0 100%);
+}
+
+.wm-bldg-icon {
+  font-size: 38px;
+  line-height: 1;
+  margin-top: 4px;
+}
+
+.wm-mini-cats-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+}
+
+.wm-mini-cat {
+  width: 40px;
+  height: 40px;
+}
+
+.wm-mini-cat .anime-cat-avatar {
+  width: 100%;
+  height: 100%;
+}
+
+.wm-arcade-lights {
+  display: flex;
+  gap: 10px;
+  color: #F59E0B;
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.wm-board-mini-prog {
+  background: #5F4334;
+  color: #FFF7EB;
+  font-size: 12px;
+  font-weight: 800;
+  padding: 2px 10px;
+  border-radius: 999px;
+}
+
+/* 오늘의 손님 벤치 */
+.wm-guest-bubble {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: #FFFFFF;
+  border: 1.8px solid #D9B084;
+  box-shadow: 0 4px 10px rgba(58, 40, 24, 0.16);
+  font-size: 12px;
+  font-weight: 800;
+  color: #5F4334;
+}
+
+.wm-guest-item-img {
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+}
+
+.wm-guest-bench {
+  position: relative;
+  width: 130px;
+  height: 86px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.wm-guest-cat {
+  width: 72px;
+  height: 72px;
+  position: relative;
+  z-index: 2;
+  margin-bottom: -14px;
+}
+
+.wm-guest-cat .anime-cat-avatar {
+  width: 100%;
+  height: 100%;
+}
+
+.wm-bench-wood {
+  width: 118px;
+  height: 22px;
+  border-radius: 8px;
+  background: linear-gradient(180deg, #C79362, #9E6C40);
+  border: 2px solid #754C29;
+  box-shadow: 0 6px 10px rgba(50, 34, 18, 0.24);
+}
+
+.wm-guest-spot.is-done {
+  opacity: 0.85;
+}
+
+/* 숲속 비밀 반짝이 이스터에그 */
+.wm-secret-star {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  z-index: 16;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: none;
+  background: radial-gradient(circle, rgba(255, 244, 170, 0.9), rgba(255, 224, 120, 0));
+  color: #FFF4A8;
+  font-size: 24px;
+  cursor: pointer;
+  animation: wmSparkle 2.4s ease-in-out infinite;
+}
+
+/* ===== 우측 줌 & 중앙복귀 컨트롤 ===== */
+.world-cam-controls {
+  position: fixed;
+  right: 12px;
+  bottom: calc(88px + env(safe-area-inset-bottom));
+  z-index: 42;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cam-ctrl-btn {
+  width: 42px;
+  height: 42px;
+  border-radius: 14px;
+  border: 1.5px solid rgba(154, 114, 82, 0.34);
+  background: rgba(255, 250, 242, 0.92);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  color: #5F4334;
+  font-size: 18px;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 5px 14px rgba(58, 40, 24, 0.16);
+}
+
+.cam-ctrl-btn:active {
+  transform: scale(0.94);
+}
+
+.cam-ctrl-btn.accent {
+  background: #FFF3D6;
+  border-color: #D9A76E;
+}
+
+/* ===== 하우스 꾸미기 · 간식 반투명 하프 드로어 ===== */
+.world-drawer-layer {
+  position: fixed;
+  left: 50%;
+  bottom: calc(80px + env(safe-area-inset-bottom));
+  transform: translateX(-50%) translateY(16px);
+  width: min(520px, calc(100% - 16px));
+  max-height: 44dvh;
+  z-index: 44;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.18s ease, transform 0.22s ease;
+}
+
+.world-drawer-layer.open {
+  pointer-events: auto;
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+.world-drawer-sheet {
+  max-height: 44dvh;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  border-radius: 22px;
+  background: rgba(255, 251, 245, 0.96);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1.5px solid rgba(166, 127, 94, 0.32);
+  box-shadow: 0 12px 32px rgba(68, 44, 28, 0.22);
+  padding: 12px;
+  margin: 0;
+}
+
+.drawer-head-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.decor-card.is-previewing {
+  outline: 2.5px solid #8A5CF6;
+  background: #F6F1FF;
+}
+
+.preview-mini-tag {
+  position: absolute;
+  bottom: 4px;
+  right: 4px;
+  background: #7C4DFF;
+  color: #FFF;
+  font-size: 9px;
+  font-weight: 800;
+  padding: 1px 5px;
+  border-radius: 6px;
+}
+
+/* ===== 건물 오버레이 시트 (기존 뷰 100% 재사용) ===== */
+.overlay-sheet-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 46;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: calc(74px + env(safe-area-inset-top)) 10px calc(82px + env(safe-area-inset-bottom));
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+
+.overlay-sheet-layer.open {
+  pointer-events: auto;
+  opacity: 1;
+}
+
+.overlay-backdrop {
+  position: absolute;
+  inset: 0;
+  background: rgba(38, 28, 20, 0.42);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+}
+
+.overlay-sheet {
+  position: relative;
+  z-index: 2;
+  width: min(540px, 100%);
+  height: 100%;
+  max-height: 100%;
+  display: flex;
+  flex-direction: column;
+  border-radius: 24px;
+  background: #FAF6F0;
+  border: 2px solid rgba(166, 127, 94, 0.36);
+  box-shadow: 0 18px 44px rgba(36, 24, 16, 0.34);
+  overflow: hidden;
+  animation: overlayPopIn 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes overlayPopIn {
+  from { opacity: 0; transform: translateY(18px) scale(0.98); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.overlay-sheet-head {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px;
+  background: #FFF9EF;
+  border-bottom: 1.5px solid rgba(166, 127, 94, 0.2);
+}
+
+.osh-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.osh-ico {
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+  background: #FFEED6;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px;
+  flex-shrink: 0;
+}
+
+.osh-title strong {
+  display: block;
+  font-family: 'Jua', 'Noto Sans KR', sans-serif;
+  font-size: 17px;
+  color: #5F4334;
+  line-height: 1.2;
+}
+
+.osh-title small {
+  display: block;
+  font-size: 11px;
+  font-weight: 600;
+  color: #8D6A52;
+}
+
+.overlay-close-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 7px 12px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(154, 114, 82, 0.32);
+  background: #FFFDF8;
+  color: #5F4334;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.overlay-close-btn .ui-svg {
+  width: 15px;
+  height: 15px;
+}
+
+.overlay-sheet-body {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 12px 12px 22px;
+}
+
+/* 하단 플로팅 슬림 퀵 이동 독 */
+.bottom-nav.world-dock {
+  position: fixed;
+  bottom: max(10px, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(460px, calc(100% - 20px));
+  z-index: 50;
+  border-radius: 24px;
+  background: rgba(255, 250, 242, 0.94);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1.5px solid rgba(154, 114, 82, 0.3);
+  box-shadow: 0 10px 26px rgba(64, 42, 26, 0.2);
+  padding: 6px 8px;
+}
+
+.bottom-nav.world-dock .nav-btn {
+  padding: 5px 4px;
+}
+
+/* 모달 & 토스트가 월드맵/오버레이 항상 위에 뜨도록 보장 */
+.modal-root {
+  z-index: 120;
+}
+
+.toast-box {
+  z-index: 140;
+}

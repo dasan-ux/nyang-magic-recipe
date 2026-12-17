@@ -1,4 +1,4 @@
-// 냥이네 마법의 레시피 - 고양이와 스프 수채화 동화책 톤 1/2/3층 인테리어 & PNG 우선 가구 렌더러 (Phase 1-A)
+// 냥이네 마법의 레시피 - 고양이와 스프 수채화 동화책 톤 1/2/3층 인테리어 & 액션 포즈 룸 렌더러
 
 import { CATS, FURNITURE, getCatDisplayName, getCatCareStatus, getEquippedForFloor } from '../data.js';
 import { renderCostumeOverlay } from './cats.js';
@@ -11,6 +11,7 @@ const SOFT_SHADOW = 'drop-shadow(0 4px 7px rgba(95, 67, 52, 0.20))';
 export const CAULDRON_PNG = './assets/furniture/cauldron_main.png';
 
 // 실제 catalog.js ID 기준 수채화 가구 PNG 매핑 테이블
+// (해당 경로에 PNG 파일을 올리면 코드 수정 없이 자동 반영, 아직 없으면 기존 SVG 자동 유지)
 export const FURNITURE_PNG_MAP = {
   // 창문 · 커튼
   win_basic:      './assets/furniture/win_basic.png',
@@ -32,12 +33,14 @@ export const FURNITURE_PNG_MAP = {
   prop_tea:       './assets/furniture/prop_tea.png'
 };
 
+// 아직 업로드되지 않은 PNG를 기억해 재렌더링 시 깜빡임/404 반복 방지
 function getMissingPngSet() {
   if (typeof window === 'undefined') return new Set();
   if (!window.__nyangMissingFurn) window.__nyangMissingFurn = new Set();
   return window.__nyangMissingFurn;
 }
 
+// 공통 가구 레이어 렌더러 (수채화 PNG 우선 -> 미등록/미업로드 시 SVG 자동 Fallback)
 function renderFurnitureLayerWithPng(pngSrc, altText, posStyle, zIndex, fallbackSvgHtml) {
   const missing = getMissingPngSet();
   const canTryPng = Boolean(pngSrc && !missing.has(pngSrc));
@@ -103,6 +106,7 @@ export const FLOOR_SPOTS = {
   ]
 };
 
+// ===== 1. 벽지 · 테마 (따뜻한 동화책 파스텔 벽지 & 원목 마루) =====
 function renderWallpaperLayer(wallItem, floorId) {
   const id = wallItem?.id || 'wall_cream';
   const base = wallItem?.previewColor || '#FFF3E4';
@@ -264,6 +268,7 @@ function renderWallpaperLayer(wallItem, floorId) {
   `;
 }
 
+// ===== 2. 창문 · 커튼 (수채화 PNG 우선 + 동화책 SVG Fallback) =====
 function renderWindowSection(winItem, period, floorId) {
   const id = winItem?.id || 'win_basic';
   const c = winItem?.previewColor || '#FFD6E0';
@@ -389,6 +394,7 @@ function renderWindowSection(winItem, period, floorId) {
   );
 }
 
+// ===== 3. 러그 · 쿠션 (수채화 PNG 우선 + 동화책 SVG Fallback) =====
 function renderRugDecor(item) {
   if (!item || item.id === 'rug_none') return '';
   const c = item.previewColor || '#FFE4EC';
@@ -444,6 +450,7 @@ function renderRugDecor(item) {
   );
 }
 
+// ===== 4. 캣타워 · 숨숨집 (수채화 PNG 우선 + 동화책 SVG Fallback) =====
 function renderCatTowerDecor(item) {
   if (!item) return '';
   const c = item.previewColor || '#E6C29F';
@@ -512,6 +519,7 @@ function renderCatTowerDecor(item) {
   );
 }
 
+// ===== 5. 화분 · 조명 (수채화 PNG 우선 + 동화책 SVG Fallback) =====
 function renderPlantDecor(item) {
   if (!item || item.id === 'plant_none') return '';
   const c = item.previewColor || '#CBE8CE';
@@ -558,6 +566,7 @@ function renderPlantDecor(item) {
   );
 }
 
+// ===== 6. 원목 협탁 + 작은 소품 (수채화 PNG 우선 + 동화책 SVG Fallback) =====
 function renderSmallPropDecor(item) {
   if (!item) return '';
   const id = item.id;
@@ -621,6 +630,7 @@ function renderSmallPropDecor(item) {
   );
 }
 
+// 인테리어 상점 카드 스와치용 아이콘 (수채화 PNG 우선 + 동화책 미니 SVG Fallback)
 export function renderFurniturePixelBadge(item) {
   if (!item) return '';
   const c = item.previewColor || '#FFE4DC';
@@ -720,6 +730,7 @@ export function renderFurniturePixelBadge(item) {
   `;
 }
 
+// 해당 층의 배치 가구만 읽어 렌더링
 function renderEquippedDecorProps(equipped = {}, floorId, period) {
   const wallItem = FURNITURE.find(f => f.id === equipped.wallpaper);
   const winItem = FURNITURE.find(f => f.id === equipped.window);
@@ -735,6 +746,8 @@ function renderEquippedDecorProps(equipped = {}, floorId, period) {
   html += renderCatTowerDecor(towerItem);
   html += renderPlantDecor(plantItem);
   html += renderSmallPropDecor(propItem);
+
+  // 방(마을) 안쪽 가마솥은 월드맵/하단 가마솥과 중복되므로 렌더하지 않음
 
   if (plantItem?.visual === 'lights' || winItem?.visual === 'stars') {
     html += `
@@ -755,14 +768,30 @@ function renderEquippedDecorProps(equipped = {}, floorId, period) {
   return html;
 }
 
-function getCatImgPath(catId) {
-  return `./assets/cats/${catId}.png`;
+// 고양이 상태 & 걸음 프레임에 맞는 액션 포즈 이미지 경로 선택
+function getCatPoseImgPath(catId, { isHappy = false, isSleep = false, motionState = 'idle', walkToggle = false } = {}) {
+  const baseSrc = `./assets/cats/${catId}.png`;
+  if (isSleep || motionState === 'sleep') {
+    return `./assets/cats/poses/${catId}_sleep.png`;
+  }
+  if (isHappy || motionState === 'nuzzle' || motionState === 'wink') {
+    return `./assets/cats/poses/${catId}_wink.png`;
+  }
+  if (motionState === 'run' || motionState === 'jump') {
+    return `./assets/cats/poses/${catId}_run.png`;
+  }
+  if (motionState === 'walk') {
+    const step = walkToggle ? 'walk_b' : 'walk_a';
+    return `./assets/cats/poses/${catId}_${step}.png`;
+  }
+  return baseSrc;
 }
 
 export function renderRoomSVG(state, happyCatIds = new Set(), floorId = 'kitchen') {
   const period = getTimePeriod(state.settings?.timeOverride);
   const unlockedFloors = state.unlockedFloors || ['kitchen'];
   const floorEquipped = getEquippedForFloor(state, floorId);
+  const walkToggle = Math.floor(Date.now() / 260) % 2 === 1;
 
   const catsToDraw = (state.ownedCats || [])
     .map(id => CATS.find(c => c.id === id))
@@ -784,26 +813,26 @@ export function renderRoomSVG(state, happyCatIds = new Set(), floorId = 'kitchen
     const scaleBaby = cat.id === 'peach' ? 0.86 : 1;
     const dispName = getCatDisplayName(cat, state);
     const care = getCatCareStatus(cat.id, state);
-    const imgSrc = getCatImgPath(cat.id);
+    const motionState = isHappy ? 'jump' : (isSleep ? 'sleep' : 'idle');
+    const fallbackSrc = `./assets/cats/${cat.id}.png`;
+    const poseSrc = getCatPoseImgPath(cat.id, { isHappy, isSleep, motionState, walkToggle });
 
     return `
-      <div class="room-cat-actor cat-interactive ${isHappy ? 'is-happy' : ''} ${isSleep ? 'is-sleep' : ''}"
+      <div class="room-cat-actor cat-interactive state-${motionState} ${isHappy ? 'is-happy' : ''} ${isSleep ? 'is-sleep' : ''}"
            data-cat-id="${cat.id}"
-           style="left:${pos.left}%; top:${pos.top}%; width:${pos.size * scaleBaby}%; z-index:${idx + 2};"
+           style="left:${pos.left}%; top:${pos.top}%; width:${pos.size * scaleBaby}%; z-index:${Math.round(pos.top)};"
            title="${dispName} 쓰다듬기">
         <div class="room-cat-shadow"></div>
         <div class="room-cat-body">
           <div class="room-cat-flip">
             <div class="cat-3d-torso">
-              <img src="${imgSrc}" alt="${dispName}" class="room-cat-img" draggable="false"
-                   onerror="this.onerror=null; this.src='./assets/cats/${cat.id}.png';" />
+              <img src="${poseSrc}" alt="${dispName}" class="room-cat-img" draggable="false"
+                   onerror="this.onerror=null;this.src='${fallbackSrc}';" />
               ${renderCostumeOverlay(costume, cat.id)}
             </div>
           </div>
         </div>
-        ${isHappy ? `<div class="cat-happy-hearts">💕</div>` : ''}
-        ${!isHappy && care.cls === 'hungry' ? `<div class="cat-hungry-ping">🐟</div>` : ''}
-        ${isSleep ? `<div class="cat-sleep-zzz">zZ</div>` : ''}
+        <div class="cat-emote-pop">${isHappy ? '💕' : (!isHappy && care.cls === 'hungry' ? '🐟' : (isSleep ? 'zZ' : ''))}</div>
         <span class="room-cat-nametag">${dispName}</span>
       </div>
     `;
@@ -817,8 +846,8 @@ export function renderRoomSVG(state, happyCatIds = new Set(), floorId = 'kitchen
 
   return `
     <div class="anime-room-stage period-${period}" id="roomSvg">
-      <div class="room-atmosphere-layer period-${period}"></div>
       ${renderEquippedDecorProps(floorEquipped, floorId, period)}
+      <div class="room-atmosphere-layer period-${period}"></div>
       <div class="sunmotes-layer">
         <span class="mote m1"></span>
         <span class="mote m2"></span>

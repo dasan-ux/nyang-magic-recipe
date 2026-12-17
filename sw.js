@@ -21,6 +21,7 @@ const ASSETS = [
   './js/games/gamesAction.js',
   './js/games/gamesPuzzle.js',
   './js/views/roomView.js',
+  './js/views/worldMapView.js',
   './js/views/mergeView.js',
   './js/views/catsView.js',
   './js/views/minigameView.js',

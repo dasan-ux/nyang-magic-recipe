@@ -1,7 +1,7 @@
 // 냥이네 마법의 레시피 - 고양이와 스프 수채화 동화책 톤 1/2/3층 인테리어 & PNG 우선 가구 렌더러 (Phase 1-A)
 
 import { CATS, FURNITURE, getCatDisplayName, getCatCareStatus, getEquippedForFloor } from '../data.js';
-import { render3DCatActorInner } from './cats.js';
+import { renderCostumeOverlay } from './cats.js';
 
 // 고양이 수채화 포즈와 동일한 따뜻한 코코아 브라운 선화 컬러
 const STORY_INK = '#5F4334';
@@ -11,7 +11,6 @@ const SOFT_SHADOW = 'drop-shadow(0 4px 7px rgba(95, 67, 52, 0.20))';
 export const CAULDRON_PNG = './assets/furniture/cauldron_main.png';
 
 // 실제 catalog.js ID 기준 수채화 가구 PNG 매핑 테이블
-// (해당 경로에 PNG 파일을 올리면 코드 수정 없이 자동 반영, 아직 없으면 기존 SVG 자동 유지)
 export const FURNITURE_PNG_MAP = {
   // 창문 · 커튼
   win_basic:      './assets/furniture/win_basic.png',
@@ -33,14 +32,12 @@ export const FURNITURE_PNG_MAP = {
   prop_tea:       './assets/furniture/prop_tea.png'
 };
 
-// 아직 업로드되지 않은 PNG를 기억해 재렌더링 시 깜빡임/404 반복 방지
 function getMissingPngSet() {
   if (typeof window === 'undefined') return new Set();
   if (!window.__nyangMissingFurn) window.__nyangMissingFurn = new Set();
   return window.__nyangMissingFurn;
 }
 
-// 공통 가구 레이어 렌더러 (수채화 PNG 우선 -> 미등록/미업로드 시 SVG 자동 Fallback)
 function renderFurnitureLayerWithPng(pngSrc, altText, posStyle, zIndex, fallbackSvgHtml) {
   const missing = getMissingPngSet();
   const canTryPng = Boolean(pngSrc && !missing.has(pngSrc));
@@ -106,7 +103,6 @@ export const FLOOR_SPOTS = {
   ]
 };
 
-// ===== 1. 벽지 · 테마 (따뜻한 동화책 파스텔 벽지 & 원목 마루) =====
 function renderWallpaperLayer(wallItem, floorId) {
   const id = wallItem?.id || 'wall_cream';
   const base = wallItem?.previewColor || '#FFF3E4';
@@ -268,7 +264,6 @@ function renderWallpaperLayer(wallItem, floorId) {
   `;
 }
 
-// ===== 2. 창문 · 커튼 (수채화 PNG 우선 + 동화책 SVG Fallback) =====
 function renderWindowSection(winItem, period, floorId) {
   const id = winItem?.id || 'win_basic';
   const c = winItem?.previewColor || '#FFD6E0';
@@ -394,7 +389,6 @@ function renderWindowSection(winItem, period, floorId) {
   );
 }
 
-// ===== 3. 러그 · 쿠션 (수채화 PNG 우선 + 동화책 SVG Fallback) =====
 function renderRugDecor(item) {
   if (!item || item.id === 'rug_none') return '';
   const c = item.previewColor || '#FFE4EC';
@@ -450,7 +444,6 @@ function renderRugDecor(item) {
   );
 }
 
-// ===== 4. 캣타워 · 숨숨집 (수채화 PNG 우선 + 동화책 SVG Fallback) =====
 function renderCatTowerDecor(item) {
   if (!item) return '';
   const c = item.previewColor || '#E6C29F';
@@ -519,7 +512,6 @@ function renderCatTowerDecor(item) {
   );
 }
 
-// ===== 5. 화분 · 조명 (수채화 PNG 우선 + 동화책 SVG Fallback) =====
 function renderPlantDecor(item) {
   if (!item || item.id === 'plant_none') return '';
   const c = item.previewColor || '#CBE8CE';
@@ -566,7 +558,6 @@ function renderPlantDecor(item) {
   );
 }
 
-// ===== 6. 원목 협탁 + 작은 소품 (수채화 PNG 우선 + 동화책 SVG Fallback) =====
 function renderSmallPropDecor(item) {
   if (!item) return '';
   const id = item.id;
@@ -630,33 +621,6 @@ function renderSmallPropDecor(item) {
   );
 }
 
-// ===== 7. 1층 중앙 마법 가마솥 (수채화 PNG 우선 + 동화책 SVG Fallback) =====
-function renderKitchenCauldronArt() {
-  const fallbackSvg = `
-    <svg viewBox="0 0 110 92" style="width:100%;height:auto;display:block;filter:${SOFT_SHADOW};">
-      <rect x="30" y="70" width="9" height="13" rx="4" fill="#5C4E63" stroke="${STORY_INK}" stroke-width="1.9"/>
-      <rect x="71" y="70" width="9" height="13" rx="4" fill="#5C4E63" stroke="${STORY_INK}" stroke-width="1.9"/>
-      <rect x="21" y="38" width="68" height="39" rx="19" fill="#6F5F78" stroke="${STORY_INK}" stroke-width="2.2"/>
-      <ellipse cx="35" cy="51" rx="6" ry="3.2" fill="#9A89A6" opacity="0.8"/>
-      <line x1="68" y1="38" x2="84" y2="17" stroke="#E0A56E" stroke-width="5" stroke-linecap="round"/>
-      <line x1="68" y1="38" x2="84" y2="17" stroke="${STORY_INK}" stroke-width="1.5" stroke-linecap="round"/>
-      <rect x="18" y="33" width="74" height="12" rx="6" fill="#857491" stroke="${STORY_INK}" stroke-width="2"/>
-      <ellipse cx="55" cy="39" rx="31" ry="4.2" fill="#FFD166"/>
-      <circle cx="38" cy="37.5" r="3.5" fill="#FFF6CC"/>
-      <circle cx="60" cy="36.5" r="4.5" fill="#FFF6CC"/>
-    </svg>
-  `;
-
-  return renderFurnitureLayerWithPng(
-    CAULDRON_PNG,
-    '마법 가마솥',
-    'left:50%;top:57%;transform:translate(-50%,-50%);width:22%',
-    3,
-    fallbackSvg
-  );
-}
-
-// 인테리어 상점 카드 스와치용 아이콘 (수채화 PNG 우선 + 동화책 미니 SVG Fallback)
 export function renderFurniturePixelBadge(item) {
   if (!item) return '';
   const c = item.previewColor || '#FFE4DC';
@@ -756,7 +720,6 @@ export function renderFurniturePixelBadge(item) {
   `;
 }
 
-// 해당 층의 배치 가구만 읽어 렌더링
 function renderEquippedDecorProps(equipped = {}, floorId, period) {
   const wallItem = FURNITURE.find(f => f.id === equipped.wallpaper);
   const winItem = FURNITURE.find(f => f.id === equipped.window);
@@ -772,10 +735,6 @@ function renderEquippedDecorProps(equipped = {}, floorId, period) {
   html += renderCatTowerDecor(towerItem);
   html += renderPlantDecor(plantItem);
   html += renderSmallPropDecor(propItem);
-
-  if (floorId === 'kitchen') {
-    html += renderKitchenCauldronArt();
-  }
 
   if (plantItem?.visual === 'lights' || winItem?.visual === 'stars') {
     html += `
@@ -803,7 +762,7 @@ function getCatImgPath(catId) {
 export function renderRoomSVG(state, happyCatIds = new Set(), floorId = 'kitchen') {
   const period = getTimePeriod(state.settings?.timeOverride);
   const unlockedFloors = state.unlockedFloors || ['kitchen'];
-  const floorEquipped = state.equippedByFloor?.[floorId] || state.equipped || {};
+  const floorEquipped = getEquippedForFloor(state, floorId);
 
   const catsToDraw = (state.ownedCats || [])
     .map(id => CATS.find(c => c.id === id))
@@ -850,7 +809,6 @@ export function renderRoomSVG(state, happyCatIds = new Set(), floorId = 'kitchen
     `;
   }).join('');
 
-  // 마을(방) 안쪽 가마솥은 하단/월드맵 가마솥과 중복되므로 제거하고 비밀 반짝이만 유지
   const secretEggHtml = floorId === 'kitchen' ? `
     <button type="button" class="secret-easter-egg" data-action="trigger-secret-cat" title="반짝이는 무언가가 숨어있어요!" aria-label="비밀 반짝이">
       <span>✦</span>
@@ -860,7 +818,7 @@ export function renderRoomSVG(state, happyCatIds = new Set(), floorId = 'kitchen
   return `
     <div class="anime-room-stage period-${period}" id="roomSvg">
       <div class="room-atmosphere-layer period-${period}"></div>
-      ${renderEquippedDecorProps(floorEquipped, floorId)}
+      ${renderEquippedDecorProps(floorEquipped, floorId, period)}
       <div class="sunmotes-layer">
         <span class="mote m1"></span>
         <span class="mote m2"></span>

@@ -1,8 +1,9 @@
-// 냥이네 마법의 레시피 - 5x5 마법요리 머지 보드 (흔들림 없는 고정 레이아웃 · 스마트 자동 요리/합성/배달)
+// 냥이네 마법의 레시피 - 5x5 마법요리 머지 보드 (Phase 4: 손맛 연출 · 짝 반짝임 · 친밀도 최대 에너지 표시)
 
 import {
   CATS, MERGE_CHAINS,
-  getMergeItemMeta, getMaxEnergy, getCatDisplayName, getOrderComboMult
+  getMergeItemMeta, getMaxEnergy, getCatAffinityEnergyBonus,
+  getCatDisplayName, getOrderComboMult
 } from '../data.js';
 import { getEnergyRecoverIntervalSec } from '../storage.js';
 import { renderCatSVG } from '../art/cats.js';
@@ -22,12 +23,19 @@ export function renderMergeView(ctx) {
   const { state, selectedCell, lastMergedCell, mergeMagicNote, autoCooking } = ctx;
   const board = state.mergeBoard;
   const maxE = getMaxEnergy(state);
+  const affinityBonus = getCatAffinityEnergyBonus(state);
   const recSec = getEnergyRecoverIntervalSec(state);
   const combo = state.orderCombo || 0;
   const comboMult = getOrderComboMult(combo);
 
   const neededSet = new Set();
   state.orders.forEach(o => o.reqs.forEach(r => neededSet.add(r)));
+
+  // 보드 위 합칠 수 있는 짝(2개 이상 + 최고 등급 미만) 탐색
+  const itemCounts = {};
+  for (const cell of board) {
+    if (cell) itemCounts[cell] = (itemCounts[cell] || 0) + 1;
+  }
 
   const selectedItem = selectedCell !== null ? board[selectedCell] : null;
   const selectedMeta = selectedItem ? getMergeItemMeta(selectedItem) : null;
@@ -83,16 +91,19 @@ export function renderMergeView(ctx) {
     const isMatchTarget = canUpgradeSelected && !isSelected && itemId === selectedItem;
     const isFresh = lastMergedCell === idx;
     const isNeeded = itemId && neededSet.has(itemId);
+    const isMaxTier = meta && meta.level >= meta.maxLevel;
+    const canPair = meta && !isMaxTier && itemCounts[itemId] >= 2 && selectedCell === null;
     const isAlt = (Math.floor(idx / 5) + (idx % 5)) % 2 === 1;
 
     return `
-      <div class="merge-cell ${isAlt ? 'alt-tile' : ''} ${itemId ? 'filled' : 'empty'} ${isSelected ? 'selected' : ''} ${isMatchTarget ? 'match-glow' : ''} ${isFresh ? 'just-merged' : ''}"
+      <div class="merge-cell ${isAlt ? 'alt-tile' : ''} ${itemId ? 'filled' : 'empty'} ${isSelected ? 'selected' : ''} ${isMatchTarget ? 'match-glow' : ''} ${canPair ? 'can-merge-pair' : ''} ${isMaxTier ? 'is-max-tier' : ''} ${isFresh ? 'just-merged' : ''}"
            data-cell-idx="${idx}"
            style="${meta ? `--cell-tint:${meta.tint};--cell-accent:${meta.accent}` : ''}">
         ${meta ? `
           <img src="./assets/items/${itemId}.png" alt="${meta.name}" class="cell-item-img" draggable="false" />
           <span class="cell-lv lv-${meta.level}">Lv.${meta.level}</span>
           ${isNeeded ? `<span class="cell-star-mark">${icon('star')}</span>` : ''}
+          ${isMaxTier ? `<span class="cell-max-spark" aria-hidden="true">✦</span>` : ''}
         ` : ''}
       </div>
     `;
@@ -124,7 +135,7 @@ export function renderMergeView(ctx) {
         <span class="insp-idle-hint">
           ${autoCooking
             ? '✨ 냥이 셰프가 주문 재료를 자동으로 생성·조합·배달하고 있어요!'
-            : '재료를 탭하거나 드래그해 합쳐보세요 · [자동 합치기]로 주문 자동 완성!'}
+            : '재료를 탭하거나 드래그해 합쳐보세요 · 합체 시 하트·에너지 보너스 드롭!'}
         </span>
       </div>
     `;
@@ -139,7 +150,11 @@ export function renderMergeView(ctx) {
       <div class="merge-board-card">
         ${mergeMagicNote ? `<div class="magic-toast-floating">${mergeMagicNote}</div>` : ''}
         <div class="merge-board-head">
-          <span class="energy-pill">${icon('bolt')} <strong>${state.energy}/${maxE}</strong> <small>${recSec}s</small></span>
+          <span class="energy-pill" title="고양이 친밀도 레벨업마다 최대 에너지 +2 영구 증가">
+            ${icon('bolt')} <strong>${state.energy}/${maxE}</strong>
+            ${affinityBonus > 0 ? `<span class="energy-affinity-tag">💕+${affinityBonus}</span>` : ''}
+            <small>${recSec}s</small>
+          </span>
           ${combo > 0 ? `<span class="combo-pill">${combo}콤보 ×${comboMult}</span>` : ''}
           <button type="button" class="auto-merge-btn ${autoCooking ? 'running' : ''}" data-action="auto-merge">
             ${autoCooking ? '⏹ 자동 멈춤' : '✨ 자동 합치기'}

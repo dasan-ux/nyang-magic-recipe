@@ -6188,3 +6188,99 @@ body.world-body {
     animation: none;
   }
 }
+
+/* ==========================================================================
+   v10. 동화 그림책 UI 4단계 — 모바일 60fps GPU 최적화 & 미세 정렬 마감
+   ========================================================================== */
+
+/* 1. 대형 1800x1260 캔버스 GPU 과부하 주범(filter · 전면 애니메이션) 제거 */
+.world-viewport.period-morning .world-canvas,
+.world-viewport.period-afternoon .world-canvas,
+.world-viewport.period-sunset .world-canvas,
+.world-viewport.period-night .world-canvas {
+  filter: none !important;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+/* 그림 자체에 랜턴 빛과 반딧불이 이미 그려져 있으므로 중복 풀스크린 애니메이션 중지 */
+.world-canvas::after {
+  display: none !important;
+}
+
+/* 시간대 분위기는 초경량 정적 틴트 레이어로 대체 (드래그 중 재연산 0) */
+.world-canvas::before {
+  animation: none !important;
+  background-image: none !important;
+  background-color: transparent;
+  z-index: 2;
+}
+
+.world-viewport.period-morning .world-canvas::before {
+  background-color: rgba(255, 246, 214, 0.14);
+}
+
+.world-viewport.period-afternoon .world-canvas::before {
+  background-color: rgba(255, 252, 236, 0.08);
+}
+
+.world-viewport.period-sunset .world-canvas::before {
+  background-color: rgba(255, 148, 88, 0.18);
+}
+
+.world-viewport.period-night .world-canvas::before {
+  background-color: rgba(16, 24, 52, 0.10);
+}
+
+/* 2. 알파채널 블러(drop-shadow) 제거 — 모바일 스크롤·줌 프레임 대폭 상승 */
+.wm-house-landmark::before,
+.wm-spot-art.cauldron-art,
+.wm-spot-building.boutique-bldg,
+.wm-spot-building.arcade-bldg,
+.wm-spot-building.board-bldg,
+.wm-guest-bench,
+.boutique-bldg .wm-mini-cat,
+.wm-guest-bench .wm-guest-cat {
+  filter: none !important;
+}
+
+/* 레이아웃 격리로 드래그·고양이 AI 이동 시 불필요한 전체 리페인트 차단 */
+.wm-house-landmark,
+.wm-landmark {
+  contain: layout style;
+}
+
+/* 가마솥 불빛만 컴포지터 전용(opacity) 초경량 펄스 유지 */
+.wm-spot-art.cauldron-art::before {
+  will-change: opacity;
+  animation: wmFireGlowLite 2.6s ease-in-out infinite;
+}
+
+@keyframes wmFireGlowLite {
+  0%, 100% { opacity: 0.55; }
+  50% { opacity: 0.95; }
+}
+
+/* 3. 스크린샷 검수 기반 미세 위치 보정 */
+/* 미션 게시판 0/6 뱃지가 아래 팻말과 겹치지 않게 위로 이동 */
+.board-bldg .wm-board-mini-prog {
+  right: 14px;
+  bottom: 18px;
+}
+
+/* 손님 말풍선을 고양이 머리 바로 위로 자연스럽게 밀착 */
+.wm-guest-bubble {
+  margin-bottom: -24px;
+}
+
+/* 손님 벤치 크기를 주변 건물 비율에 맞게 살짝 보강 */
+.wm-guest-bench {
+  width: 218px;
+  height: 164px;
+}
+
+.wm-guest-bench .wm-guest-cat {
+  bottom: 42px;
+  width: 82px;
+  height: 82px;
+}

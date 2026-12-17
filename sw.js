@@ -1,6 +1,4 @@
-// ?μ씠??留덈쾿???덉떆??- ?ㅽ봽?쇱씤 吏??& 理쒖떊 踰꾩쟾 ?먮룞 諛섏쁺 Service Worker (v11)
-
-const CACHE_NAME = 'nyang-magic-recipe-v34';
+const CACHE_NAME = 'nyang-magic-recipe-v35';
 const ASSETS = [
   './',
   './index.html',

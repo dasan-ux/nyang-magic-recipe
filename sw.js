@@ -104,7 +104,7 @@ const ASSETS = [
   './assets/furniture/rug_paw.png',
   './assets/furniture/tower_box.png',
   './assets/furniture/tower_cloud.png',
-  './assets/furniture/tower_wood.png'
+  './assets/furniture/tower_wood.png',
   './assets/world/house-roof.png',
   './assets/world/spot-cauldron.png',
   './assets/world/spot-boutique.png',

@@ -5928,3 +5928,133 @@ body.world-body,
 .world-drawer-layer {
   bottom: calc(80px + env(safe-area-inset-bottom));
 }
+
+/* ==========================================================================
+   하단 독 균일 간격 · 아이콘 확대 · 왼쪽 '마을' 버튼 완전 투명 & 흰색 표현
+   ========================================================================== */
+
+.bottom-nav.world-dock.auto-hide-nav {
+  justify-content: space-evenly;
+  gap: 8px;
+  padding: 6px 10px;
+}
+
+.dock-group {
+  gap: 8px;
+}
+
+.dock-group-tabs {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-evenly;
+  gap: 6px;
+}
+
+.bottom-nav.world-dock.auto-hide-nav .nav-btn {
+  flex: 1 1 0;
+  width: auto;
+  height: 48px;
+  padding: 4px 4px;
+  gap: 3px;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  color: #FFFDF8;
+}
+
+.bottom-nav.world-dock.auto-hide-nav .nav-btn.active,
+.bottom-nav.world-dock.auto-hide-nav .nav-btn[data-tab="room"],
+.bottom-nav.world-dock.auto-hide-nav .nav-btn[data-tab="room"].active {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  color: #FFFDF8;
+}
+
+.bottom-nav.world-dock.auto-hide-nav .nav-btn .nav-ico {
+  width: 26px;
+  height: 22px;
+  color: #FFFDF8;
+  filter: drop-shadow(0 1px 3px rgba(16, 10, 6, 0.85));
+}
+
+.bottom-nav.world-dock.auto-hide-nav .nav-btn .ui-svg {
+  width: 22px;
+  height: 22px;
+  stroke: #FFFDF8;
+}
+
+.bottom-nav.world-dock.auto-hide-nav .nav-btn .nav-lbl {
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #FFFDF8;
+  text-shadow: 0 1px 3px rgba(16, 10, 6, 0.85);
+}
+
+.dock-divider {
+  margin: 0 4px;
+}
+
+.dock-group-tools {
+  gap: 8px;
+}
+
+.dock-mini-btn,
+.dock-mini-btn.accent {
+  width: 34px;
+  height: 38px;
+  border-radius: 12px;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  color: #FFFDF8;
+  font-size: 17px;
+  font-weight: 800;
+  text-shadow: 0 1px 3px rgba(16, 10, 6, 0.85);
+}
+
+/* ==========================================================================
+   고양이 이미지 비율·겹침 안정화 & 마을 내부 가마솥 제거
+   ========================================================================== */
+.cauldron-hotspot,
+.cauldron-label,
+.cauldron-spark {
+  display: none !important;
+}
+
+.room-cat-actor {
+  transform: translate(-50%, -74%);
+  overflow: visible;
+}
+
+.room-cat-body,
+.room-cat-flip,
+.cat-3d-torso {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  transform-style: flat;
+  overflow: visible;
+}
+
+.room-cat-img {
+  position: relative;
+  z-index: 2;
+  width: 100% !important;
+  height: 100% !important;
+  max-width: none !important;
+  object-fit: contain !important;
+  display: block;
+  opacity: 1;
+  visibility: visible;
+}
+
+.cat-costume-overlay {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 3;
+  pointer-events: none;
+}

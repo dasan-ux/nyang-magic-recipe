@@ -545,8 +545,20 @@ export function getChefRank(state) {
   return cur;
 }
 
+// Phase 4: 보유 고양이 친밀도 레벨업(Lv.1 초과분)당 최대 에너지 +2 영구 보너스
+export function getCatAffinityEnergyBonus(state) {
+  const owned = Array.isArray(state?.ownedCats) ? state.ownedCats : [];
+  let totalLevelUps = 0;
+  for (const catId of owned) {
+    const { lv } = getCatLevelInfo(state?.catExp?.[catId] || 0);
+    totalLevelUps += Math.max(0, lv - 1);
+  }
+  return totalLevelUps * 2;
+}
+
 export function getMaxEnergy(state) {
-  return state.ownedCats.includes('peach') ? 70 : 50;
+  const base = (state?.ownedCats || []).includes('peach') ? 70 : 50;
+  return base + getCatAffinityEnergyBonus(state);
 }
 
 export function getExpForLevel(lv) {
@@ -652,7 +664,6 @@ export function getIncomePerSec(state) {
   total += extraFloors * 2.0;
   return Number(total.toFixed(1));
 }
-
 
 export function formatNum(n) {
   const safe = Number.isFinite(n) ? n : 0;

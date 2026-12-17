@@ -1,4 +1,4 @@
-// 냥이네 마법의 레시피 - 메인 앱 컨트롤러 (v8 · Phase 4 머지 손맛 보너스 & 친밀도-최대에너지 연동)
+// 냥이네 마법의 레시피 - 메인 앱 컨트롤러 (v9 · 2D 자유 탐색 월드맵 + 오버레이 시트 + Phase 4 통합)
 
 import {
   CATS, COSTUMES, HOUSE_FLOORS, FURNITURE, SNACKS, ACHIEVEMENTS,
@@ -19,7 +19,10 @@ import { getTodayKey } from './art/hiddenStages.js';
 import { icon } from './art/icons.js';
 import { ARCADE_GAMES, getTodayBonusGameIds, calcArcadeRewards } from './games/arcadeCatalog.js';
 import { startArcadeGame, stopArcadeGame, finishArcadeGame } from './games/arcadeEngine.js';
-import { renderRoomView } from './views/roomView.js';
+import {
+  renderWorldMap, renderWorldDrawer,
+  WORLD_WIDTH, WORLD_HEIGHT, WORLD_LANDMARKS
+} from './views/worldMapView.js';
 import { renderMergeView, canFulfillOrder } from './views/mergeView.js';
 import { renderCatsView } from './views/catsView.js';
 import { renderMinigameView } from './views/minigameView.js';
@@ -28,6 +31,13 @@ import { renderAlbumView, getReadyMissionCounts } from './views/albumView.js';
 const { state: initialState, offlineReward: initialOffline } = loadState();
 
 const TAB_ORDER = ['room', 'merge', 'cats', 'minigame', 'album'];
+
+const OVERLAY_META = {
+  merge:    { ico: '🍲', title: '마법의 가마솥', sub: '5×5 머지 요리 & 주문 배달' },
+  cats:     { ico: '🎀', title: '냥이 의상실 & 쉼터', sub: '가족 입양 · 옷장 · AI 일기장' },
+  minigame: { ico: '🕹️', title: '냥이 오락실', sub: '미니게임 & 에너지 충전' },
+  album:    { ico: '📮', title: '마을 게시판', sub: '일일 미션 · 업적 · 도감 · 설정' }
+};
 
 // 층별 가구 행동 슬롯(Hotspot) 좌표 — 고양이와 스프 스타일 관찰 행동용
 const ROOM_FURNITURE_HOTSPOTS = {
@@ -51,8 +61,7 @@ const ROOM_FURNITURE_HOTSPOTS = {
 
 const app = {
   state: initialState,
-  activeTab: 'room',         // 'room' | 'merge' | 'cats' | 'minigame' | 'album'
-  tabTransition: null,       // 'from-right' | 'from-left' | null
+  activeTab: 'room',         // 'room'(월드맵) | 'merge' | 'cats' | 'minigame' | 'album'
   activeFloor: 'kitchen',    // 'kitchen' | 'study' | 'terrace'
   showDecorPanel: false,
   activeDecorCat: 'wallpaper',
@@ -98,6 +107,9 @@ audio.setEnabled(app.state.settings.sound);
 audio.setTheme(app.state.settings.soundTheme || 'cozy');
 
 const mainEl = document.getElementById('mainContent');
+const worldRoot = document.getElementById('worldRoot');
+const worldDrawerRoot = document.getElementById('worldDrawerRoot');
+const overlayRoot = document.getElementById('overlayRoot');
 const jellyNumEl = document.getElementById('headerJelly');
 const starNumEl = document.getElementById('headerStars');
 const energyNumEl = document.getElementById('headerEnergy');
@@ -106,6 +118,340 @@ const headerQuestBadge = document.getElementById('headerQuestBadge');
 const headerSoundIcon = document.getElementById('headerSoundIcon');
 const modalRoot = document.getElementById('modalRoot');
 const toastEl = document.getElementById('toastBox');
+
+// ===== 2D 자유 탐색 월드맵 카메라 엔진 (드래그 · 관성 · 핀치 줌 · 마우스 휠) =====
+const worldCam = {
+  x: WORLD_LANDMARKS.room.x,
+  y: WORLD_LANDMARKS.room.y,
+  scale: 0.82,
+  minScale: 0.44,
+  maxScale: 1.50,
+  vx: 0,
+  vy: 0,
+  targetX: null,
+  targetY: null,
+  targetScale: null,
+  initialized: false,
+  isDragging: false,
+  lastClickBlockedUntil: 0
+};
+
+function getViewportSize() {
+  const vw = worldRoot?.clientWidth || mainEl?.clientWidth || window.innerWidth || 390;
+  const vh = worldRoot?.clientHeight || mainEl?.clientHeight || window.innerHeight || 700;
+  return { vw, vh };
+}
+
+function getDefaultCamScale() {
+  const { vw } = getViewportSize();
+  return Math.max(0.62, Math.min(0.98, (vw - 20) / 560));
+}
+
+function clampWorldCamera() {
+  const { vw, vh } = getViewportSize();
+  const minFitScale = Math.max(vw / WORLD_WIDTH, vh / WORLD_HEIGHT, 0.42);
+  const effMin = Math.min(0.85, Math.max(worldCam.minScale, minFitScale));
+  worldCam.scale = Math.max(effMin, Math.min(worldCam.maxScale, worldCam.scale));
+
+  const halfW = vw / (2 * worldCam.scale);
+  const halfH = vh / (2 * worldCam.scale);
+
+  if (halfW * 2 >= WORLD_WIDTH) {
+    worldCam.x = WORLD_WIDTH / 2;
+  } else {
+    worldCam.x = Math.max(halfW, Math.min(WORLD_WIDTH - halfW, worldCam.x));
+  }
+
+  if (halfH * 2 >= WORLD_HEIGHT) {
+    worldCam.y = WORLD_HEIGHT / 2;
+  } else {
+    worldCam.y = Math.max(halfH, Math.min(WORLD_HEIGHT - halfH, worldCam.y));
+  }
+}
+
+function applyWorldCamera() {
+  const canvasEl = document.getElementById('worldCanvas');
+  if (!canvasEl) return;
+  if (!worldCam.initialized) {
+    worldCam.scale = getDefaultCamScale();
+    worldCam.x = WORLD_LANDMARKS.room.x;
+    worldCam.y = WORLD_LANDMARKS.room.y;
+    worldCam.initialized = true;
+  }
+  clampWorldCamera();
+  const { vw, vh } = getViewportSize();
+  const tx = vw / 2 - worldCam.x * worldCam.scale;
+  const ty = vh / 2 - worldCam.y * worldCam.scale;
+  canvasEl.style.transformOrigin = '0 0';
+  canvasEl.style.transform = `translate3d(${tx.toFixed(1)}px, ${ty.toFixed(1)}px, 0) scale(${worldCam.scale.toFixed(4)})`;
+}
+
+function focusWorldLandmark(key, customOffsetY = 0) {
+  const lm = WORLD_LANDMARKS[key] || WORLD_LANDMARKS.room;
+  worldCam.vx = 0;
+  worldCam.vy = 0;
+  worldCam.targetX = lm.x;
+  worldCam.targetY = lm.y + customOffsetY;
+  worldCam.targetScale = key === 'room' ? getDefaultCamScale() : Math.min(1.06, Math.max(getDefaultCamScale(), lm.scale));
+}
+
+function zoomWorldBy(factor, anchorClientX = null, anchorClientY = null) {
+  const { vw, vh } = getViewportSize();
+  const prevScale = worldCam.scale;
+  worldCam.targetX = null;
+  worldCam.targetY = null;
+  worldCam.targetScale = null;
+  worldCam.vx = 0;
+  worldCam.vy = 0;
+
+  if (anchorClientX !== null && anchorClientY !== null && worldRoot) {
+    const rect = worldRoot.getBoundingClientRect();
+    const sx = anchorClientX - rect.left;
+    const sy = anchorClientY - rect.top;
+    const worldBeforeX = worldCam.x + (sx - vw / 2) / prevScale;
+    const worldBeforeY = worldCam.y + (sy - vh / 2) / prevScale;
+
+    worldCam.scale = prevScale * factor;
+    clampWorldCamera();
+
+    worldCam.x = worldBeforeX - (sx - vw / 2) / worldCam.scale;
+    worldCam.y = worldBeforeY - (sy - vh / 2) / worldCam.scale;
+    applyWorldCamera();
+  } else {
+    worldCam.targetScale = Math.max(worldCam.minScale, Math.min(worldCam.maxScale, prevScale * factor));
+    worldCam.targetX = worldCam.x;
+    worldCam.targetY = worldCam.y;
+  }
+}
+
+function stepWorldCamera(dt) {
+  if (worldCam.isDragging) return;
+  let dirty = false;
+
+  if (worldCam.targetX !== null || worldCam.targetY !== null || worldCam.targetScale !== null) {
+    const ease = 1 - Math.exp(-10 * dt);
+    if (worldCam.targetX !== null) {
+      const dx = worldCam.targetX - worldCam.x;
+      worldCam.x += dx * ease;
+      if (Math.abs(dx) < 0.6) { worldCam.x = worldCam.targetX; worldCam.targetX = null; }
+      dirty = true;
+    }
+    if (worldCam.targetY !== null) {
+      const dy = worldCam.targetY - worldCam.y;
+      worldCam.y += dy * ease;
+      if (Math.abs(dy) < 0.6) { worldCam.y = worldCam.targetY; worldCam.targetY = null; }
+      dirty = true;
+    }
+    if (worldCam.targetScale !== null) {
+      const ds = worldCam.targetScale - worldCam.scale;
+      worldCam.scale += ds * ease;
+      if (Math.abs(ds) < 0.002) { worldCam.scale = worldCam.targetScale; worldCam.targetScale = null; }
+      dirty = true;
+    }
+  } else if (Math.abs(worldCam.vx) > 6 || Math.abs(worldCam.vy) > 6) {
+    worldCam.x += worldCam.vx * dt;
+    worldCam.y += worldCam.vy * dt;
+    const friction = Math.exp(-7.5 * dt);
+    worldCam.vx *= friction;
+    worldCam.vy *= friction;
+    if (Math.abs(worldCam.vx) <= 6) worldCam.vx = 0;
+    if (Math.abs(worldCam.vy) <= 6) worldCam.vy = 0;
+    dirty = true;
+  }
+
+  if (dirty) applyWorldCamera();
+}
+
+function bindWorldCameraGestures() {
+  if (!worldRoot) return;
+
+  let touchState = null;
+  let mouseState = null;
+
+  const canInteractMap = () => app.activeTab === 'room' && !app.modal;
+
+  // 모바일 터치 드래그 & 두 손가락 핀치 줌
+  worldRoot.addEventListener('touchstart', (e) => {
+    if (!canInteractMap()) return;
+    if (e.target.closest('input, textarea')) return;
+
+    worldCam.targetX = null;
+    worldCam.targetY = null;
+    worldCam.targetScale = null;
+    worldCam.vx = 0;
+    worldCam.vy = 0;
+
+    if (e.touches.length === 1) {
+      const t = e.touches[0];
+      touchState = {
+        mode: 'pan',
+        startX: t.clientX,
+        startY: t.clientY,
+        lastX: t.clientX,
+        lastY: t.clientY,
+        lastTs: performance.now(),
+        moved: false
+      };
+      worldCam.isDragging = true;
+    } else if (e.touches.length === 2) {
+      const [t1, t2] = [e.touches[0], e.touches[1]];
+      const dist = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY) || 1;
+      const midX = (t1.clientX + t2.clientX) / 2;
+      const midY = (t1.clientY + t2.clientY) / 2;
+      touchState = {
+        mode: 'pinch',
+        lastDist: dist,
+        lastMidX: midX,
+        lastMidY: midY,
+        moved: true
+      };
+      worldCam.isDragging = true;
+      worldCam.lastClickBlockedUntil = Date.now() + 260;
+    }
+  }, { passive: true });
+
+  worldRoot.addEventListener('touchmove', (e) => {
+    if (!touchState || !canInteractMap()) return;
+
+    if (touchState.mode === 'pan' && e.touches.length === 1) {
+      const t = e.touches[0];
+      const dx = t.clientX - touchState.lastX;
+      const dy = t.clientY - touchState.lastY;
+      const totalDist = Math.hypot(t.clientX - touchState.startX, t.clientY - touchState.startY);
+
+      if (totalDist > 8) touchState.moved = true;
+      if (touchState.moved) {
+        if (e.cancelable) e.preventDefault();
+        const now = performance.now();
+        const dtSec = Math.max(0.008, (now - touchState.lastTs) / 1000);
+        const worldDx = -dx / worldCam.scale;
+        const worldDy = -dy / worldCam.scale;
+
+        worldCam.x += worldDx;
+        worldCam.y += worldDy;
+        worldCam.vx = Math.max(-1800, Math.min(1800, worldDx / dtSec));
+        worldCam.vy = Math.max(-1800, Math.min(1800, worldDy / dtSec));
+        touchState.lastTs = now;
+        applyWorldCamera();
+      }
+      touchState.lastX = t.clientX;
+      touchState.lastY = t.clientY;
+    } else if (e.touches.length === 2) {
+      if (e.cancelable) e.preventDefault();
+      const [t1, t2] = [e.touches[0], e.touches[1]];
+      const dist = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY) || 1;
+      const midX = (t1.clientX + t2.clientX) / 2;
+      const midY = (t1.clientY + t2.clientY) / 2;
+
+      if (touchState.mode !== 'pinch') {
+        touchState = { mode: 'pinch', lastDist: dist, lastMidX: midX, lastMidY: midY, moved: true };
+        return;
+      }
+
+      const panDx = midX - touchState.lastMidX;
+      const panDy = midY - touchState.lastMidY;
+      worldCam.x -= panDx / worldCam.scale;
+      worldCam.y -= panDy / worldCam.scale;
+
+      const factor = dist / (touchState.lastDist || dist);
+      zoomWorldBy(factor, midX, midY);
+
+      touchState.lastDist = dist;
+      touchState.lastMidX = midX;
+      touchState.lastMidY = midY;
+      worldCam.lastClickBlockedUntil = Date.now() + 260;
+    }
+  }, { passive: false });
+
+  const endTouch = (e) => {
+    if (!touchState) return;
+    if (touchState.moved) {
+      worldCam.lastClickBlockedUntil = Date.now() + 220;
+    }
+    if (e.touches && e.touches.length === 1) {
+      const t = e.touches[0];
+      touchState = {
+        mode: 'pan',
+        startX: t.clientX,
+        startY: t.clientY,
+        lastX: t.clientX,
+        lastY: t.clientY,
+        lastTs: performance.now(),
+        moved: true
+      };
+      worldCam.vx = 0;
+      worldCam.vy = 0;
+      return;
+    }
+    touchState = null;
+    worldCam.isDragging = false;
+  };
+  worldRoot.addEventListener('touchend', endTouch, { passive: true });
+  worldRoot.addEventListener('touchcancel', endTouch, { passive: true });
+
+  // PC 마우스 드래그 & 휠 줌
+  worldRoot.addEventListener('mousedown', (e) => {
+    if (e.button !== 0 || !canInteractMap()) return;
+    if (e.target.closest('input, textarea')) return;
+    worldCam.targetX = null;
+    worldCam.targetY = null;
+    worldCam.targetScale = null;
+    worldCam.vx = 0;
+    worldCam.vy = 0;
+    mouseState = {
+      startX: e.clientX,
+      startY: e.clientY,
+      lastX: e.clientX,
+      lastY: e.clientY,
+      lastTs: performance.now(),
+      moved: false
+    };
+    worldCam.isDragging = true;
+  });
+
+  window.addEventListener('mousemove', (e) => {
+    if (!mouseState) return;
+    const dx = e.clientX - mouseState.lastX;
+    const dy = e.clientY - mouseState.lastY;
+    if (Math.hypot(e.clientX - mouseState.startX, e.clientY - mouseState.startY) > 6) {
+      mouseState.moved = true;
+    }
+    if (mouseState.moved) {
+      const now = performance.now();
+      const dtSec = Math.max(0.008, (now - mouseState.lastTs) / 1000);
+      const worldDx = -dx / worldCam.scale;
+      const worldDy = -dy / worldCam.scale;
+      worldCam.x += worldDx;
+      worldCam.y += worldDy;
+      worldCam.vx = Math.max(-1600, Math.min(1600, worldDx / dtSec));
+      worldCam.vy = Math.max(-1600, Math.min(1600, worldDy / dtSec));
+      mouseState.lastTs = now;
+      applyWorldCamera();
+    }
+    mouseState.lastX = e.clientX;
+    mouseState.lastY = e.clientY;
+  });
+
+  window.addEventListener('mouseup', () => {
+    if (!mouseState) return;
+    if (mouseState.moved) {
+      worldCam.lastClickBlockedUntil = Date.now() + 180;
+    }
+    mouseState = null;
+    worldCam.isDragging = false;
+  });
+
+  worldRoot.addEventListener('wheel', (e) => {
+    if (!canInteractMap()) return;
+    e.preventDefault();
+    const factor = e.deltaY < 0 ? 1.12 : 0.89;
+    zoomWorldBy(factor, e.clientX, e.clientY);
+  }, { passive: false });
+
+  window.addEventListener('resize', () => {
+    applyWorldCamera();
+  });
+}
 
 function showToast(msg) {
   toastEl.textContent = msg;
@@ -386,7 +732,7 @@ async function generateAiCatDiary(catId, opts = {}) {
   const prevTitles = app.state.catDiaries[catId].slice(0, 8).map(d => d.title);
 
   app.diaryGeneratingCatId = catId;
-  if (app.activeTab === 'cats') render();
+  if (app.activeTab === 'cats') renderOverlay();
 
   let entryData = null;
   try {
@@ -447,7 +793,7 @@ async function generateAiCatDiary(catId, opts = {}) {
     audio.chime();
     showToast(`📖 ${dispName}가 주인님의 활동을 보고 새 일기를 썼어요!`);
   }
-  if (app.activeTab === 'cats') render();
+  if (app.activeTab === 'cats') renderOverlay();
 }
 
 function callNearestCatTo(xPct, yPct) {
@@ -517,7 +863,6 @@ function syncSingleCatDOM(catId, m) {
 }
 
 function syncAllCatsDOM() {
-  if (app.activeTab !== 'room') return;
   const unlockedFloors = app.state.unlockedFloors || ['kitchen'];
   const catsOnFloor = app.state.ownedCats
     .map(id => CATS.find(c => c.id === id))
@@ -534,167 +879,164 @@ function syncAllCatsDOM() {
 
 let lastAnimTs = performance.now();
 function runCatMotionLoop(now) {
-  if (document.hidden || app.activeTab !== 'room' || app.modal) {
-    lastAnimTs = now;
-    requestAnimationFrame(runCatMotionLoop);
-    return;
-  }
   const dt = Math.min(0.05, Math.max(0.001, (now - lastAnimTs) / 1000));
   lastAnimTs = now;
 
-  {
-    const period = getTimePeriod(app.state.settings.timeOverride);
-    const unlockedFloors = app.state.unlockedFloors || ['kitchen'];
-    const catsOnFloor = app.state.ownedCats
-      .map(id => CATS.find(c => c.id === id))
-      .filter(Boolean)
-      .filter(cat => app.activeFloor === 'kitchen'
-        ? (cat.floor === 'kitchen' || !unlockedFloors.includes(cat.floor))
-        : cat.floor === app.activeFloor);
+  if (document.hidden || app.activeTab !== 'room' || app.modal) {
+    requestAnimationFrame(runCatMotionLoop);
+    return;
+  }
 
-    catsOnFloor.forEach((cat, idx) => {
-      const m = ensureCatMotion(cat.id, idx, app.activeFloor);
-      const isHappy = app.happyCats.has(cat.id);
+  stepWorldCamera(dt);
 
-      if (isHappy) {
-        if (m.state !== 'wink' && m.state !== 'jump') {
-          m.state = 'jump';
-          m.emote = '💕';
-        }
-        syncSingleCatDOM(cat.id, m);
-        return;
+  const period = getTimePeriod(app.state.settings.timeOverride);
+  const unlockedFloors = app.state.unlockedFloors || ['kitchen'];
+  const catsOnFloor = app.state.ownedCats
+    .map(id => CATS.find(c => c.id === id))
+    .filter(Boolean)
+    .filter(cat => app.activeFloor === 'kitchen'
+      ? (cat.floor === 'kitchen' || !unlockedFloors.includes(cat.floor))
+      : cat.floor === app.activeFloor);
+
+  catsOnFloor.forEach((cat, idx) => {
+    const m = ensureCatMotion(cat.id, idx, app.activeFloor);
+    const isHappy = app.happyCats.has(cat.id);
+
+    if (isHappy) {
+      if (m.state !== 'wink' && m.state !== 'jump') {
+        m.state = 'jump';
+        m.emote = '💕';
       }
+      syncSingleCatDOM(cat.id, m);
+      return;
+    }
 
-      if (m.state === 'walk' || m.state === 'run') {
-        const dx = m.tx - m.x;
-        const dy = m.ty - m.y;
-        const dist = Math.hypot(dx, dy);
-        const speed = m.state === 'run' ? 21.5 : 8.6;
+    if (m.state === 'walk' || m.state === 'run') {
+      const dx = m.tx - m.x;
+      const dy = m.ty - m.y;
+      const dist = Math.hypot(dx, dy);
+      const speed = m.state === 'run' ? 21.5 : 8.6;
 
-        if (dist < 1.1 || now >= m.until) {
-          m.x = dist < 1.1 ? m.tx : m.x;
-          m.y = dist < 1.1 ? m.ty : m.y;
+      if (dist < 1.1 || now >= m.until) {
+        m.x = dist < 1.1 ? m.tx : m.x;
+        m.y = dist < 1.1 ? m.ty : m.y;
 
-          // 가구 행동 자리(Hotspot)로 이동 중 도착한 경우 전용 행동 수행!
-          if (m.phase === 'heading_spot' && m.hotspot) {
-            const spot = m.hotspot;
-            m.phase = 'at_spot';
-            if (spot.action === 'sleep') {
-              m.state = 'sleep';
-              m.emote = 'zZ';
-            } else if (spot.action === 'cook') {
-              m.state = 'nuzzle';
-              m.emote = '🍲';
-            } else if (spot.action === 'play') {
-              m.state = 'wink';
-              m.emote = '✨';
-            } else {
-              m.state = 'nuzzle';
-              m.emote = '💕';
-            }
-            m.until = now + spot.minMs + Math.random() * (spot.maxMs - spot.minMs);
-            syncSingleCatDOM(cat.id, m);
-            return;
-          }
-
-          m.phase = 'free';
-          m.hotspot = null;
-          const rollPick = Math.random();
-          if (rollPick < 0.42) {
-            m.state = 'wink';
-            m.emote = '😉💕';
-          } else if (rollPick < 0.72) {
+        if (m.phase === 'heading_spot' && m.hotspot) {
+          const spot = m.hotspot;
+          m.phase = 'at_spot';
+          if (spot.action === 'sleep') {
+            m.state = 'sleep';
+            m.emote = 'zZ';
+          } else if (spot.action === 'cook') {
             m.state = 'nuzzle';
-            m.emote = '🐾';
-          } else if (rollPick < 0.88) {
-            m.state = 'roll';
-            m.emote = '🎶';
+            m.emote = '🍲';
+          } else if (spot.action === 'play') {
+            m.state = 'wink';
+            m.emote = '✨';
           } else {
-            m.state = 'jump';
-            m.emote = '♪';
+            m.state = 'nuzzle';
+            m.emote = '💕';
           }
-          m.until = now + 1500 + Math.random() * 900;
-        } else {
-          m.x += (dx / dist) * speed * dt;
-          m.y += (dy / dist) * speed * dt;
-          if (Math.abs(dx) > 0.2) m.facing = dx >= 0 ? 1 : -1;
-        }
-      } else if (now >= m.until) {
-        // 가구 행동 자리에서 쉬다 끝난 직후라면 완성 이모티콘을 살짝 보여준 뒤 자유 행동으로 복귀
-        if (m.phase === 'at_spot' && m.hotspot) {
-          const doneEmote = m.hotspot.doneEmote || '💕';
-          m.phase = 'free';
-          m.hotspot = null;
-          m.state = 'wink';
-          m.emote = doneEmote;
-          m.until = now + 1100;
+          m.until = now + spot.minMs + Math.random() * (spot.maxMs - spot.minMs);
           syncSingleCatDOM(cat.id, m);
           return;
         }
 
-        const r = Math.random();
-        if (r < 0.34) {
-          // 가구 행동 자리(가마솥·캣타워·러그·소품/화분)로 걸어가 관찰 행동!
-          const spot = pickAvailableHotspot(app.activeFloor, catsOnFloor, cat.id);
-          if (spot) {
-            m.phase = 'heading_spot';
-            m.hotspot = spot;
-            m.tx = spot.x + (Math.random() - 0.5) * 6;
-            m.ty = spot.y + (Math.random() - 0.5) * 4;
-            m.facing = m.tx >= m.x ? 1 : -1;
-            m.state = 'walk';
-            m.emote = spot.doneEmote;
-            m.until = now + 5600;
-          }
-        } else if (period === 'night' && r < 0.50) {
-          m.phase = 'free';
-          m.hotspot = null;
-          m.state = 'sleep';
-          m.emote = 'zZ';
-          m.until = now + 4200 + Math.random() * 3000;
-        } else if (r < 0.66) {
-          m.phase = 'free';
-          m.hotspot = null;
-          m.tx = 15 + Math.random() * 70;
-          m.ty = 73 + Math.random() * 17;
-          m.facing = m.tx >= m.x ? 1 : -1;
-          m.state = 'walk';
-          m.emote = '';
-          m.until = now + 5200;
-        } else if (r < 0.80) {
-          m.phase = 'free';
-          m.hotspot = null;
-          const farX = m.x < 50 ? (58 + Math.random() * 27) : (15 + Math.random() * 27);
-          m.tx = farX;
-          m.ty = 73 + Math.random() * 17;
-          m.facing = m.tx >= m.x ? 1 : -1;
-          m.state = 'run';
-          m.emote = '💨';
-          m.until = now + 3400;
-        } else if (r < 0.90) {
-          m.phase = 'free';
-          m.hotspot = null;
+        m.phase = 'free';
+        m.hotspot = null;
+        const rollPick = Math.random();
+        if (rollPick < 0.42) {
           m.state = 'wink';
-          m.emote = '😉';
-          m.until = now + 1800 + Math.random() * 900;
-        } else if (r < 0.96) {
-          m.phase = 'free';
-          m.hotspot = null;
+          m.emote = '😉💕';
+        } else if (rollPick < 0.72) {
           m.state = 'nuzzle';
-          m.emote = '💕';
-          m.until = now + 1700 + Math.random() * 900;
+          m.emote = '🐾';
+        } else if (rollPick < 0.88) {
+          m.state = 'roll';
+          m.emote = '🎶';
         } else {
-          m.phase = 'free';
-          m.hotspot = null;
-          m.state = 'idle';
-          m.emote = '';
-          m.until = now + 1100 + Math.random() * 1200;
+          m.state = 'jump';
+          m.emote = '♪';
         }
+        m.until = now + 1500 + Math.random() * 900;
+      } else {
+        m.x += (dx / dist) * speed * dt;
+        m.y += (dy / dist) * speed * dt;
+        if (Math.abs(dx) > 0.2) m.facing = dx >= 0 ? 1 : -1;
+      }
+    } else if (now >= m.until) {
+      if (m.phase === 'at_spot' && m.hotspot) {
+        const doneEmote = m.hotspot.doneEmote || '💕';
+        m.phase = 'free';
+        m.hotspot = null;
+        m.state = 'wink';
+        m.emote = doneEmote;
+        m.until = now + 1100;
+        syncSingleCatDOM(cat.id, m);
+        return;
       }
 
-      syncSingleCatDOM(cat.id, m);
-    });
-  }
+      const r = Math.random();
+      if (r < 0.34) {
+        const spot = pickAvailableHotspot(app.activeFloor, catsOnFloor, cat.id);
+        if (spot) {
+          m.phase = 'heading_spot';
+          m.hotspot = spot;
+          m.tx = spot.x + (Math.random() - 0.5) * 6;
+          m.ty = spot.y + (Math.random() - 0.5) * 4;
+          m.facing = m.tx >= m.x ? 1 : -1;
+          m.state = 'walk';
+          m.emote = spot.doneEmote;
+          m.until = now + 5600;
+        }
+      } else if (period === 'night' && r < 0.50) {
+        m.phase = 'free';
+        m.hotspot = null;
+        m.state = 'sleep';
+        m.emote = 'zZ';
+        m.until = now + 4200 + Math.random() * 3000;
+      } else if (r < 0.66) {
+        m.phase = 'free';
+        m.hotspot = null;
+        m.tx = 15 + Math.random() * 70;
+        m.ty = 73 + Math.random() * 17;
+        m.facing = m.tx >= m.x ? 1 : -1;
+        m.state = 'walk';
+        m.emote = '';
+        m.until = now + 5200;
+      } else if (r < 0.80) {
+        m.phase = 'free';
+        m.hotspot = null;
+        const farX = m.x < 50 ? (58 + Math.random() * 27) : (15 + Math.random() * 27);
+        m.tx = farX;
+        m.ty = 73 + Math.random() * 17;
+        m.facing = m.tx >= m.x ? 1 : -1;
+        m.state = 'run';
+        m.emote = '💨';
+        m.until = now + 3400;
+      } else if (r < 0.90) {
+        m.phase = 'free';
+        m.hotspot = null;
+        m.state = 'wink';
+        m.emote = '😉';
+        m.until = now + 1800 + Math.random() * 900;
+      } else if (r < 0.96) {
+        m.phase = 'free';
+        m.hotspot = null;
+        m.state = 'nuzzle';
+        m.emote = '💕';
+        m.until = now + 1700 + Math.random() * 900;
+      } else {
+        m.phase = 'free';
+        m.hotspot = null;
+        m.state = 'idle';
+        m.emote = '';
+        m.until = now + 1100 + Math.random() * 1200;
+      }
+    }
+
+    syncSingleCatDOM(cat.id, m);
+  });
 
   requestAnimationFrame(runCatMotionLoop);
 }
@@ -835,7 +1177,8 @@ function renderModal() {
   }
   modalRoot.classList.add('open');
   const m = app.modal;
-  const nickname = app.state.settings.nickname || '주인님';
+  const rawNick = app.state.settings.nickname;
+  const nickname = (!rawNick || rawNick === '엄마') ? '주인님' : rawNick;
 
   if (m.type === 'cat-chat') {
     const ownedIds = app.state.ownedCats?.length ? app.state.ownedCats : ['mochi'];
@@ -1133,13 +1476,7 @@ function mountArcadeIfNeeded() {
 
 function switchTab(newTab, extra = {}) {
   if (!TAB_ORDER.includes(newTab)) return;
-  const oldIdx = TAB_ORDER.indexOf(app.activeTab);
-  const newIdx = TAB_ORDER.indexOf(newTab);
-  if (newTab !== app.activeTab) {
-    app.tabTransition = newIdx > oldIdx ? 'from-right' : 'from-left';
-  } else {
-    app.tabTransition = null;
-  }
+
   if (newTab !== 'minigame' && app.activeArcadeId) {
     stopArcadeGame();
     app.activeArcadeId = null;
@@ -1147,13 +1484,88 @@ function switchTab(newTab, extra = {}) {
   if (newTab !== 'merge' && app.autoCooking) {
     stopAutoCooking();
   }
+
+  // 이미 마을에 있는데 '마을' 퀵 버튼을 또 누르면 중앙 하우스로 부드럽게 복귀
+  if (newTab === 'room' && app.activeTab === 'room') {
+    app.showSnacks = false;
+    app.showDecorPanel = false;
+    app.previewFurnId = null;
+    focusWorldLandmark('room');
+    render();
+    return;
+  }
+
+  // 건물 오버레이를 열 때 배경 카메라도 해당 건물 앞으로 부드럽게 이동
+  if (newTab !== 'room' && WORLD_LANDMARKS[newTab]) {
+    focusWorldLandmark(newTab);
+  }
+
   app.activeTab = newTab;
   app.selectedCell = null;
-  if (extra.albumSubTab) app.albumSubTab = extra.albumSubTab;
-  render();
-  mainEl.scrollTop = 0;
   app.previewFurnId = null;
   app.previewCostumeId = null;
+  if (newTab !== 'room') {
+    app.showSnacks = false;
+    app.showDecorPanel = false;
+  }
+  if (extra.albumSubTab) app.albumSubTab = extra.albumSubTab;
+
+  render();
+  const scrollBody = document.getElementById('overlayScrollBody');
+  if (scrollBody) scrollBody.scrollTop = 0;
+}
+
+function renderWorld() {
+  if (!worldRoot) return;
+  worldRoot.innerHTML = renderWorldMap(app);
+  if (worldDrawerRoot) {
+    worldDrawerRoot.innerHTML = renderWorldDrawer(app);
+    worldDrawerRoot.classList.toggle('open', !!(app.showSnacks || app.showDecorPanel));
+  }
+  applyWorldCamera();
+  syncAllCatsDOM();
+}
+
+function renderOverlay() {
+  if (!overlayRoot) return;
+  if (app.activeTab === 'room') {
+    overlayRoot.innerHTML = '';
+    overlayRoot.classList.remove('open');
+    overlayRoot.setAttribute('aria-hidden', 'true');
+    return;
+  }
+
+  let bodyHtml = '';
+  if (app.activeTab === 'merge') bodyHtml = renderMergeView(app);
+  else if (app.activeTab === 'cats') bodyHtml = renderCatsView(app);
+  else if (app.activeTab === 'minigame') bodyHtml = renderMinigameView(app);
+  else if (app.activeTab === 'album') bodyHtml = renderAlbumView(app);
+
+  const meta = OVERLAY_META[app.activeTab] || { ico: '✦', title: '마법의 레시피', sub: '' };
+
+  overlayRoot.innerHTML = `
+    <div class="overlay-backdrop" data-overlay-backdrop="true"></div>
+    <div class="overlay-sheet panel-${app.activeTab}">
+      <div class="overlay-sheet-head">
+        <div class="osh-title">
+          <span class="osh-ico">${meta.ico}</span>
+          <div>
+            <strong>${meta.title}</strong>
+            <small>${meta.sub}</small>
+          </div>
+        </div>
+        <button type="button" class="overlay-close-btn" data-action="close-overlay" aria-label="마을로 돌아가기">
+          <span>마을</span>
+          ${icon('close')}
+        </button>
+      </div>
+      <div class="overlay-sheet-body" id="overlayScrollBody">
+        ${bodyHtml}
+      </div>
+    </div>
+  `;
+  overlayRoot.classList.add('open');
+  overlayRoot.setAttribute('aria-hidden', 'false');
 }
 
 function render() {
@@ -1163,24 +1575,12 @@ function render() {
 
   stopArcadeGame();
 
-  let html = '';
-  if (app.activeTab === 'room') html = renderRoomView(app);
-  else if (app.activeTab === 'merge') html = renderMergeView(app);
-  else if (app.activeTab === 'cats') html = renderCatsView(app);
-  else if (app.activeTab === 'minigame') html = renderMinigameView(app);
-  else if (app.activeTab === 'album') html = renderAlbumView(app);
-
-  mainEl.innerHTML = html;
-
-  if (app.tabTransition) {
-    const viewEl = mainEl.firstElementChild;
-    if (viewEl) {
-      viewEl.classList.add(app.tabTransition === 'from-right' ? 'tab-slide-right' : 'tab-slide-left');
-    }
-    app.tabTransition = null;
+  // 월드맵은 항상 배경에 살아있게 유지 (마을 화면이거나 최초 마운트 시 갱신)
+  if (app.activeTab === 'room' || !worldRoot?.firstElementChild) {
+    renderWorld();
   }
 
-  syncAllCatsDOM();
+  renderOverlay();
   renderModal();
   mountArcadeIfNeeded();
 }
@@ -1261,7 +1661,8 @@ function spawnMergeItem(chainId, opts = {}) {
 function updateMergeDOM() {
   updateHeaderOnly();
   if (app.activeTab !== 'merge') return;
-  const scrollBefore = mainEl.scrollTop;
+  const scroller = document.getElementById('overlayScrollBody') || mainEl;
+  const scrollBefore = scroller.scrollTop;
   const existing = document.getElementById('mergeViewRoot');
   if (existing) {
     const wrap = document.createElement('div');
@@ -1269,12 +1670,13 @@ function updateMergeDOM() {
     const nextEl = wrap.firstElementChild;
     if (nextEl) {
       existing.replaceWith(nextEl);
-      mainEl.scrollTop = scrollBefore;
+      scroller.scrollTop = scrollBefore;
       return;
     }
   }
-  render();
-  mainEl.scrollTop = scrollBefore;
+  renderOverlay();
+  const nextScroller = document.getElementById('overlayScrollBody') || mainEl;
+  nextScroller.scrollTop = scrollBefore;
 }
 
 function playMergeFlyEffect(fromEl, toEl, itemId, durationMs = 250) {
@@ -1401,7 +1803,6 @@ function tryMergeOrMove(fromIdx, toIdx, opts = {}) {
         drops.push('🐾+6');
       }
 
-      // Phase 4: 머지 손맛 보너스 버블·하트·에너지 소량 드롭
       if (isMaxLevel) {
         app.state.hearts += 2;
         app.state.energy = Math.min(maxE + 15, app.state.energy + 2);
@@ -1411,19 +1812,16 @@ function tryMergeOrMove(fromIdx, toIdx, opts = {}) {
         const nextMeta = getMergeItemMeta(upgradedId);
         showMagicNote(`✨ 최고 등급 '${nextMeta?.name || '요리'}' 완성 보너스! ♥+2 · ⚡+2 · 🐾+30`);
       } else {
-        // 하트 버블 드롭
         const heartChance = nextLv >= 4 ? 0.30 : 0.18;
         if (nextLv >= 2 && Math.random() < heartChance) {
           const gainedH = nextLv >= 4 ? 2 : 1;
           app.state.hearts += gainedH;
           drops.push(`♥+${gainedH}`);
         }
-        // 에너지 스파크 드롭
         if (nextLv >= 3 && Math.random() < 0.20) {
           app.state.energy = Math.min(maxE, app.state.energy + 1);
           drops.push('⚡+1');
         }
-        // 고단계 젤리 버블 드롭
         if (nextLv >= 4 && Math.random() < 0.35) {
           const gainedJ = 12 + nextLv * 3;
           app.state.jelly += gainedJ;
@@ -1752,7 +2150,7 @@ function petCat(catId, fromRoom = true, posPct = null) {
     clearTimeout(app.speechTimer);
     app.speechTimer = setTimeout(() => {
       app.speechBubble = null;
-      if (app.activeTab === 'room') render();
+      if (app.activeTab === 'room') renderWorld();
     }, 3200);
     render();
     spawnParticle(
@@ -1798,7 +2196,7 @@ function petAllCats() {
   app.speechTimer = setTimeout(() => {
     app.speechBubble = null;
     app.happyCats.clear();
-    if (app.activeTab === 'room') render();
+    if (app.activeTab === 'room') renderWorld();
   }, 2400);
 
   render();
@@ -1838,7 +2236,7 @@ function giveSnack(snackId) {
   app.speechTimer = setTimeout(() => {
     app.speechBubble = null;
     app.happyCats.clear();
-    if (app.activeTab === 'room') render();
+    if (app.activeTab === 'room') renderWorld();
   }, 2400);
 
   if (expRes.energyGain === 0) {
@@ -1912,9 +2310,20 @@ document.addEventListener('click', (e) => {
     audio.startBgm();
   }
 
+  // 월드맵 드래그/핀치 직후 발생하는 오클릭 방지
+  if (e.target.closest('#worldRoot') && Date.now() < worldCam.lastClickBlockedUntil) {
+    return;
+  }
+
   if (e.target && e.target.dataset && e.target.dataset.modalBackdrop === 'true') {
     audio.pop();
     closeActiveModal();
+    return;
+  }
+
+  if (e.target && e.target.dataset && e.target.dataset.overlayBackdrop === 'true') {
+    audio.pop();
+    switchTab('room');
     return;
   }
 
@@ -1923,6 +2332,31 @@ document.addEventListener('click', (e) => {
     const action = btn.dataset.action;
 
     switch (action) {
+      case 'open-world-panel':
+        audio.pop();
+        switchTab(btn.dataset.panel || 'merge');
+        return;
+
+      case 'close-overlay':
+        audio.pop();
+        switchTab('room');
+        return;
+
+      case 'world-zoom-in':
+        audio.pop();
+        zoomWorldBy(1.22);
+        return;
+
+      case 'world-zoom-out':
+        audio.pop();
+        zoomWorldBy(0.82);
+        return;
+
+      case 'world-reset-cam':
+        audio.pop();
+        focusWorldLandmark('room');
+        return;
+
       case 'open-cat-chat':
         audio.pop();
         app.modal = { type: 'cat-chat' };
@@ -2069,15 +2503,22 @@ document.addEventListener('click', (e) => {
       case 'toggle-snacks':
         audio.pop();
         app.showSnacks = !app.showSnacks;
-        if (app.showSnacks) app.showDecorPanel = false;
+        if (app.showSnacks) {
+          app.showDecorPanel = false;
+          focusWorldLandmark('room', 120);
+        }
         render();
         return;
 
       case 'toggle-decor':
         audio.pop();
         app.showDecorPanel = !app.showDecorPanel;
-        if (app.showDecorPanel) app.showSnacks = false;
-        if (!app.showDecorPanel) app.previewFurnId = null;
+        if (app.showDecorPanel) {
+          app.showSnacks = false;
+          focusWorldLandmark('room', 140);
+        } else {
+          app.previewFurnId = null;
+        }
         render();
         return;
 
@@ -2144,7 +2585,7 @@ document.addEventListener('click', (e) => {
           hero: cp?.icon || '💝',
           badge: isFirst ? '비밀 이스터에그 발견!' : '언제나 간직하는 응원 티켓',
           title: cp?.title || '비밀의 반짝이 티켓',
-          desc: cp?.desc || '하우스에 숨겨진 반짝이를 찾았어요! 언제나 행운이 가득하길 바랄게요.',
+          desc: cp?.desc || '마을에 숨겨진 반짝이를 찾았어요! 언제나 행운이 가득하길 바랄게요.',
           stars: isFirst ? 15 : 0,
           jelly: isFirst ? 300 : 0,
           btnText: '고마워!'
@@ -2225,7 +2666,10 @@ document.addEventListener('click', (e) => {
         app.activeArcadeId = btn.dataset.gameId;
         app.modal = null;
         render();
-        mainEl.scrollTop = 0;
+        {
+          const sb = document.getElementById('overlayScrollBody');
+          if (sb) sb.scrollTop = 0;
+        }
         return;
 
       case 'random-arcade': {
@@ -2234,7 +2678,8 @@ document.addEventListener('click', (e) => {
         app.activeArcadeId = pick.id;
         app.modal = null;
         render();
-        mainEl.scrollTop = 0;
+        const sb = document.getElementById('overlayScrollBody');
+        if (sb) sb.scrollTop = 0;
         return;
       }
 
@@ -2646,8 +3091,9 @@ document.addEventListener('click', (e) => {
         audio.pop();
         app.state.settings.timeOverride = btn.dataset.time;
         saveState(app.state);
-        showToast('하우스 시간대 분위기를 변경했어요.');
-        render();
+        showToast('마을 시간대 분위기를 변경했어요.');
+        renderWorld();
+        if (app.activeTab !== 'room') renderOverlay();
         return;
 
       case 'save-nickname': {
@@ -2756,73 +3202,6 @@ document.addEventListener('click', (e) => {
   }
 });
 
-// ===== 탭 좌우 스와이프 제스처 =====
-let tabSwipe = null;
-
-mainEl.addEventListener('touchstart', (e) => {
-  if (app.modal || app.activeArcadeId) return;
-  if (e.touches.length !== 1) return;
-  if (e.target.closest('.merge-grid, #arcadeCanvas, #arcadeControlDeck, .wardrobe-cat-tabs, .cat-pills-scroll, input, textarea')) return;
-  const t = e.touches[0];
-  tabSwipe = { x: t.clientX, y: t.clientY, dx: 0, locked: false, cancelled: false };
-}, { passive: true });
-
-mainEl.addEventListener('touchmove', (e) => {
-  if (!tabSwipe || tabSwipe.cancelled || e.touches.length !== 1) return;
-  const t = e.touches[0];
-  const dx = t.clientX - tabSwipe.x;
-  const dy = t.clientY - tabSwipe.y;
-
-  if (!tabSwipe.locked) {
-    if (Math.abs(dy) > 14 && Math.abs(dy) > Math.abs(dx)) {
-      tabSwipe.cancelled = true;
-      return;
-    }
-    if (Math.abs(dx) > 18 && Math.abs(dx) > Math.abs(dy) * 1.35) {
-      tabSwipe.locked = true;
-    }
-  }
-
-  if (tabSwipe.locked) {
-    tabSwipe.dx = dx;
-    const curIdx = TAB_ORDER.indexOf(app.activeTab);
-    const atEdge = (curIdx === 0 && dx > 0) || (curIdx === TAB_ORDER.length - 1 && dx < 0);
-    const damped = Math.max(-72, Math.min(72, dx * (atEdge ? 0.14 : 0.34)));
-    const viewEl = mainEl.firstElementChild;
-    if (viewEl) {
-      viewEl.style.transition = 'none';
-      viewEl.style.transform = `translateX(${damped}px)`;
-    }
-  }
-}, { passive: true });
-
-function endTabSwipe() {
-  if (!tabSwipe) return;
-  const { dx, locked, cancelled } = tabSwipe;
-  tabSwipe = null;
-
-  const viewEl = mainEl.firstElementChild;
-  if (locked && !cancelled && Math.abs(dx) >= 56) {
-    const curIdx = TAB_ORDER.indexOf(app.activeTab);
-    const nextIdx = dx < 0 ? curIdx + 1 : curIdx - 1;
-    if (nextIdx >= 0 && nextIdx < TAB_ORDER.length) {
-      audio.pop();
-      switchTab(TAB_ORDER[nextIdx]);
-      return;
-    }
-  }
-  if (viewEl) {
-    viewEl.style.transition = 'transform 0.2s ease';
-    viewEl.style.transform = '';
-    setTimeout(() => {
-      if (viewEl) viewEl.style.transition = '';
-    }, 210);
-  }
-}
-
-mainEl.addEventListener('touchend', endTabSwipe, { passive: true });
-mainEl.addEventListener('touchcancel', endTabSwipe, { passive: true });
-
 // ===== 방치형 1초 틱 루프 =====
 let tickCount = 0;
 setInterval(() => {
@@ -2852,12 +3231,10 @@ setInterval(() => {
 
   if (app.allPetCooldown > 0) {
     app.allPetCooldown -= 1;
-    if (app.activeTab === 'room') {
-      const petBtn = document.querySelector('[data-action="pet-all"] .act-txt');
-      if (petBtn) petBtn.textContent = app.allPetCooldown > 0 ? `${app.allPetCooldown}s` : '쓰담';
-      const btnEl = document.querySelector('[data-action="pet-all"]');
-      if (btnEl) btnEl.classList.toggle('cooldown', app.allPetCooldown > 0);
-    }
+    const petBtn = document.querySelector('[data-action="pet-all"] .act-txt');
+    if (petBtn) petBtn.textContent = app.allPetCooldown > 0 ? `${app.allPetCooldown}s` : '쓰담';
+    const btnEl = document.querySelector('[data-action="pet-all"]');
+    if (btnEl) btnEl.classList.toggle('cooldown', app.allPetCooldown > 0);
   }
 
   if (tickCount % 10 === 0) {
@@ -2899,11 +3276,19 @@ if ('serviceWorker' in navigator) {
   });
 }
 
+bindWorldCameraGestures();
 render();
 
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && document.activeElement?.id === 'catChatInput') {
     e.preventDefault();
     sendCatChatMessage();
+  }
+  if (e.key === 'Escape') {
+    if (app.modal) {
+      closeActiveModal();
+    } else if (app.activeTab !== 'room') {
+      switchTab('room');
+    }
   }
 });

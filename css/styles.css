@@ -1,29 +1,29 @@
 /* ==========================================================================
-   냥이네 마법의 레시피 — Indie Studio Clean UI Design System (v5)
+   냥이네 마법의 레시피 — Storybook Cozy HUD & Indie Studio UI (v6 · Phase 2-A)
    ========================================================================== */
 
 :root {
-  --bg: #F7F3EC;
-  --surface: #FFFFFF;
-  --surface-soft: #FBF8F3;
-  --surface-muted: #EFE8DD;
-  --border: #E6DDD0;
-  --border-strong: #D5C7B4;
+  --bg: #F6EFE2;
+  --surface: #FFFDF9;
+  --surface-soft: #FAF4E8;
+  --surface-muted: #EFE5D4;
+  --border: #DFCBB2;
+  --border-strong: #C5AA8B;
 
-  --ink: #2C221C;
-  --ink-sub: #69584B;
-  --ink-muted: #988677;
+  --ink: #3B281E;
+  --ink-sub: #6C5242;
+  --ink-muted: #987F6D;
 
   --accent: #DF6347;
-  --accent-dark: #C54F35;
+  --accent-dark: #B9482F;
   --accent-soft: #FFF0EC;
 
   --amber: #DE9722;
-  --amber-soft: #FFF7E4;
+  --amber-soft: #FFF6DF;
 
   --mint: #359A72;
-  --mint-dark: #287E5B;
-  --mint-soft: #EAF7F1;
+  --mint-dark: #257A58;
+  --mint-soft: #E9F7F0;
 
   --violet: #735AC0;
   --violet-soft: #F2EEFC;
@@ -34,13 +34,13 @@
   --blue: #447FC2;
   --blue-soft: #ECF4FC;
 
-  --radius-xl: 18px;
-  --radius-lg: 14px;
+  --radius-xl: 20px;
+  --radius-lg: 15px;
   --radius-md: 11px;
   --radius-sm: 8px;
 
-  --shadow-card: 0 1px 2px rgba(44, 34, 28, 0.04), 0 4px 12px rgba(44, 34, 28, 0.04);
-  --shadow-float: 0 10px 28px rgba(44, 34, 28, 0.14);
+  --shadow-card: 0 2px 0 rgba(95, 67, 52, 0.10), 0 5px 14px rgba(59, 40, 30, 0.06);
+  --shadow-float: 0 10px 28px rgba(59, 40, 30, 0.16);
 
   --font-sans: 'Noto Sans KR', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
   --font-display: 'Jua', 'Noto Sans KR', sans-serif;
@@ -56,7 +56,7 @@ html, body {
   padding: 0;
   width: 100%;
   height: 100%;
-  background: #ECE5DA;
+  background: #E8DEC8;
   color: var(--ink);
   font-family: var(--font-sans);
   font-size: 14px;
@@ -91,7 +91,7 @@ button {
   height: 100vh;
   height: 100dvh;
   margin: 0 auto;
-  background: var(--bg);
+  background: linear-gradient(180deg, #FBF5EA 0%, var(--bg) 100%);
   display: flex;
   flex-direction: column;
   position: relative;
@@ -100,24 +100,24 @@ button {
 
 @media (min-width: 480px) {
   .app-shell {
-    box-shadow: 0 0 40px rgba(44, 34, 28, 0.12);
-    border-left: 1px solid var(--border);
-    border-right: 1px solid var(--border);
+    box-shadow: 0 0 42px rgba(59, 40, 30, 0.14);
+    border-left: 1.5px solid var(--border);
+    border-right: 1.5px solid var(--border);
   }
 }
 
-/* ===== Top Studio HUD Header (절대 줄바꿈 없는 1줄 고정 레이아웃) ===== */
+/* ===== Top Storybook HUD Header (절대 줄바꿈 없는 1줄 고정 레이아웃) ===== */
 .app-header {
   flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 6px;
-  padding: calc(6px + env(safe-area-inset-top, 0px)) 10px 6px;
-  min-height: 50px;
-  background: rgba(255, 255, 255, 0.94);
-  backdrop-filter: blur(10px);
-  border-bottom: 1px solid var(--border);
+  padding: calc(6px + env(safe-area-inset-top, 0px)) 10px 7px;
+  min-height: 52px;
+  background: linear-gradient(180deg, #FFFDF9 0%, #FAF2E4 100%);
+  border-bottom: 1.5px solid var(--border);
+  box-shadow: 0 2px 6px rgba(95, 67, 52, 0.06);
   z-index: 30;
 }
 
@@ -130,11 +130,12 @@ button {
 }
 
 .brand-icon {
-  width: 28px;
-  height: 28px;
-  border-radius: 8px;
+  width: 30px;
+  height: 30px;
+  border-radius: 10px;
   object-fit: cover;
-  border: 1px solid var(--border);
+  border: 1.5px solid var(--border-strong);
+  box-shadow: 0 2px 0 rgba(95, 67, 52, 0.14);
   flex-shrink: 0;
 }
 
@@ -147,7 +148,7 @@ button {
 .brand-text h1 {
   margin: 0;
   font-family: var(--font-display);
-  font-size: 13.5px;
+  font-size: 14px;
   font-weight: 400;
   letter-spacing: -0.01em;
   color: var(--ink);
@@ -181,11 +182,12 @@ button {
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  height: 26px;
-  padding: 0 7px;
+  height: 27px;
+  padding: 0 8px;
   border-radius: 999px;
-  background: var(--surface-soft);
-  border: 1px solid var(--border);
+  background: #FFFDF9;
+  border: 1.5px solid var(--border);
+  box-shadow: 0 2px 0 rgba(95, 67, 52, 0.12);
   font-size: 11.5px;
   font-weight: 800;
   color: var(--ink);
@@ -200,19 +202,20 @@ button {
 }
 
 .curr-pill.jelly .curr-ico { color: #B8673F; }
-.curr-pill.star { background: var(--amber-soft); border-color: #F0D699; }
+.curr-pill.star { background: var(--amber-soft); border-color: #E8C77C; }
 .curr-pill.star .curr-ico { color: var(--amber); }
-.curr-pill.energy { background: var(--mint-soft); border-color: #BBE2D1; }
+.curr-pill.energy { background: var(--mint-soft); border-color: #A8D8C2; }
 .curr-pill.energy .curr-ico { color: var(--mint); }
 
 .hud-icon-btn {
   position: relative;
-  width: 28px;
-  height: 28px;
+  width: 29px;
+  height: 29px;
   padding: 0;
-  border-radius: 8px;
-  border: 1px solid var(--border);
-  background: var(--surface);
+  border-radius: 9px;
+  border: 1.5px solid var(--border);
+  background: #FFFDF9;
+  box-shadow: 0 2px 0 rgba(95, 67, 52, 0.14);
   color: var(--ink-sub);
   display: inline-flex;
   align-items: center;
@@ -222,7 +225,8 @@ button {
 }
 
 .hud-icon-btn:active {
-  transform: scale(0.92);
+  transform: translateY(1px);
+  box-shadow: 0 1px 0 rgba(95, 67, 52, 0.14);
   background: var(--surface-muted);
 }
 
@@ -246,10 +250,10 @@ button {
 
 @media (max-width: 375px) {
   .app-header { padding-left: 8px; padding-right: 8px; gap: 4px; }
-  .brand-icon { width: 25px; height: 25px; }
+  .brand-icon { width: 26px; height: 26px; }
   .brand-text h1 { font-size: 12.5px; }
-  .curr-pill { padding: 0 5.5px; font-size: 10.5px; height: 24px; }
-  .hud-icon-btn { width: 26px; height: 26px; font-size: 13px; }
+  .curr-pill { padding: 0 6px; font-size: 10.5px; height: 25px; }
+  .hud-icon-btn { width: 27px; height: 27px; font-size: 13px; }
 }
 
 /* ===== Main Viewport & Tab Slide Transitions ===== */
@@ -265,7 +269,7 @@ button {
   width: 4px;
 }
 .main-content::-webkit-scrollbar-thumb {
-  background: rgba(105, 88, 75, 0.2);
+  background: rgba(108, 82, 66, 0.24);
   border-radius: 4px;
 }
 
@@ -286,18 +290,19 @@ button {
   display: grid;
   grid-template-columns: repeat(5, 1fr);
   gap: 4px;
-  padding: 5px 8px calc(5px + env(safe-area-inset-bottom, 0px));
-  background: #FFFFFF;
-  border-top: 1px solid var(--border);
+  padding: 5px 8px calc(6px + env(safe-area-inset-bottom, 0px));
+  background: linear-gradient(180deg, #FAF2E4 0%, #FFFDF9 100%);
+  border-top: 1.5px solid var(--border);
+  box-shadow: 0 -2px 8px rgba(95, 67, 52, 0.05);
   z-index: 30;
 }
 
 .nav-btn {
   position: relative;
-  border: 0;
+  border: 1px solid transparent;
   background: transparent;
   padding: 4px 2px;
-  border-radius: 12px;
+  border-radius: 13px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -312,7 +317,7 @@ button {
 }
 
 .nav-ico {
-  width: 34px;
+  width: 35px;
   height: 24px;
   border-radius: 999px;
   display: inline-flex;
@@ -330,6 +335,8 @@ button {
 
 .nav-btn.active {
   color: var(--ink);
+  background: rgba(255, 253, 249, 0.85);
+  border-color: rgba(197, 170, 139, 0.5);
 }
 
 .nav-btn.active .nav-ico {
@@ -362,7 +369,7 @@ button {
 /* ===== Shared Studio Cards & Buttons ===== */
 .card {
   background: var(--surface);
-  border: 1px solid var(--border);
+  border: 1.5px solid var(--border);
   border-radius: var(--radius-lg);
   padding: 12px;
   box-shadow: var(--shadow-card);
@@ -375,7 +382,7 @@ button {
   gap: 4px;
   height: 32px;
   padding: 0 11px;
-  border-radius: 9px;
+  border-radius: 10px;
   border: 1px solid transparent;
   font-size: 12px;
   font-weight: 700;
@@ -390,19 +397,21 @@ button {
 .mini-btn.adopt {
   background: var(--accent);
   color: #FFFFFF;
-  box-shadow: 0 2px 0 var(--accent-dark);
+  box-shadow: 0 2.5px 0 var(--accent-dark);
 }
 
 .mini-btn.soft {
   background: var(--rose-soft);
-  border-color: #F4CCD5;
+  border-color: #F2C4CE;
   color: #B83D56;
+  box-shadow: 0 2px 0 rgba(184, 61, 86, 0.14);
 }
 
 .mini-btn.warm {
   background: var(--amber-soft);
-  border-color: #EED49B;
+  border-color: #E8C77C;
   color: #9C6410;
+  box-shadow: 0 2px 0 rgba(156, 100, 16, 0.14);
 }
 
 .mini-btn.warm.active {
@@ -413,8 +422,9 @@ button {
 
 .mini-btn.outline {
   background: var(--surface);
-  border-color: var(--border-strong);
+  border: 1.5px solid var(--border-strong);
   color: var(--ink-sub);
+  box-shadow: 0 2px 0 rgba(95, 67, 52, 0.10);
 }
 
 .mini-btn.outline.active-outline {
@@ -441,8 +451,8 @@ button {
 .icon-close-btn {
   width: 26px;
   height: 26px;
-  border-radius: 7px;
-  border: 1px solid var(--border);
+  border-radius: 8px;
+  border: 1.5px solid var(--border);
   background: var(--surface-soft);
   color: var(--ink-sub);
   display: inline-flex;
@@ -498,12 +508,12 @@ button {
 }
 
 /* ==========================================================================
-   1. HOUSE VIEW (모바일 한 화면 완벽 수납)
+1. HOUSE VIEW (풀스크린 그림책 무대 + 양피지 HUD)
    ========================================================================== */
 .view-room {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 7px;
 }
 
 .floor-tabs {
@@ -511,30 +521,34 @@ button {
   grid-template-columns: repeat(3, 1fr);
   gap: 5px;
   background: var(--surface-muted);
-  padding: 3px;
-  border-radius: 12px;
+  border: 1.5px solid var(--border);
+  padding: 3.5px;
+  border-radius: 14px;
+  box-shadow: inset 0 1px 3px rgba(95, 67, 52, 0.08);
 }
 
 .floor-tab {
-  border: 0;
+  border: 1px solid transparent;
   background: transparent;
-  height: 30px;
+  height: 31px;
   padding: 0 6px;
-  border-radius: 9px;
+  border-radius: 10px;
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 800;
   color: var(--ink-sub);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 4px;
   white-space: nowrap;
+  transition: background 0.14s ease, color 0.14s ease, transform 0.1s ease;
 }
 
 .floor-tab.active {
-  background: var(--surface);
+  background: #FFFDF9;
+  border-color: var(--border-strong);
   color: var(--ink);
-  box-shadow: 0 1px 3px rgba(44, 34, 28, 0.08);
+  box-shadow: 0 2px 0 rgba(95, 67, 52, 0.14);
 }
 
 .floor-lock-star {
@@ -548,18 +562,18 @@ button {
 
 .room-stage-card {
   position: relative;
-  border-radius: var(--radius-xl);
+  border-radius: 22px;
   overflow: hidden;
-  border: 1px solid var(--border-strong);
-  background: #DFCBB5;
-  box-shadow: var(--shadow-card);
+  border: 2px solid #B79878;
+  background: #E7D2B9;
+  box-shadow: 0 4px 0 rgba(95, 67, 52, 0.16), 0 8px 20px rgba(59, 40, 30, 0.10);
 }
 
 .room-overlay-top {
   position: absolute;
-  top: 8px;
-  left: 8px;
-  right: 8px;
+  top: 9px;
+  left: 9px;
+  right: 9px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -572,16 +586,16 @@ button {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  height: 24px;
-  padding: 0 9px;
+  height: 25px;
+  padding: 0 10px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.86);
+  background: rgba(255, 252, 245, 0.92);
   backdrop-filter: blur(6px);
-  border: 1px solid rgba(255, 255, 255, 0.7);
+  border: 1.5px solid rgba(138, 106, 80, 0.34);
   font-size: 11px;
-  font-weight: 700;
+  font-weight: 800;
   color: var(--ink);
-  box-shadow: 0 2px 6px rgba(44, 34, 28, 0.08);
+  box-shadow: 0 2px 0 rgba(95, 67, 52, 0.14);
   font-variant-numeric: tabular-nums;
 }
 
@@ -591,9 +605,9 @@ button {
 .room-canvas-wrap {
   position: relative;
   width: 100%;
-  aspect-ratio: 1 / 0.88;
-  max-height: min(350px, calc(100dvh - 386px));
-  min-height: 205px;
+  aspect-ratio: 1 / 0.96;
+  max-height: min(410px, calc(100dvh - 332px));
+  min-height: 235px;
   overflow: hidden;
 }
 
@@ -690,16 +704,17 @@ button {
 
 .cauldron-label {
   transform: translateY(-12px);
-  padding: 2px 8px;
+  padding: 2.5px 9px;
   border-radius: 999px;
-  background: rgba(44, 34, 28, 0.76);
-  color: #FFF9F0;
+  background: rgba(65, 44, 30, 0.84);
+  color: #FFFDF8;
   font-size: 10.5px;
-  font-weight: 700;
+  font-weight: 800;
   letter-spacing: -0.01em;
   white-space: nowrap;
   backdrop-filter: blur(4px);
-  border: 1px solid rgba(255, 255, 255, 0.24);
+  border: 1.5px solid rgba(255, 243, 214, 0.55);
+  box-shadow: 0 2px 0 rgba(59, 40, 30, 0.25);
 }
 
 .cauldron-spark {
@@ -753,7 +768,7 @@ button {
   width: 66%;
   height: 13%;
   border-radius: 50%;
-  background: radial-gradient(ellipse at center, rgba(58, 38, 22, 0.28) 0%, rgba(58, 38, 22, 0) 74%);
+  background: radial-gradient(ellipse at center, rgba(72, 48, 30, 0.28) 0%, rgba(72, 48, 30, 0) 74%);
   z-index: 0;
   transition: transform 0.2s ease;
 }
@@ -881,15 +896,16 @@ button {
   height: 100%;
   object-fit: contain;
   display: block;
-  filter: drop-shadow(0 4px 6px rgba(55, 36, 20, 0.24));
+  filter: drop-shadow(0 4px 6px rgba(68, 44, 24, 0.24));
 }
 
 .room-cat-nametag {
   margin-top: -2px;
-  padding: 1px 7px;
+  padding: 1px 8px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.92);
-  border: 1px solid rgba(110, 86, 68, 0.18);
+  background: rgba(255, 253, 248, 0.94);
+  border: 1.5px solid rgba(115, 86, 62, 0.28);
+  box-shadow: 0 1.5px 0 rgba(95, 67, 52, 0.12);
   font-size: 10px;
   font-weight: 800;
   color: var(--ink);
@@ -913,11 +929,11 @@ button {
   position: absolute;
   transform: translate(-50%, -100%);
   max-width: 230px;
-  padding: 7px 11px;
-  border-radius: 13px;
-  background: rgba(255, 255, 255, 0.96);
-  border: 1px solid var(--border-strong);
-  box-shadow: 0 6px 18px rgba(44, 34, 28, 0.14);
+  padding: 7px 12px;
+  border-radius: 14px;
+  background: rgba(255, 253, 248, 0.97);
+  border: 1.5px solid var(--border-strong);
+  box-shadow: 0 3px 0 rgba(95, 67, 52, 0.14), 0 6px 18px rgba(59, 40, 30, 0.14);
   font-size: 11.5px;
   font-weight: 600;
   color: var(--ink);
@@ -937,7 +953,7 @@ button {
 .floor-unlock-overlay {
   position: absolute;
   inset: 0;
-  background: rgba(34, 26, 21, 0.48);
+  background: rgba(44, 30, 22, 0.50);
   backdrop-filter: blur(4px);
   display: flex;
   align-items: center;
@@ -948,6 +964,7 @@ button {
 
 .floor-unlock-card {
   background: var(--surface);
+  border: 2px solid var(--border-strong);
   border-radius: var(--radius-xl);
   padding: 18px 20px;
   text-align: center;
@@ -987,12 +1004,13 @@ button {
   transform: translate(-50%, -50%);
   padding: 2px 8px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.92);
+  background: rgba(255, 253, 248, 0.95);
+  border: 1px solid rgba(197, 170, 139, 0.45);
   font-size: 11.5px;
   font-weight: 800;
   color: var(--accent);
   white-space: nowrap;
-  box-shadow: 0 2px 8px rgba(44, 34, 28, 0.12);
+  box-shadow: 0 2px 8px rgba(59, 40, 30, 0.14);
   animation: floatUpFade 0.92s ease-out forwards;
 }
 
@@ -1002,7 +1020,7 @@ button {
   100% { opacity: 0; transform: translate(-50%, -155%) scale(0.96); }
 }
 
-/* 하우스 4개 퀵 액션 버튼 (과한 무지개 배경 대신 세련된 스튜디오 카드) */
+/* 하우스 4개 퀵 액션 버튼 (입체 양피지 포켓 버튼) */
 .quick-actions {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
@@ -1010,11 +1028,11 @@ button {
 }
 
 .action-pill {
-  height: 46px;
-  border-radius: 13px;
-  border: 1px solid var(--border);
-  background: var(--surface);
-  box-shadow: 0 2px 0 var(--border);
+  height: 47px;
+  border-radius: 14px;
+  border: 1.5px solid var(--border);
+  background: linear-gradient(180deg, #FFFDF9 0%, #FAF3E6 100%);
+  box-shadow: 0 3px 0 rgba(95, 67, 52, 0.15);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1023,23 +1041,24 @@ button {
   font-size: 12.5px;
   font-weight: 800;
   color: var(--ink);
-  transition: transform 0.1s ease, background 0.15s ease;
+  transition: transform 0.1s ease, background 0.15s ease, box-shadow 0.1s ease;
 }
 
 .action-pill:active {
-  transform: translateY(1px);
-  box-shadow: 0 1px 0 var(--border);
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 rgba(95, 67, 52, 0.15);
 }
 
 .action-pill .act-ico {
-  width: 24px;
-  height: 24px;
-  border-radius: 7px;
+  width: 25px;
+  height: 25px;
+  border-radius: 8px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   font-size: 14px;
   flex-shrink: 0;
+  border: 1px solid rgba(95, 67, 52, 0.10);
 }
 
 .action-pill.tone-rose .act-ico { background: var(--rose-soft); color: var(--rose); }
@@ -1048,12 +1067,13 @@ button {
 .action-pill.tone-mint .act-ico { background: var(--mint-soft); color: var(--mint); }
 
 .action-pill.active {
-  border-color: var(--ink);
-  background: var(--surface-soft);
+  border-color: #7D5E47;
+  background: #FFF7E8;
+  box-shadow: 0 2px 0 rgba(95, 67, 52, 0.20);
 }
 
 .action-pill.cooldown {
-  opacity: 0.6;
+  opacity: 0.62;
 }
 
 /* 간식 & 인테리어 드로어 */
@@ -1079,7 +1099,7 @@ button {
 }
 
 .snack-card {
-  border: 1px solid var(--border);
+  border: 1.5px solid var(--border);
   background: var(--surface-soft);
   border-radius: 12px;
   padding: 8px 6px;
@@ -1088,6 +1108,7 @@ button {
   flex-direction: column;
   align-items: center;
   gap: 2px;
+  box-shadow: 0 2px 0 rgba(95, 67, 52, 0.10);
 }
 
 .snack-card.disabled {
@@ -1117,7 +1138,7 @@ button {
 .cat-pills-scroll::-webkit-scrollbar { display: none; }
 
 .cat-pill {
-  border: 1px solid var(--border);
+  border: 1.5px solid var(--border);
   background: var(--surface-soft);
   height: 28px;
   padding: 0 10px;
@@ -1131,7 +1152,7 @@ button {
 .cat-pill.active {
   background: var(--ink);
   border-color: var(--ink);
-  color: #FFFFFF;
+  color: #FFFDF9;
 }
 
 .decor-cat-summary {
@@ -1151,11 +1172,11 @@ button {
 }
 
 .decor-card {
-  border: 2px solid #3A2838;
-  border-radius: 11px;
+  border: 1.8px solid #7D5E47;
+  border-radius: 12px;
   padding: 7px;
   background: #FFFDF9;
-  box-shadow: 0 3px 0 rgba(58, 40, 56, 0.16);
+  box-shadow: 0 2.5px 0 rgba(95, 67, 52, 0.14);
   display: flex;
   flex-direction: column;
   gap: 5px;
@@ -1164,7 +1185,7 @@ button {
 .decor-card.is-equipped {
   border-color: #2B8A62;
   background: var(--mint-soft);
-  box-shadow: 0 3px 0 rgba(43, 138, 98, 0.24);
+  box-shadow: 0 2.5px 0 rgba(43, 138, 98, 0.22);
 }
 
 .decor-card.is-legendary {
@@ -1174,13 +1195,13 @@ button {
 .decor-swatch {
   position: relative;
   height: 44px;
-  border-radius: 8px;
+  border-radius: 9px;
   display: flex;
   align-items: center;
   justify-content: center;
   font-size: 18px;
-  background: #F5EFE6;
-  border: 1.5px solid rgba(58, 40, 56, 0.18);
+  background: #F6EFE3;
+  border: 1.5px solid rgba(95, 67, 52, 0.18);
   box-shadow: inset 0 2px 0 #FFFFFF;
 }
 
@@ -1196,7 +1217,7 @@ button {
   right: 3px;
   padding: 1px 4px;
   border-radius: 4px;
-  background: rgba(44, 34, 28, 0.78);
+  background: rgba(59, 40, 30, 0.82);
   color: #FFE499;
   font-size: 9px;
   font-weight: 800;
@@ -1219,7 +1240,7 @@ button {
 .decor-btn {
   width: 100%;
   height: 26px;
-  border-radius: 7px;
+  border-radius: 8px;
   border: 1px solid var(--border-strong);
   background: var(--surface);
   font-size: 10.5px;
@@ -1238,9 +1259,9 @@ button {
   align-items: center;
   gap: 9px;
   padding: 7px 10px;
-  border-radius: 13px;
+  border-radius: 14px;
   background: var(--surface);
-  border: 1px solid var(--border);
+  border: 1.5px solid var(--border);
   box-shadow: var(--shadow-card);
 }
 
@@ -1252,9 +1273,9 @@ button {
 .dg-avatar {
   width: 38px;
   height: 38px;
-  border-radius: 10px;
+  border-radius: 11px;
   background: var(--surface-soft);
-  border: 1px solid var(--border);
+  border: 1.5px solid var(--border);
   padding: 2px;
   flex-shrink: 0;
 }
@@ -1319,9 +1340,9 @@ button {
   justify-content: space-between;
   gap: 10px;
   padding: 7px 10px;
-  border-radius: 13px;
+  border-radius: 14px;
   background: var(--surface);
-  border: 1px solid var(--border);
+  border: 1.5px solid var(--border);
   box-shadow: var(--shadow-card);
   text-align: left;
 }
@@ -1342,9 +1363,9 @@ button {
 .dsc-ico {
   width: 32px;
   height: 32px;
-  border-radius: 9px;
+  border-radius: 10px;
   background: var(--surface-soft);
-  border: 1px solid var(--border);
+  border: 1.5px solid var(--border);
   color: var(--ink-sub);
   display: flex;
   align-items: center;
@@ -1389,7 +1410,7 @@ button {
 
 .dsc-bar-bg {
   width: 100%;
-  height: 5px;
+  height: 5.5px;
   border-radius: 999px;
   background: var(--surface-muted);
   overflow: hidden;
@@ -1406,10 +1427,10 @@ button {
   font-size: 11px;
   font-weight: 800;
   color: var(--ink-sub);
-  padding: 4px 8px;
-  border-radius: 8px;
+  padding: 4px 9px;
+  border-radius: 9px;
   background: var(--surface-soft);
-  border: 1px solid var(--border);
+  border: 1.5px solid var(--border);
   white-space: nowrap;
 }
 
@@ -1420,7 +1441,7 @@ button {
 }
 
 /* ==========================================================================
-   2. MERGE VIEW (주문서 + 5x5 보드 + 3종 생성기 모바일 한 화면 수납)
+2. MERGE VIEW (주문서 + 5x5 보드 + 3종 생성기 모바일 한 화면 수납)
    ========================================================================== */
 .view-merge {
   position: relative;
@@ -1439,8 +1460,8 @@ button {
 .order-card {
   position: relative;
   background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 13px;
+  border: 1.5px solid var(--border);
+  border-radius: 14px;
   padding: 6px 7px;
   display: flex;
   flex-direction: column;
@@ -1527,6 +1548,7 @@ button {
   border: 0;
   border-radius: 7px;
   background: var(--mint);
+  box-shadow: 0 2px 0 var(--mint-dark);
   color: #FFFFFF;
   font-size: 11px;
   font-weight: 800;
@@ -1580,7 +1602,7 @@ button {
 .merge-board-card {
   position: relative;
   background: var(--surface);
-  border: 1px solid var(--border);
+  border: 1.5px solid var(--border);
   border-radius: var(--radius-xl);
   padding: 8px;
   box-shadow: var(--shadow-card);
@@ -1602,7 +1624,7 @@ button {
   padding: 0 9px;
   border-radius: 999px;
   background: var(--mint-soft);
-  border: 1px solid #BCE3D2;
+  border: 1.5px solid #BCE3D2;
   color: var(--mint-dark);
   font-size: 11.5px;
   font-variant-numeric: tabular-nums;
@@ -1632,6 +1654,7 @@ button {
   border-radius: 999px;
   border: 1.5px solid #E0BC70;
   background: var(--amber-soft);
+  box-shadow: 0 2px 0 rgba(156, 100, 16, 0.14);
   color: #8C590D;
   font-size: 11.5px;
   font-weight: 800;
@@ -1694,8 +1717,9 @@ button {
   grid-template-columns: repeat(5, 1fr);
   gap: 5px;
   padding: 6px;
-  border-radius: 14px;
-  background: #EFE7DC;
+  border-radius: 15px;
+  background: #EFE5D4;
+  border: 1.5px solid var(--border);
   touch-action: manipulation;
 }
 
@@ -1704,7 +1728,7 @@ button {
   aspect-ratio: 1 / 1;
   border-radius: 10px;
   background: #FAF6F0;
-  border: 1.5px solid rgba(120, 96, 75, 0.12);
+  border: 1.5px solid rgba(120, 96, 75, 0.14);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1715,12 +1739,12 @@ button {
 }
 
 .merge-cell.alt-tile {
-  background: #F5EFE6;
+  background: #F4ECE0;
 }
 
 .merge-cell.filled {
   background: var(--cell-tint, #FFFFFF);
-  border-color: rgba(120, 96, 75, 0.2);
+  border-color: rgba(120, 96, 75, 0.22);
 }
 
 .merge-cell.selected {
@@ -1757,7 +1781,7 @@ button {
   right: 3px;
   padding: 0 4px;
   border-radius: 5px;
-  background: rgba(255, 255, 255, 0.88);
+  background: rgba(255, 255, 255, 0.90);
   font-size: 9px;
   font-weight: 800;
   color: var(--ink-sub);
@@ -1778,7 +1802,7 @@ button {
   padding: 5px 9px;
   border-radius: 10px;
   background: var(--surface-soft);
-  border: 1px solid var(--border);
+  border: 1.5px solid var(--border);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1852,10 +1876,10 @@ button {
 .gen-btn {
   height: 52px;
   padding: 5px 7px;
-  border-radius: 13px;
-  border: 1px solid var(--border-strong);
-  background: var(--surface);
-  box-shadow: 0 2px 0 var(--border);
+  border-radius: 14px;
+  border: 1.5px solid var(--border-strong);
+  background: linear-gradient(180deg, #FFFDF9 0%, #FAF3E6 100%);
+  box-shadow: 0 2.5px 0 rgba(95, 67, 52, 0.14);
   display: flex;
   align-items: center;
   gap: 6px;
@@ -1867,7 +1891,7 @@ button {
 
 .gen-btn:active {
   transform: translateY(1px);
-  box-shadow: 0 1px 0 var(--border);
+  box-shadow: 0 1px 0 rgba(95, 67, 52, 0.14);
 }
 
 .gen-item-img {
@@ -1899,7 +1923,7 @@ button {
 }
 
 /* ==========================================================================
-   3. CATS & WARDROBE VIEW
+3. CATS & WARDROBE VIEW
    ========================================================================== */
 .view-cats {
   display: flex;
@@ -1933,7 +1957,7 @@ button {
   padding: 4px 10px;
   border-radius: 999px;
   background: var(--surface);
-  border: 1px solid var(--border);
+  border: 1.5px solid var(--border);
   font-size: 11.5px;
   font-weight: 700;
   color: var(--ink-sub);
@@ -1954,7 +1978,7 @@ button {
 
 .cat-card {
   background: var(--surface);
-  border: 1px solid var(--border);
+  border: 1.5px solid var(--border);
   border-radius: var(--radius-lg);
   padding: 11px;
   box-shadow: var(--shadow-card);
@@ -1974,7 +1998,7 @@ button {
   height: 68px;
   border-radius: 15px;
   background: var(--surface-soft);
-  border: 1px solid var(--border);
+  border: 1.5px solid var(--border);
   padding: 4px;
   flex-shrink: 0;
 }
@@ -2155,9 +2179,9 @@ button {
   height: 28px;
   padding: 0 10px;
   border-radius: 9px;
-  border: 1.5px solid #3A2838;
+  border: 1.5px solid #6C5242;
   background: #FFFDF9;
-  box-shadow: 0 2px 0 rgba(58, 40, 56, 0.14);
+  box-shadow: 0 2px 0 rgba(95, 67, 52, 0.14);
   font-size: 11px;
   font-weight: 800;
   color: var(--ink-sub);
@@ -2169,8 +2193,8 @@ button {
 
 .wcat-pill.active,
 .w-cat-tab.active {
-  background: #3A2838;
-  border-color: #3A2838;
+  background: var(--ink);
+  border-color: var(--ink);
   color: #FFF5C2;
 }
 
@@ -2192,10 +2216,10 @@ button {
 .costume-tile {
   position: relative;
   width: 100%;
-  border: 2px solid #3A2838;
+  border: 1.8px solid #7D5E47;
   border-radius: 11px;
   background: #FFFDF9;
-  box-shadow: 0 3px 0 rgba(58, 40, 56, 0.16);
+  box-shadow: 0 2.5px 0 rgba(95, 67, 52, 0.14);
   padding: 7px 5px;
   display: flex;
   flex-direction: column;
@@ -2207,7 +2231,7 @@ button {
 .costume-tile.wearing {
   border-color: #2B8A62;
   background: var(--mint-soft);
-  box-shadow: 0 3px 0 rgba(43, 138, 98, 0.24);
+  box-shadow: 0 2.5px 0 rgba(43, 138, 98, 0.22);
 }
 
 .costume-tile.busy {
@@ -2229,7 +2253,7 @@ button {
   left: 4px;
   padding: 0 4px;
   border-radius: 5px;
-  background: rgba(44, 34, 28, 0.75);
+  background: rgba(59, 40, 30, 0.78);
   color: #FFFFFF;
   font-size: 9px;
   font-weight: 800;
@@ -2242,8 +2266,8 @@ button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: #F5EFE6;
-  border: 1.5px solid rgba(58, 40, 56, 0.18);
+  background: #F6EFE3;
+  border: 1.5px solid rgba(95, 67, 52, 0.18);
   box-shadow: inset 0 2px 0 #FFFFFF;
 }
 
@@ -2344,7 +2368,7 @@ button {
 }
 
 /* ==========================================================================
-   4. ARCADE VIEW — Pou 스타일 22종 미니게임 오락실
+4. ARCADE VIEW — 20종 미니게임 오락실
    ========================================================================== */
 .view-arcade {
   display: flex;
@@ -2364,8 +2388,8 @@ button {
   min-width: 0;
   height: 46px;
   padding: 0 10px 0 7px;
-  border-radius: 13px;
-  border: 1px solid var(--border);
+  border-radius: 14px;
+  border: 1.5px solid var(--border);
   background: var(--surface);
   box-shadow: var(--shadow-card);
   display: flex;
@@ -2409,11 +2433,11 @@ button {
 .arcade-random-btn {
   height: 46px;
   padding: 0 14px;
-  border-radius: 13px;
+  border-radius: 14px;
   border: 0;
   background: var(--accent);
   color: #FFFFFF;
-  box-shadow: 0 2px 0 var(--accent-dark);
+  box-shadow: 0 2.5px 0 var(--accent-dark);
   font-size: 12.5px;
   font-weight: 800;
   display: inline-flex;
@@ -2430,8 +2454,8 @@ button {
 /* 오늘의 2x 보너스 게임 3종 배너 */
 .arcade-bonus-strip {
   background: var(--surface);
-  border: 1px solid #EAD5A4;
-  border-radius: 14px;
+  border: 1.5px solid #EAD5A4;
+  border-radius: 15px;
   padding: 9px 10px;
   box-shadow: var(--shadow-card);
 }
@@ -2476,7 +2500,7 @@ button {
 
 .abs-game-chip {
   position: relative;
-  border: 1px solid var(--border);
+  border: 1.5px solid var(--border);
   background: var(--surface-soft);
   border-radius: 10px;
   padding: 6px;
@@ -2528,8 +2552,9 @@ button {
   grid-template-columns: repeat(5, 1fr);
   gap: 4px;
   background: var(--surface-muted);
+  border: 1.5px solid var(--border);
   padding: 3px;
-  border-radius: 11px;
+  border-radius: 12px;
 }
 
 .af-tab {
@@ -2547,10 +2572,10 @@ button {
 .af-tab.active {
   background: var(--surface);
   color: var(--ink);
-  box-shadow: 0 1px 3px rgba(44, 34, 28, 0.08);
+  box-shadow: 0 1.5px 0 rgba(95, 67, 52, 0.12);
 }
 
-/* 22종 미니게임 2열 그리드 */
+/* 미니게임 2열 그리드 */
 .arcade-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -2558,11 +2583,11 @@ button {
 }
 
 .arcade-card {
-  border: 1px solid var(--border);
-  border-radius: 14px;
+  border: 1.5px solid var(--border);
+  border-radius: 15px;
   background: var(--surface);
   padding: 10px;
-  box-shadow: 0 2px 0 var(--border);
+  box-shadow: 0 2.5px 0 rgba(95, 67, 52, 0.12);
   display: flex;
   flex-direction: column;
   align-items: stretch;
@@ -2573,7 +2598,7 @@ button {
 
 .arcade-card:active {
   transform: translateY(1px);
-  box-shadow: 0 1px 0 var(--border);
+  box-shadow: 0 1px 0 rgba(95, 67, 52, 0.12);
 }
 
 .arcade-card.is-bonus {
@@ -2594,7 +2619,7 @@ button {
   display: flex;
   align-items: center;
   justify-content: center;
-  border: 1px solid rgba(44, 34, 28, 0.06);
+  border: 1px solid rgba(59, 40, 30, 0.08);
 }
 
 .ac-emblem svg {
@@ -2674,7 +2699,7 @@ button {
   color: #9A6310;
 }
 
-/* 미니게임 실행 화면 (모바일 한 화면 수납 + 터치 스크롤 간섭 완벽 차단) */
+/* 미니게임 실행 화면 */
 .view-arcade-play {
   display: flex;
   flex-direction: column;
@@ -2692,7 +2717,7 @@ button {
   height: 34px;
   padding: 0 10px;
   border-radius: 10px;
-  border: 1px solid var(--border-strong);
+  border: 1.5px solid var(--border-strong);
   background: var(--surface);
   font-size: 12px;
   font-weight: 800;
@@ -2746,7 +2771,7 @@ button {
   height: 33px;
   padding: 0 7px;
   border-radius: 9px;
-  background: #3A2838;
+  background: var(--ink);
   border: 1.5px solid #EBD494;
   color: #FFF5C2;
   font-family: var(--font-display);
@@ -2785,10 +2810,10 @@ button {
   height: 33px;
   padding: 0 9px;
   border-radius: 9px;
-  border: 1.5px solid #3A2838;
+  border: 1.5px solid var(--ink);
   background: #FFE499;
   box-shadow: 0 2px 0 #C78512;
-  color: #3A2838;
+  color: var(--ink);
   font-family: var(--font-display);
   font-size: 12.5px;
   font-weight: 400;
@@ -2808,7 +2833,7 @@ button {
   height: 33px;
   padding: 0;
   border-radius: 9px;
-  border: 1px solid var(--border-strong);
+  border: 1.5px solid var(--border-strong);
   background: var(--surface);
   color: var(--ink-sub);
   display: inline-flex;
@@ -2819,10 +2844,10 @@ button {
 
 .arcade-canvas-card {
   background: var(--surface);
-  border: 2px solid #3A2838;
+  border: 2px solid #7D5E47;
   border-radius: 16px;
   padding: 5px;
-  box-shadow: 0 3px 0 rgba(58, 40, 56, 0.16);
+  box-shadow: 0 3px 0 rgba(95, 67, 52, 0.16);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -2841,7 +2866,7 @@ button {
   -webkit-user-select: none;
 }
 
-/* ===== 게임별 맞춤형 하단 조작부 (Kenney Pixepal 휴대용 콘솔 패드) ===== */
+/* ===== 게임별 맞춤형 하단 조작부 ===== */
 .arcade-control-deck {
   width: 100%;
   touch-action: none;
@@ -2855,14 +2880,13 @@ button {
   min-height: 112px;
   padding: 9px;
   border-radius: 16px;
-  background: #EFE7DC;
-  border: 2px solid #3A2838;
-  box-shadow: 0 4px 0 rgba(58, 40, 56, 0.2), inset 0 2px 0 rgba(255, 255, 255, 0.7);
+  background: #EFE5D4;
+  border: 2px solid #7D5E47;
+  box-shadow: 0 3.5px 0 rgba(95, 67, 52, 0.18), inset 0 2px 0 rgba(255, 255, 255, 0.72);
   box-sizing: border-box;
   touch-action: none;
 }
 
-/* 1) 좌우 슬라이드 조향 바 (상단 안내 문구 줄 + 하단 슬라이드 레일 완전 분리) */
 .acd-slider-box {
   display: flex;
   flex-direction: column;
@@ -2874,8 +2898,8 @@ button {
   width: 100%;
   padding: 4px 10px;
   border-radius: 8px;
-  background: rgba(255, 253, 249, 0.86);
-  border: 1px solid rgba(58, 40, 56, 0.16);
+  background: rgba(255, 253, 249, 0.88);
+  border: 1px solid rgba(95, 67, 52, 0.18);
   font-size: 11.5px;
   font-weight: 800;
   color: var(--ink);
@@ -2894,10 +2918,10 @@ button {
   width: 50px;
   height: 76px;
   border-radius: 12px;
-  border: 2px solid #3A2838;
+  border: 2px solid #7D5E47;
   background: #FFFDF9;
   box-shadow: 0 3px 0 #C5B39E;
-  color: #3A2838;
+  color: var(--ink);
   font-size: 18px;
   font-weight: 900;
   flex-shrink: 0;
@@ -2917,8 +2941,8 @@ button {
   height: 76px;
   border-radius: 13px;
   background: #FFF9F0;
-  border: 2px solid #3A2838;
-  box-shadow: inset 0 3px 6px rgba(58, 40, 56, 0.1);
+  border: 2px solid #7D5E47;
+  box-shadow: inset 0 3px 6px rgba(95, 67, 52, 0.10);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -2935,7 +2959,7 @@ button {
   height: 10px;
   border-radius: 999px;
   background: #E2D3C0;
-  border: 1.5px solid rgba(58, 40, 56, 0.28);
+  border: 1.5px solid rgba(95, 67, 52, 0.25);
 }
 
 .acd-thumb {
@@ -2947,7 +2971,7 @@ button {
   height: 46px;
   border-radius: 13px;
   background: #FFCA45;
-  border: 2px solid #3A2838;
+  border: 2px solid #7D5E47;
   box-shadow: 0 3px 0 #C78512, inset 0 2px 0 #FFF3B0;
   display: flex;
   align-items: center;
@@ -2957,7 +2981,6 @@ button {
   z-index: 2;
 }
 
-/* 2) 원버튼 빅 액션 패드 */
 .acd-single {
   display: flex;
 }
@@ -2966,9 +2989,9 @@ button {
   width: 100%;
   height: 94px;
   border-radius: 13px;
-  border: 2px solid #3A2838;
+  border: 2px solid #7D5E47;
   background: var(--acd-col, #5CC89C);
-  box-shadow: 0 4px 0 var(--acd-dark, #358F6B), inset 0 2px 0 rgba(255, 255, 255, 0.45);
+  box-shadow: 0 3.5px 0 var(--acd-dark, #358F6B), inset 0 2px 0 rgba(255, 255, 255, 0.45);
   color: #FFFFFF;
   display: flex;
   align-items: center;
@@ -2998,7 +3021,7 @@ button {
   font-family: var(--font-display);
   font-size: 18px;
   font-weight: 400;
-  text-shadow: 0 1.5px 0 rgba(58, 40, 56, 0.45);
+  text-shadow: 0 1.5px 0 rgba(59, 40, 30, 0.42);
 }
 
 .acd-ba-txt small {
@@ -3007,7 +3030,6 @@ button {
   opacity: 0.94;
 }
 
-/* 3) 듀얼 액션 패드 (슬라이드 / 점프) */
 .acd-dual {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -3017,9 +3039,9 @@ button {
 .acd-dual-btn {
   height: 94px;
   border-radius: 13px;
-  border: 2px solid #3A2838;
+  border: 2px solid #7D5E47;
   background: var(--acd-col, #56C794);
-  box-shadow: 0 4px 0 var(--acd-dark, #2E8C62), inset 0 2px 0 rgba(255, 255, 255, 0.45);
+  box-shadow: 0 3.5px 0 var(--acd-dark, #2E8C62), inset 0 2px 0 rgba(255, 255, 255, 0.45);
   color: #FFFFFF;
   display: flex;
   flex-direction: column;
@@ -3044,10 +3066,9 @@ button {
   font-family: var(--font-display);
   font-size: 16px;
   font-weight: 400;
-  text-shadow: 0 1.5px 0 rgba(58, 40, 56, 0.4);
+  text-shadow: 0 1.5px 0 rgba(59, 40, 30, 0.38);
 }
 
-/* 4) 3레인 버튼 패드 */
 .acd-lanes {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -3057,12 +3078,12 @@ button {
 .acd-lane-btn {
   height: 92px;
   border-radius: 12px;
-  border: 2px solid #3A2838;
+  border: 2px solid #7D5E47;
   background: #FFFDF9;
   box-shadow: 0 3px 0 #C5B39E;
   font-family: var(--font-display);
   font-size: 14.5px;
-  color: #3A2838;
+  color: var(--ink);
   touch-action: none;
 }
 
@@ -3072,7 +3093,6 @@ button {
   color: #FFFFFF;
 }
 
-/* 5) 정통 십자(+) D-Pad + 우측 엄지 스와이프 패드 듀얼 구성 */
 .acd-dpad-dual {
   display: grid;
   grid-template-columns: 156px 1fr;
@@ -3096,8 +3116,8 @@ button {
 
 .acd-cross-center {
   border-radius: 10px;
-  background: rgba(58, 40, 56, 0.08);
-  border: 1.5px dashed rgba(58, 40, 56, 0.22);
+  background: rgba(95, 67, 52, 0.08);
+  border: 1.5px dashed rgba(95, 67, 52, 0.22);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -3107,10 +3127,10 @@ button {
 
 .acd-cross-btn {
   border-radius: 11px;
-  border: 2px solid #3A2838;
+  border: 2px solid #7D5E47;
   background: #FFFDF9;
   box-shadow: 0 3px 0 #C5B39E, inset 0 2px 0 #FFFFFF;
-  color: #3A2838;
+  color: var(--ink);
   font-size: 18px;
   font-weight: 900;
   display: flex;
@@ -3129,11 +3149,11 @@ button {
 .acd-swipe-zone {
   position: relative;
   border-radius: 13px;
-  border: 2px solid #3A2838;
+  border: 2px solid #7D5E47;
   background-color: #FFF9F0;
-  background-image: radial-gradient(rgba(58, 40, 56, 0.14) 1.3px, transparent 1.3px);
+  background-image: radial-gradient(rgba(95, 67, 52, 0.14) 1.3px, transparent 1.3px);
   background-size: 15px 15px;
-  box-shadow: inset 0 3px 6px rgba(58, 40, 56, 0.08);
+  box-shadow: inset 0 3px 6px rgba(95, 67, 52, 0.08);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -3160,14 +3180,13 @@ button {
   padding: 2px 9px;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.9);
-  border: 1px solid rgba(58, 40, 56, 0.18);
+  border: 1px solid rgba(95, 67, 52, 0.18);
   font-size: 11px;
   font-weight: 800;
   color: var(--ink-sub);
   pointer-events: none;
 }
 
-/* 6) 2차원 스마트 트랙패드 */
 .acd-trackpad {
   position: relative;
   height: 118px;
@@ -3182,7 +3201,7 @@ button {
 .acd-tp-grid {
   position: absolute;
   inset: 0;
-  background-image: radial-gradient(rgba(58, 40, 56, 0.16) 1.3px, transparent 1.3px);
+  background-image: radial-gradient(rgba(95, 67, 52, 0.16) 1.3px, transparent 1.3px);
   background-size: 16px 16px;
   pointer-events: none;
 }
@@ -3193,7 +3212,7 @@ button {
   padding: 6px 13px;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.9);
-  border: 1.5px dashed rgba(58, 40, 56, 0.25);
+  border: 1.5px dashed rgba(95, 67, 52, 0.25);
   font-size: 11.5px;
   font-weight: 800;
   color: var(--ink-sub);
@@ -3206,7 +3225,7 @@ button {
   height: 30px;
   border-radius: 50%;
   background: rgba(255, 202, 69, 0.55);
-  border: 2.5px solid #3A2838;
+  border: 2.5px solid #7D5E47;
   transform: translate(-50%, -50%) scale(0.5);
   opacity: 0;
   pointer-events: none;
@@ -3219,7 +3238,6 @@ button {
   transform: translate(-50%, -50%) scale(1);
 }
 
-/* 7) 동적 버튼 그리드 패드 (행 개수별로 큼직한 터치 높이 적용!) */
 .acd-btn-grid {
   display: grid;
   grid-template-columns: repeat(var(--acd-cols, 4), 1fr);
@@ -3232,10 +3250,10 @@ button {
   min-height: 82px;
   padding: 5px 4px;
   border-radius: 12px;
-  border: 2px solid #3A2838;
+  border: 2px solid #7D5E47;
   background: var(--btn-bg, #FFFDF9);
   box-shadow: 0 3px 0 var(--btn-dark, #B8A48E), inset 0 2px 0 rgba(255, 255, 255, 0.42);
-  color: var(--btn-fg, #3A2838);
+  color: var(--btn-fg, #3B281E);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -3244,12 +3262,10 @@ button {
   touch-action: none;
 }
 
-/* 2줄 패드: 오르골 멜로디(2x2), 색깔 순발력(2x2), 기억력 카드(3x2) */
 .acd-btn-grid.rows-2 .acd-cell-btn {
   min-height: 64px;
 }
 
-/* 3줄 패드: 장난감 쥐돌이(3x3), 기억력 카드(4x3) */
 .acd-btn-grid.rows-3 {
   gap: 6px;
 }
@@ -3258,7 +3274,6 @@ button {
   border-radius: 11px;
 }
 
-/* 4줄 패드: 기억력 카드(4x4) */
 .acd-btn-grid.rows-4 {
   gap: 5px;
 }
@@ -3306,7 +3321,7 @@ button {
 }
 
 /* ==========================================================================
-   5. ALBUM / MISSIONS / STAMPS / SETTINGS VIEW
+5. ALBUM / MISSIONS / STAMPS / SETTINGS VIEW
    ========================================================================== */
 .view-album {
   display: flex;
@@ -3321,6 +3336,7 @@ button {
   padding: 3px;
   border-radius: 12px;
   background: var(--surface-muted);
+  border: 1.5px solid var(--border);
 }
 
 .seg-btn {
@@ -3340,7 +3356,7 @@ button {
 .seg-btn.active {
   background: var(--surface);
   color: var(--ink);
-  box-shadow: 0 1px 3px rgba(44, 34, 28, 0.08);
+  box-shadow: 0 1.5px 0 rgba(95, 67, 52, 0.12);
 }
 
 .dot-badge {
@@ -3359,7 +3375,7 @@ button {
 
 .hidden-treasure-card {
   background: var(--surface);
-  border: 1px solid #DDD2F5;
+  border: 1.5px solid #DDD2F5;
   border-radius: var(--radius-lg);
   padding: 11px 12px;
   box-shadow: var(--shadow-card);
@@ -3538,7 +3554,7 @@ button {
   padding: 9px 12px;
   border-radius: 12px;
   background: var(--surface);
-  border: 1px solid var(--border);
+  border: 1.5px solid var(--border);
   font-size: 12.5px;
   font-weight: 700;
 }
@@ -3556,7 +3572,7 @@ button {
   padding: 10px 11px;
   border-radius: 13px;
   background: var(--surface);
-  border: 1px solid var(--border);
+  border: 1.5px solid var(--border);
   box-shadow: var(--shadow-card);
 }
 
@@ -3941,7 +3957,7 @@ button {
 }
 
 /* ==========================================================================
-   6. MODALS & TOASTS (최상위 레이어 z-index: 1000+)
+6. MODALS & TOASTS (최상위 레이어 z-index: 1000+)
    ========================================================================== */
 .modal-root {
   position: fixed;
@@ -3969,7 +3985,7 @@ button {
   width: 100%;
   max-width: 330px;
   background: var(--surface);
-  border: 1px solid var(--border);
+  border: 1.5px solid var(--border-strong);
   border-radius: 22px;
   padding: 20px 18px 18px;
   box-shadow: var(--shadow-float);
@@ -4074,7 +4090,7 @@ button {
   border-radius: 12px;
   background: var(--accent);
   color: #FFFFFF;
-  box-shadow: 0 2px 0 var(--accent-dark);
+  box-shadow: 0 2.5px 0 var(--accent-dark);
   font-size: 14px;
   font-weight: 800;
 }
@@ -4125,8 +4141,8 @@ button {
   max-width: min(90vw, 380px);
   padding: 8px 15px;
   border-radius: 999px;
-  background: rgba(44, 34, 28, 0.92);
-  color: #FFFFFF;
+  background: rgba(59, 40, 30, 0.94);
+  color: #FFFDF8;
   font-size: 12px;
   font-weight: 700;
   text-align: center;
@@ -4205,8 +4221,8 @@ button {
   gap: 9px;
   padding: 8px 11px;
   border-radius: var(--radius-lg);
-  background: linear-gradient(135deg, #FFF7F0, #FFF0F5);
-  border: 1.5px solid #F0C8D4;
+  background: linear-gradient(135deg, #FFF8EE, #FFF1F5);
+  border: 1.5px solid #E9C6D0;
   box-shadow: var(--shadow-card);
   text-align: left;
 }
@@ -4215,6 +4231,7 @@ button {
   height: 34px;
   border-radius: 10px;
   background: #FFFFFF;
+  border: 1px solid var(--border);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -4436,14 +4453,13 @@ button {
   font-weight: 700;
 }
 
-
 /* ================= v30: AI 관찰 일기장 ================= */
 .ai-diary-header { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
 .ai-diary-sub { margin: 2px 0 0; font-size: 12px; color: var(--ink-soft, #7a6a60); line-height: 1.4; }
 .ai-diary-write-btn {
   width: 100%; min-height: 44px; border: 0; border-radius: 14px;
-  background: linear-gradient(135deg, #FFB3C7, #FFCF8A); color: #3A2838;
-  font-size: 14px; font-weight: 900; box-shadow: 0 3px 0 rgba(58, 40, 56, 0.18); cursor: pointer;
+  background: linear-gradient(135deg, #FFB3C7, #FFCF8A); color: #3B281E;
+  font-size: 14px; font-weight: 900; box-shadow: 0 3px 0 rgba(95, 67, 52, 0.18); cursor: pointer;
 }
 .ai-diary-write-btn:active { transform: translateY(2px); box-shadow: none; }
 .ai-diary-write-btn.is-writing { opacity: 0.8; animation: moteFloat 1.4s ease-in-out infinite; }
@@ -4470,7 +4486,6 @@ button {
 .milestone-diary-fold summary { cursor: pointer; font-size: 12.5px; font-weight: 800; padding: 8px 4px; color: #8a6a5a; }
 .milestone-diary-items { display: flex; flex-direction: column; gap: 6px; }
 
-
 /* ================= v31: 부드러운 애니메이션 캐릭터 모션 (원본 일러스트 유지) ================= */
 .room-cat-body { perspective: none; }
 .room-cat-flip { transform-style: flat; }
@@ -4489,7 +4504,7 @@ button {
   70% { transform: rotate(1.2deg); }
 }
 
-/* 걷기: 통통 걸음 (한 걸음마다 살짝 위로 + 좌우 기울임) */
+/* 걷기: 통통 걸음 */
 @keyframes catWalk3D {
   0%, 100% { transform: translateY(0) rotate(-2.5deg) scale(1.02, 0.98); }
   25% { transform: translateY(-3px) rotate(0deg) scale(0.99, 1.02); }
@@ -4499,7 +4514,7 @@ button {
 .room-cat-actor.state-walk .room-cat-body { animation: catWalk3D 0.62s ease-in-out infinite; }
 .room-cat-actor.state-walk .room-cat-img { animation: none; }
 
-/* 달리기: 앞으로 쏠린 채 폴짝폴짝 도약 + 착지 때 말랑 */
+/* 달리기: 앞으로 쏠린 채 폴짝폴짝 도약 */
 @keyframes catRun3D {
   0%   { transform: translateY(0) rotate(5deg) scale(1.07, 0.93); }
   40%  { transform: translateY(-11px) rotate(-2deg) scale(0.96, 1.06); }
@@ -4530,7 +4545,7 @@ button {
 }
 .room-cat-actor.state-nuzzle .room-cat-body { animation: catNuzzle3D 0.9s ease-in-out infinite; }
 
-/* 윙크: 고개를 살짝 갸웃하며 '찡긋' 하는 순간 말랑 튕김 */
+/* 윙크: 고개를 살짝 갸웃하며 찡긋 */
 @keyframes catWinkPop {
   0%, 100% { transform: rotate(0deg) scale(1, 1); }
   20% { transform: rotate(-7deg) translateY(-3px) scale(1.04, 1.03); }
@@ -4553,7 +4568,6 @@ button {
   50% { transform: translateY(3px) scale(1.05, 0.93); }
 }
 
-/* 위치 이동도 뚝뚝 끊기지 않게 */
 .room-cat-actor { transition: none; }
 .room-cat-flip { transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1); }
 
@@ -4561,14 +4575,12 @@ button {
   .room-cat-actor .room-cat-body, .room-cat-actor .room-cat-img { animation: none !important; }
 }
 
-
 /* ================= v32: 포즈 스프라이트 전환 (모찌 등 포즈 세트가 있는 고양이) ================= */
 .pose-layer {
   position: absolute;
   inset: 0;
   transform-origin: 50% 100%;
 }
-/* 포즈가 없는 고양이는 기존처럼 프레임을 꽉 채움 */
 .cat-3d-torso > .pose-sit { position: relative; width: 100%; height: 100%; }
 .cat-3d-torso.has-poses > .pose-sit { position: absolute; }
 .pose-layer .room-cat-img { width: 100%; height: 100%; }
@@ -4586,14 +4598,12 @@ button {
 }
 .pose-layer .cat-costume-overlay { position: absolute; inset: 0; }
 
-/* 기본: 앉은 포즈만 보임 */
 .has-poses > .pose-wink,
 .has-poses > .pose-walk-a,
 .has-poses > .pose-walk-b,
 .has-poses > .pose-run,
 .has-poses > .pose-sleep { display: none; }
 
-/* 상태별 포즈 전환 */
 .state-wink .has-poses > .pose-sit,
 .state-walk .has-poses > .pose-sit,
 .state-run .has-poses > .pose-sit,
@@ -4602,7 +4612,6 @@ button {
 .state-wink .has-poses > .pose-wink { display: block; }
 .state-sleep .has-poses > .pose-sleep { display: block; }
 
-/* 걷기: 두 걸음 프레임을 번갈아 보여줘 발이 실제로 교대로 움직여요 */
 .state-walk .has-poses > .pose-walk-a,
 .state-walk .has-poses > .pose-walk-b { display: block; transform: scale(1.1); }
 .state-walk .has-poses > .pose-walk-a { animation: poseStepA 0.56s steps(1, end) infinite; }
@@ -4610,10 +4619,8 @@ button {
 @keyframes poseStepA { 0% { opacity: 1; } 50% { opacity: 0; } }
 @keyframes poseStepB { 0% { opacity: 0; } 50% { opacity: 1; } }
 
-/* 달리기: 쭉 뻗은 질주 포즈 */
 .state-run .has-poses > .pose-run { display: block; transform: scale(1.2); }
 
-/* 포즈 이미지가 이미 동작을 담고 있으니 몸 전체 흔들림은 가볍게 */
 .room-cat-actor.state-walk .room-cat-body:has(.has-poses) { animation: poseBobWalk 0.56s ease-in-out infinite; }
 .room-cat-actor.state-run .room-cat-body:has(.has-poses) { animation: poseBobRun 0.38s ease-in-out infinite; }
 .room-cat-actor.state-wink .room-cat-body:has(.has-poses) { animation: poseWinkSoft 1.8s ease-in-out infinite; }

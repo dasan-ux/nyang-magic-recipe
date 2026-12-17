@@ -796,6 +796,10 @@ function renderEquippedDecorProps(equipped = {}, floorId, period) {
   return html;
 }
 
+function getCatImgPath(catId) {
+  return `./assets/cats/${catId}.png`;
+}
+
 export function renderRoomSVG(state, happyCatIds = new Set(), floorId = 'kitchen') {
   const period = getTimePeriod(state.settings?.timeOverride);
   const unlockedFloors = state.unlockedFloors || ['kitchen'];

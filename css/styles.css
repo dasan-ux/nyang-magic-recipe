@@ -5546,149 +5546,193 @@ body.world-body {
 }
 
 /* ==========================================================================
-   v10. 동화 그림책 우드 & 양피지 UI 마스터 스킨 (1단계)
+   월드맵 최종 통합 UI 스킨 (중복 제거 · 상/하단 완전 투명)
    ========================================================================== */
 
-/* 1. 상단 플로팅 HUD — 우드 테두리 + 양피지 질감 */
-.app-header.world-header {
-  background: linear-gradient(180deg, #FFFBF1 0%, #F5E5CB 100%);
-  border: 2.5px solid #8A5E3B;
-  box-shadow:
-    inset 0 2px 0 rgba(255, 255, 255, 0.85),
-    inset 0 -2px 0 rgba(168, 120, 76, 0.25),
-    0 5px 0 #6B4527,
-    0 10px 22px rgba(34, 20, 10, 0.34);
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
+/* 1. 월드맵 풀블리드 배경 & 기존 SVG 지형 숨김 */
+body.world-body,
+.app-shell.world-mode,
+.main-content.world-main,
+.world-viewport {
+  background: transparent;
+  border: none;
+  box-shadow: none;
 }
 
-.app-header.world-header .brand-icon {
-  border: 2px solid #8A5E3B;
-  border-radius: 12px;
-  box-shadow: 0 2px 0 rgba(107, 69, 39, 0.35);
+.world-terrain-svg,
+.world-cam-controls,
+.world-canvas::after {
+  display: none;
+}
+
+.world-canvas {
+  background: url('../assets/world/village-bg.png') center center / 100% 100% no-repeat;
+  isolation: isolate;
+}
+
+/* 시간대별 초경량 틴트 오버레이 (filter 미사용 · 모바일 60fps 유지) */
+.world-canvas::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  background-color: transparent;
+}
+.world-viewport.period-morning .world-canvas::before { background-color: rgba(255, 246, 214, 0.14); }
+.world-viewport.period-afternoon .world-canvas::before { background-color: rgba(255, 252, 236, 0.08); }
+.world-viewport.period-sunset .world-canvas::before { background-color: rgba(255, 148, 88, 0.18); }
+.world-viewport.period-night .world-canvas::before { background-color: rgba(16, 24, 52, 0.10); }
+
+/* 2. 상단 제목줄 — 완전 투명 & 테두리 제거 */
+.app-header.world-header {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }
 
 .app-header.world-header .brand-text h1 {
-  color: #4A2E1A;
-  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.8);
+  color: #FFFDF8;
+  text-shadow: 0 1px 4px rgba(24, 16, 8, 0.75);
 }
 
 .app-header.world-header .brand-sub {
-  color: #825A3C;
-  font-weight: 700;
+  color: #FFEBB8;
+  text-shadow: 0 1px 3px rgba(24, 16, 8, 0.75);
 }
 
-.app-header.world-header .curr-pill {
-  border: 2px solid #B58A60;
-  box-shadow:
-    inset 0 1.5px 0 rgba(255, 255, 255, 0.85),
-    0 2px 0 rgba(110, 72, 40, 0.28);
-}
-
-.app-header.world-header .curr-pill.jelly {
-  background: linear-gradient(180deg, #FFFDF8 0%, #F8EBD6 100%);
-  border-color: #B98C62;
-}
-
-.app-header.world-header .curr-pill.star {
-  background: linear-gradient(180deg, #FFF8DA 0%, #F9E29A 100%);
-  border-color: #C7973C;
-}
-
-.app-header.world-header .curr-pill.energy {
-  background: linear-gradient(180deg, #EEFCF6 0%, #C9EFE0 100%);
-  border-color: #5CA88A;
-}
-
+/* 재화 알약 & 아이콘 버튼은 배경이 뚫려도 숫자가 읽히도록 살짝만 유지 */
+.app-header.world-header .curr-pill,
 .app-header.world-header .hud-icon-btn {
-  background: linear-gradient(180deg, #FFFDF7 0%, #F1DFC2 100%);
-  border: 2px solid #9A6B44;
-  color: #5C3A21;
-  box-shadow:
-    inset 0 1.5px 0 rgba(255, 255, 255, 0.85),
-    0 2.5px 0 #754D2D;
+  background: rgba(34, 24, 16, 0.42);
+  border: 1px solid rgba(255, 244, 220, 0.35);
+  color: #FFFDF8;
+  box-shadow: none;
 }
 
-.app-header.world-header .hud-icon-btn:active {
-  transform: translateY(1.5px);
-  box-shadow: 0 1px 0 #754D2D;
-}
+/* 3. 하단 메뉴줄 — 완전 투명 & 테두리 제거 (2그룹 일렬 + 자동 숨김) */
+.bottom-nav.world-dock.auto-hide-nav {
+  position: fixed;
+  left: 50%;
+  bottom: max(10px, env(safe-area-inset-bottom));
+  width: min(560px, calc(100% - 14px));
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 4px 6px;
+  z-index: 55;
 
-/* 2. 하단 퀵 이동 독 — 우드 바 + 따뜻한 활성 패드 */
-.bottom-nav.world-dock {
-  background: linear-gradient(180deg, #FFFBF0 0%, #F2DEC0 100%);
-  border: 2.5px solid #8A5E3B;
-  box-shadow:
-    inset 0 2px 0 rgba(255, 255, 255, 0.85),
-    0 5px 0 #6B4527,
-    0 12px 26px rgba(30, 18, 8, 0.38);
+  background: transparent;
+  border: none;
+  box-shadow: none;
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
-  padding: 6px 8px;
+
+  opacity: 0;
+  transform: translate(-50%, 26px);
+  pointer-events: none;
+  transition: opacity 0.22s ease, transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.bottom-nav.world-dock .nav-btn {
-  color: #7D583B;
-  border-radius: 16px;
-  border: 1.5px solid transparent;
-  transition: transform 0.12s ease, background 0.15s ease;
+.bottom-nav.world-dock.auto-hide-nav.is-visible {
+  opacity: 1;
+  transform: translate(-50%, 0);
+  pointer-events: auto;
 }
 
-.bottom-nav.world-dock .nav-btn.active {
-  background: linear-gradient(180deg, #FFF6E3 0%, #F2D3A4 100%);
-  border-color: #C4915E;
-  color: #533118;
-  box-shadow:
-    inset 0 1.5px 0 rgba(255, 255, 255, 0.9),
-    0 2.5px 0 rgba(128, 82, 44, 0.35);
+.dock-group-tabs {
+  flex: 1 1 auto;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 2px;
+  min-width: 0;
 }
 
-/* 3. 우측 줌 & 중앙복귀 컨트롤 — 동화풍 원형 우드 메달 버튼 */
-.world-cam-controls {
-  gap: 10px;
+.bottom-nav.world-dock.auto-hide-nav .nav-btn {
+  width: 100%;
+  min-width: 0;
+  height: 44px;
+  padding: 3px 2px;
+  border-radius: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  color: #FFFDF8;
+  text-shadow: 0 1px 4px rgba(20, 14, 8, 0.85);
 }
 
-.world-cam-controls .cam-ctrl-btn {
-  width: 46px;
-  height: 46px;
-  border-radius: 50%;
-  background: radial-gradient(circle at 35% 28%, #FFFDF8 0%, #F3DFC0 100%);
-  border: 3px solid #7E5330;
-  color: #533118;
-  font-size: 20px;
-  box-shadow:
-    inset 0 2px 0 rgba(255, 255, 255, 0.9),
-    inset 0 -3px 0 rgba(154, 107, 64, 0.28),
-    0 4px 0 #5C3A20,
-    0 8px 16px rgba(28, 16, 8, 0.35);
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
+.bottom-nav.world-dock.auto-hide-nav .nav-btn .nav-ico {
+  width: 22px;
+  height: 18px;
 }
 
-.world-cam-controls .cam-ctrl-btn.accent {
-  background: radial-gradient(circle at 35% 28%, #FFF9E4 0%, #F4CE8A 100%);
-  border-color: #825228;
+.bottom-nav.world-dock.auto-hide-nav .nav-btn .nav-lbl {
+  font-size: 9.5px;
+  font-weight: 800;
+  line-height: 1.05;
+  white-space: nowrap;
 }
 
-.world-cam-controls .cam-ctrl-btn:active {
-  transform: translateY(2px) scale(0.96);
-  box-shadow: 0 2px 0 #5C3A20;
+.bottom-nav.world-dock.auto-hide-nav .nav-btn.active {
+  background: rgba(255, 240, 200, 0.28);
+  color: #FFF5C8;
 }
 
-/* 4. 중앙 3층 셰어하우스 — 고양이 귀 지붕 + 목재 오두막 프레임 */
+.dock-divider {
+  flex: 0 0 1px;
+  height: 24px;
+  background: rgba(255, 248, 228, 0.32);
+  margin: 0 2px;
+}
+
+.dock-group-tools {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.dock-mini-btn {
+  width: 30px;
+  height: 36px;
+  padding: 0;
+  border-radius: 10px;
+  border: none;
+  background: rgba(34, 24, 16, 0.38);
+  color: #FFFDF8;
+  font-size: 13px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: none;
+}
+
+.dock-mini-btn.accent {
+  background: rgba(255, 224, 138, 0.42);
+  color: #FFFDF8;
+}
+
+/* 4. 중앙 셰어하우스 지붕 & 마을 건물 에셋 (단일 정의) */
 .wm-house-landmark {
   overflow: visible;
+  contain: layout style;
   background: linear-gradient(180deg, #A9774D 0%, #986840 62px, #F9EEDB 62px, #F2E1C5 100%);
   border: 3.5px solid #6E4728;
   border-radius: 18px 18px 24px 24px;
   padding: 10px 14px 14px;
-  box-shadow:
-    inset 0 2px 0 rgba(255, 232, 200, 0.45),
-    0 7px 0 #57361D,
-    0 22px 40px rgba(24, 14, 6, 0.44);
+  box-shadow: 0 7px 0 #57361D, 0 20px 36px rgba(24, 14, 6, 0.42);
 }
 
-/* 고양이 귀 기와 지붕 에셋 부착 */
 .wm-house-landmark::before {
   content: '';
   position: absolute;
@@ -5700,41 +5744,15 @@ body.world-body {
   background: url('../assets/world/house-roof.png') center bottom / contain no-repeat;
   pointer-events: none;
   z-index: 2;
-  filter: drop-shadow(0 8px 14px rgba(32, 18, 8, 0.38));
 }
 
-/* 지붕 아래 목재 간판 헤더 바 */
 .wm-house-roof {
   position: relative;
   z-index: 4;
   margin: -2px -4px 10px;
   padding: 6px 8px;
-  border-radius: 12px;
-  background: repeating-linear-gradient(
-    180deg,
-    rgba(255, 240, 214, 0.08) 0 8px,
-    rgba(74, 44, 22, 0.08) 8px 16px
-  );
 }
 
-.wm-roof-sign {
-  background: linear-gradient(180deg, #FFF7E4 0%, #F3D9B0 100%);
-  border: 2px solid #6B4323;
-  color: #4A2B16;
-  padding: 4px 14px;
-  box-shadow:
-    inset 0 1.5px 0 rgba(255, 255, 255, 0.85),
-    0 2.5px 0 rgba(78, 48, 24, 0.45);
-}
-
-.wm-house-status-row > * {
-  background: linear-gradient(180deg, #FFFDF7 0%, #F4E4C8 100%) !important;
-  border: 1.5px solid #7C5130 !important;
-  color: #4D2E18 !important;
-  box-shadow: 0 2px 0 rgba(74, 45, 22, 0.35);
-}
-
-/* 폴더형 나무 책갈피 층 탭 */
 .wm-floor-tabs {
   position: relative;
   z-index: 4;
@@ -5754,7 +5772,6 @@ body.world-body {
   border-bottom: none;
   color: #5A3820;
   font-weight: 800;
-  box-shadow: inset 0 2px 0 rgba(255, 248, 234, 0.45);
 }
 
 .wm-floor-tabs .floor-tab.active {
@@ -5762,12 +5779,8 @@ body.world-body {
   border-color: #6E4728;
   color: #3E2210;
   transform: translateY(-2px);
-  box-shadow:
-    inset 0 2px 0 #FFFFFF,
-    0 -2px 8px rgba(68, 40, 18, 0.14);
 }
 
-/* 원목 기둥 방 무대 프레임 */
 .wm-house-frame {
   position: relative;
   z-index: 5;
@@ -5775,60 +5788,31 @@ body.world-body {
   border: 6px solid #8A5D38;
   outline: 2px solid #5B391E;
   background: #EED9BE;
-  box-shadow:
-    inset 0 0 0 2px rgba(255, 232, 198, 0.42),
-    0 5px 12px rgba(52, 31, 16, 0.25);
 }
 
-/* 하단 4종 액션 퀵버튼 — 입체 파스텔 우드 버튼 */
-.wm-house-quickbar {
-  position: relative;
-  z-index: 5;
-  margin-top: 12px;
-  gap: 9px;
+.wm-landmark {
+  contain: layout style;
 }
 
-.wm-qbtn {
-  padding: 9px 6px;
-  border-radius: 14px;
-  border-width: 2px;
-  font-size: 13.5px;
-  box-shadow:
-    inset 0 2px 0 rgba(255, 255, 255, 0.88),
-    0 3.5px 0 rgba(92, 60, 36, 0.34);
+/* 마법 가마솥 에셋 & 중복 핫스팟 숨김 */
+.cauldron-hotspot,
+.cauldron-label,
+.cauldron-spark,
+.boutique-bldg .wm-awning,
+.boutique-bldg .wm-bldg-icon,
+.arcade-bldg .wm-tent-top,
+.arcade-bldg .wm-bldg-icon,
+.arcade-bldg .wm-arcade-lights,
+.board-bldg .wm-bldg-icon,
+.wm-guest-bench .wm-bench-wood {
+  display: none;
 }
 
-.wm-qbtn.tone-rose {
-  background: linear-gradient(180deg, #FFF2F5 0%, #FAD4DE 100%);
-  border-color: #C97A90;
-  color: #8F2F4C;
-}
-
-.wm-qbtn.tone-amber {
-  background: linear-gradient(180deg, #FFF9E8 0%, #F7DFA8 100%);
-  border-color: #C49246;
-  color: #7A4B12;
-}
-
-.wm-qbtn.tone-violet {
-  background: linear-gradient(180deg, #F6F1FF 0%, #DFD0FA 100%);
-  border-color: #9A7EC9;
-  color: #54348F;
-}
-
-.wm-qbtn.tone-sky {
-  background: linear-gradient(180deg, #EEF8FF 0%, #CBE5FA 100%);
-  border-color: #6FA2CB;
-  color: #215785;
-}
-
-/* 5. 마법의 가마솥 화덕 에셋 + 모든 시설 공통 나무 팻말 스킨 */
 .wm-spot-art.cauldron-art {
   width: 256px;
   height: 192px;
   border-radius: 0;
   background: url('../assets/world/spot-cauldron.png') center center / contain no-repeat;
-  filter: drop-shadow(0 12px 18px rgba(26, 14, 6, 0.42));
 }
 
 .wm-spot-art.cauldron-art .wm-cauldron-img,
@@ -5837,59 +5821,6 @@ body.world-body {
   pointer-events: none;
 }
 
-/* 가마솥 팻말을 돌바닥 앞쪽에 자연스럽게 밀착 */
-.wm-landmark[data-action="open-overlay"][data-tab="merge"] .wm-spot-label,
-.wm-spot-art.cauldron-art + .wm-spot-label {
-  margin-top: -28px;
-  position: relative;
-  z-index: 5;
-}
-
-/* 전체 마을 시설 공통 손글씨 나무 팻말 스타일 */
-.wm-spot-label {
-  position: relative;
-  padding: 7px 18px 8px;
-  border-radius: 10px;
-  background: linear-gradient(180deg, #E8C28E 0%, #D4A46B 55%, #C18D54 100%);
-  border: 2.5px solid #694224;
-  box-shadow:
-    inset 0 2px 0 rgba(255, 241, 214, 0.65),
-    inset 0 -2px 0 rgba(105, 66, 36, 0.35),
-    0 4px 0 #52321A,
-    0 10px 18px rgba(24, 14, 6, 0.35);
-}
-
-/* 나무 팻말 좌우 못 장식 */
-.wm-spot-label::before,
-.wm-spot-label::after {
-  content: '';
-  position: absolute;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: #6B4323;
-  box-shadow: inset 0 1px 0 rgba(255, 232, 200, 0.5);
-}
-
-.wm-spot-label::before { left: 6px; }
-.wm-spot-label::after { right: 6px; }
-
-.wm-spot-label strong {
-  color: #3D210E;
-  text-shadow: 0 1px 0 rgba(255, 240, 214, 0.65);
-}
-
-.wm-spot-label small {
-  color: #5C381E;
-}
-
-/* ==========================================================================
-   v10. 동화 그림책 우드 & 양피지 UI 마스터 스킨 (2단계 · 마을 시설 4종)
-   ========================================================================== */
-
-/* 1. 건물 카드형 박스 틀 제거 (공통 리셋) */
 .wm-spot-building.boutique-bldg,
 .wm-spot-building.arcade-bldg,
 .wm-spot-building.board-bldg {
@@ -5900,49 +5831,20 @@ body.world-body {
   box-shadow: none;
   overflow: visible;
   background-color: transparent;
-  filter: drop-shadow(0 12px 16px rgba(24, 14, 6, 0.38));
 }
 
-/* 기존 CSS 줄무늬 천막 · 이모지 아이콘 숨김 */
-.boutique-bldg .wm-awning,
-.boutique-bldg .wm-bldg-icon,
-.arcade-bldg .wm-tent-top,
-.arcade-bldg .wm-bldg-icon,
-.arcade-bldg .wm-arcade-lights,
-.board-bldg .wm-bldg-icon {
-  display: none;
-}
-
-/* 2. 냥이 의상실 건물 + 돌계단 앞 미니 고양이 배치 */
 .wm-spot-building.boutique-bldg {
   width: 248px;
   height: 186px;
   background: url('../assets/world/spot-boutique.png') center bottom / contain no-repeat;
 }
 
-.boutique-bldg .wm-mini-cats-row {
-  position: absolute;
-  left: 50%;
-  bottom: 4px;
-  transform: translateX(-50%);
-  gap: 0;
-  z-index: 3;
-}
-
-.boutique-bldg .wm-mini-cat {
-  width: 36px;
-  height: 36px;
-  filter: drop-shadow(0 3px 4px rgba(34, 20, 10, 0.36));
-}
-
-/* 3. 냥이 오락실 천막 부스 */
 .wm-spot-building.arcade-bldg {
   width: 244px;
   height: 184px;
   background: url('../assets/world/spot-arcade.png') center bottom / contain no-repeat;
 }
 
-/* 4. 미션 게시판 & 우체통 + 진행도 뱃지 */
 .wm-spot-building.board-bldg {
   width: 224px;
   height: 168px;
@@ -5951,703 +5853,78 @@ body.world-body {
 
 .board-bldg .wm-board-mini-prog {
   position: absolute;
-  right: 16px;
-  bottom: 8px;
+  right: 14px;
+  bottom: 18px;
   z-index: 4;
   background: linear-gradient(180deg, #6E4427 0%, #4C2C16 100%);
   color: #FFF4DC;
   border: 2px solid #DFB074;
   padding: 2px 10px;
-  box-shadow: 0 3px 8px rgba(24, 14, 6, 0.38);
 }
 
-/* 건물 앞 나무 팻말이 돌바닥에 자연스럽게 밀착되도록 간격 조정 */
-.wm-spot-building + .wm-spot-label,
-.wm-guest-bench + .wm-spot-label {
-  margin-top: -12px;
-  position: relative;
-  z-index: 5;
-}
-
-/* 5. 오늘의 손님 벤치 + 앉아있는 손님 고양이 위치 정렬 */
 .wm-guest-bench {
   position: relative;
-  width: 204px;
-  height: 154px;
+  width: 218px;
+  height: 164px;
   background: url('../assets/world/spot-bench.png') center bottom / contain no-repeat;
-  filter: drop-shadow(0 10px 14px rgba(24, 14, 6, 0.36));
-}
-
-.wm-guest-bench .wm-bench-wood {
-  display: none;
 }
 
 .wm-guest-bench .wm-guest-cat {
   position: absolute;
   left: 53%;
-  bottom: 38px;
-  transform: translateX(-50%);
-  width: 78px;
-  height: 78px;
-  margin: 0;
-  z-index: 3;
-  filter: drop-shadow(0 4px 6px rgba(42, 24, 10, 0.34));
-}
-
-/* 손님 주문 말풍선 — 양피지 + 우드 테두리 통일 */
-.wm-guest-bubble {
-  margin-bottom: -14px;
-  position: relative;
-  z-index: 6;
-  background: linear-gradient(180deg, #FFFDF7 0%, #F6E6CA 100%);
-  border: 2px solid #8A5E3B;
-  color: #4A2C17;
-  box-shadow:
-    inset 0 1.5px 0 rgba(255, 255, 255, 0.9),
-    0 3px 0 #6B4527,
-    0 6px 12px rgba(28, 16, 8, 0.28);
-}
-
-/* 2× 보너스 / 알림 뱃지 테두리 통일 */
-.wm-alert-pill {
-  border: 2px solid rgba(255, 248, 228, 0.85);
-  box-shadow: 0 4px 10px rgba(32, 18, 8, 0.34);
-}
-
-/* ==========================================================================
-   v10. 동화 그림책 우드 & 양피지 UI 마스터 스킨 (3단계 · 마을 배경 · 연출 · 시트)
-   ========================================================================== */
-
-/* 1. 기존 단색 SVG 지형 숨김 & 동화 숲 마을 배경 적용 */
-.world-terrain-svg {
-  display: none !important;
-}
-
-.world-viewport {
-  background: #22342C;
-}
-
-.world-canvas {
-  background: url('../assets/world/village-bg.png') center center / 100% 100% no-repeat;
-  isolation: isolate;
-}
-
-/* 2. 시간대별 분위기 자동 보정 (아침 · 오후 · 노을 · 밤) */
-.world-viewport.period-morning .world-canvas {
-  filter: brightness(1.12) saturate(1.06) sepia(0.06);
-}
-
-.world-viewport.period-afternoon .world-canvas {
-  filter: brightness(1.08) saturate(1.04);
-}
-
-.world-viewport.period-sunset .world-canvas {
-  filter: brightness(1.02) saturate(1.14) sepia(0.16) hue-rotate(-8deg);
-}
-
-.world-viewport.period-night .world-canvas {
-  filter: brightness(0.96) contrast(1.04);
-}
-
-/* 3. 숲속 반딧불이 & 별빛 은은한 앰비언트 연출 (GPU 가벼운 레이어) */
-.world-canvas::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: 3;
-  pointer-events: none;
-  background-image:
-    radial-gradient(circle at 14% 21%, rgba(255, 224, 130, 0.42) 0 28px, transparent 92px),
-    radial-gradient(circle at 34% 14%, rgba(255, 224, 130, 0.34) 0 22px, transparent 78px),
-    radial-gradient(circle at 65% 14%, rgba(255, 224, 130, 0.34) 0 22px, transparent 78px),
-    radial-gradient(circle at 88% 20%, rgba(255, 224, 130, 0.42) 0 28px, transparent 92px),
-    radial-gradient(circle at 17% 54%, rgba(255, 220, 125, 0.32) 0 18px, transparent 68px),
-    radial-gradient(circle at 37% 68%, rgba(255, 220, 125, 0.32) 0 18px, transparent 68px),
-    radial-gradient(circle at 83% 52%, rgba(255, 220, 125, 0.32) 0 18px, transparent 68px);
-  animation: wmLanternBreath 4.2s ease-in-out infinite;
-}
-
-.world-canvas::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: 4;
-  pointer-events: none;
-  background-image:
-    radial-gradient(circle at 19% 35%, rgba(255, 248, 178, 0.9) 0 2.5px, transparent 7px),
-    radial-gradient(circle at 26% 73%, rgba(255, 248, 178, 0.85) 0 2.5px, transparent 7px),
-    radial-gradient(circle at 42% 28%, rgba(255, 248, 178, 0.8) 0 2px, transparent 6px),
-    radial-gradient(circle at 58% 30%, rgba(255, 248, 178, 0.85) 0 2.5px, transparent 7px),
-    radial-gradient(circle at 75% 36%, rgba(255, 248, 178, 0.9) 0 2.5px, transparent 7px),
-    radial-gradient(circle at 82% 76%, rgba(255, 248, 178, 0.85) 0 2.5px, transparent 7px),
-    radial-gradient(circle at 11% 84%, rgba(255, 248, 178, 0.8) 0 2px, transparent 6px);
-  animation: wmFireflyDrift 5.4s ease-in-out infinite;
-}
-
-@keyframes wmLanternBreath {
-  0%, 100% { opacity: 0.72; }
-  50% { opacity: 1; }
-}
-
-@keyframes wmFireflyDrift {
-  0%, 100% { opacity: 0.45; transform: translate3d(0, 0, 0); }
-  50% { opacity: 0.95; transform: translate3d(4px, -7px, 0); }
-}
-
-/* 4. 가마솥 모닥불 일렁임 & 마법 스파클 보강 */
-.wm-spot-art.cauldron-art::before {
-  content: '';
-  position: absolute;
-  left: 50%;
-  top: 56%;
-  width: 140px;
-  height: 92px;
-  transform: translate(-50%, -50%);
-  border-radius: 50%;
-  background: radial-gradient(circle, rgba(255, 176, 72, 0.46) 0%, rgba(196, 120, 255, 0.22) 48%, transparent 72%);
-  pointer-events: none;
-  z-index: -1;
-  animation: wmFireGlow 2.4s ease-in-out infinite;
-}
-
-@keyframes wmFireGlow {
-  0%, 100% { opacity: 0.65; transform: translate(-50%, -50%) scale(0.95); }
-  50% { opacity: 1; transform: translate(-50%, -50%) scale(1.08); }
-}
-
-/* 5. 숲속 비밀 반짝이 이스터에그 — 요정 반딧불 구슬 느낌 */
-.wm-secret-star {
-  background: radial-gradient(circle, rgba(255, 248, 186, 0.92) 0%, rgba(255, 224, 118, 0.32) 48%, transparent 72%);
-  text-shadow: 0 0 12px rgba(255, 232, 130, 0.95);
-}
-
-/* 6. 건물 오버레이 시트 & 하우스 꾸미기 드로어 — 우드 & 양피지 통일 */
-.overlay-backdrop {
-  background: rgba(24, 16, 10, 0.56);
-}
-
-.overlay-sheet {
-  border-radius: 22px;
-  background: linear-gradient(180deg, #FCF5E8 0%, #F5E8D2 100%);
-  border: 3px solid #7E5330;
-  box-shadow:
-    inset 0 2px 0 rgba(255, 255, 255, 0.78),
-    0 6px 0 #5C3A20,
-    0 22px 46px rgba(18, 10, 4, 0.52);
-}
-
-.overlay-sheet-head {
-  background: linear-gradient(180deg, #FFF8EA 0%, #EED8B4 100%);
-  border-bottom: 2.5px solid #9B6E46;
-  box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.85);
-}
-
-.osh-ico {
-  background: linear-gradient(180deg, #FFFDF7 0%, #F5DDB6 100%);
-  border: 2px solid #9A6B44;
-  box-shadow: 0 2px 0 rgba(105, 66, 36, 0.3);
-}
-
-.osh-title strong {
-  color: #4A2B16;
-}
-
-.osh-title small {
-  color: #7D5639;
-}
-
-.overlay-close-btn {
-  background: linear-gradient(180deg, #FFFDF8 0%, #F1DCBA 100%);
-  border: 2px solid #8A5E3B;
-  color: #4F2F18;
-  box-shadow:
-    inset 0 1.5px 0 rgba(255, 255, 255, 0.85),
-    0 2.5px 0 #6B4527;
-}
-
-.overlay-close-btn:active {
-  transform: translateY(1.5px);
-  box-shadow: 0 1px 0 #6B4527;
-}
-
-.world-drawer-sheet {
-  background: linear-gradient(180deg, #FFFBF1 0%, #F5E5CB 100%);
-  border: 2.5px solid #8A5E3B;
-  box-shadow:
-    inset 0 2px 0 rgba(255, 255, 255, 0.85),
-    0 5px 0 #6B4527,
-    0 16px 34px rgba(24, 14, 6, 0.42);
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .world-canvas::before,
-  .world-canvas::after,
-  .wm-spot-art.cauldron-art::before {
-    animation: none;
-  }
-}
-
-/* ==========================================================================
-   v10. 동화 그림책 UI 4단계 — 모바일 60fps GPU 최적화 & 미세 정렬 마감
-   ========================================================================== */
-
-/* 1. 대형 1800x1260 캔버스 GPU 과부하 주범(filter · 전면 애니메이션) 제거 */
-.world-viewport.period-morning .world-canvas,
-.world-viewport.period-afternoon .world-canvas,
-.world-viewport.period-sunset .world-canvas,
-.world-viewport.period-night .world-canvas {
-  filter: none !important;
-  backface-visibility: hidden;
-  -webkit-backface-visibility: hidden;
-}
-
-/* 그림 자체에 랜턴 빛과 반딧불이 이미 그려져 있으므로 중복 풀스크린 애니메이션 중지 */
-.world-canvas::after {
-  display: none !important;
-}
-
-/* 시간대 분위기는 초경량 정적 틴트 레이어로 대체 (드래그 중 재연산 0) */
-.world-canvas::before {
-  animation: none !important;
-  background-image: none !important;
-  background-color: transparent;
-  z-index: 2;
-}
-
-.world-viewport.period-morning .world-canvas::before {
-  background-color: rgba(255, 246, 214, 0.14);
-}
-
-.world-viewport.period-afternoon .world-canvas::before {
-  background-color: rgba(255, 252, 236, 0.08);
-}
-
-.world-viewport.period-sunset .world-canvas::before {
-  background-color: rgba(255, 148, 88, 0.18);
-}
-
-.world-viewport.period-night .world-canvas::before {
-  background-color: rgba(16, 24, 52, 0.10);
-}
-
-/* 2. 알파채널 블러(drop-shadow) 제거 — 모바일 스크롤·줌 프레임 대폭 상승 */
-.wm-house-landmark::before,
-.wm-spot-art.cauldron-art,
-.wm-spot-building.boutique-bldg,
-.wm-spot-building.arcade-bldg,
-.wm-spot-building.board-bldg,
-.wm-guest-bench,
-.boutique-bldg .wm-mini-cat,
-.wm-guest-bench .wm-guest-cat {
-  filter: none !important;
-}
-
-/* 레이아웃 격리로 드래그·고양이 AI 이동 시 불필요한 전체 리페인트 차단 */
-.wm-house-landmark,
-.wm-landmark {
-  contain: layout style;
-}
-
-/* 가마솥 불빛만 컴포지터 전용(opacity) 초경량 펄스 유지 */
-.wm-spot-art.cauldron-art::before {
-  will-change: opacity;
-  animation: wmFireGlowLite 2.6s ease-in-out infinite;
-}
-
-@keyframes wmFireGlowLite {
-  0%, 100% { opacity: 0.55; }
-  50% { opacity: 0.95; }
-}
-
-/* 3. 스크린샷 검수 기반 미세 위치 보정 */
-/* 미션 게시판 0/6 뱃지가 아래 팻말과 겹치지 않게 위로 이동 */
-.board-bldg .wm-board-mini-prog {
-  right: 14px;
-  bottom: 18px;
-}
-
-/* 손님 말풍선을 고양이 머리 바로 위로 자연스럽게 밀착 */
-.wm-guest-bubble {
-  margin-bottom: -24px;
-}
-
-/* 손님 벤치 크기를 주변 건물 비율에 맞게 살짝 보강 */
-.wm-guest-bench {
-  width: 218px;
-  height: 164px;
-}
-
-.wm-guest-bench .wm-guest-cat {
   bottom: 42px;
+  transform: translateX(-50%);
   width: 82px;
   height: 82px;
+  margin: 0;
+  z-index: 3;
 }
 
-/* ==========================================================================
-   v11. 세로형 네비게이션 탭 & 아이보리 배경 제거 · 디테일 업그레이드
-   ========================================================================== */
-
-/* 1. 마을 화면 아이보리 배경/테두리 제거 및 풀블리드 배경 유지 */
-body.world-body,
-.app-shell.world-mode,
-.main-content.world-main,
-.world-viewport {
-  background: transparent !important;
-  border: none !important;
-  box-shadow: none !important;
+.wm-guest-bubble {
+  margin-bottom: -24px;
+  position: relative;
+  z-index: 6;
 }
 
-.world-canvas {
-  background-color: transparent !important;
-}
-
-/* 2. 상단 HUD — 무거운 아이보리 박스 배경 제거 & 디테일 라인 정리 */
-.app-header.world-header {
-  background: rgba(28, 22, 18, 0.36) !important;
-  backdrop-filter: blur(8px) !important;
-  -webkit-backdrop-filter: blur(8px) !important;
-  border: 1px solid rgba(255, 244, 220, 0.28) !important;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22) !important;
-}
-
-.app-header.world-header .brand-text h1 {
-  color: #FFF9EE !important;
-  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.45) !important;
-}
-
-.app-header.world-header .brand-sub {
-  color: #FFE7B8 !important;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.4) !important;
-}
-
-.app-header.world-header .curr-pill,
-.app-header.world-header .hud-icon-btn {
-  background: rgba(255, 250, 240, 0.22) !important;
-  border-color: rgba(255, 242, 214, 0.34) !important;
-  color: #FFFDF8 !important;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18) !important;
-}
-
-/* 3. 하단 가로 독 → 우측(또는 좌측) 세로형 탭 레일로 전환 및 아이보리 배경 제거 */
-.bottom-nav.world-dock {
-  position: fixed !important;
-  top: 50% !important;
-  right: max(10px, env(safe-area-inset-right)) !important;
-  bottom: auto !important;
-  left: auto !important;
-  transform: translateY(-50%) !important;
-  width: auto !important;
-  max-width: none !important;
-  display: flex !important;
-  flex-direction: column !important;
-  align-items: center !important;
-  gap: 8px !important;
-  padding: 8px 6px !important;
-  border-radius: 22px !important;
-  background: rgba(25, 20, 16, 0.42) !important;
-  backdrop-filter: blur(10px) !important;
-  -webkit-backdrop-filter: blur(10px) !important;
-  border: 1px solid rgba(255, 244, 220, 0.28) !important;
-  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.28) !important;
-  z-index: 50;
-}
-
-/* 좌측 세로형으로 쓰려면 아래 주석을 풀고 위 right/left 설정을 조절하세요.
-.bottom-nav.world-dock.side-left {
-  left: max(10px, env(safe-area-inset-left)) !important;
-  right: auto !important;
-}
-*/
-
-.bottom-nav.world-dock .nav-btn {
-  width: 52px;
-  min-height: 52px;
-  padding: 6px 4px !important;
-  border-radius: 15px !important;
-  display: flex !important;
-  flex-direction: column !important;
-  align-items: center !important;
-  justify-content: center !important;
-  gap: 3px !important;
-  background: rgba(255, 250, 240, 0.12) !important;
-  border: 1px solid rgba(255, 244, 220, 0.18) !important;
-  color: #FFF7E8 !important;
-  box-shadow: none !important;
-}
-
-.bottom-nav.world-dock .nav-btn .nav-lbl {
-  font-size: 10.5px;
-  font-weight: 700;
-  line-height: 1.1;
-}
-
-.bottom-nav.world-dock .nav-btn.active {
-  background: rgba(255, 227, 163, 0.92) !important;
-  border-color: #FFECC2 !important;
-  color: #3B2312 !important;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25) !important;
-}
-
-/* 4. + / - / 중앙 이동 버튼 — 아이보리 박스 제거 & 세련된 미니멀 컨트롤 */
-.world-cam-controls {
-  position: fixed !important;
-  right: max(12px, env(safe-area-inset-right)) !important;
-  bottom: max(14px, env(safe-area-inset-bottom)) !important;
-  top: auto !important;
-  flex-direction: row !important;
-  align-items: center !important;
-  gap: 6px !important;
-  z-index: 48;
-}
-
-.world-cam-controls .cam-ctrl-btn {
-  width: 36px !important;
-  height: 36px !important;
-  border-radius: 999px !important;
-  background: rgba(25, 20, 16, 0.46) !important;
-  backdrop-filter: blur(8px) !important;
-  -webkit-backdrop-filter: blur(8px) !important;
-  border: 1px solid rgba(255, 244, 220, 0.32) !important;
-  color: #FFF9EE !important;
-  font-size: 16px !important;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.24) !important;
-}
-
-.world-cam-controls .cam-ctrl-btn.accent {
-  background: rgba(255, 214, 122, 0.88) !important;
-  border-color: #FFF0C4 !important;
-  color: #3B2312 !important;
-}
-
-/* 5. 드로어 & 오버레이 시트 여백 조정 (세로 탭과 겹치지 않게) */
-.overlay-sheet-layer {
-  padding-right: max(68px, calc(62px + env(safe-area-inset-right))) !important;
-  padding-bottom: max(60px, calc(56px + env(safe-area-inset-bottom))) !important;
-}
-
-.world-drawer-layer {
-  bottom: max(60px, calc(56px + env(safe-area-inset-bottom))) !important;
-}
-
-/* ==========================================================================
-   v12. 하단 2그룹 일렬 자동노출 독 · 중앙 마법요리 제거 · 고양이 레이어 고정
-   ========================================================================== */
-
-/* 1. 기존 우측 세로 독 및 별도 우측 줌 버튼 숨김 */
-.world-cam-controls {
-  display: none !important;
-}
-
-.overlay-sheet-layer {
-  padding-right: 10px !important;
-  padding-bottom: calc(82px + env(safe-area-inset-bottom)) !important;
-}
-
-.world-drawer-layer {
-  bottom: calc(80px + env(safe-area-inset-bottom)) !important;
-}
-
-/* 2. 하단 2그룹 일렬 나열 + 평소 숨김 / 스와이프·움직임 시 등장 */
-.bottom-nav.world-dock.auto-hide-nav {
-  position: fixed !important;
-  left: 50% !important;
-  right: auto !important;
-  top: auto !important;
-  bottom: max(10px, env(safe-area-inset-bottom)) !important;
-  width: min(560px, calc(100% - 14px)) !important;
-  max-width: 560px !important;
-  display: flex !important;
-  flex-direction: row !important;
-  align-items: center !important;
-  justify-content: space-between !important;
-  gap: 6px !important;
-  padding: 5px 7px !important;
-  border-radius: 20px !important;
-  background: rgba(255, 250, 242, 0.94) !important;
-  backdrop-filter: blur(12px) !important;
-  -webkit-backdrop-filter: blur(12px) !important;
-  border: 1.5px solid rgba(154, 114, 82, 0.34) !important;
-  box-shadow: 0 10px 26px rgba(42, 26, 14, 0.28) !important;
-  z-index: 55 !important;
-
-  /* 평소에는 보이지 않음 */
-  opacity: 0 !important;
-  transform: translate(-50%, 26px) !important;
-  pointer-events: none !important;
-  transition: opacity 0.22s ease, transform 0.24s cubic-bezier(0.22, 1, 0.36, 1) !important;
-}
-
-.bottom-nav.world-dock.auto-hide-nav.is-visible {
-  opacity: 1 !important;
-  transform: translate(-50%, 0) !important;
-  pointer-events: auto !important;
-}
-
-.dock-group {
-  display: flex;
-  align-items: center;
-  gap: 3px;
-}
-
-.dock-group-tabs {
-  flex: 1 1 auto;
-  display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  gap: 2px;
-  min-width: 0;
-}
-
-.bottom-nav.world-dock.auto-hide-nav .nav-btn {
-  width: 100% !important;
-  min-width: 0 !important;
-  min-height: 44px !important;
-  height: 44px !important;
-  padding: 3px 2px !important;
-  border-radius: 12px !important;
-  display: flex !important;
-  flex-direction: column !important;
-  align-items: center !important;
-  justify-content: center !important;
-  gap: 1px !important;
-  background: transparent !important;
-  border: 1px solid transparent !important;
-  color: #6C4D38 !important;
-  box-shadow: none !important;
-}
-
-.bottom-nav.world-dock.auto-hide-nav .nav-btn .nav-ico {
-  width: 22px;
-  height: 18px;
-}
-
-.bottom-nav.world-dock.auto-hide-nav .nav-btn .nav-lbl {
-  font-size: 9.5px;
-  font-weight: 800;
-  line-height: 1.05;
-  white-space: nowrap;
-}
-
-.bottom-nav.world-dock.auto-hide-nav .nav-btn.active {
-  background: #FFF1D6 !important;
-  border-color: #D7A876 !important;
-  color: #4A2C17 !important;
-}
-
-.dock-divider {
-  flex: 0 0 1px;
-  height: 28px;
-  background: rgba(154, 114, 82, 0.28);
-  margin: 0 2px;
-}
-
-.dock-group-tools {
-  flex: 0 0 auto;
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.dock-mini-btn {
-  width: 30px;
-  height: 36px;
+/* 나무 팻말 */
+.wm-spot-label {
+  position: relative;
+  margin-top: -12px;
+  z-index: 5;
+  padding: 7px 18px 8px;
   border-radius: 10px;
-  border: 1.5px solid rgba(154, 114, 82, 0.34);
-  background: #FFFDF8;
-  color: #553620;
-  font-size: 13px;
-  font-weight: 800;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0;
-  box-shadow: 0 2px 0 rgba(95, 67, 52, 0.16);
+  background: linear-gradient(180deg, #E8C28E 0%, #D4A46B 55%, #C18D54 100%);
+  border: 2.5px solid #694224;
+  box-shadow: 0 4px 0 #52321A, 0 8px 16px rgba(24, 14, 6, 0.3);
 }
 
-.dock-mini-btn:active {
-  transform: translateY(1px);
-}
+.wm-spot-label strong { color: #3D210E; }
+.wm-spot-label small { color: #5C381E; }
 
-.dock-mini-btn.accent {
-  background: #FFE8B5;
-  border-color: #D49E5A;
-  color: #4A2C17;
-}
-
-/* 3. 마을 중앙(방 안) 중복 마법요리 핫스팟 삭제 */
-.cauldron-hotspot,
-.cauldron-label,
-.cauldron-spark {
-  display: none !important;
-}
-
-/* 4. 고양이 이미지가 배경·틀에 가려지거나 찌그러지는 현상 방지 */
-.room-cats-layer {
-  z-index: 9 !important;
-  overflow: visible !important;
-}
-
-.room-cat-actor {
-  z-index: 10;
-  overflow: visible !important;
-}
-
-.room-cat-body {
-  perspective: none !important;
-  transform-style: flat !important;
-  overflow: visible !important;
-}
-
+/* 5. 고양이 이미지 가림/깨짐 방지 */
+.room-cats-layer,
+.room-cat-actor,
+.room-cat-body,
 .room-cat-flip,
 .cat-3d-torso {
-  transform-style: flat !important;
-  overflow: visible !important;
+  overflow: visible;
+  transform-style: flat;
 }
 
+.room-cats-layer { z-index: 9; }
+.room-cat-actor { z-index: 10; }
 .room-cat-img {
-  opacity: 1 !important;
-  visibility: visible !important;
-  max-width: 100% !important;
-  max-height: 100% !important;
-  object-fit: contain !important;
+  opacity: 1;
+  visibility: visible;
+  object-fit: contain;
 }
 
-/* 과도한 3D 기울기(rotateX/rotateY) 대신 2D 탄성 애니메이션으로 안정화 */
-@keyframes catWalk2D {
-  0%, 100% { transform: translateY(0) rotate(-3deg) scale(1.02, 0.98); }
-  50% { transform: translateY(-4px) rotate(3deg) scale(0.98, 1.02); }
+/* 오버레이 & 드로어 여백 유지 */
+.overlay-sheet-layer {
+  padding-right: 10px;
+  padding-bottom: calc(82px + env(safe-area-inset-bottom));
 }
 
-@keyframes catRun2D {
-  0%, 100% { transform: translateY(0) rotate(-4deg) scale(1.04, 0.95); }
-  50% { transform: translateY(-7px) rotate(4deg) scale(0.96, 1.05); }
-}
-
-@keyframes catPlayJump2D {
-  0%, 100% { transform: translateY(0) scale(1.05, 0.93); }
-  45% { transform: translateY(-11px) scale(0.96, 1.06); }
-}
-
-@keyframes catNuzzle2D {
-  0%, 100% { transform: rotate(0deg) scale(1, 1); }
-  25% { transform: rotate(-6deg) scale(1.04, 0.97); }
-  75% { transform: rotate(6deg) scale(1.04, 0.97); }
-}
-
-.room-cat-actor.state-walk .room-cat-body {
-  animation: catWalk2D 0.44s ease-in-out infinite !important;
-}
-
-.room-cat-actor.state-run .room-cat-body {
-  animation: catRun2D 0.28s ease-in-out infinite !important;
-}
-
-.room-cat-actor.state-jump .room-cat-body,
-.room-cat-actor.is-happy .room-cat-body {
-  animation: catPlayJump2D 0.52s cubic-bezier(0.28, 0.84, 0.42, 1) infinite !important;
-}
-
-.room-cat-actor.state-nuzzle .room-cat-body {
-  animation: catNuzzle2D 0.9s ease-in-out infinite !important;
+.world-drawer-layer {
+  bottom: calc(80px + env(safe-area-inset-bottom));
 }

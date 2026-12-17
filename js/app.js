@@ -857,6 +857,26 @@ function getCatPoseSrcByMotion(catId, m, isHappy) {
   return baseSrc;
 }
 
+function resolveCatActionPoseSrc(catId, m, isHappy) {
+  const baseSrc = `./assets/cats/${catId}.png`;
+  if (!m) return baseSrc;
+
+  if (m.state === 'sleep') {
+    return `./assets/cats/poses/${catId}_sleep.png`;
+  }
+  if (isHappy || m.state === 'wink' || m.state === 'nuzzle' || m.state === 'roll') {
+    return `./assets/cats/poses/${catId}_wink.png`;
+  }
+  if (m.state === 'run' || m.state === 'jump') {
+    return `./assets/cats/poses/${catId}_run.png`;
+  }
+  if (m.state === 'walk') {
+    const step = Math.floor(performance.now() / 240) % 2 === 1 ? 'walk_b' : 'walk_a';
+    return `./assets/cats/poses/${catId}_${step}.png`;
+  }
+  return baseSrc;
+}
+
 function syncSingleCatDOM(catId, m) {
   const el = document.querySelector(`.room-cat-actor[data-cat-id="${catId}"]`);
   if (!el) return;
@@ -883,11 +903,11 @@ function syncSingleCatDOM(catId, m) {
 
   const imgEl = el.querySelector('.room-cat-img');
   if (imgEl) {
-    const isHappy = app.happyCats?.has(catId) || false;
-    const nextSrc = getCatPoseSrcByMotion(catId, m, isHappy);
+    const isHappy = Boolean(app.happyCats && app.happyCats.has(catId));
+    const nextSrc = resolveCatActionPoseSrc(catId, m, isHappy);
     const fallbackSrc = `./assets/cats/${catId}.png`;
-    if (imgEl.dataset.poseTarget !== nextSrc) {
-      imgEl.dataset.poseTarget = nextSrc;
+    if (imgEl.dataset.currentPoseSrc !== nextSrc) {
+      imgEl.dataset.currentPoseSrc = nextSrc;
       imgEl.onerror = () => {
         imgEl.onerror = null;
         imgEl.src = fallbackSrc;

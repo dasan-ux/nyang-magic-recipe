@@ -6013,3 +6013,178 @@ body.world-body {
   border: 2px solid rgba(255, 248, 228, 0.85);
   box-shadow: 0 4px 10px rgba(32, 18, 8, 0.34);
 }
+
+/* ==========================================================================
+   v10. 동화 그림책 우드 & 양피지 UI 마스터 스킨 (3단계 · 마을 배경 · 연출 · 시트)
+   ========================================================================== */
+
+/* 1. 기존 단색 SVG 지형 숨김 & 동화 숲 마을 배경 적용 */
+.world-terrain-svg {
+  display: none !important;
+}
+
+.world-viewport {
+  background: #22342C;
+}
+
+.world-canvas {
+  background: url('../assets/world/village-bg.png') center center / 100% 100% no-repeat;
+  isolation: isolate;
+}
+
+/* 2. 시간대별 분위기 자동 보정 (아침 · 오후 · 노을 · 밤) */
+.world-viewport.period-morning .world-canvas {
+  filter: brightness(1.12) saturate(1.06) sepia(0.06);
+}
+
+.world-viewport.period-afternoon .world-canvas {
+  filter: brightness(1.08) saturate(1.04);
+}
+
+.world-viewport.period-sunset .world-canvas {
+  filter: brightness(1.02) saturate(1.14) sepia(0.16) hue-rotate(-8deg);
+}
+
+.world-viewport.period-night .world-canvas {
+  filter: brightness(0.96) contrast(1.04);
+}
+
+/* 3. 숲속 반딧불이 & 별빛 은은한 앰비언트 연출 (GPU 가벼운 레이어) */
+.world-canvas::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  background-image:
+    radial-gradient(circle at 14% 21%, rgba(255, 224, 130, 0.42) 0 28px, transparent 92px),
+    radial-gradient(circle at 34% 14%, rgba(255, 224, 130, 0.34) 0 22px, transparent 78px),
+    radial-gradient(circle at 65% 14%, rgba(255, 224, 130, 0.34) 0 22px, transparent 78px),
+    radial-gradient(circle at 88% 20%, rgba(255, 224, 130, 0.42) 0 28px, transparent 92px),
+    radial-gradient(circle at 17% 54%, rgba(255, 220, 125, 0.32) 0 18px, transparent 68px),
+    radial-gradient(circle at 37% 68%, rgba(255, 220, 125, 0.32) 0 18px, transparent 68px),
+    radial-gradient(circle at 83% 52%, rgba(255, 220, 125, 0.32) 0 18px, transparent 68px);
+  animation: wmLanternBreath 4.2s ease-in-out infinite;
+}
+
+.world-canvas::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+  background-image:
+    radial-gradient(circle at 19% 35%, rgba(255, 248, 178, 0.9) 0 2.5px, transparent 7px),
+    radial-gradient(circle at 26% 73%, rgba(255, 248, 178, 0.85) 0 2.5px, transparent 7px),
+    radial-gradient(circle at 42% 28%, rgba(255, 248, 178, 0.8) 0 2px, transparent 6px),
+    radial-gradient(circle at 58% 30%, rgba(255, 248, 178, 0.85) 0 2.5px, transparent 7px),
+    radial-gradient(circle at 75% 36%, rgba(255, 248, 178, 0.9) 0 2.5px, transparent 7px),
+    radial-gradient(circle at 82% 76%, rgba(255, 248, 178, 0.85) 0 2.5px, transparent 7px),
+    radial-gradient(circle at 11% 84%, rgba(255, 248, 178, 0.8) 0 2px, transparent 6px);
+  animation: wmFireflyDrift 5.4s ease-in-out infinite;
+}
+
+@keyframes wmLanternBreath {
+  0%, 100% { opacity: 0.72; }
+  50% { opacity: 1; }
+}
+
+@keyframes wmFireflyDrift {
+  0%, 100% { opacity: 0.45; transform: translate3d(0, 0, 0); }
+  50% { opacity: 0.95; transform: translate3d(4px, -7px, 0); }
+}
+
+/* 4. 가마솥 모닥불 일렁임 & 마법 스파클 보강 */
+.wm-spot-art.cauldron-art::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 56%;
+  width: 140px;
+  height: 92px;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 176, 72, 0.46) 0%, rgba(196, 120, 255, 0.22) 48%, transparent 72%);
+  pointer-events: none;
+  z-index: -1;
+  animation: wmFireGlow 2.4s ease-in-out infinite;
+}
+
+@keyframes wmFireGlow {
+  0%, 100% { opacity: 0.65; transform: translate(-50%, -50%) scale(0.95); }
+  50% { opacity: 1; transform: translate(-50%, -50%) scale(1.08); }
+}
+
+/* 5. 숲속 비밀 반짝이 이스터에그 — 요정 반딧불 구슬 느낌 */
+.wm-secret-star {
+  background: radial-gradient(circle, rgba(255, 248, 186, 0.92) 0%, rgba(255, 224, 118, 0.32) 48%, transparent 72%);
+  text-shadow: 0 0 12px rgba(255, 232, 130, 0.95);
+}
+
+/* 6. 건물 오버레이 시트 & 하우스 꾸미기 드로어 — 우드 & 양피지 통일 */
+.overlay-backdrop {
+  background: rgba(24, 16, 10, 0.56);
+}
+
+.overlay-sheet {
+  border-radius: 22px;
+  background: linear-gradient(180deg, #FCF5E8 0%, #F5E8D2 100%);
+  border: 3px solid #7E5330;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.78),
+    0 6px 0 #5C3A20,
+    0 22px 46px rgba(18, 10, 4, 0.52);
+}
+
+.overlay-sheet-head {
+  background: linear-gradient(180deg, #FFF8EA 0%, #EED8B4 100%);
+  border-bottom: 2.5px solid #9B6E46;
+  box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.85);
+}
+
+.osh-ico {
+  background: linear-gradient(180deg, #FFFDF7 0%, #F5DDB6 100%);
+  border: 2px solid #9A6B44;
+  box-shadow: 0 2px 0 rgba(105, 66, 36, 0.3);
+}
+
+.osh-title strong {
+  color: #4A2B16;
+}
+
+.osh-title small {
+  color: #7D5639;
+}
+
+.overlay-close-btn {
+  background: linear-gradient(180deg, #FFFDF8 0%, #F1DCBA 100%);
+  border: 2px solid #8A5E3B;
+  color: #4F2F18;
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.85),
+    0 2.5px 0 #6B4527;
+}
+
+.overlay-close-btn:active {
+  transform: translateY(1.5px);
+  box-shadow: 0 1px 0 #6B4527;
+}
+
+.world-drawer-sheet {
+  background: linear-gradient(180deg, #FFFBF1 0%, #F5E5CB 100%);
+  border: 2.5px solid #8A5E3B;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.85),
+    0 5px 0 #6B4527,
+    0 16px 34px rgba(24, 14, 6, 0.42);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .world-canvas::before,
+  .world-canvas::after,
+  .wm-spot-art.cauldron-art::before {
+    animation: none;
+  }
+}

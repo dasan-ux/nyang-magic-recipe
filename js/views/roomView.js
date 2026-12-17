@@ -1,4 +1,4 @@
-// 냥이네 마법의 레시피 - 하우스 뷰 (층별 독립 인테리어 · 미리보기 후 구매 · 스튜디오 감성 UI)
+// 냥이네 마법의 레시피 - 하우스 뷰 (층별 독립 인테리어 · 미리보기 후 구매 · 그림책 HUD)
 
 import {
   CATS, SNACKS, HOUSE_FLOORS, FURNITURE_CATEGORIES, FURNITURE,
@@ -54,7 +54,7 @@ export function renderRoomView(ctx) {
   const hasGuestItem = (state.mergeBoard || []).includes(guest.item);
 
   const guestHtml = `
-    <div class="daily-guest-card ${guestDone ? 'done' : (hasGuestItem ? 'ready' : '')}">
+    <div class="daily-guest-card storybook-hud ${guestDone ? 'done' : (hasGuestItem ? 'ready' : '')}">
       <div class="dg-avatar">${renderCatSVG(guestCat.id, { mood: guestDone || hasGuestItem ? 'happy' : 'idle', costume: state.catCostumes?.[guestCat.id] || 'none' })}</div>
       <div class="dg-body">
         <div class="dg-tag">오늘의 손님 · <strong>${guestName}</strong></div>
@@ -76,7 +76,7 @@ export function renderRoomView(ctx) {
   `;
 
   const floorTabsHtml = `
-    <div class="floor-tabs">
+    <div class="floor-tabs storybook-hud">
       ${HOUSE_FLOORS.map(f => {
         const unlocked = unlockedFloors.includes(f.id);
         const isActive = activeFloor === f.id;
@@ -209,8 +209,8 @@ export function renderRoomView(ctx) {
     <section class="view-room">
       ${floorTabsHtml}
 
-      <div class="room-stage-card">
-        <div class="room-overlay-top">
+      <div class="room-stage-card storybook-frame">
+        <div class="room-overlay-top storybook-hud">
           <span class="pill-badge time-badge">${getTimeLabel(period)}</span>
           <span class="pill-badge rate-badge">${icon('paw')} +${income}/s</span>
           <span class="pill-badge heart-badge">${icon('heart')} ${formatNum(state.hearts || 0)}</span>
@@ -224,7 +224,7 @@ export function renderRoomView(ctx) {
         </div>
       </div>
 
-      <div class="quick-actions">
+      <div class="quick-actions storybook-hud">
         <button type="button" class="action-pill tone-rose ${allPetCooldown > 0 ? 'cooldown' : ''}" data-action="pet-all">
           <span class="act-ico">${icon('heart')}</span>
           <span class="act-txt">${allPetCooldown > 0 ? `${allPetCooldown}s` : '쓰담'}</span>
@@ -246,7 +246,7 @@ export function renderRoomView(ctx) {
       ${snacksDrawer}
       ${decorPanelHtml}
 
-        <button type="button" class="cat-chat-banner" data-action="open-cat-chat">
+      <button type="button" class="cat-chat-banner" data-action="open-cat-chat">
         <div class="ccb-ico">💬</div>
         <div class="ccb-info">
           <strong>냥이에게 오늘 하루 말하기</strong>

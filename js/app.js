@@ -3292,3 +3292,56 @@ document.addEventListener('keydown', (e) => {
     }
   }
 });
+
+// ===== 하단 메뉴탭 스와이프/움직임 자동 노출 컨트롤 =====
+(() => {
+  const dockEl = document.getElementById('bottomNavDock');
+  if (!dockEl) return;
+
+  let hideTimer = null;
+  let touchStartY = null;
+
+  function revealDock(durationMs = 2400) {
+    dockEl.classList.add('is-visible');
+    clearTimeout(hideTimer);
+    hideTimer = setTimeout(() => {
+      if (app.modal || app.showDecorPanel || app.showSnacks) return;
+      dockEl.classList.remove('is-visible');
+    }, durationMs);
+  }
+
+  document.addEventListener('touchstart', (e) => {
+    if (e.touches.length === 1) {
+      touchStartY = e.touches[0].clientY;
+    }
+    revealDock(2400);
+  }, { passive: true });
+
+  document.addEventListener('touchmove', (e) => {
+    if (touchStartY !== null && e.touches.length === 1) {
+      const deltaY = touchStartY - e.touches[0].clientY;
+      // 아래에서 위로 스와이프하거나 화면을 움직일 때 즉시 표시
+      if (Math.abs(deltaY) > 6) {
+        revealDock(2600);
+      }
+    }
+  }, { passive: true });
+
+  document.addEventListener('touchend', () => {
+    touchStartY = null;
+  }, { passive: true });
+
+  document.addEventListener('pointermove', (e) => {
+    if (e.buttons > 0) {
+      revealDock(2200);
+    }
+  }, { passive: true });
+
+  document.addEventListener('wheel', () => {
+    revealDock(2200);
+  }, { passive: true });
+
+  dockEl.addEventListener('click', () => {
+    revealDock(2800);
+  });
+})();

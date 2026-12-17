@@ -5544,3 +5544,343 @@ body.world-body {
 .toast-box {
   z-index: 140;
 }
+
+/* ==========================================================================
+   v10. 동화 그림책 우드 & 양피지 UI 마스터 스킨 (1단계)
+   ========================================================================== */
+
+/* 1. 상단 플로팅 HUD — 우드 테두리 + 양피지 질감 */
+.app-header.world-header {
+  background: linear-gradient(180deg, #FFFBF1 0%, #F5E5CB 100%);
+  border: 2.5px solid #8A5E3B;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.85),
+    inset 0 -2px 0 rgba(168, 120, 76, 0.25),
+    0 5px 0 #6B4527,
+    0 10px 22px rgba(34, 20, 10, 0.34);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.app-header.world-header .brand-icon {
+  border: 2px solid #8A5E3B;
+  border-radius: 12px;
+  box-shadow: 0 2px 0 rgba(107, 69, 39, 0.35);
+}
+
+.app-header.world-header .brand-text h1 {
+  color: #4A2E1A;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.8);
+}
+
+.app-header.world-header .brand-sub {
+  color: #825A3C;
+  font-weight: 700;
+}
+
+.app-header.world-header .curr-pill {
+  border: 2px solid #B58A60;
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.85),
+    0 2px 0 rgba(110, 72, 40, 0.28);
+}
+
+.app-header.world-header .curr-pill.jelly {
+  background: linear-gradient(180deg, #FFFDF8 0%, #F8EBD6 100%);
+  border-color: #B98C62;
+}
+
+.app-header.world-header .curr-pill.star {
+  background: linear-gradient(180deg, #FFF8DA 0%, #F9E29A 100%);
+  border-color: #C7973C;
+}
+
+.app-header.world-header .curr-pill.energy {
+  background: linear-gradient(180deg, #EEFCF6 0%, #C9EFE0 100%);
+  border-color: #5CA88A;
+}
+
+.app-header.world-header .hud-icon-btn {
+  background: linear-gradient(180deg, #FFFDF7 0%, #F1DFC2 100%);
+  border: 2px solid #9A6B44;
+  color: #5C3A21;
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.85),
+    0 2.5px 0 #754D2D;
+}
+
+.app-header.world-header .hud-icon-btn:active {
+  transform: translateY(1.5px);
+  box-shadow: 0 1px 0 #754D2D;
+}
+
+/* 2. 하단 퀵 이동 독 — 우드 바 + 따뜻한 활성 패드 */
+.bottom-nav.world-dock {
+  background: linear-gradient(180deg, #FFFBF0 0%, #F2DEC0 100%);
+  border: 2.5px solid #8A5E3B;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.85),
+    0 5px 0 #6B4527,
+    0 12px 26px rgba(30, 18, 8, 0.38);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  padding: 6px 8px;
+}
+
+.bottom-nav.world-dock .nav-btn {
+  color: #7D583B;
+  border-radius: 16px;
+  border: 1.5px solid transparent;
+  transition: transform 0.12s ease, background 0.15s ease;
+}
+
+.bottom-nav.world-dock .nav-btn.active {
+  background: linear-gradient(180deg, #FFF6E3 0%, #F2D3A4 100%);
+  border-color: #C4915E;
+  color: #533118;
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.9),
+    0 2.5px 0 rgba(128, 82, 44, 0.35);
+}
+
+/* 3. 우측 줌 & 중앙복귀 컨트롤 — 동화풍 원형 우드 메달 버튼 */
+.world-cam-controls {
+  gap: 10px;
+}
+
+.world-cam-controls .cam-ctrl-btn {
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 28%, #FFFDF8 0%, #F3DFC0 100%);
+  border: 3px solid #7E5330;
+  color: #533118;
+  font-size: 20px;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.9),
+    inset 0 -3px 0 rgba(154, 107, 64, 0.28),
+    0 4px 0 #5C3A20,
+    0 8px 16px rgba(28, 16, 8, 0.35);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.world-cam-controls .cam-ctrl-btn.accent {
+  background: radial-gradient(circle at 35% 28%, #FFF9E4 0%, #F4CE8A 100%);
+  border-color: #825228;
+}
+
+.world-cam-controls .cam-ctrl-btn:active {
+  transform: translateY(2px) scale(0.96);
+  box-shadow: 0 2px 0 #5C3A20;
+}
+
+/* 4. 중앙 3층 셰어하우스 — 고양이 귀 지붕 + 목재 오두막 프레임 */
+.wm-house-landmark {
+  overflow: visible;
+  background: linear-gradient(180deg, #A9774D 0%, #986840 62px, #F9EEDB 62px, #F2E1C5 100%);
+  border: 3.5px solid #6E4728;
+  border-radius: 18px 18px 24px 24px;
+  padding: 10px 14px 14px;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 232, 200, 0.45),
+    0 7px 0 #57361D,
+    0 22px 40px rgba(24, 14, 6, 0.44);
+}
+
+/* 고양이 귀 기와 지붕 에셋 부착 */
+.wm-house-landmark::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% - 76px);
+  transform: translateX(-50%);
+  width: 584px;
+  height: 328px;
+  background: url('../assets/world/house-roof.png') center bottom / contain no-repeat;
+  pointer-events: none;
+  z-index: 2;
+  filter: drop-shadow(0 8px 14px rgba(32, 18, 8, 0.38));
+}
+
+/* 지붕 아래 목재 간판 헤더 바 */
+.wm-house-roof {
+  position: relative;
+  z-index: 4;
+  margin: -2px -4px 10px;
+  padding: 6px 8px;
+  border-radius: 12px;
+  background: repeating-linear-gradient(
+    180deg,
+    rgba(255, 240, 214, 0.08) 0 8px,
+    rgba(74, 44, 22, 0.08) 8px 16px
+  );
+}
+
+.wm-roof-sign {
+  background: linear-gradient(180deg, #FFF7E4 0%, #F3D9B0 100%);
+  border: 2px solid #6B4323;
+  color: #4A2B16;
+  padding: 4px 14px;
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.85),
+    0 2.5px 0 rgba(78, 48, 24, 0.45);
+}
+
+.wm-house-status-row > * {
+  background: linear-gradient(180deg, #FFFDF7 0%, #F4E4C8 100%) !important;
+  border: 1.5px solid #7C5130 !important;
+  color: #4D2E18 !important;
+  box-shadow: 0 2px 0 rgba(74, 45, 22, 0.35);
+}
+
+/* 폴더형 나무 책갈피 층 탭 */
+.wm-floor-tabs {
+  position: relative;
+  z-index: 4;
+  gap: 6px;
+  margin: 0 2px -2px;
+  padding: 0 4px;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+}
+
+.wm-floor-tabs .floor-tab {
+  height: 35px;
+  border-radius: 12px 12px 0 0;
+  background: linear-gradient(180deg, #DFC3A0 0%, #CCA980 100%);
+  border: 2px solid #7A502E;
+  border-bottom: none;
+  color: #5A3820;
+  font-weight: 800;
+  box-shadow: inset 0 2px 0 rgba(255, 248, 234, 0.45);
+}
+
+.wm-floor-tabs .floor-tab.active {
+  background: linear-gradient(180deg, #FFFBF1 0%, #F7E9D2 100%);
+  border-color: #6E4728;
+  color: #3E2210;
+  transform: translateY(-2px);
+  box-shadow:
+    inset 0 2px 0 #FFFFFF,
+    0 -2px 8px rgba(68, 40, 18, 0.14);
+}
+
+/* 원목 기둥 방 무대 프레임 */
+.wm-house-frame {
+  position: relative;
+  z-index: 5;
+  border-radius: 6px 6px 16px 16px;
+  border: 6px solid #8A5D38;
+  outline: 2px solid #5B391E;
+  background: #EED9BE;
+  box-shadow:
+    inset 0 0 0 2px rgba(255, 232, 198, 0.42),
+    0 5px 12px rgba(52, 31, 16, 0.25);
+}
+
+/* 하단 4종 액션 퀵버튼 — 입체 파스텔 우드 버튼 */
+.wm-house-quickbar {
+  position: relative;
+  z-index: 5;
+  margin-top: 12px;
+  gap: 9px;
+}
+
+.wm-qbtn {
+  padding: 9px 6px;
+  border-radius: 14px;
+  border-width: 2px;
+  font-size: 13.5px;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.88),
+    0 3.5px 0 rgba(92, 60, 36, 0.34);
+}
+
+.wm-qbtn.tone-rose {
+  background: linear-gradient(180deg, #FFF2F5 0%, #FAD4DE 100%);
+  border-color: #C97A90;
+  color: #8F2F4C;
+}
+
+.wm-qbtn.tone-amber {
+  background: linear-gradient(180deg, #FFF9E8 0%, #F7DFA8 100%);
+  border-color: #C49246;
+  color: #7A4B12;
+}
+
+.wm-qbtn.tone-violet {
+  background: linear-gradient(180deg, #F6F1FF 0%, #DFD0FA 100%);
+  border-color: #9A7EC9;
+  color: #54348F;
+}
+
+.wm-qbtn.tone-sky {
+  background: linear-gradient(180deg, #EEF8FF 0%, #CBE5FA 100%);
+  border-color: #6FA2CB;
+  color: #215785;
+}
+
+/* 5. 마법의 가마솥 화덕 에셋 + 모든 시설 공통 나무 팻말 스킨 */
+.wm-spot-art.cauldron-art {
+  width: 256px;
+  height: 192px;
+  border-radius: 0;
+  background: url('../assets/world/spot-cauldron.png') center center / contain no-repeat;
+  filter: drop-shadow(0 12px 18px rgba(26, 14, 6, 0.42));
+}
+
+.wm-spot-art.cauldron-art .wm-cauldron-img,
+.wm-spot-art.cauldron-art .wm-emoji-fallback {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* 가마솥 팻말을 돌바닥 앞쪽에 자연스럽게 밀착 */
+.wm-landmark[data-action="open-overlay"][data-tab="merge"] .wm-spot-label,
+.wm-spot-art.cauldron-art + .wm-spot-label {
+  margin-top: -28px;
+  position: relative;
+  z-index: 5;
+}
+
+/* 전체 마을 시설 공통 손글씨 나무 팻말 스타일 */
+.wm-spot-label {
+  position: relative;
+  padding: 7px 18px 8px;
+  border-radius: 10px;
+  background: linear-gradient(180deg, #E8C28E 0%, #D4A46B 55%, #C18D54 100%);
+  border: 2.5px solid #694224;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 241, 214, 0.65),
+    inset 0 -2px 0 rgba(105, 66, 36, 0.35),
+    0 4px 0 #52321A,
+    0 10px 18px rgba(24, 14, 6, 0.35);
+}
+
+/* 나무 팻말 좌우 못 장식 */
+.wm-spot-label::before,
+.wm-spot-label::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #6B4323;
+  box-shadow: inset 0 1px 0 rgba(255, 232, 200, 0.5);
+}
+
+.wm-spot-label::before { left: 6px; }
+.wm-spot-label::after { right: 6px; }
+
+.wm-spot-label strong {
+  color: #3D210E;
+  text-shadow: 0 1px 0 rgba(255, 240, 214, 0.65);
+}
+
+.wm-spot-label small {
+  color: #5C381E;
+}

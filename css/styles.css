@@ -6430,3 +6430,224 @@ body.world-body,
 .world-drawer-layer {
   bottom: max(60px, calc(56px + env(safe-area-inset-bottom))) !important;
 }
+
+/* ==========================================================================
+   v12. 하단 2그룹 일렬 자동노출 독 · 중앙 마법요리 제거 · 고양이 레이어 고정
+   ========================================================================== */
+
+/* 1. 기존 우측 세로 독 및 별도 우측 줌 버튼 숨김 */
+.world-cam-controls {
+  display: none !important;
+}
+
+.overlay-sheet-layer {
+  padding-right: 10px !important;
+  padding-bottom: calc(82px + env(safe-area-inset-bottom)) !important;
+}
+
+.world-drawer-layer {
+  bottom: calc(80px + env(safe-area-inset-bottom)) !important;
+}
+
+/* 2. 하단 2그룹 일렬 나열 + 평소 숨김 / 스와이프·움직임 시 등장 */
+.bottom-nav.world-dock.auto-hide-nav {
+  position: fixed !important;
+  left: 50% !important;
+  right: auto !important;
+  top: auto !important;
+  bottom: max(10px, env(safe-area-inset-bottom)) !important;
+  width: min(560px, calc(100% - 14px)) !important;
+  max-width: 560px !important;
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 6px !important;
+  padding: 5px 7px !important;
+  border-radius: 20px !important;
+  background: rgba(255, 250, 242, 0.94) !important;
+  backdrop-filter: blur(12px) !important;
+  -webkit-backdrop-filter: blur(12px) !important;
+  border: 1.5px solid rgba(154, 114, 82, 0.34) !important;
+  box-shadow: 0 10px 26px rgba(42, 26, 14, 0.28) !important;
+  z-index: 55 !important;
+
+  /* 평소에는 보이지 않음 */
+  opacity: 0 !important;
+  transform: translate(-50%, 26px) !important;
+  pointer-events: none !important;
+  transition: opacity 0.22s ease, transform 0.24s cubic-bezier(0.22, 1, 0.36, 1) !important;
+}
+
+.bottom-nav.world-dock.auto-hide-nav.is-visible {
+  opacity: 1 !important;
+  transform: translate(-50%, 0) !important;
+  pointer-events: auto !important;
+}
+
+.dock-group {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.dock-group-tabs {
+  flex: 1 1 auto;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 2px;
+  min-width: 0;
+}
+
+.bottom-nav.world-dock.auto-hide-nav .nav-btn {
+  width: 100% !important;
+  min-width: 0 !important;
+  min-height: 44px !important;
+  height: 44px !important;
+  padding: 3px 2px !important;
+  border-radius: 12px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 1px !important;
+  background: transparent !important;
+  border: 1px solid transparent !important;
+  color: #6C4D38 !important;
+  box-shadow: none !important;
+}
+
+.bottom-nav.world-dock.auto-hide-nav .nav-btn .nav-ico {
+  width: 22px;
+  height: 18px;
+}
+
+.bottom-nav.world-dock.auto-hide-nav .nav-btn .nav-lbl {
+  font-size: 9.5px;
+  font-weight: 800;
+  line-height: 1.05;
+  white-space: nowrap;
+}
+
+.bottom-nav.world-dock.auto-hide-nav .nav-btn.active {
+  background: #FFF1D6 !important;
+  border-color: #D7A876 !important;
+  color: #4A2C17 !important;
+}
+
+.dock-divider {
+  flex: 0 0 1px;
+  height: 28px;
+  background: rgba(154, 114, 82, 0.28);
+  margin: 0 2px;
+}
+
+.dock-group-tools {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.dock-mini-btn {
+  width: 30px;
+  height: 36px;
+  border-radius: 10px;
+  border: 1.5px solid rgba(154, 114, 82, 0.34);
+  background: #FFFDF8;
+  color: #553620;
+  font-size: 13px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  box-shadow: 0 2px 0 rgba(95, 67, 52, 0.16);
+}
+
+.dock-mini-btn:active {
+  transform: translateY(1px);
+}
+
+.dock-mini-btn.accent {
+  background: #FFE8B5;
+  border-color: #D49E5A;
+  color: #4A2C17;
+}
+
+/* 3. 마을 중앙(방 안) 중복 마법요리 핫스팟 삭제 */
+.cauldron-hotspot,
+.cauldron-label,
+.cauldron-spark {
+  display: none !important;
+}
+
+/* 4. 고양이 이미지가 배경·틀에 가려지거나 찌그러지는 현상 방지 */
+.room-cats-layer {
+  z-index: 9 !important;
+  overflow: visible !important;
+}
+
+.room-cat-actor {
+  z-index: 10;
+  overflow: visible !important;
+}
+
+.room-cat-body {
+  perspective: none !important;
+  transform-style: flat !important;
+  overflow: visible !important;
+}
+
+.room-cat-flip,
+.cat-3d-torso {
+  transform-style: flat !important;
+  overflow: visible !important;
+}
+
+.room-cat-img {
+  opacity: 1 !important;
+  visibility: visible !important;
+  max-width: 100% !important;
+  max-height: 100% !important;
+  object-fit: contain !important;
+}
+
+/* 과도한 3D 기울기(rotateX/rotateY) 대신 2D 탄성 애니메이션으로 안정화 */
+@keyframes catWalk2D {
+  0%, 100% { transform: translateY(0) rotate(-3deg) scale(1.02, 0.98); }
+  50% { transform: translateY(-4px) rotate(3deg) scale(0.98, 1.02); }
+}
+
+@keyframes catRun2D {
+  0%, 100% { transform: translateY(0) rotate(-4deg) scale(1.04, 0.95); }
+  50% { transform: translateY(-7px) rotate(4deg) scale(0.96, 1.05); }
+}
+
+@keyframes catPlayJump2D {
+  0%, 100% { transform: translateY(0) scale(1.05, 0.93); }
+  45% { transform: translateY(-11px) scale(0.96, 1.06); }
+}
+
+@keyframes catNuzzle2D {
+  0%, 100% { transform: rotate(0deg) scale(1, 1); }
+  25% { transform: rotate(-6deg) scale(1.04, 0.97); }
+  75% { transform: rotate(6deg) scale(1.04, 0.97); }
+}
+
+.room-cat-actor.state-walk .room-cat-body {
+  animation: catWalk2D 0.44s ease-in-out infinite !important;
+}
+
+.room-cat-actor.state-run .room-cat-body {
+  animation: catRun2D 0.28s ease-in-out infinite !important;
+}
+
+.room-cat-actor.state-jump .room-cat-body,
+.room-cat-actor.is-happy .room-cat-body {
+  animation: catPlayJump2D 0.52s cubic-bezier(0.28, 0.84, 0.42, 1) infinite !important;
+}
+
+.room-cat-actor.state-nuzzle .room-cat-body {
+  animation: catNuzzle2D 0.9s ease-in-out infinite !important;
+}

@@ -797,11 +797,11 @@ function renderEquippedDecorProps(equipped = {}, floorId, period) {
 }
 
 export function renderRoomSVG(state, happyCatIds = new Set(), floorId = 'kitchen') {
-  const period = getTimePeriod(state.settings.timeOverride);
+  const period = getTimePeriod(state.settings?.timeOverride);
   const unlockedFloors = state.unlockedFloors || ['kitchen'];
-  const floorEquipped = getEquippedForFloor(state, floorId);
+  const floorEquipped = state.equippedByFloor?.[floorId] || state.equipped || {};
 
-  const catsToDraw = state.ownedCats
+  const catsToDraw = (state.ownedCats || [])
     .map(id => CATS.find(c => c.id === id))
     .filter(Boolean)
     .filter(cat => {
@@ -821,32 +821,33 @@ export function renderRoomSVG(state, happyCatIds = new Set(), floorId = 'kitchen
     const scaleBaby = cat.id === 'peach' ? 0.86 : 1;
     const dispName = getCatDisplayName(cat, state);
     const care = getCatCareStatus(cat.id, state);
-    const motionState = isHappy ? 'jump' : (isSleep ? 'sleep' : 'idle');
+    const imgSrc = getCatImgPath(cat.id);
 
     return `
-      <div class="room-cat-actor cat-interactive state-${motionState} ${isHappy ? 'is-happy' : ''} ${isSleep ? 'is-sleep' : ''}"
+      <div class="room-cat-actor cat-interactive ${isHappy ? 'is-happy' : ''} ${isSleep ? 'is-sleep' : ''}"
            data-cat-id="${cat.id}"
-           style="left:${pos.left}%; top:${pos.top}%; width:${pos.size * scaleBaby}%; z-index:${Math.round(pos.top)};"
+           style="left:${pos.left}%; top:${pos.top}%; width:${pos.size * scaleBaby}%; z-index:${idx + 2};"
            title="${dispName} 쓰다듬기">
         <div class="room-cat-shadow"></div>
         <div class="room-cat-body">
           <div class="room-cat-flip">
-            ${render3DCatActorInner(cat.id, dispName, costume)}
+            <div class="cat-3d-torso">
+              <img src="${imgSrc}" alt="${dispName}" class="room-cat-img" draggable="false"
+                   onerror="this.onerror=null; this.src='./assets/cats/${cat.id}.png';" />
+              ${renderCostumeOverlay(costume, cat.id)}
+            </div>
           </div>
         </div>
-        <div class="cat-emote-pop">${isHappy ? '💕' : (!isHappy && care.cls === 'hungry' ? '🐟' : (isSleep ? 'zZ' : ''))}</div>
+        ${isHappy ? `<div class="cat-happy-hearts">💕</div>` : ''}
+        ${!isHappy && care.cls === 'hungry' ? `<div class="cat-hungry-ping">🐟</div>` : ''}
+        ${isSleep ? `<div class="cat-sleep-zzz">zZ</div>` : ''}
         <span class="room-cat-nametag">${dispName}</span>
       </div>
     `;
   }).join('');
 
-  const cauldronHotspot = floorId === 'kitchen' ? `
-    <button type="button" class="cauldron-hotspot" data-action="goto-tab" data-tab="merge" aria-label="마법 가마솥 열기 (머지 요리)">
-      <span class="cauldron-spark s1">✦</span>
-      <span class="cauldron-spark s2">✨</span>
-      <span class="cauldron-spark s3">✦</span>
-      <span class="cauldron-label">마법요리</span>
-    </button>
+  // 마을(방) 안쪽 가마솥은 하단/월드맵 가마솥과 중복되므로 제거하고 비밀 반짝이만 유지
+  const secretEggHtml = floorId === 'kitchen' ? `
     <button type="button" class="secret-easter-egg" data-action="trigger-secret-cat" title="반짝이는 무언가가 숨어있어요!" aria-label="비밀 반짝이">
       <span>✦</span>
     </button>
@@ -854,15 +855,15 @@ export function renderRoomSVG(state, happyCatIds = new Set(), floorId = 'kitchen
 
   return `
     <div class="anime-room-stage period-${period}" id="roomSvg">
-      ${renderEquippedDecorProps(floorEquipped, floorId, period)}
       <div class="room-atmosphere-layer period-${period}"></div>
+      ${renderEquippedDecorProps(floorEquipped, floorId)}
       <div class="sunmotes-layer">
         <span class="mote m1"></span>
         <span class="mote m2"></span>
         <span class="mote m3"></span>
         <span class="mote m4"></span>
       </div>
-      ${cauldronHotspot}
+      ${secretEggHtml}
       <div class="room-cats-layer">
         ${catsHtml}
       </div>

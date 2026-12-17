@@ -1,4 +1,4 @@
-// 냥이네 마법의 레시피 - Web Audio API 기반 3종 테마 사운드 (포근한 / 역동적인 / 활기찬)
+// 냥이네 마법의 레시피 - Web Audio API 기반 3종 테마 사운드 & 힐링 ASMR 루프 (v6 · Phase 2-B)
 
 class CozyAudio {
   constructor() {
@@ -8,12 +8,20 @@ class CozyAudio {
     this.bgmPlaying = false;
     this.bgmTimer = null;
     this.bgmStep = 0;
+
+    // 힐링 ASMR 루프 상태 ('off' | 'pot' | 'rain' | 'sun')
+    this.asmrMode = 'off';
+    this.asmrPlaying = false;
+    this.asmrTimer = null;
   }
 
   setEnabled(val) {
     this.enabled = !!val;
     if (!this.enabled) {
       this.stopBgm();
+      this.stopAsmr();
+    } else if (this.asmrMode !== 'off' && !this.asmrPlaying) {
+      this.startAsmr(this.asmrMode);
     }
   }
 
@@ -68,6 +76,102 @@ class CozyAudio {
     osc.stop(t + safeDur + 0.02);
   }
 
+  // 부드러운 노이즈 버스트 (빗소리·바람·보글거림 ASMR용)
+  playNoisePulse(filterFreq = 1200, qVal = 2.2, duration = 0.12, gainVal = 0.016, delay = 0) {
+    const ctx = this.ensureCtx();
+    if (!ctx) return;
+    const safeDur = Math.max(0.03, duration);
+    const sampleCount = Math.max(64, Math.floor(ctx.sampleRate * safeDur));
+    const buffer = ctx.createBuffer(1, sampleCount, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < sampleCount; i++) {
+      data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (sampleCount * 0.55));
+    }
+
+    const t = ctx.currentTime + Math.max(0, delay);
+    const src = ctx.createBufferSource();
+    src.buffer = buffer;
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(filterFreq, t);
+    filter.Q.setValueAtTime(qVal, t);
+
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.0008, t);
+    gain.gain.exponentialRampToValueAtTime(Math.max(0.001, gainVal), t + safeDur * 0.25);
+    gain.gain.exponentialRampToValueAtTime(0.0005, t + safeDur);
+
+    src.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+    src.start(t);
+    src.stop(t + safeDur + 0.01);
+  }
+
+  // 힐링 ASMR 루프 시작 ('pot' | 'rain' | 'sun')
+  startAsmr(mode = 'pot') {
+    const valid = ['pot', 'rain', 'sun'];
+    this.asmrMode = valid.includes(mode) ? mode : 'pot';
+    this.stopAsmrTimerOnly();
+    if (!this.enabled) return;
+    const ctx = this.ensureCtx();
+    if (!ctx) return;
+
+    this.asmrPlaying = true;
+    const stepAsmr = () => {
+      if (!this.enabled || !this.asmrPlaying || this.asmrMode === 'off') return;
+      if (this.asmrMode === 'pot') {
+        // 가마솥 보글보글 거품 & 온기
+        if (Math.random() < 0.78) {
+          const f = 260 + Math.random() * 240;
+          this.playTone(f, 0.09, 'sine', 0.014, Math.random() * 0.18);
+          this.playNoisePulse(950 + Math.random() * 450, 3.0, 0.08, 0.010, Math.random() * 0.2);
+        }
+      } else if (this.asmrMode === 'rain') {
+        // 창밖 잔잔한 빗방울 ASMR
+        const drops = 2 + Math.floor(Math.random() * 2);
+        for (let i = 0; i < drops; i++) {
+          this.playNoisePulse(1700 + Math.random() * 1400, 2.5, 0.09, 0.011, i * 0.14 + Math.random() * 0.08);
+        }
+      } else if (this.asmrMode === 'sun') {
+        // 햇살 바람결 & 은은한 배음
+        this.playNoisePulse(680 + Math.random() * 260, 1.4, 0.35, 0.008, 0);
+        if (Math.random() < 0.35) {
+          this.playTone(783.99, 0.45, 'sine', 0.009, 0.05);
+        }
+      }
+    };
+
+    stepAsmr();
+    const intervalMs = this.asmrMode === 'rain' ? 420 : (this.asmrMode === 'pot' ? 540 : 760);
+    this.asmrTimer = setInterval(stepAsmr, intervalMs);
+  }
+
+  stopAsmrTimerOnly() {
+    this.asmrPlaying = false;
+    if (this.asmrTimer) {
+      clearInterval(this.asmrTimer);
+      this.asmrTimer = null;
+    }
+  }
+
+  stopAsmr() {
+    this.stopAsmrTimerOnly();
+  }
+
+  toggleAsmrCycle() {
+    const order = ['off', 'pot', 'rain', 'sun'];
+    const next = order[(order.indexOf(this.asmrMode) + 1) % order.length];
+    if (next === 'off') {
+      this.asmrMode = 'off';
+      this.stopAsmr();
+    } else {
+      this.startAsmr(next);
+    }
+    return this.asmrMode;
+  }
+
   // 3가지 테마별 BGM 재생
   startBgm() {
     if (!this.enabled || this.bgmPlaying) return;
@@ -77,7 +181,6 @@ class CozyAudio {
     this.bgmStep = 0;
 
     const configs = {
-      // 1. 포근한 느낌: 느긋한 자장가풍 오르골
       cozy: {
         interval: 680,
         melody: [523.25, 659.25, 783.99, 659.25, 880.0, 783.99, 659.25, 587.33,
@@ -92,7 +195,6 @@ class CozyAudio {
           }
         }
       },
-      // 2. 역동적인 느낌: 리드미컬한 모험 아르페지오 & 펄스
       dynamic: {
         interval: 340,
         melody: [440.0, 523.25, 659.25, 880.0, 783.99, 659.25, 587.33, 659.25,
@@ -110,7 +212,6 @@ class CozyAudio {
           }
         }
       },
-      // 3. 활기찬 느낌: 통통 튀는 밝고 경쾌한 업템포 벨
       lively: {
         interval: 270,
         melody: [523.25, 659.25, 783.99, 1046.5, 880.0, 1046.5, 783.99, 659.25,
@@ -146,7 +247,6 @@ class CozyAudio {
     }
   }
 
-  // 테마별 고양이 쓰다듬기 효과음
   pet() {
     this.vibrate(16);
     const ctx = this.ensureCtx();
@@ -166,7 +266,6 @@ class CozyAudio {
       return;
     }
 
-    // cozy 기본: 냐옹 + 골골송
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     osc.type = 'triangle';

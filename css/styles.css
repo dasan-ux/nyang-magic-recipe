@@ -6284,3 +6284,149 @@ body.world-body {
   width: 82px;
   height: 82px;
 }
+
+/* ==========================================================================
+   v11. 세로형 네비게이션 탭 & 아이보리 배경 제거 · 디테일 업그레이드
+   ========================================================================== */
+
+/* 1. 마을 화면 아이보리 배경/테두리 제거 및 풀블리드 배경 유지 */
+body.world-body,
+.app-shell.world-mode,
+.main-content.world-main,
+.world-viewport {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+
+.world-canvas {
+  background-color: transparent !important;
+}
+
+/* 2. 상단 HUD — 무거운 아이보리 박스 배경 제거 & 디테일 라인 정리 */
+.app-header.world-header {
+  background: rgba(28, 22, 18, 0.36) !important;
+  backdrop-filter: blur(8px) !important;
+  -webkit-backdrop-filter: blur(8px) !important;
+  border: 1px solid rgba(255, 244, 220, 0.28) !important;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.22) !important;
+}
+
+.app-header.world-header .brand-text h1 {
+  color: #FFF9EE !important;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.45) !important;
+}
+
+.app-header.world-header .brand-sub {
+  color: #FFE7B8 !important;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.4) !important;
+}
+
+.app-header.world-header .curr-pill,
+.app-header.world-header .hud-icon-btn {
+  background: rgba(255, 250, 240, 0.22) !important;
+  border-color: rgba(255, 242, 214, 0.34) !important;
+  color: #FFFDF8 !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18) !important;
+}
+
+/* 3. 하단 가로 독 → 우측(또는 좌측) 세로형 탭 레일로 전환 및 아이보리 배경 제거 */
+.bottom-nav.world-dock {
+  position: fixed !important;
+  top: 50% !important;
+  right: max(10px, env(safe-area-inset-right)) !important;
+  bottom: auto !important;
+  left: auto !important;
+  transform: translateY(-50%) !important;
+  width: auto !important;
+  max-width: none !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  gap: 8px !important;
+  padding: 8px 6px !important;
+  border-radius: 22px !important;
+  background: rgba(25, 20, 16, 0.42) !important;
+  backdrop-filter: blur(10px) !important;
+  -webkit-backdrop-filter: blur(10px) !important;
+  border: 1px solid rgba(255, 244, 220, 0.28) !important;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.28) !important;
+  z-index: 50;
+}
+
+/* 좌측 세로형으로 쓰려면 아래 주석을 풀고 위 right/left 설정을 조절하세요.
+.bottom-nav.world-dock.side-left {
+  left: max(10px, env(safe-area-inset-left)) !important;
+  right: auto !important;
+}
+*/
+
+.bottom-nav.world-dock .nav-btn {
+  width: 52px;
+  min-height: 52px;
+  padding: 6px 4px !important;
+  border-radius: 15px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 3px !important;
+  background: rgba(255, 250, 240, 0.12) !important;
+  border: 1px solid rgba(255, 244, 220, 0.18) !important;
+  color: #FFF7E8 !important;
+  box-shadow: none !important;
+}
+
+.bottom-nav.world-dock .nav-btn .nav-lbl {
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.bottom-nav.world-dock .nav-btn.active {
+  background: rgba(255, 227, 163, 0.92) !important;
+  border-color: #FFECC2 !important;
+  color: #3B2312 !important;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25) !important;
+}
+
+/* 4. + / - / 중앙 이동 버튼 — 아이보리 박스 제거 & 세련된 미니멀 컨트롤 */
+.world-cam-controls {
+  position: fixed !important;
+  right: max(12px, env(safe-area-inset-right)) !important;
+  bottom: max(14px, env(safe-area-inset-bottom)) !important;
+  top: auto !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  gap: 6px !important;
+  z-index: 48;
+}
+
+.world-cam-controls .cam-ctrl-btn {
+  width: 36px !important;
+  height: 36px !important;
+  border-radius: 999px !important;
+  background: rgba(25, 20, 16, 0.46) !important;
+  backdrop-filter: blur(8px) !important;
+  -webkit-backdrop-filter: blur(8px) !important;
+  border: 1px solid rgba(255, 244, 220, 0.32) !important;
+  color: #FFF9EE !important;
+  font-size: 16px !important;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.24) !important;
+}
+
+.world-cam-controls .cam-ctrl-btn.accent {
+  background: rgba(255, 214, 122, 0.88) !important;
+  border-color: #FFF0C4 !important;
+  color: #3B2312 !important;
+}
+
+/* 5. 드로어 & 오버레이 시트 여백 조정 (세로 탭과 겹치지 않게) */
+.overlay-sheet-layer {
+  padding-right: max(68px, calc(62px + env(safe-area-inset-right))) !important;
+  padding-bottom: max(60px, calc(56px + env(safe-area-inset-bottom))) !important;
+}
+
+.world-drawer-layer {
+  bottom: max(60px, calc(56px + env(safe-area-inset-bottom))) !important;
+}

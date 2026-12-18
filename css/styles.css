@@ -6101,3 +6101,57 @@ body.world-body,
   color: #FFFDF8 !important;
   stroke: #FFFDF8 !important;
 }
+
+/* ==========================================================================
+   오락실 게임 플레이 중 집중 모드 (하단 메뉴 숨김 + 캔버스/조작부 한 화면 맞춤)
+   ========================================================================== */
+
+/* 1. 게임 플레이 중 하단 메뉴탭 완전 숨김 & 오버레이 하단 여백 회수 */
+body.is-playing-arcade #bottomNavDock {
+  display: none !important;
+}
+
+body.is-playing-arcade .overlay-sheet-layer {
+  padding-bottom: max(8px, env(safe-area-inset-bottom)) !important;
+}
+
+body.is-playing-arcade .overlay-sheet-head {
+  padding: 6px 12px !important;
+  min-height: 40px !important;
+}
+
+/* 2. 게임 화면(캔버스) 크기를 오버레이 내부 높이에 맞춰 비율 유지 축소 */
+body.is-playing-arcade .view-arcade {
+  gap: 6px !important;
+}
+
+body.is-playing-arcade .arcade-canvas-card {
+  padding: 4px !important;
+}
+
+body.is-playing-arcade #arcadeCanvas {
+  max-width: min(340px, calc((100dvh - 305px) * 0.85)) !important;
+  max-height: calc(100dvh - 305px) !important;
+  width: auto !important;
+  height: auto !important;
+}
+
+/* 3. 하단 조작부 터치감은 유지하면서 상하 여백만 컴팩트하게 다이어트 */
+body.is-playing-arcade .acd-shell {
+  min-height: 84px !important;
+  padding: 6px 8px !important;
+}
+
+body.is-playing-arcade .acd-slider-box {
+  gap: 5px !important;
+  padding: 6px 8px !important;
+}
+
+body.is-playing-arcade .acd-top-guide {
+  padding: 2px 8px !important;
+  font-size: 10.5px !important;
+}
+
+body.is-playing-arcade .acd-step-btn {
+  height: 58px !important;
+}

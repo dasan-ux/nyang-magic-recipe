@@ -265,13 +265,6 @@ export function renderWorldMap(ctx) {
   const guestDone = !!state.daily?.guestClaimed;
   const hasGuestItem = (state.mergeBoard || []).includes(guest.item);
 
-  // 좌측 의상실 앞마당 고양이 미리보기 (최대 3마리)
-  const boutiqueCatsHtml = (state.ownedCats || ['mochi']).slice(0, 3).map(cid => `
-    <div class="wm-mini-cat">
-      ${renderCatSVG(cid, { mood: 'happy', costume: state.catCostumes?.[cid] || 'none' })}
-    </div>
-  `).join('');
-
   // 말풍선 & 잠금 오버레이
   const bubbleHtml = speechBubble ? `
     <div class="speech-bubble" style="left:${Math.min(78, Math.max(22, speechBubble.xPct))}%; top:${Math.max(12, speechBubble.yPct - 24)}%;">

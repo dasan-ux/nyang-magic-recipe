@@ -1496,9 +1496,12 @@ function handleArcadeGameOver(gameId, { score, reason }) {
 
 function mountArcadeIfNeeded() {
   if (app.activeTab !== 'minigame' || !app.activeArcadeId) {
+    document.body.classList.remove('is-playing-arcade'); // ← 추가 1: 게임 나가면 원복
     stopArcadeGame();
     return;
   }
+  document.body.classList.add('is-playing-arcade'); // ← 추가 2: 게임 중 집중 모드 ON
+  document.getElementById('bottomNavDock')?.classList.remove('is-visible'); // ← 추가 3: 떠 있던 하단 메뉴 즉시 숨김
   if (app.modal && app.modal.type === 'arcade-result') {
     return;
   }
@@ -3357,6 +3360,7 @@ document.addEventListener('keydown', (e) => {
   let touchStartY = null;
 
   function revealDock(durationMs = 2400) {
+    if (document.body.classList.contains('is-playing-arcade')) return; // ← 이 1줄만 추가!
     dockEl.classList.add('is-visible');
     clearTimeout(hideTimer);
     hideTimer = setTimeout(() => {

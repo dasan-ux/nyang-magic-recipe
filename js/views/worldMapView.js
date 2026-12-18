@@ -377,7 +377,6 @@ export function renderWorldMap(ctx) {
           <div class="wm-spot-building boutique-bldg">
             <div class="wm-awning pink"></div>
             <div class="wm-bldg-icon">🎀</div>
-            <div class="wm-mini-cats-row">${boutiqueCatsHtml}</div>
           </div>
           <div class="wm-spot-label">
             <strong>냥이 의상실</strong>

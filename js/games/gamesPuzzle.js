@@ -2805,6 +2805,7 @@ export function createPuzzleGame(id, env) {
         ctx.fillText(`💡 힌트 (${hintsLeft})`, 24 + btnW / 2, btnY + 21);
 
         roundRect(ctx, CW / 2 + 8, btnY, btnW, 32, 10, '#FFF5E8', '#472E22', 1.8);
+        ctx.fillStyle = '#472E22'; // ← 이 1줄 추가!
         ctx.fillText('↺ 보드 비우기', CW / 2 + 8 + btnW / 2, btnY + 21);
       }
     };

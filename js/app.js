@@ -143,8 +143,18 @@ function getViewportSize() {
 }
 
 function getDefaultCamScale() {
-  const { vw } = getViewportSize();
-  return Math.max(0.62, Math.min(0.98, (vw - 20) / 560));
+  const { vw, vh } = getViewportSize();
+  // 넓은 화면에서도 세로로 하우스와 하단 마을 라벨이 함께 보이도록 높이 비율도 함께 본다
+  return Math.max(0.62, Math.min(0.98, (vw - 20) / 560, vh / 900));
+}
+
+// 마을 중앙 기본 시야 Y: 16:9 데스크톱에서 하단 랜드마크 설명 라벨이 화면 아래로 잘리지 않게 맞춘다
+const ROOM_BOTTOM_LABEL_Y = 1060;
+function getRoomHomeY() {
+  const { vh } = getViewportSize();
+  const scale = getDefaultCamScale();
+  const halfH = vh / (2 * scale);
+  return Math.max(WORLD_LANDMARKS.room.y, ROOM_BOTTOM_LABEL_Y + 18 / scale - halfH);
 }
 
 function clampWorldCamera() {
@@ -175,7 +185,7 @@ function applyWorldCamera() {
   if (!worldCam.initialized) {
     worldCam.scale = getDefaultCamScale();
     worldCam.x = WORLD_LANDMARKS.room.x;
-    worldCam.y = WORLD_LANDMARKS.room.y;
+    worldCam.y = getRoomHomeY();
     worldCam.initialized = true;
   }
   clampWorldCamera();
@@ -188,10 +198,11 @@ function applyWorldCamera() {
 
 function focusWorldLandmark(key, customOffsetY = 0) {
   const lm = WORLD_LANDMARKS[key] || WORLD_LANDMARKS.room;
+  const isRoom = !WORLD_LANDMARKS[key] || key === 'room';
   worldCam.vx = 0;
   worldCam.vy = 0;
   worldCam.targetX = lm.x;
-  worldCam.targetY = lm.y + customOffsetY;
+  worldCam.targetY = (isRoom ? getRoomHomeY() : lm.y) + customOffsetY;
   worldCam.targetScale = key === 'room' ? getDefaultCamScale() : Math.min(1.06, Math.max(getDefaultCamScale(), lm.scale));
 }
 
@@ -1584,11 +1595,19 @@ function renderWorld() {
   syncAllCatsDOM();
 }
 
+// 말풍선 표시 시간이 끝나면 월드맵 전체를 다시 그리지 않고 말풍선 요소만 제자리에서 제거한다
+// (하우스·고양이 DOM과 카메라가 그대로 유지되어 화면 깜빡임이 없음)
+function hideSpeechBubble() {
+  app.speechBubble = null;
+  const bubbleEl = worldRoot?.querySelector('.speech-bubble');
+  if (bubbleEl) bubbleEl.remove();
+}
+
 function renderOverlay() {
   if (!overlayRoot) return;
   if (app.activeTab === 'room') {
     overlayRoot.innerHTML = '';
-    overlayRoot.classList.remove('open');
+    overlayRoot.classList.remove('open', 'panel-is-merge');
     overlayRoot.setAttribute('aria-hidden', 'true');
     return;
   }
@@ -1622,6 +1641,7 @@ function renderOverlay() {
       </div>
     </div>
   `;
+  overlayRoot.classList.toggle('panel-is-merge', app.activeTab === 'merge');
   overlayRoot.classList.add('open');
   overlayRoot.setAttribute('aria-hidden', 'false');
 }
@@ -2207,8 +2227,7 @@ function petCat(catId, fromRoom = true, posPct = null) {
     app.speechBubble = { name: dispName, text: quote, xPct, yPct };
     clearTimeout(app.speechTimer);
     app.speechTimer = setTimeout(() => {
-      app.speechBubble = null;
-      if (app.activeTab === 'room') renderWorld();
+      hideSpeechBubble();
     }, 3200);
     render();
     spawnParticle(
@@ -2252,9 +2271,8 @@ function petAllCats() {
   app.speechBubble = { name: '셰어하우스 냥이들', text: '다 같이 갸르릉~ 컨디션 최고다옹!', xPct: 50, yPct: 68 };
   clearTimeout(app.speechTimer);
   app.speechTimer = setTimeout(() => {
-    app.speechBubble = null;
+    hideSpeechBubble();
     app.happyCats.clear();
-    if (app.activeTab === 'room') renderWorld();
   }, 2400);
 
   render();
@@ -2292,9 +2310,8 @@ function giveSnack(snackId) {
   app.speechBubble = { name: '냥이들', text: `${sn.name} 최고다옹! 수익 ×1.4 컨디션 발동!`, xPct: 50, yPct: 68 };
   clearTimeout(app.speechTimer);
   app.speechTimer = setTimeout(() => {
-    app.speechBubble = null;
+    hideSpeechBubble();
     app.happyCats.clear();
-    if (app.activeTab === 'room') renderWorld();
   }, 2400);
 
   if (expRes.energyGain === 0) {

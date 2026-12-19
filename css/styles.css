@@ -5051,8 +5051,9 @@ body.world-body {
 
 /* ===== 마을 주변 건물 & 인터랙티브 랜드마크 ===== */
 .wm-landmark {
+  --wm-lift: 0px;
   position: absolute;
-  transform: translate(-50%, -50%);
+  transform: translate(-50%, calc(-50% - var(--wm-lift)));
   z-index: 15;
   display: flex;
   flex-direction: column;
@@ -5066,11 +5067,11 @@ body.world-body {
 }
 
 .wm-landmark:hover {
-  transform: translate(-50%, -53%) scale(1.03);
+  transform: translate(-50%, calc(-53% - var(--wm-lift))) scale(1.03);
 }
 
 .wm-landmark:active {
-  transform: translate(-50%, -49%) scale(0.97);
+  transform: translate(-50%, calc(-49% - var(--wm-lift))) scale(0.97);
 }
 
 .wm-spot-label {
@@ -6277,4 +6278,225 @@ body.is-playing-arcade .acd-step-btn {
   background: radial-gradient(circle at 50% 35%, #FFFDF8 0%, #F5E8D5 100%);
   border: 1.5px solid #6E503D;
   border-radius: 11px;
+}
+
+/* ==========================================================================
+   UX 개선: 오늘의 손님 배너 · 마법의 가마솥 한 화면 수납 · 마을 하단 라벨
+   ========================================================================== */
+
+/* 1) 마법의 가마솥: 주문 3개 + 오늘의 손님 배너 + 5×5 보드 + 생성기 3종 한 화면 수납 */
+.view-merge {
+  gap: 5px;
+}
+
+.merge-guest-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 9px;
+  border-radius: 13px;
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  box-shadow: var(--shadow-card);
+}
+
+.merge-guest-banner.is-ready {
+  border-color: var(--mint);
+  background: #F4FBF7;
+}
+
+.mgb-avatar {
+  width: 28px;
+  height: 28px;
+  border-radius: 9px;
+  background: var(--surface-soft);
+  border: 1px solid var(--border);
+  padding: 1px;
+  flex-shrink: 0;
+  overflow: hidden;
+}
+
+.mgb-avatar .anime-cat-avatar {
+  width: 100%;
+  height: 100%;
+}
+
+.mgb-info {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+}
+
+.mgb-tag {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--ink-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mgb-tag strong { color: var(--ink); }
+
+.mgb-item {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.mgb-item-img {
+  width: 18px;
+  height: 18px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.mgb-item-name {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mgb-reward {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: var(--amber-soft);
+  color: var(--amber);
+  font-size: 10.5px;
+  font-weight: 800;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.mgb-status {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 26px;
+  padding: 0 9px;
+  border-radius: 9px;
+  border: 1px dashed var(--border);
+  background: var(--surface-soft);
+  color: var(--ink-muted);
+  font-size: 10.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.mgb-deliver-btn {
+  height: 28px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 9px;
+  background: var(--mint);
+  box-shadow: 0 2px 0 var(--mint-dark);
+  color: #FFFFFF;
+  font-size: 11.5px;
+  font-weight: 800;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.mgb-deliver-btn:active {
+  transform: translateY(1px);
+  box-shadow: 0 1px 0 var(--mint-dark);
+}
+
+/* 가마솥 패널: 헤더·본문 여백을 줄이고, 보드 칸 크기를 화면 높이에 맞춰 조절해 생성기까지 한 화면에 노출 */
+#overlayRoot.panel-is-merge .overlay-sheet-head {
+  padding: 8px 14px;
+}
+
+#overlayRoot.panel-is-merge .overlay-sheet-body {
+  padding: 8px 12px 10px;
+}
+
+@media (min-width: 700px) {
+  #overlayRoot.panel-is-merge {
+    padding-top: calc(66px + env(safe-area-inset-top));
+    padding-bottom: calc(72px + env(safe-area-inset-bottom));
+  }
+}
+
+.orders-strip { gap: 5px; }
+
+.order-card {
+  padding: 5px 7px;
+  gap: 4px;
+}
+
+.order-cat-mini {
+  width: 26px;
+  height: 26px;
+}
+
+.order-deliver-btn,
+.order-status-slot {
+  height: 22px;
+}
+
+.order-req-img {
+  width: 18px;
+  height: 18px;
+}
+
+.merge-board-card {
+  padding: 6px;
+}
+
+.merge-board-head {
+  min-height: 28px;
+  margin-bottom: 4px;
+}
+
+.merge-grid {
+  max-width: min(100%, calc(100dvh - 524px));
+  gap: 5px;
+  padding: 5px;
+}
+
+.merge-inspector {
+  margin-top: 5px;
+  min-height: 36px;
+  padding: 4px 9px;
+}
+
+.insp-item-img {
+  width: 24px;
+  height: 24px;
+}
+
+.generators-bar { gap: 5px; }
+
+.gen-btn {
+  height: 46px;
+  padding: 4px 7px;
+}
+
+.gen-item-img {
+  width: 30px;
+  height: 30px;
+}
+
+/* 2) 마을 하단 랜드마크 설명 라벨이 16:9 데스크톱 화면 아래로 잘리지 않도록 살짝 올림 */
+.wm-cauldron-spot { --wm-lift: 8px; }
+
+.wm-board-spot,
+.wm-guest-spot { --wm-lift: 16px; }
+
+.wm-cauldron-spot .wm-spot-label,
+.wm-board-spot .wm-spot-label,
+.wm-guest-spot .wm-spot-label {
+  margin-top: -20px;
+  padding: 5px 14px 6px;
 }

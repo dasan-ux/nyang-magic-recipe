@@ -3,9 +3,10 @@
 import {
   CATS, MERGE_CHAINS,
   getMergeItemMeta, getMaxEnergy, getCatAffinityEnergyBonus,
-  getCatDisplayName, getOrderComboMult
+  getCatDisplayName, getOrderComboMult, getTodayGuest
 } from '../data.js';
 import { getEnergyRecoverIntervalSec } from '../storage.js';
+import { getTodayKey } from '../art/hiddenStages.js';
 import { renderCatSVG } from '../art/cats.js';
 import { icon } from '../art/icons.js';
 
@@ -30,6 +31,15 @@ export function renderMergeView(ctx) {
 
   const neededSet = new Set();
   state.orders.forEach(o => o.reqs.forEach(r => neededSet.add(r)));
+
+  // 오늘의 손님: 아직 선물 전이면 손님이 원하는 재료도 '필요한 재료'로 표시하고 컴팩트 배너를 노출
+  const dateKey = state.daily?.dateKey || getTodayKey();
+  const guest = getTodayGuest(dateKey);
+  const guestDone = !!state.daily?.guestClaimed;
+  const guestCat = CATS.find(c => c.id === guest.catId) || CATS[0];
+  const guestName = getCatDisplayName(guestCat, state);
+  const hasGuestItem = board.includes(guest.item);
+  if (!guestDone) neededSet.add(guest.item);
 
   // 보드 위 합칠 수 있는 짝(2개 이상 + 최고 등급 미만) 탐색
   const itemCounts = {};
@@ -84,6 +94,25 @@ export function renderMergeView(ctx) {
       </div>
     `;
   }).join('');
+
+  const guestBannerHtml = guestDone ? '' : `
+    <div class="merge-guest-banner ${hasGuestItem ? 'is-ready' : ''}">
+      <div class="mgb-avatar">
+        ${renderCatSVG(guestCat.id, { mood: hasGuestItem ? 'happy' : 'idle', costume: (state.catCostumes && state.catCostumes[guestCat.id]) || 'none' })}
+      </div>
+      <div class="mgb-info">
+        <span class="mgb-tag">오늘의 손님 · <strong>${guestName}</strong></span>
+        <span class="mgb-item">
+          <img src="./assets/items/${guest.item}.png" alt="${guest.itemName}" class="mgb-item-img" draggable="false" />
+          <strong class="mgb-item-name">${guest.itemName}</strong>
+        </span>
+      </div>
+      <span class="mgb-reward">${icon('star')}+${guest.rewardStars} · ${icon('paw')}+${guest.rewardJelly}</span>
+      ${hasGuestItem
+        ? `<button type="button" class="mgb-deliver-btn" data-action="deliver-daily-guest">선물하기</button>`
+        : `<span class="mgb-status">재료 필요</span>`}
+    </div>
+  `;
 
   const cellsHtml = board.map((itemId, idx) => {
     const meta = itemId ? getMergeItemMeta(itemId) : null;
@@ -146,6 +175,8 @@ export function renderMergeView(ctx) {
       <div class="orders-strip">
         ${ordersHtml}
       </div>
+
+      ${guestBannerHtml}
 
       <div class="merge-board-card">
         ${mergeMagicNote ? `<div class="magic-toast-floating">${mergeMagicNote}</div>` : ''}

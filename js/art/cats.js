@@ -81,7 +81,7 @@ function renderCostumeShape(co, filterAttr = '') {
   const c1 = co.primary || '#FFC2D1';
   const c2 = co.secondary || '#FF8DA5';
   const c3 = co.accent || '#FFE699';
-  const STORY_INK = '#5A3E30';
+  const ink = typeof STORY_INK !== 'undefined' ? STORY_INK : '#5A3E30'; // ← 이 줄 추가
 
   switch (co.shape) {
     // ===== 1. 리본 · 머리핀 (Pixepal 청키 블록 리본 & 도트 핀) =====

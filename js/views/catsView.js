@@ -138,7 +138,7 @@ export function renderCatsView(ctx) {
               return `
                 <div class="costume-tile-wrap">
                   <button type="button"
-                          class="costume-tile ${isWearing ? 'wearing' : ''} ${busyByOther ? 'busy' : ''} ${co.isHidden ? 'legendary' : ''} ${!isOwned && !canBuy ? 'dim' : ''} ${isPreviewing ? 'previewing' : ''}"
+                          class="costume-tile soup-costume-tile ${isWearing ? 'wearing' : ''} ${busyByOther ? 'busy' : ''} ${co.isHidden ? 'legendary' : ''} ${!isOwned && !canBuy ? 'dim' : ''} ${isPreviewing ? 'previewing' : ''}"
                           data-action="${actionAttr}"
                           data-cat-id="${cat.id}"
                           data-costume-id="${co.id}"

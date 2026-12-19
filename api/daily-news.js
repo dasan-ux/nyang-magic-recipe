@@ -449,6 +449,7 @@ async function summarizeWithGemini(apiKey, candidates, startedAt, preDiscovered,
   const prompt = [
     `한국 뉴스 편집자로서 아래 네이버·다음 뉴스 헤드라인(모두 어제 0시 이후 오늘의 최신 기사) 중 오늘의 가장 중요한 '서로 다른 주제' ${MAX_ITEMS}개를 골라라.`,
     `- 같은 사건·인물·이슈를 다룬 헤드라인은 한 주제로 묶고 그중 대표 하나만 고른다. ${MAX_ITEMS}개는 서로 겹치지 않아야 한다.`,
+    `- 가능하면 정치·경제·사회·국제·IT/과학 등 분야를 고르게 섞어 ${MAX_ITEMS}개를 골라라.`,
     `- 각 픽마다 한국어 한 문장(35자 내외)의 1줄 요약을 쓴다. 헤드라인에 있는 사실만 쓰고 추측·과장하지 마라.`,
     `- 출력은 JSON 객체 하나만: {"picks":[{"index":<목록 번호>,"summary":"<1줄 요약>"}]} (정확히 ${MAX_ITEMS}개)`,
     '',

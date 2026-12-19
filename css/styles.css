@@ -6202,3 +6202,44 @@ body.is-playing-arcade .acd-step-btn {
   box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.9);
   cursor: pointer;
 }
+
+/* ==========================================================================
+   고양이와 스프 풍 고양이꾸미기(옷장) 스킨
+   ========================================================================== */
+.soup-wardrobe-box {
+  background: linear-gradient(180deg, #FFFDF8 0%, #F7EBDA 100%);
+  border: 2px solid #6E503D;
+  border-radius: 18px;
+  box-shadow: 0 3px 0 rgba(90, 62, 48, 0.16);
+}
+
+.soup-preview-stage {
+  background: radial-gradient(circle at 50% 30%, #FFFDF9 0%, #F4E6D2 100%);
+  border: 1.8px solid #7C5C47;
+  border-radius: 15px;
+}
+
+.soup-costume-tile {
+  background: #FFFDF9;
+  border: 1.8px solid #7C5C47;
+  border-radius: 14px;
+  box-shadow: 0 3px 0 rgba(90, 62, 48, 0.14);
+}
+
+.soup-costume-tile.wearing {
+  border-color: #3E8E68;
+  background: #F2FBF5;
+  box-shadow: 0 3px 0 rgba(62, 142, 104, 0.22);
+}
+
+.soup-costume-tile.previewing {
+  border-color: #D98A3C;
+  background: #FFF9EE;
+  box-shadow: 0 0 0 2px rgba(217, 138, 60, 0.25), 0 3px 0 rgba(168, 98, 34, 0.22);
+}
+
+.soup-costume-tile .pixepal-co-swatch {
+  background: radial-gradient(circle at 50% 35%, #FFFDF8 0%, #F5E8D5 100%);
+  border: 1.5px solid #6E503D;
+  border-radius: 11px;
+}

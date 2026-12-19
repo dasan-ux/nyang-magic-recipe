@@ -578,26 +578,6 @@ function renderPlantDecor(item) {
   );
 }
 
-  const fallbackSvg = `
-    <svg viewBox="0 0 80 112" style="width:100%;height:auto;display:block;filter:${SOFT_SHADOW};">
-      <path d="M40 58 C24 44 16 28 29 22 C39 18 40 36 40 58 Z" fill="#78C984" stroke="${STORY_INK}" stroke-width="1.8"/>
-      <path d="M40 58 C56 44 64 28 51 22 C41 18 40 36 40 58 Z" fill="#8DD998" stroke="${STORY_INK}" stroke-width="1.8"/>
-      <path d="M40 56 V24" stroke="${STORY_INK}" stroke-width="1.9" stroke-linecap="round"/>
-      <circle cx="40" cy="21" r="10.5" fill="${c}" stroke="${STORY_INK}" stroke-width="1.9"/>
-      <circle cx="40" cy="21" r="4.2" fill="#FFE07D" stroke="${STORY_INK}" stroke-width="1.3"/>
-      <polygon points="21,60 59,60 53,101 27,101" fill="#E39772" stroke="${STORY_INK}" stroke-width="2" stroke-linejoin="round"/>
-      <rect x="17" y="55" width="46" height="9" rx="4" fill="#F2AE8C" stroke="${STORY_INK}" stroke-width="1.9"/>
-    </svg>
-  `;
-  return renderFurnitureLayerWithPng(
-    FURNITURE_PNG_MAP[id],
-    item.name,
-    'left:86%;top:60%;transform:translate(-50%,-50%);width:15%',
-    3,
-    fallbackSvg
-  );
-}
-
 // ===== 6. 원목 협탁 + 작은 소품 (수채화 PNG 우선 + 동화책 SVG Fallback) =====
 function renderSmallPropDecor(item) {
   if (!item) return '';

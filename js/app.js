@@ -29,15 +29,14 @@ import { renderMinigameView } from './views/minigameView.js';
 import { renderAlbumView, getReadyMissionCounts } from './views/albumView.js';
 
 // ===== 앱 버전 · 패치 노트 (새 버전 배포 시 APP_VERSION과 sw.js CACHE_NAME을 함께 올려요) =====
-const APP_VERSION = 'v54';
+const APP_VERSION = 'v55';
 const APP_VERSION_STORAGE_KEY = 'nyang_seen_version';
 const NEWS_DATE_STORAGE_KEY = 'nyang_last_news_date';
 const PATCH_NOTES = [
-  { icon: '🌦️', text: '기상청(KMA) 날씨 모델을 먼저 조회해 더 정확해졌어요 (데이터가 없으면 기본 모델로 자동 폴백)' },
-  { icon: '💱', text: '달러·엔화·유로·위안 실시간 환율을 물어보면 바로 알려줘요' },
-  { icon: '📰', text: '구글뉴스 실시간 검색으로 요즘 뉴스와 이슈를 정리해줘요' },
-  { icon: '🐱', text: '매일 0시, 「모찌의 오늘의 신문」 핫뉴스 5선이 도착해요' },
-  { icon: '✨', text: '새 패치가 배포되면 알림 배너로 바로 새로고침할 수 있어요' }
+  { icon: '📱', text: '휴대폰 화면에서도 상단 헤더가 잘리지 않도록 정리했어요' },
+  { icon: '📰', text: '「모찌의 오늘의 신문」이 네이버 뉴스·다음 뉴스 최신 헤드라인을 가져와요' },
+  { icon: '🕛', text: '어제 0시 이후 새 뉴스만 골라 오래된 기사가 섞이지 않아요' },
+  { icon: '🧱', text: '별빛 벽돌깨기는 10스테이지를 깨면 1스테이지로 돌아가 다시 순환해요' }
 ];
 
 const { state: initialState, offlineReward: initialOffline } = loadState();
@@ -530,18 +529,34 @@ function escapeHtml(str) {
     .replace(/'/g, '&#39;');
 }
 
+// 기사 발행 시각을 KST 기준으로 읽기 쉽게 표시 (오늘·어제 HH:MM, 그 밖에는 날짜+시각)
 function formatNewsTime(pubDate) {
   const d = new Date(pubDate);
   if (isNaN(d.getTime())) return '';
-  const diffMin = Math.floor((Date.now() - d.getTime()) / 60000);
-  if (diffMin < 1) return '방금 전';
-  if (diffMin < 60) return `${diffMin}분 전`;
-  const diffH = Math.floor(diffMin / 60);
-  if (diffH < 24) return `${diffH}시간 전`;
+  const kstDayKey = (dt) => {
+    try {
+      return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit' }).format(dt);
+    } catch {
+      return new Date(dt.getTime() + 9 * 3600 * 1000).toISOString().slice(0, 10);
+    }
+  };
+  const now = new Date();
+  const dayKey = kstDayKey(d);
+  const todayKey = kstDayKey(now);
+  const yesterdayKey = kstDayKey(new Date(now.getTime() - 24 * 60 * 60 * 1000));
+  let hhmm = '';
   try {
-    return new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric' }).format(d);
+    hhmm = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(d);
   } catch {
-    return `${d.getMonth() + 1}월 ${d.getDate()}일`;
+    hhmm = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  }
+  if (dayKey === todayKey) return `오늘 ${hhmm}`;
+  if (dayKey === yesterdayKey) return `어제 ${hhmm}`;
+  try {
+    const md = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric' }).format(d);
+    return `${md} ${hhmm}`;
+  } catch {
+    return `${d.getMonth() + 1}월 ${d.getDate()}일 ${hhmm}`;
   }
 }
 
@@ -1634,7 +1649,7 @@ function renderModal() {
                   </a>`;
               }).join('')}
             </div>
-            <div class="news-foot">Google News 실시간 헤드라인 기준 · 기사를 누르면 원문이 새 창으로 열려요</div>
+            <div class="news-foot">네이버 뉴스 · 다음 뉴스 최신 헤드라인 기준 · 기사를 누르면 원문이 새 창으로 열려요</div>
             <div class="modal-btn-row">
               <button type="button" class="mini-btn outline" data-action="refresh-daily-news">새로고침</button>
               <button type="button" class="modal-primary-btn" data-action="close-modal">확인</button>

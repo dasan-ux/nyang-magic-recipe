@@ -6732,3 +6732,104 @@ body.is-playing-arcade .acd-step-btn {
   color: #9A6310;
   font-weight: 800;
 }
+
+/* ==========================================================================
+8. v55: 모바일 헤더 컴팩트 정리 — 360~430px 휴대폰에서도 상단 헤더가 잘리지 않게
+   (📰 오늘의 신문 버튼이 추가되면서 우측 HUD가 화면 밖으로 밀려나던 문제 수정)
+   ========================================================================== */
+@media (max-width: 520px) {
+  .app-header {
+    gap: 4px;
+    padding-left: 8px;
+    padding-right: 8px;
+  }
+  .app-header .brand-title {
+    gap: 5px;
+    flex: 1 1 auto;
+    min-width: 0;
+    flex-shrink: 1;
+    overflow: hidden;
+  }
+  .app-header .brand-icon {
+    width: 26px;
+    height: 26px;
+    border-radius: 8px;
+  }
+  .app-header .brand-text {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+  }
+  .app-header .brand-text h1 {
+    font-size: 12.5px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .app-header .brand-sub {
+    font-size: 9.5px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .app-header .hud-right {
+    gap: 3px;
+    flex-shrink: 0;
+  }
+  .app-header .currency-bar {
+    gap: 3px;
+  }
+  .app-header .curr-pill {
+    height: 24px;
+    padding: 0 5px;
+    gap: 2px;
+    font-size: 10.5px;
+  }
+  .app-header .curr-pill .curr-ico {
+    font-size: 10.5px;
+  }
+  .app-header .hud-icon-btn {
+    width: 26px;
+    height: 26px;
+    border-radius: 8px;
+    font-size: 12.5px;
+  }
+  .app-header .hud-icon-btn .hud-emoji {
+    font-size: 13px;
+  }
+  .app-header .hud-quest-badge {
+    top: -3px;
+    right: -3px;
+    min-width: 13px;
+    height: 13px;
+    padding: 0 3px;
+    font-size: 8.5px;
+  }
+}
+
+@media (max-width: 370px) {
+  .app-header {
+    gap: 3px;
+    padding-left: 6px;
+    padding-right: 6px;
+  }
+  .app-header .brand-title { gap: 4px; }
+  .app-header .brand-icon { width: 24px; height: 24px; border-radius: 7px; }
+  .app-header .brand-text h1 { font-size: 11.5px; }
+  .app-header .brand-sub { font-size: 9px; }
+  .app-header .hud-right { gap: 2px; }
+  .app-header .currency-bar { gap: 2px; }
+  .app-header .curr-pill { height: 23px; padding: 0 4px; font-size: 10px; }
+  .app-header .curr-pill .curr-ico { font-size: 10px; }
+  .app-header .hud-icon-btn { width: 25px; height: 25px; border-radius: 7px; font-size: 12px; }
+  .app-header .hud-icon-btn .hud-emoji { font-size: 12px; }
+}
+
+@media (max-width: 340px) {
+  .app-header { gap: 2px; padding-left: 5px; padding-right: 5px; }
+  .app-header .brand-icon { width: 22px; height: 22px; }
+  .app-header .brand-text h1 { font-size: 10.5px; }
+  .app-header .brand-sub { font-size: 8.5px; }
+  .app-header .curr-pill { height: 22px; padding: 0 3px; font-size: 9.5px; gap: 1px; }
+  .app-header .curr-pill .curr-ico { font-size: 9.5px; }
+  .app-header .hud-icon-btn { width: 23px; height: 23px; }
+  .app-header .hud-icon-btn .hud-emoji { font-size: 11px; }
+}

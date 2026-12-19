@@ -1746,7 +1746,7 @@ export function createActionGame(id, env) {
   if (id === 'star_breaker') {
     let padX = CW / 2, padHalfW = 40, wideTimer = 0;
     let balls = [{ x: CW / 2, y: CH - 75, vx: 155, vy: -240 }];
-    let stageNum = 1, bricks = [], powerups = [], lives = 3;
+    let stageNum = 1, loopCount = 1, bricks = [], powerups = [], lives = 3;
     const ballTrail = [];
     const cols = 6, bw = (CW - 36) / cols;
 
@@ -1832,7 +1832,9 @@ export function createActionGame(id, env) {
 
     function getStageSpeedMult() {
       const tier = getDifficultyTier(env.getScore());
-      return (1 + Math.min(0.45, (stageNum - 1) * 0.05)) * (1 + (tier - 1) * 0.08);
+      // 10스테이지 순환 회차가 올라갈수록 볼이 조금씩 빨라지도록 회차 보정을 더한다 (최대치 유지)
+      const cycleStage = (stageNum - 1) + Math.min(9, (loopCount - 1) * 3);
+      return (1 + Math.min(0.45, cycleStage * 0.05)) * (1 + (tier - 1) * 0.08);
     }
 
     function applyBallsSpeed(speedMult) {
@@ -1846,7 +1848,7 @@ export function createActionGame(id, env) {
 
     function buildStage(num) {
       const idx = (num - 1) % STAGE_PATTERNS.length;
-      const pattern = STAGE_PATTERNS[idx];
+      const pattern = STAGE_PATTERNS[idx] || STAGE_PATTERNS[0];
       const palette = [
         ['#FF8BA7', '#C95472'],
         ['#FFB940', '#C78016'],
@@ -1968,12 +1970,26 @@ export function createActionGame(id, env) {
               }
 
               if (bricks.length === 0) {
-                stageNum++;
+                let looped = false;
+                if (stageNum >= STAGE_PATTERNS.length) {
+                  // 10스테이지 클리어 → 1스테이지로 순환 (점수·목숨 유지, 회차 +1)
+                  stageNum = 1;
+                  loopCount++;
+                  looped = true;
+                } else {
+                  stageNum++;
+                }
                 audio.fanfare();
-                const clearBonus = 60 + stageNum * 15;
+                const clearBonus = 60 + stageNum * 15 + (loopCount - 1) * 150;
                 env.addScore(clearBonus, CW / 2, CH / 2, '#FFCA45');
-                env.popup(`STAGE ${stageNum} (+${clearBonus})`, CW / 2, CH / 2 - 22, '#FFE066');
+                if (looped) {
+                  env.popup(`10스테이지 클리어! (+${clearBonus})`, CW / 2, CH / 2 - 40, '#FFE066');
+                  env.popup(`1스테이지 (${loopCount}회차) 시작!`, CW / 2, CH / 2 - 14, '#FFFFFF');
+                } else {
+                  env.popup(`STAGE ${stageNum} (+${clearBonus})`, CW / 2, CH / 2 - 22, '#FFE066');
+                }
                 if (env.ring) env.ring(CW / 2, CH / 2, '#FFCA45', 48);
+                if (env.flash) env.flash('#FFE885', looped ? 0.2 : 0.1);
                 buildStage(stageNum);
                 applyBallsSpeed(getStageSpeedMult());
               }
@@ -2054,11 +2070,14 @@ export function createActionGame(id, env) {
         }
 
         drawLivesHUD(ctx, lives, 3);
-        roundRect(ctx, CW - 124, 10, 66, 20, 6, 'rgba(46, 43, 82, 0.78)', '#FFF5C2', 1.2);
+        const stgLabel = loopCount > 1 ? `STG ${stageNum}/10 · ${loopCount}회차` : `STG ${stageNum}/10`;
+        const stgPillW = loopCount > 1 ? 106 : 66;
+        const stgPillX = CW - 58 - stgPillW;
+        roundRect(ctx, stgPillX, 10, stgPillW, 20, 6, 'rgba(46, 43, 82, 0.78)', '#FFF5C2', 1.2);
         ctx.fillStyle = '#FFF5C2';
         ctx.font = '800 10.5px Jua, sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText(`STG ${stageNum}/10`, CW - 91, 24);
+        ctx.fillText(stgLabel, stgPillX + stgPillW / 2, 24);
         drawDifficultyBadge(ctx, env.getScore());
       }
     };

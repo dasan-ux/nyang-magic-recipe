@@ -3,9 +3,10 @@
 import { CATS, FURNITURE, getCatDisplayName, getCatCareStatus, getEquippedForFloor } from '../data.js';
 import { renderCostumeOverlay } from './cats.js';
 
-// 고양이 수채화 포즈와 동일한 따뜻한 코코아 브라운 선화 컬러
-const STORY_INK = '#5F4334';
-const SOFT_SHADOW = 'drop-shadow(0 4px 7px rgba(95, 67, 52, 0.20))';
+// 고양이와 스프 수채화 손그림 톤 공통 상수
+const STORY_INK = '#5A3E30';
+const SOFT_SHADOW = 'drop-shadow(0 5px 8px rgba(90, 62, 48, 0.22))';
+const WARM_GLOW = 'drop-shadow(0 0 10px rgba(255, 224, 138, 0.55))';
 
 // 1층 중앙 마법 가마솥 수채화 PNG 경로
 export const CAULDRON_PNG = './assets/furniture/cauldron_main.png';
@@ -248,21 +249,25 @@ function renderWallpaperLayer(wallItem, floorId) {
     <div class="custom-room-shell" style="position:absolute;inset:0;pointer-events:none;z-index:1;">
       <div style="position:absolute;left:0;right:0;top:0;height:65%;background-color:${base};">
         <svg width="100%" height="100%" style="display:block;">${patternSvg}</svg>
-        <div style="position:absolute;left:0;right:0;bottom:0;height:21%;background:${floorPalette.wainscot};border-top:2px solid rgba(95,67,52,0.35);"></div>
+        <!-- 수채화 종이 햇살 & 가장자리 번짐 효과 -->
+        <div style="position:absolute;inset:0;background:radial-gradient(circle at 50% 24%, rgba(255,253,245,0.45) 0%, rgba(255,244,228,0.08) 58%, rgba(120,82,58,0.12) 100%);"></div>
+        <div style="position:absolute;left:0;right:0;bottom:0;height:21%;background:${floorPalette.wainscot};border-top:2.2px solid rgba(90,62,48,0.42);box-shadow:inset 0 2px 0 rgba(255,255,255,0.6);"></div>
         ${floorArchDecor}
       </div>
 
-      <div style="position:absolute;left:0;right:0;top:64.5%;height:2.4%;background:${floorPalette.rail};border-top:1.5px solid rgba(95,67,52,0.55);border-bottom:1.5px solid rgba(95,67,52,0.55);"></div>
+      <div style="position:absolute;left:0;right:0;top:64.5%;height:2.4%;background:${floorPalette.rail};border-top:1.8px solid ${STORY_INK};border-bottom:1.8px solid ${STORY_INK};box-shadow:0 3px 6px rgba(90,62,48,0.14);"></div>
 
       <div style="position:absolute;left:0;right:0;top:66.8%;bottom:0;background:linear-gradient(180deg, ${floorPalette.top} 0%, ${floorPalette.bot} 100%);">
-        <svg viewBox="0 0 360 120" preserveAspectRatio="none" style="width:100%;height:100%;display:block;opacity:0.32;">
-          <line x1="0" y1="26" x2="360" y2="26" stroke="${STORY_INK}" stroke-width="1.4"/>
-          <line x1="0" y1="56" x2="360" y2="56" stroke="${STORY_INK}" stroke-width="1.5"/>
-          <line x1="0" y1="88" x2="360" y2="88" stroke="${STORY_INK}" stroke-width="1.6"/>
-          <line x1="90" y1="0" x2="64" y2="120" stroke="${STORY_INK}" stroke-width="1.2"/>
-          <line x1="180" y1="0" x2="180" y2="120" stroke="${STORY_INK}" stroke-width="1.2"/>
-          <line x1="270" y1="0" x2="296" y2="120" stroke="${STORY_INK}" stroke-width="1.2"/>
+        <svg viewBox="0 0 360 120" preserveAspectRatio="none" style="width:100%;height:100%;display:block;opacity:0.34;">
+          <line x1="0" y1="26" x2="360" y2="26" stroke="${STORY_INK}" stroke-width="1.5"/>
+          <line x1="0" y1="56" x2="360" y2="56" stroke="${STORY_INK}" stroke-width="1.6"/>
+          <line x1="0" y1="88" x2="360" y2="88" stroke="${STORY_INK}" stroke-width="1.7"/>
+          <line x1="90" y1="0" x2="64" y2="120" stroke="${STORY_INK}" stroke-width="1.3"/>
+          <line x1="180" y1="0" x2="180" y2="120" stroke="${STORY_INK}" stroke-width="1.3"/>
+          <line x1="270" y1="0" x2="296" y2="120" stroke="${STORY_INK}" stroke-width="1.3"/>
         </svg>
+        <!-- 바닥 가장자리 부드러운 음영 -->
+        <div style="position:absolute;inset:0;background:radial-gradient(ellipse at 50% 35%, rgba(255,250,240,0.22) 0%, rgba(90,62,48,0.14) 100%);"></div>
       </div>
     </div>
   `;
@@ -394,49 +399,49 @@ function renderWindowSection(winItem, period, floorId) {
   );
 }
 
-// ===== 3. 러그 · 쿠션 (수채화 PNG 우선 + 동화책 SVG Fallback) =====
+// ===== 3. 러그 · 쿠션 (펠트 수채화 질감) =====
 function renderRugDecor(item) {
   if (!item || item.id === 'rug_none') return '';
   const c = item.previewColor || '#FFE4EC';
   const id = item.id;
 
-  let centerMotif = `<ellipse cx="100" cy="40" rx="62" ry="18" fill="none" stroke="rgba(255,255,255,0.78)" stroke-width="2" stroke-dasharray="5 4"/>`;
+  let centerMotif = `<ellipse cx="100" cy="40" rx="60" ry="17" fill="none" stroke="rgba(255,253,245,0.88)" stroke-width="2.2" stroke-dasharray="6 4" stroke-linecap="round"/>`;
   if (id.includes('paw')) {
     centerMotif = `
-      <ellipse cx="100" cy="44" rx="14" ry="9" fill="#FF9EB5" stroke="${STORY_INK}" stroke-width="1.4"/>
-      <circle cx="83" cy="34" r="4.5" fill="#FF9EB5" stroke="${STORY_INK}" stroke-width="1.3"/>
-      <circle cx="94" cy="29" r="4.5" fill="#FF9EB5" stroke="${STORY_INK}" stroke-width="1.3"/>
-      <circle cx="106" cy="29" r="4.5" fill="#FF9EB5" stroke="${STORY_INK}" stroke-width="1.3"/>
-      <circle cx="117" cy="34" r="4.5" fill="#FF9EB5" stroke="${STORY_INK}" stroke-width="1.3"/>
+      <ellipse cx="100" cy="44" rx="14" ry="9" fill="#FF9EB5" stroke="${STORY_INK}" stroke-width="1.8"/>
+      <circle cx="83" cy="34" r="4.6" fill="#FF9EB5" stroke="${STORY_INK}" stroke-width="1.6"/>
+      <circle cx="94" cy="29" r="4.6" fill="#FF9EB5" stroke="${STORY_INK}" stroke-width="1.6"/>
+      <circle cx="106" cy="29" r="4.6" fill="#FF9EB5" stroke="${STORY_INK}" stroke-width="1.6"/>
+      <circle cx="117" cy="34" r="4.6" fill="#FF9EB5" stroke="${STORY_INK}" stroke-width="1.6"/>
     `;
   } else if (id.includes('flower') || id.includes('sunflower') || id.includes('sakura')) {
     centerMotif = `
-      <circle cx="100" cy="40" r="15" fill="#FFFFFF" opacity="0.88" stroke="${STORY_INK}" stroke-width="1.4"/>
-      <circle cx="100" cy="40" r="7" fill="#FFD166" stroke="${STORY_INK}" stroke-width="1.3"/>
+      <circle cx="100" cy="40" r="15" fill="#FFFDF8" opacity="0.92" stroke="${STORY_INK}" stroke-width="1.8"/>
+      <circle cx="100" cy="40" r="7" fill="#FFD166" stroke="${STORY_INK}" stroke-width="1.6"/>
     `;
   } else if (id.includes('rainbow') || id.includes('cloud')) {
     centerMotif = `
-      <path d="M55 48a45 20 0 0 1 90 0" fill="none" stroke="#FFA3B8" stroke-width="4.5" stroke-linecap="round"/>
-      <path d="M63 48a37 16 0 0 1 74 0" fill="none" stroke="#FFE28A" stroke-width="4.5" stroke-linecap="round"/>
-      <path d="M71 48a29 12 0 0 1 58 0" fill="none" stroke="#A6E2FF" stroke-width="4.5" stroke-linecap="round"/>
+      <path d="M55 48a45 20 0 0 1 90 0" fill="none" stroke="#FFA3B8" stroke-width="5" stroke-linecap="round"/>
+      <path d="M63 48a37 16 0 0 1 74 0" fill="none" stroke="#FFE28A" stroke-width="5" stroke-linecap="round"/>
+      <path d="M71 48a29 12 0 0 1 58 0" fill="none" stroke="#A6E2FF" stroke-width="5" stroke-linecap="round"/>
     `;
   } else if (id.includes('zodiac') || id.includes('moonlace')) {
     centerMotif = `
       <polygon points="100,23 105,34 117,35 108,42 111,53 100,47 89,53 92,42 83,35 95,34"
-               fill="#FFE68A" stroke="${STORY_INK}" stroke-width="1.4" stroke-linejoin="round"/>
+               fill="#FFE68A" stroke="${STORY_INK}" stroke-width="1.8" stroke-linejoin="round"/>
     `;
   } else if (id.includes('picnic') || id.includes('quilt')) {
     centerMotif = `
-      <rect x="34" y="37" width="132" height="6" rx="3" fill="rgba(255,255,255,0.68)"/>
-      <rect x="96" y="16" width="8" height="48" rx="4" fill="rgba(255,255,255,0.68)"/>
+      <rect x="34" y="37" width="132" height="6" rx="3" fill="rgba(255,253,245,0.75)"/>
+      <rect x="96" y="16" width="8" height="48" rx="4" fill="rgba(255,253,245,0.75)"/>
     `;
   }
 
   const fallbackSvg = `
     <svg viewBox="0 0 200 80" style="width:100%;height:auto;display:block;">
-      <ellipse cx="100" cy="44" rx="90" ry="29" fill="rgba(95,67,52,0.14)"/>
-      <ellipse cx="100" cy="40" rx="89" ry="28" fill="${c}" stroke="${STORY_INK}" stroke-width="2"/>
-      <ellipse cx="100" cy="39" rx="81" ry="23" fill="none" stroke="rgba(255,255,255,0.72)" stroke-width="1.8" stroke-dasharray="5 4"/>
+      <ellipse cx="100" cy="46" rx="91" ry="29" fill="rgba(90,62,48,0.18)"/>
+      <ellipse cx="100" cy="40" rx="89" ry="28" fill="${c}" stroke="${STORY_INK}" stroke-width="2.5"/>
+      <ellipse cx="100" cy="39" rx="81" ry="23" fill="none" stroke="rgba(255,253,245,0.85)" stroke-width="2" stroke-dasharray="6 4" stroke-linecap="round"/>
       ${centerMotif}
     </svg>
   `;
@@ -450,7 +455,7 @@ function renderRugDecor(item) {
   );
 }
 
-// ===== 4. 캣타워 · 숨숨집 (수채화 PNG 우선 + 동화책 SVG Fallback) =====
+// ===== 4. 캣타워 · 숨숨집 (원목·쿠션 수채화 질감) =====
 function renderCatTowerDecor(item) {
   if (!item) return '';
   const c = item.previewColor || '#E6C29F';
@@ -458,11 +463,12 @@ function renderCatTowerDecor(item) {
 
   if (id === 'tower_box') {
     const fallbackSvg = `
-      <svg viewBox="0 0 100 90" style="width:100%;height:auto;display:block;filter:${SOFT_SHADOW};">
-        <rect x="15" y="34" width="70" height="46" rx="6" fill="#E5BE96" stroke="${STORY_INK}" stroke-width="2.1"/>
-        <rect x="18" y="37" width="64" height="4" rx="2" fill="#F9E4CC"/>
-        <polygon points="15,34 8,22 48,22 50,34" fill="#F0CFAF" stroke="${STORY_INK}" stroke-width="1.9" stroke-linejoin="round"/>
-        <polygon points="85,34 92,22 52,22 50,34" fill="#F0CFAF" stroke="${STORY_INK}" stroke-width="1.9" stroke-linejoin="round"/>
+      <svg viewBox="0 0 100 94" style="width:100%;height:auto;display:block;filter:${SOFT_SHADOW};">
+        <ellipse cx="50" cy="83" rx="38" ry="7" fill="rgba(90,62,48,0.18)"/>
+        <rect x="15" y="34" width="70" height="46" rx="7" fill="#E5BE96" stroke="${STORY_INK}" stroke-width="2.5"/>
+        <rect x="19" y="38" width="62" height="4.5" rx="2" fill="#FFF2DF"/>
+        <polygon points="15,34 8,22 48,22 50,34" fill="#F0CFAF" stroke="${STORY_INK}" stroke-width="2.3" stroke-linejoin="round"/>
+        <polygon points="85,34 92,22 52,22 50,34" fill="#F0CFAF" stroke="${STORY_INK}" stroke-width="2.3" stroke-linejoin="round"/>
         <path d="M35 80 V58 a15 15 0 0 1 30 0 V80 Z" fill="${STORY_INK}"/>
       </svg>
     `;
@@ -478,18 +484,19 @@ function renderCatTowerDecor(item) {
   const isTallTower = /wood|cloud|sakura|macaron|observatory|hammock|castle|palace|crystal/.test(id);
   if (isTallTower) {
     const fallbackSvg = `
-      <svg viewBox="0 0 110 145" style="width:100%;height:auto;display:block;filter:${SOFT_SHADOW};">
-        <rect x="10" y="125" width="90" height="13" rx="6" fill="${c}" stroke="${STORY_INK}" stroke-width="2.1"/>
-        <rect x="27" y="68" width="13" height="58" rx="4" fill="#E3BC94" stroke="${STORY_INK}" stroke-width="1.9"/>
-        <rect x="68" y="38" width="13" height="88" rx="4" fill="#E3BC94" stroke="${STORY_INK}" stroke-width="1.9"/>
-        <rect x="12" y="62" width="48" height="12" rx="6" fill="${c}" stroke="${STORY_INK}" stroke-width="2.1"/>
-        <rect x="16" y="64.5" width="40" height="3" rx="1.5" fill="rgba(255,255,255,0.68)"/>
-        <rect x="43" y="88" width="50" height="38" rx="12" fill="${c}" stroke="${STORY_INK}" stroke-width="2.1"/>
+      <svg viewBox="0 0 110 148" style="width:100%;height:auto;display:block;filter:${SOFT_SHADOW};">
+        <ellipse cx="55" cy="138" rx="46" ry="7" fill="rgba(90,62,48,0.18)"/>
+        <rect x="10" y="124" width="90" height="14" rx="7" fill="${c}" stroke="${STORY_INK}" stroke-width="2.5"/>
+        <rect x="27" y="68" width="13" height="58" rx="4" fill="#E3BC94" stroke="${STORY_INK}" stroke-width="2.2"/>
+        <rect x="68" y="38" width="13" height="88" rx="4" fill="#E3BC94" stroke="${STORY_INK}" stroke-width="2.2"/>
+        <rect x="12" y="62" width="48" height="12" rx="6" fill="${c}" stroke="${STORY_INK}" stroke-width="2.4"/>
+        <rect x="17" y="64.5" width="38" height="3.5" rx="1.8" fill="rgba(255,253,245,0.8)"/>
+        <rect x="43" y="88" width="50" height="38" rx="13" fill="${c}" stroke="${STORY_INK}" stroke-width="2.5"/>
         <circle cx="68" cy="109" r="11" fill="${STORY_INK}"/>
-        <path d="M51 28 Q56 14 64 26" fill="${c}" stroke="${STORY_INK}" stroke-width="1.9" stroke-linejoin="round"/>
-        <path d="M97 28 Q92 14 84 26" fill="${c}" stroke="${STORY_INK}" stroke-width="1.9" stroke-linejoin="round"/>
-        <rect x="47" y="24" width="54" height="16" rx="8" fill="${c}" stroke="${STORY_INK}" stroke-width="2.1"/>
-        <rect x="52" y="27" width="44" height="3.5" rx="1.5" fill="rgba(255,255,255,0.72)"/>
+        <path d="M51 28 Q56 13 64 26" fill="${c}" stroke="${STORY_INK}" stroke-width="2.2" stroke-linejoin="round"/>
+        <path d="M97 28 Q92 13 84 26" fill="${c}" stroke="${STORY_INK}" stroke-width="2.2" stroke-linejoin="round"/>
+        <rect x="47" y="24" width="54" height="16" rx="8" fill="${c}" stroke="${STORY_INK}" stroke-width="2.5"/>
+        <rect x="53" y="27" width="42" height="3.8" rx="1.9" fill="rgba(255,253,245,0.82)"/>
       </svg>
     `;
     return renderFurnitureLayerWithPng(
@@ -502,12 +509,14 @@ function renderCatTowerDecor(item) {
   }
 
   const fallbackSvg = `
-    <svg viewBox="0 0 110 95" style="width:100%;height:auto;display:block;filter:${SOFT_SHADOW};">
-      <path d="M24 30 Q30 12 44 25" fill="${c}" stroke="${STORY_INK}" stroke-width="2.1" stroke-linejoin="round"/>
-      <path d="M86 30 Q80 12 66 25" fill="${c}" stroke="${STORY_INK}" stroke-width="2.1" stroke-linejoin="round"/>
-      <path d="M16 78 C16 38 32 22 55 22 C78 22 94 38 94 78 C94 83 88 85 82 85 H28 C22 85 16 83 16 78 Z" fill="${c}" stroke="${STORY_INK}" stroke-width="2.2"/>
+    <svg viewBox="0 0 110 98" style="width:100%;height:auto;display:block;filter:${SOFT_SHADOW};">
+      <ellipse cx="55" cy="87" rx="42" ry="7.5" fill="rgba(90,62,48,0.18)"/>
+      <path d="M24 30 Q30 11 44 25" fill="${c}" stroke="${STORY_INK}" stroke-width="2.4" stroke-linejoin="round"/>
+      <path d="M86 30 Q80 11 66 25" fill="${c}" stroke="${STORY_INK}" stroke-width="2.4" stroke-linejoin="round"/>
+      <path d="M16 78 C16 38 32 22 55 22 C78 22 94 38 94 78 C94 83 88 85 82 85 H28 C22 85 16 83 16 78 Z" fill="${c}" stroke="${STORY_INK}" stroke-width="2.6"/>
+      <path d="M28 38 Q55 28 82 38" fill="none" stroke="rgba(255,253,245,0.65)" stroke-width="3" stroke-linecap="round"/>
       <ellipse cx="55" cy="64" rx="18" ry="15" fill="${STORY_INK}"/>
-      <ellipse cx="55" cy="77" rx="22" ry="5.5" fill="#FFFDF9" stroke="${STORY_INK}" stroke-width="1.5"/>
+      <ellipse cx="55" cy="77" rx="22" ry="5.5" fill="#FFFDF9" stroke="${STORY_INK}" stroke-width="1.8"/>
     </svg>
   `;
   return renderFurnitureLayerWithPng(
@@ -519,7 +528,7 @@ function renderCatTowerDecor(item) {
   );
 }
 
-// ===== 5. 화분 · 조명 (수채화 PNG 우선 + 동화책 SVG Fallback) =====
+// ===== 5. 화분 · 조명 (따뜻한 버터 글로우 & 테라코타 질감) =====
 function renderPlantDecor(item) {
   if (!item || item.id === 'plant_none') return '';
   const c = item.previewColor || '#CBE8CE';
@@ -528,13 +537,14 @@ function renderPlantDecor(item) {
 
   if (isLamp) {
     const fallbackSvg = `
-      <svg viewBox="0 0 80 135" style="width:100%;height:auto;display:block;filter:drop-shadow(0 4px 8px rgba(240,195,105,0.35));">
-        <ellipse cx="40" cy="122" rx="20" ry="6" fill="#C4956B" stroke="${STORY_INK}" stroke-width="1.9"/>
-        <rect x="37" y="48" width="6" height="72" rx="3" fill="#E3BC94" stroke="${STORY_INK}" stroke-width="1.8"/>
-        <circle cx="40" cy="37" r="24" fill="${c}" opacity="0.32"/>
-        <polygon points="16,50 64,50 55,21 25,21" fill="${c}" stroke="${STORY_INK}" stroke-width="2" stroke-linejoin="round"/>
-        <rect x="27" y="25" width="16" height="4" rx="2" fill="#FFFFFF" opacity="0.72"/>
-        <circle cx="40" cy="52" r="5.5" fill="#FFF2B2" stroke="${STORY_INK}" stroke-width="1.5"/>
+      <svg viewBox="0 0 80 138" style="width:100%;height:auto;display:block;filter:${WARM_GLOW};">
+        <ellipse cx="40" cy="126" rx="22" ry="6.5" fill="rgba(90,62,48,0.18)"/>
+        <ellipse cx="40" cy="122" rx="20" ry="6" fill="#C4956B" stroke="${STORY_INK}" stroke-width="2.2"/>
+        <rect x="37" y="48" width="6" height="72" rx="3" fill="#E3BC94" stroke="${STORY_INK}" stroke-width="2.1"/>
+        <circle cx="40" cy="37" r="28" fill="#FFE699" opacity="0.34"/>
+        <polygon points="15,50 65,50 56,21 24,21" fill="${c}" stroke="${STORY_INK}" stroke-width="2.4" stroke-linejoin="round"/>
+        <rect x="27" y="25" width="16" height="4" rx="2" fill="#FFFDF8" opacity="0.82"/>
+        <circle cx="40" cy="52" r="5.5" fill="#FFF2B2" stroke="${STORY_INK}" stroke-width="1.8"/>
       </svg>
     `;
     return renderFurnitureLayerWithPng(
@@ -545,6 +555,28 @@ function renderPlantDecor(item) {
       fallbackSvg
     );
   }
+
+  const fallbackSvg = `
+    <svg viewBox="0 0 80 116" style="width:100%;height:auto;display:block;filter:${SOFT_SHADOW};">
+      <ellipse cx="40" cy="105" rx="22" ry="6" fill="rgba(90,62,48,0.18)"/>
+      <path d="M40 58 C24 44 16 28 29 22 C39 18 40 36 40 58 Z" fill="#78C984" stroke="${STORY_INK}" stroke-width="2.2" stroke-linejoin="round"/>
+      <path d="M40 58 C56 44 64 28 51 22 C41 18 40 36 40 58 Z" fill="#8DD998" stroke="${STORY_INK}" stroke-width="2.2" stroke-linejoin="round"/>
+      <path d="M40 56 V24" stroke="${STORY_INK}" stroke-width="2.3" stroke-linecap="round"/>
+      <circle cx="40" cy="21" r="10.5" fill="${c}" stroke="${STORY_INK}" stroke-width="2.3"/>
+      <circle cx="40" cy="21" r="4.2" fill="#FFE07D" stroke="${STORY_INK}" stroke-width="1.6"/>
+      <polygon points="21,60 59,60 53,102 27,102" fill="#E39772" stroke="${STORY_INK}" stroke-width="2.4" stroke-linejoin="round"/>
+      <rect x="17" y="55" width="46" height="9" rx="4.5" fill="#F2AE8C" stroke="${STORY_INK}" stroke-width="2.3"/>
+      <rect x="21" y="57.5" width="38" height="2.5" rx="1.2" fill="#FFE8D6"/>
+    </svg>
+  `;
+  return renderFurnitureLayerWithPng(
+    FURNITURE_PNG_MAP[id],
+    item.name,
+    'left:86%;top:60%;transform:translate(-50%,-50%);width:15%',
+    3,
+    fallbackSvg
+  );
+}
 
   const fallbackSvg = `
     <svg viewBox="0 0 80 112" style="width:100%;height:auto;display:block;filter:${SOFT_SHADOW};">

@@ -1,7 +1,7 @@
 // 냥이네 마법의 레시피 - 미니게임 카탈로그 (슈팅 스타 골 삭제 · 300/600/900 밸런스 반영)
 
 export const ARCADE_CATEGORIES = [
-  { id: 'all', label: '전체 19' },
+  { id: 'all', label: '전체 20' },
   { id: 'jump', label: '점프·런' },
   { id: 'action', label: '액션' },
   { id: 'puzzle', label: '퍼즐' },
@@ -167,6 +167,17 @@ export const ARCADE_GAMES = [
     accent: '#4A78B8',
     svg: `<rect x="6" y="7" width="24" height="22" rx="4" fill="#4676B8" stroke="#284A7A" stroke-width="1.2"/><circle cx="12" cy="13.5" r="2.7" fill="#DCE8F8"/><circle cx="18" cy="13.5" r="2.7" fill="#FFC43D"/><circle cx="24" cy="13.5" r="2.7" fill="#DCE8F8"/><circle cx="12" cy="21.5" r="2.7" fill="#FFC43D"/><circle cx="18" cy="21.5" r="2.7" fill="#F26659"/><circle cx="24" cy="21.5" r="2.7" fill="#FFC43D"/>`,
     scoreScale: 35
+  },
+  {
+    id: 'nyang_doku',
+    cat: 'puzzle',
+    title: '냥도쿠',
+    sub: '가로·세로·색상 구역마다 냥이 1마리! 서로 닿지 않게 배치하세요',
+    control: '칸 터치 (빈칸 → X → 냥이)',
+    bg: '#FFF4E6',
+    accent: '#D97B48',
+    svg: `<rect x="6" y="6" width="11" height="11" rx="2.5" fill="#FFB3BA" stroke="#472E22" stroke-width="1.2"/><rect x="19" y="6" width="11" height="11" rx="2.5" fill="#BAE1FF" stroke="#472E22" stroke-width="1.2"/><rect x="6" y="19" width="11" height="11" rx="2.5" fill="#BAFFC9" stroke="#472E22" stroke-width="1.2"/><rect x="19" y="19" width="11" height="11" rx="2.5" fill="#FFE699" stroke="#472E22" stroke-width="1.2"/><path d="M9 9l5 5M14 9l-5 5M22 22l5 5M27 22l-5 5" stroke="#8C5A3C" stroke-width="1.8" stroke-linecap="round"/><circle cx="24.5" cy="11.5" r="3.2" fill="#FF9E64" stroke="#472E22" stroke-width="1"/><circle cx="11.5" cy="24.5" r="3.2" fill="#FF9E64" stroke="#472E22" stroke-width="1"/>`,
+    scoreScale: 15
   },
 
   // === 순발력 · 두뇌 (5종) ===

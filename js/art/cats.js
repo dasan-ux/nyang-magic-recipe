@@ -2,7 +2,7 @@
 
 import { COSTUMES } from '../catalog.js';
 
-const PIXEL_INK = '#3A2838';
+const STORY_INK = '#5A3E30';
 
 export function getCatImgPath(catId) {
   return `./assets/cats/${catId}.png`;
@@ -81,7 +81,7 @@ function renderCostumeShape(co, filterAttr = '') {
   const c1 = co.primary || '#FFC2D1';
   const c2 = co.secondary || '#FF8DA5';
   const c3 = co.accent || '#FFE699';
-  const ink = PIXEL_INK;
+  const STORY_INK = '#5A3E30';
 
   switch (co.shape) {
     // ===== 1. 리본 · 머리핀 (Pixepal 청키 블록 리본 & 도트 핀) =====
@@ -635,10 +635,10 @@ export function renderCostumeOverlay(costumeId, catId = 'mochi', anchorSet = nul
   const defs = `
     <defs>
       <filter id="${uid}" x="-35%" y="-35%" width="170%" height="170%">
-        <feMorphology in="SourceAlpha" operator="dilate" radius="1.15" result="dilated"/>
-        <feFlood flood-color="#FFFFFF" flood-opacity="0.95" result="white"/>
-        <feComposite in="white" in2="dilated" operator="in" result="outline"/>
-        <feDropShadow in="outline" dx="0" dy="1.8" stdDeviation="0.4" flood-color="${PIXEL_INK}" flood-opacity="0.32" result="shadowed"/>
+        <feMorphology in="SourceAlpha" operator="dilate" radius="1.0" result="dilated"/>
+        <feFlood flood-color="#FFFDF8" flood-opacity="0.92" result="cream"/>
+        <feComposite in="cream" in2="dilated" operator="in" result="outline"/>
+        <feDropShadow in="outline" dx="0" dy="1.6" stdDeviation="1.1" flood-color="${STORY_INK}" flood-opacity="0.24" result="shadowed"/>
         <feMerge>
           <feMergeNode in="shadowed"/>
           <feMergeNode in="SourceGraphic"/>
@@ -665,15 +665,15 @@ export function renderCostumePixelBadge(co) {
   if (!co || co.id === 'none') {
     return `
       <svg viewBox="-36 -36 72 72" class="pixepal-item-svg" aria-hidden="true">
-        <rect x="-18" y="-14" width="36" height="28" rx="9" fill="#FFCB9A" stroke="${PIXEL_INK}" stroke-width="3"/>
-        <polygon points="-16,-11 -18,-25 -5,-14" fill="#FFCB9A" stroke="${PIXEL_INK}" stroke-width="3" stroke-linejoin="round"/>
-        <polygon points="16,-11 18,-25 5,-14" fill="#FFCB9A" stroke="${PIXEL_INK}" stroke-width="3" stroke-linejoin="round"/>
-        <rect x="-9" y="-3" width="4" height="5" rx="1.5" fill="${PIXEL_INK}"/>
-        <rect x="5" y="-3" width="4" height="5" rx="1.5" fill="${PIXEL_INK}"/>
-        <rect x="-2.5" y="2" width="5" height="3.5" rx="1.5" fill="#FF85A1"/>
-      </svg>
-    `;
-  }
+          <rect x="-18" y="-14" width="36" height="28" rx="9" fill="#FFCB9A" stroke="${STORY_INK}" stroke-width="3"/>
+          <polygon points="-16,-11 -18,-25 -5,-14" fill="#FFCB9A" stroke="${STORY_INK}" stroke-width="3" stroke-linejoin="round"/>
+          <polygon points="16,-11 18,-25 5,-14" fill="#FFCB9A" stroke="${STORY_INK}" stroke-width="3" stroke-linejoin="round"/>
+          <rect x="-9" y="-3" width="4" height="5" rx="1.5" fill="${STORY_INK}"/>
+          <rect x="5" y="-3" width="4" height="5" rx="1.5" fill="${STORY_INK}"/>
+          <rect x="-2.5" y="2" width="5" height="3.5" rx="1.5" fill="#FF85A1"/>
+        </svg>
+      `;
+    }
 
   const isTall = /chef|wizard|animal_bunny|unicorn|acorn|beanie/.test(co.shape);
   const viewBox = isTall ? '-44 -48 88 68' : '-44 -38 88 70';

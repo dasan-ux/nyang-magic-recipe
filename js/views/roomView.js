@@ -164,9 +164,13 @@ export function renderRoomView(ctx) {
             else if (isPreviewing) btnHtml = `<button type="button" class="decor-btn previewing" data-action="cancel-preview-furn">미리보기중</button>`;
             else btnHtml = `<button type="button" class="decor-btn preview" data-action="preview-furn" data-furn-id="${item.id}">${icon('paw')} ${formatNum(item.cost)}</button>`;
 
+            const swatchAction = !isOwned && !isHiddenLocked
+              ? `data-action="preview-furn" data-furn-id="${item.id}" role="button" tabindex="0" title="방에 미리 대보기"`
+              : '';
+
             return `
-              <div class="decor-card compact ${isEquipped ? 'is-equipped' : ''} ${isPreviewing ? 'is-previewing' : ''} ${item.isHidden ? 'is-legendary' : ''}">
-                <div class="decor-swatch big pixepal-swatch">
+              <div class="decor-card compact soup-decor-card ${isEquipped ? 'is-equipped' : ''} ${isPreviewing ? 'is-previewing' : ''} ${item.isHidden ? 'is-legendary' : ''}">
+                <div class="decor-swatch big pixepal-swatch soup-swatch" ${swatchAction}>
                   ${renderFurniturePixelBadge(item)}
                   ${item.isHidden ? '<span class="legendary-mini-tag">전설</span>' : ''}
                 </div>

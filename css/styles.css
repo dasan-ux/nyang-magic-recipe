@@ -6155,3 +6155,50 @@ body.is-playing-arcade .acd-top-guide {
 body.is-playing-arcade .acd-step-btn {
   height: 58px !important;
 }
+
+/* ==========================================================================
+   고양이와 스프 풍 방꾸미기 스킨 (수채화 크림 · 원목 · 코코아 외곽선)
+   ========================================================================== */
+.room-stage-card.storybook-frame {
+  border: 2.5px solid #5A3E30;
+  background: #EFE1CE;
+  box-shadow:
+    inset 0 0 0 2px rgba(255, 250, 240, 0.65),
+    0 5px 0 rgba(90, 62, 48, 0.22),
+    0 12px 24px rgba(59, 40, 30, 0.14);
+}
+
+.decor-inline-panel {
+  background: linear-gradient(180deg, #FFFDF8 0%, #F7EBDA 100%);
+  border: 2.2px solid #6E503D;
+  border-radius: 20px;
+  box-shadow: 0 4px 0 rgba(90, 62, 48, 0.18);
+}
+
+.soup-decor-card {
+  background: #FFFDF9;
+  border: 2px solid #7C5C47;
+  border-radius: 15px;
+  box-shadow: 0 3px 0 rgba(90, 62, 48, 0.15);
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
+}
+
+.soup-decor-card.is-equipped {
+  border-color: #3E8E68;
+  background: #F2FBF5;
+  box-shadow: 0 3px 0 rgba(62, 142, 104, 0.24);
+}
+
+.soup-decor-card.is-previewing {
+  border-color: #D98A3C;
+  background: #FFF9EE;
+  box-shadow: 0 0 0 2px rgba(217, 138, 60, 0.28), 0 3px 0 rgba(168, 98, 34, 0.24);
+}
+
+.soup-swatch {
+  background: radial-gradient(circle at 50% 35%, #FFFDF8 0%, #F5E8D5 100%) !important;
+  border: 1.8px solid #6E503D;
+  border-radius: 12px;
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.9);
+  cursor: pointer;
+}

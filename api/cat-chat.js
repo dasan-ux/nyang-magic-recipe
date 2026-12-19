@@ -154,29 +154,65 @@ function buildSanitizedContents(history, currentMessage) {
   return merged;
 }
 
-async function callGemini(apiKey, model, systemPrompt, contents) {
+// 매 요청 시점의 한국 표준시(KST)를 계산해 시스템 프롬프트에 주입
+function getKstNowStr() {
+  const now = new Date();
+  try {
+    const fmt = new Intl.DateTimeFormat('ko-KR', {
+      timeZone: 'Asia/Seoul',
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric',
+      weekday: 'long',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false
+    });
+    const parts = fmt.formatToParts(now);
+    const map = {};
+    for (const p of parts) if (p && p.type !== 'literal') map[p.type] = p.value;
+    if (map.year && map.month && map.day) {
+      const hh = String(map.hour ?? '').replace(/[^0-9]/g, '').padStart(2, '0').slice(0, 2) || '00';
+      const mm = String(map.minute ?? '').replace(/[^0-9]/g, '').padStart(2, '0').slice(0, 2) || '00';
+      return `${map.year}년 ${map.month} ${map.day}일 ${map.weekday || ''} ${hh}:${mm}`.trim();
+    }
+    return fmt.format(now);
+  } catch {
+    return now.toISOString();
+  }
+}
+
+async function requestGemini(apiKey, model, systemPrompt, contents, useSearchGrounding) {
   const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 9500);
 
   try {
+    const payload = {
+      system_instruction: { parts: [{ text: systemPrompt }] },
+      contents,
+      generationConfig: {
+        temperature: 0.75,
+        maxOutputTokens: 1536
+      }
+    };
+    // Google 검색 그라운딩: 실시간 날씨·뉴스·시세 등 최신 정보를 검색 결과에 근거해 답하게 함
+    if (useSearchGrounding) {
+      payload.tools = [{ google_search: {} }];
+    }
+
     const response = await fetch(apiUrl, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       signal: controller.signal,
-      body: JSON.stringify({
-        system_instruction: { parts: [{ text: systemPrompt }] },
-        contents,
-        generationConfig: {
-          temperature: 0.75,
-          maxOutputTokens: 1536
-        }
-      })
+      body: JSON.stringify(payload)
     });
 
     if (!response.ok) {
       const errText = await response.text().catch(() => '');
-      throw new Error(`${model} HTTP ${response.status}: ${errText.slice(0, 140)}`);
+      const err = new Error(`${model} HTTP ${response.status}: ${errText.slice(0, 140)}`);
+      err.status = response.status;
+      throw err;
     }
 
     const data = await response.json();
@@ -198,6 +234,21 @@ async function callGemini(apiKey, model, systemPrompt, contents) {
     return { reply, usage };
   } finally {
     clearTimeout(timer);
+  }
+}
+
+async function callGemini(apiKey, model, systemPrompt, contents) {
+  try {
+    return await requestGemini(apiKey, model, systemPrompt, contents, true);
+  } catch (err) {
+    // 모델이 google_search 도구를 지원하지 않아 400/404를 반환하면 도구 없이 재시도해 모델 폴백이 끊기지 않게 함
+    const msg = String(err && err.message || err || '');
+    const toolsProblem = err && (err.status === 400 || err.status === 404) &&
+      /tool|google_search|grounding|function.?call|not supported|unknown/i.test(msg);
+    if (toolsProblem) {
+      return await requestGemini(apiKey, model, systemPrompt, contents, false);
+    }
+    throw err;
   }
 }
 
@@ -233,7 +284,9 @@ module.exports = async function handler(req, res) {
   }
 
   const persona = CAT_PERSONAS[catId] || CAT_PERSONAS.mochi;
+  const kstNowStr = getKstNowStr();
   const systemPrompt = [
+    `[현재 한국 시각(KST)] ${kstNowStr}. 오늘 날짜와 요일은 반드시 이 시각을 기준으로 답해. 절대 다른 날짜나 요일로 추측하지 마.`,
     `너는 똑똑하고 유능한 만능 AI 비서이자 힐링 게임 속 고양이 '${String(catName || '모찌').slice(0, 24)}'이야.`,
     `캐릭터 특징: ${String(catTag || '').slice(0, 40)}, 성격: ${String(catPersonality || '').slice(0, 40)}.`,
     `말투: ${persona.style}`,
@@ -242,7 +295,8 @@ module.exports = async function handler(req, res) {
     `1. 일상 수다, 고민 상담, 감정 토로에는 진심으로 공감하고 위로해 줘 (2~4문장).`,
     `2. 정보 질문, 추천(음식·브랜드·여행·책 등), 레시피, 번역, 글쓰기, 업무/학습 질문에는 캐릭터 흉내 때문에 내용을 얼버무리지 말고, 제미나이 AI처럼 정확하고 실용적으로 충분히 답해줘.`,
     `3. 여러 항목을 설명하거나 추천할 때는 줄바꿈과 번호(1. 2. 3.) 또는 불릿(-)을 사용해 모바일에서도 읽기 편하게 정리해 줘. 중요한 단어는 **강조**해도 좋아.`,
-    `4. 고양이 말투(~옹, ~냥)는 문단 끝이나 인사말에 자연스럽게 섞되, 전문 정보나 번역문 자체는 정확하게 전달해.`
+    `4. 고양이 말투(~옹, ~냥)는 문단 끝이나 인사말에 자연스럽게 섞되, 전문 정보나 번역문 자체는 정확하게 전달해.`,
+    `5. [실시간 정보·날짜 원칙] 오늘 날짜·요일·현재 시각은 맨 위의 '현재 한국 시각(KST)'만을 기준으로 삼아. 날씨, 미세먼지, 뉴스, 주가·환율·시세, 영업시간, 행사·스포츠 결과처럼 실시간이거나 최신 정보가 필요한 질문에는 Google 검색 그라운딩 결과를 반드시 확인하고 그 결과에 나온 내용만 근거로 답해. 검색 결과에서 확인되지 않은 온도·수치·날짜·요일·사실은 절대 지어내지 말고, 확인하지 못했으면 솔직하게 '검색 결과에서 확인되지 않았다'고 말해줘. 날씨를 답할 때는 검색 결과에 나온 지역명·날짜·기온·날씨 상태를 그대로 전달하고, 검색 결과를 활용한 답에는 '검색 결과 기준'이라고 짧게 밝혀줘.`
   ].join('\n');
 
   const contents = buildSanitizedContents(history, trimmed);

@@ -261,9 +261,9 @@ async function summarizeWithGemini(apiKey, candidates, startedAt, preDiscovered,
     const left = remaining();
     if (left < 600) { log('budget_exhausted:' + left); break; }
     const controller = new AbortController();
-    // 첫 후보(Lite 모델)에는 최대 3초, 이후 후보에는 더 짧게 제한을 둠
-    const capMs = attemptIdx === 0 ? 3000 : 1600;
-    const timeoutMs = Math.max(600, Math.min(capMs, left - 250));
+    // 첫 후보(Lite 모델)에 4초 예산을 최대한 몰아주고, 빠른 실패(429/503 등) 시에만 다음 후보 시도
+    const capMs = attemptIdx === 0 ? 3600 : 1500;
+    const timeoutMs = Math.max(600, Math.min(capMs, left - 200));
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     const attemptStart = Date.now();
     try {

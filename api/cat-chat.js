@@ -39,6 +39,7 @@ const CAT_PERSONAS = {
 let cachedDiscoveredModels = null;
 let cachedAt = 0;
 let cachedWorkingModel = null;
+let searchGroundingDisabledUntil = 0; // 무료 티어 등에서 검색 그라운딩이 429로 거부되면 잠시 끄고 도구 없이 호출
 const DISCOVERY_TTL_MS = 10 * 60 * 1000; // 10분마다 최신 모델 목록 자동 갱신
 
 function buildFallbackReply(catId, nickname) {
@@ -172,9 +173,11 @@ function getKstNowStr() {
     const map = {};
     for (const p of parts) if (p && p.type !== 'literal') map[p.type] = p.value;
     if (map.year && map.month && map.day) {
+      const monthStr = /월$/.test(map.month) ? map.month : `${map.month}월`;
+      const dayStr = /일$/.test(map.day) ? map.day : `${map.day}일`;
       const hh = String(map.hour ?? '').replace(/[^0-9]/g, '').padStart(2, '0').slice(0, 2) || '00';
       const mm = String(map.minute ?? '').replace(/[^0-9]/g, '').padStart(2, '0').slice(0, 2) || '00';
-      return `${map.year}년 ${map.month} ${map.day}일 ${map.weekday || ''} ${hh}:${mm}`.trim();
+      return `${map.year}년 ${monthStr} ${dayStr} ${map.weekday || ''} ${hh}:${mm}`.replace(/\s+/g, ' ').trim();
     }
     return fmt.format(now);
   } catch {
@@ -238,17 +241,163 @@ async function requestGemini(apiKey, model, systemPrompt, contents, useSearchGro
 }
 
 async function callGemini(apiKey, model, systemPrompt, contents) {
+  if (Date.now() < searchGroundingDisabledUntil) {
+    return await requestGemini(apiKey, model, systemPrompt, contents, false);
+  }
   try {
     return await requestGemini(apiKey, model, systemPrompt, contents, true);
   } catch (err) {
-    // 모델이 google_search 도구를 지원하지 않아 400/404를 반환하면 도구 없이 재시도해 모델 폴백이 끊기지 않게 함
-    const msg = String(err && err.message || err || '');
-    const toolsProblem = err && (err.status === 400 || err.status === 404) &&
+    const status = err && err.status;
+    const msg = String((err && err.message) || err || '');
+    // 모델이 google_search 도구를 지원하지 않으면(400/404), 또는 무료 티어처럼 검색 그라운딩 사용이 거부되면(429)
+    // 도구 없이 재시도해 모델 폴백이 끊기지 않게 함
+    const toolRejected = (status === 400 || status === 404) &&
       /tool|google_search|grounding|function.?call|not supported|unknown/i.test(msg);
-    if (toolsProblem) {
-      return await requestGemini(apiKey, model, systemPrompt, contents, false);
+    const groundingQuotaRejected = status === 429;
+    if (toolRejected || groundingQuotaRejected) {
+      const retried = await requestGemini(apiKey, model, systemPrompt, contents, false);
+      if (groundingQuotaRejected) {
+        searchGroundingDisabledUntil = Date.now() + 30 * 60 * 1000;
+      }
+      return retried;
     }
     throw err;
+  }
+}
+
+// ---------- 실시간 날씨 실측 데이터 (검색 그라운딩을 못 쓰는 무료 티어에서도 날씨를 지어내지 않도록) ----------
+const WMO_CODE_KO = {
+  0: '맑음', 1: '대체로 맑음', 2: '부분적으로 흐림', 3: '흐림',
+  45: '안개', 48: '서리 안개',
+  51: '약한 이슬비', 53: '이슬비', 55: '강한 이슬비', 56: '어는 이슬비', 57: '강한 어는 이슬비',
+  61: '약한 비', 63: '비', 65: '강한 비', 66: '어는 비', 67: '강한 어는 비',
+  71: '약한 눈', 73: '눈', 75: '강한 눈', 77: '눈알갱이',
+  80: '약한 소나기', 81: '소나기', 82: '강한 소나기', 85: '소나기 눈', 86: '강한 소나기 눈',
+  95: '뇌우', 96: '우박을 동반한 뇌우', 99: '강한 우박을 동반한 뇌우'
+};
+
+const WEATHER_INTENT_RE = /(날씨|기상|기온|최저\s*기온|최고\s*기온|온도|우산|습도|바람|미세먼지|초미세먼지|황사|태풍|더위|추위|영하|영상|결빙|소나기|(?:비|눈)\s*(?:가|이|와|온|올|오|예정|소식)|weather|temperature|forecast)/i;
+const LOCATION_STOPWORDS = new Set([
+  '오늘', '내일', '모레', '어제', '지금', '현재', '이번', '이번주', '이번달', '주말', '다음주', '아침', '점심', '저녁', '밤', '낮', '새벽', '오전', '오후',
+  '날짜', '요일', '날씨', '기온', '온도', '최저', '최고', '예보', '우산', '미세먼지', '초미세먼지', '황사', '바람', '습도', '비', '눈',
+  '알려줘', '알려', '주세요', '줘', '어때', '어때요', '어떤지', '궁금해', '궁금', '부탁해', '부탁', '말해줘', '말해', '해줘', '봐줘', '확인', '검색', '좀', '그', '이', '저', '우리', '여기', '거기', '저기', '근처', '지역', '동네', '쪽', '옷차림', '추울까', '더울까', '추워', '더워', '할까', '해야', '돼', '될까', '있어', '있나', '있어요', '많아', '많을까'
+]);
+const weatherGeoCache = new Map();
+const weatherDataCache = new Map();
+const WEATHER_CACHE_TTL_MS = 10 * 60 * 1000;
+
+function stripKoreanParticle(token) {
+  return String(token || '')
+    .replace(/[^가-힣A-Za-z0-9]/g, '')
+    .replace(/(에서는|에서|으로는|으로|까지|부터|한테|에게|이랑|랑|과|와|은|는|이|가|을|를|의|에|도|만|로|요)$/, '');
+}
+
+function extractWeatherLocation(message) {
+  const tokens = String(message || '')
+    .split(/[\s,?!.~·/]+/)
+    .map(stripKoreanParticle)
+    .filter(t => t && !LOCATION_STOPWORDS.has(t));
+
+  // 1) '시/도/군/구/동/읍/면/리'로 끝나는 행정구역 토큰을 찾아 앞쪽 토큰(최대 2개)과 합침
+  for (let i = tokens.length - 1; i >= 0; i--) {
+    if (/^[가-힣]{2,}(시|도|군|구|동|읍|면|리)$/.test(tokens[i])) {
+      let start = i;
+      while (start > 0 && i - start < 2 && /^[가-힣]{2,5}$/.test(tokens[start - 1]) && !LOCATION_STOPWORDS.has(tokens[start - 1])) {
+        start--;
+      }
+      return tokens.slice(start, i + 1).join(' ');
+    }
+  }
+
+  // 2) 접미사가 없으면 남은 한글 토큰(2~6자, 최대 2개)을 지명 후보로 사용
+  const fallbackTokens = tokens.filter(t => /^[가-힣]{2,6}$/.test(t)).slice(0, 2);
+  return fallbackTokens.join(' ');
+}
+
+async function fetchJsonWithTimeout(url, options, timeoutMs) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(url, { ...options, signal: controller.signal });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return await res.json();
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function geocodePlace(query) {
+  const cached = weatherGeoCache.get(query);
+  if (cached && (Date.now() - cached.at) < WEATHER_CACHE_TTL_MS) return cached.value;
+  const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=3&accept-language=ko&q=${encodeURIComponent(query)}`;
+  const data = await fetchJsonWithTimeout(url, {
+    headers: {
+      'User-Agent': 'nyang-magic-recipe/1.0 (cat-chat weather lookup)',
+      'Accept-Language': 'ko'
+    }
+  }, 3500);
+  const results = Array.isArray(data) ? data : [];
+  if (results.length === 0) {
+    weatherGeoCache.set(query, { at: Date.now(), value: null });
+    return null;
+  }
+  const qTokens = query.split(' ').filter(Boolean);
+  let best = results[0];
+  for (const r of results) {
+    const dn = String(r.display_name || '');
+    if (qTokens.every(t => dn.includes(t))) { best = r; break; }
+  }
+  const value = { lat: best.lat, lon: best.lon, displayName: best.display_name || query };
+  weatherGeoCache.set(query, { at: Date.now(), value });
+  return value;
+}
+
+async function fetchForecastData(lat, lon) {
+  const key = `${Number(lat).toFixed(2)},${Number(lon).toFixed(2)}`;
+  const cached = weatherDataCache.get(key);
+  if (cached && (Date.now() - cached.at) < WEATHER_CACHE_TTL_MS) return cached.value;
+  const params = new URLSearchParams({
+    latitude: String(lat),
+    longitude: String(lon),
+    current: 'temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m',
+    daily: 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max',
+    timezone: 'Asia/Seoul',
+    forecast_days: '2'
+  });
+  const data = await fetchJsonWithTimeout(`https://api.open-meteo.com/v1/forecast?${params}`, {}, 3500);
+  weatherDataCache.set(key, { at: Date.now(), value: data });
+  return data;
+}
+
+function describeWmo(code) {
+  return WMO_CODE_KO[code] || `날씨 코드 ${code}`;
+}
+
+async function buildWeatherContext(message) {
+  const msg = String(message || '');
+  if (!WEATHER_INTENT_RE.test(msg)) return '';
+  const location = extractWeatherLocation(msg);
+  if (!location) return '';
+  try {
+    const geo = await geocodePlace(location);
+    if (!geo) return '';
+    const data = await fetchForecastData(geo.lat, geo.lon);
+    const cur = data && data.current;
+    const daily = data && data.daily;
+    if (!cur) return '';
+    const lines = [];
+    lines.push(`[실시간 날씨 데이터 (Open-Meteo 실측 조회)]`);
+    lines.push(`- 질문에서 찾은 지역: ${location} (좌표 기준: ${String(geo.displayName).slice(0, 90)})`);
+    lines.push(`- 현재(${cur.time} KST): 기온 ${cur.temperature_2m}°C, 체감 ${cur.apparent_temperature}°C, 습도 ${cur.relative_humidity_2m}%, 바람 ${cur.wind_speed_10m} km/h, 강수량 ${cur.precipitation} mm, 하늘: ${describeWmo(cur.weather_code)}`);
+    if (daily && Array.isArray(daily.time)) {
+      for (let i = 0; i < Math.min(2, daily.time.length); i++) {
+        const dayLabel = i === 0 ? '오늘' : '내일';
+        lines.push(`- ${dayLabel}(${daily.time[i]}): 최저 ${daily.temperature_2m_min?.[i]}°C / 최고 ${daily.temperature_2m_max?.[i]}°C, ${describeWmo(daily.weather_code?.[i])}, 최대 강수확률 ${daily.precipitation_probability_max?.[i]}%`);
+      }
+    }
+    return lines.join('\n');
+  } catch {
+    return '';
   }
 }
 
@@ -285,19 +434,26 @@ module.exports = async function handler(req, res) {
 
   const persona = CAT_PERSONAS[catId] || CAT_PERSONAS.mochi;
   const kstNowStr = getKstNowStr();
-  const systemPrompt = [
-    `[현재 한국 시각(KST)] ${kstNowStr}. 오늘 날짜와 요일은 반드시 이 시각을 기준으로 답해. 절대 다른 날짜나 요일로 추측하지 마.`,
+  const weatherContext = await buildWeatherContext(trimmed);
+  const promptLines = [
+    `현재 한국 시각(KST): ${kstNowStr}. 오늘 날짜와 요일은 반드시 이 시각을 기준으로 답해. 절대 다른 날짜나 요일로 추측하지 마.`,
     `너는 똑똑하고 유능한 만능 AI 비서이자 힐링 게임 속 고양이 '${String(catName || '모찌').slice(0, 24)}'이야.`,
     `캐릭터 특징: ${String(catTag || '').slice(0, 40)}, 성격: ${String(catPersonality || '').slice(0, 40)}.`,
     `말투: ${persona.style}`,
-    `사용자를 '${safeNick}'이라고 부르며 자연스러운 한국어 조사를 써(절대 '이(가)' 같은 표기 금지).`,
+    `사용자를 '${safeNick}'이라고 부르며 자연스러운 한국어 조사를 써(절대 '이(가)' 같은 표기 금지).`
+  ];
+  if (weatherContext) {
+    promptLines.push('', weatherContext, `위 [실시간 날씨 데이터]는 방금 조회한 실제 수치야. 날씨 질문에는 이 수치를 최우선 근거로 사용하고, 여기에 없는 기온·날짜·수치는 절대 지어내지 마. 답에는 '실시간 날씨 조회 기준'이라고 짧게 밝혀줘.`);
+  }
+  promptLines.push(
     `[답변 원칙]`,
     `1. 일상 수다, 고민 상담, 감정 토로에는 진심으로 공감하고 위로해 줘 (2~4문장).`,
     `2. 정보 질문, 추천(음식·브랜드·여행·책 등), 레시피, 번역, 글쓰기, 업무/학습 질문에는 캐릭터 흉내 때문에 내용을 얼버무리지 말고, 제미나이 AI처럼 정확하고 실용적으로 충분히 답해줘.`,
     `3. 여러 항목을 설명하거나 추천할 때는 줄바꿈과 번호(1. 2. 3.) 또는 불릿(-)을 사용해 모바일에서도 읽기 편하게 정리해 줘. 중요한 단어는 **강조**해도 좋아.`,
     `4. 고양이 말투(~옹, ~냥)는 문단 끝이나 인사말에 자연스럽게 섞되, 전문 정보나 번역문 자체는 정확하게 전달해.`,
-    `5. [실시간 정보·날짜 원칙] 오늘 날짜·요일·현재 시각은 맨 위의 '현재 한국 시각(KST)'만을 기준으로 삼아. 날씨, 미세먼지, 뉴스, 주가·환율·시세, 영업시간, 행사·스포츠 결과처럼 실시간이거나 최신 정보가 필요한 질문에는 Google 검색 그라운딩 결과를 반드시 확인하고 그 결과에 나온 내용만 근거로 답해. 검색 결과에서 확인되지 않은 온도·수치·날짜·요일·사실은 절대 지어내지 말고, 확인하지 못했으면 솔직하게 '검색 결과에서 확인되지 않았다'고 말해줘. 날씨를 답할 때는 검색 결과에 나온 지역명·날짜·기온·날씨 상태를 그대로 전달하고, 검색 결과를 활용한 답에는 '검색 결과 기준'이라고 짧게 밝혀줘.`
-  ].join('\n');
+    `5. [실시간 정보·날짜 원칙] 오늘 날짜·요일·현재 시각은 맨 위의 '현재 한국 시각(KST)'만을 기준으로 삼아. 날씨 질문에는 위에 제공된 [실시간 날씨 데이터]가 있으면 반드시 그 수치를 그대로 근거로 답하고, 없으면 Google 검색 그라운딩 결과만 근거로 답해. 미세먼지, 뉴스, 주가·환율·시세, 영업시간, 행사·스포츠 결과처럼 실시간이거나 최신 정보가 필요한 질문에는 Google 검색 그라운딩 결과를 반드시 확인하고 그 결과에 나온 내용만 근거로 답해. 검색 결과나 제공된 데이터에서 확인되지 않은 온도·수치·날짜·요일·사실은 절대 지어내지 말고, 확인하지 못했으면 솔직하게 '실시간 정보를 확인하지 못했다'고 말해줘.`
+  );
+  const systemPrompt = promptLines.join('\n');
 
   const contents = buildSanitizedContents(history, trimmed);
 

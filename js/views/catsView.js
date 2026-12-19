@@ -56,8 +56,8 @@ export function renderCatsView(ctx) {
       const previewPriceLabel = previewCo ? (previewCo.costType === 'stars' ? `★ ${previewCo.cost}` : `${formatNum(previewCo.cost)} 젤리`) : '';
 
       wardrobeHtml = `
-        <div class="wardrobe-box">
-          <div class="wardrobe-preview-stage ${displayCostumeObj.isHidden ? 'is-legendary' : ''} ${previewCo ? 'is-previewing' : ''}">
+        <div class="wardrobe-box soup-wardrobe-box">
+          <div class="wardrobe-preview-stage soup-preview-stage ${displayCostumeObj.isHidden ? 'is-legendary' : ''} ${previewCo ? 'is-previewing' : ''}">
             <div class="wardrobe-preview-cat">
               ${renderCatSVG(cat.id, { mood: 'happy', costume: displayCostumeId, sizeClass: 'preview-xl' })}
             </div>

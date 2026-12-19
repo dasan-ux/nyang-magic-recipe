@@ -51,6 +51,11 @@ export function renderMinigameView(ctx) {
           </div>
         </div>
 
+        <div class="arc-guide-strip">
+          <span class="arc-guide-badge">TIP</span>
+          <span class="arc-guide-text">${game.sub} <b>· ${game.control}</b></span>
+        </div>
+  
         <div class="arcade-canvas-card">
           <canvas id="arcadeCanvas" width="340" height="400"></canvas>
         </div>

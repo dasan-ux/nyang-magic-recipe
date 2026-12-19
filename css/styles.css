@@ -2842,6 +2842,41 @@ button {
   font-size: 15px;
 }
 
+.arc-guide-strip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 9px;
+  border-radius: 10px;
+  background: rgba(255, 250, 240, 0.92);
+  border: 1.5px solid #D9C4AA;
+  color: var(--ink-sub);
+  font-size: 11px;
+  line-height: 1.3;
+  box-shadow: 0 1.5px 0 rgba(95, 67, 52, 0.08);
+}
+.arc-guide-badge {
+  flex-shrink: 0;
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: #FFE499;
+  border: 1px solid #C9963A;
+  color: var(--ink);
+  font-size: 9.5px;
+  font-weight: 800;
+}
+.arc-guide-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+.arc-guide-text b {
+  color: var(--ink);
+  font-weight: 800;
+}
+
 .arcade-canvas-card {
   background: var(--surface);
   border: 2px solid #7D5E47;
@@ -2855,7 +2890,7 @@ button {
 
 #arcadeCanvas {
   width: 100%;
-  max-width: min(340px, calc((100dvh - 344px) * 0.85));
+  max-width: min(340px, calc((100dvh - 374px) * 0.85));
   aspect-ratio: 340 / 400;
   height: auto;
   display: block;

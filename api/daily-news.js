@@ -185,11 +185,11 @@ async function discoverFreeModels(apiKey, timeoutMs = 1800) {
     candidates.sort((a, b) => {
       const sa = parseModelVersionScore(a);
       const sb = parseModelVersionScore(b);
+      // 4초 예산 안에 빨리 끝나는 Lite 모델을 최우선으로, 그다음 최신 버전 우선
+      if (sb.isLite !== sa.isLite) return sb.isLite - sa.isLite;
       const va = sa.ver === 99 ? -1 : sa.ver;
       const vb = sb.ver === 99 ? -1 : sb.ver;
       if (vb !== va) return vb - va;
-      // 같은 세대면 4초 예산 안에 빨리 끝나도록 Lite 모델 우선
-      if (sb.isLite !== sa.isLite) return sb.isLite - sa.isLite;
       if (sb.isStable !== sa.isStable) return sb.isStable - sa.isStable;
       return a.localeCompare(b);
     });
@@ -243,6 +243,7 @@ async function summarizeWithGemini(apiKey, candidates, startedAt, preDiscovered,
   const discovered = Array.isArray(preDiscovered) ? preDiscovered : [];
   for (const m of discovered) if (!models.includes(m)) models.push(m);
   if (models.length === 0) models.push('gemini-flash-lite-latest');
+  log('models:' + models.join(','));
 
   const listLines = candidates.map((it, i) => `${i + 1}. ${cleanNewsTitle(it.title, it.source)} (${it.source || '출처 미상'})`);
   const prompt = [
@@ -254,11 +255,15 @@ async function summarizeWithGemini(apiKey, candidates, startedAt, preDiscovered,
     ...listLines
   ].join('\n');
 
-  for (const model of models.slice(0, 3)) {
+  const attemptModels = models.slice(0, 5);
+  for (let attemptIdx = 0; attemptIdx < attemptModels.length; attemptIdx++) {
+    const model = attemptModels[attemptIdx];
     const left = remaining();
-    if (left < 700) { log('budget_exhausted:' + left); break; }
+    if (left < 600) { log('budget_exhausted:' + left); break; }
     const controller = new AbortController();
-    const timeoutMs = Math.max(600, Math.min(2800, left - 100));
+    // 첫 후보(Lite 모델)에는 최대 3초, 이후 후보에는 더 짧게 제한을 둠
+    const capMs = attemptIdx === 0 ? 3000 : 1600;
+    const timeoutMs = Math.max(600, Math.min(capMs, left - 250));
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     const attemptStart = Date.now();
     try {

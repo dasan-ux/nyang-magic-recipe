@@ -273,7 +273,13 @@ async function summarizeWithGemini(apiKey, candidates, startedAt, preDiscovered,
         signal: controller.signal,
         body: JSON.stringify({
           contents: [{ role: 'user', parts: [{ text: prompt }] }],
-          generationConfig: { temperature: 0.35, maxOutputTokens: 700, responseMimeType: 'application/json' }
+          generationConfig: {
+            temperature: 0.35,
+            maxOutputTokens: 700,
+            responseMimeType: 'application/json',
+            // 4초 예산 안에 빨리 끝나도록 내부 추론(thinking) 시간을 끕니다 (Flash-Lite 계열은 추론 불필요)
+            thinkingConfig: { thinkingBudget: 0 }
+          }
         })
       });
       if (!res.ok) {

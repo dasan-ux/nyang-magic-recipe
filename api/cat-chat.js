@@ -156,7 +156,7 @@ function buildSanitizedContents(history, currentMessage) {
 }
 
 // 매 요청 시점의 한국 표준시(KST)를 계산해 시스템 프롬프트에 주입
-function getKstNowStr() {
+function getKstDateInfo() {
   const now = new Date();
   try {
     const fmt = new Intl.DateTimeFormat('ko-KR', {
@@ -172,16 +172,35 @@ function getKstNowStr() {
     const parts = fmt.formatToParts(now);
     const map = {};
     for (const p of parts) if (p && p.type !== 'literal') map[p.type] = p.value;
+    let isoDate = '';
+    try {
+      isoDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
+    } catch {}
     if (map.year && map.month && map.day) {
       const monthStr = /월$/.test(map.month) ? map.month : `${map.month}월`;
       const dayStr = /일$/.test(map.day) ? map.day : `${map.day}일`;
       const hh = String(map.hour ?? '').replace(/[^0-9]/g, '').padStart(2, '0').slice(0, 2) || '00';
       const mm = String(map.minute ?? '').replace(/[^0-9]/g, '').padStart(2, '0').slice(0, 2) || '00';
-      return `${map.year}년 ${monthStr} ${dayStr} ${map.weekday || ''} ${hh}:${mm}`.replace(/\s+/g, ' ').trim();
+      const text = `${map.year}년 ${monthStr} ${dayStr} ${map.weekday || ''} ${hh}:${mm}`.replace(/\s+/g, ' ').trim();
+      return { text, weekday: map.weekday || '', isoDate };
     }
-    return fmt.format(now);
+    return { text: fmt.format(now), weekday: '', isoDate };
   } catch {
-    return now.toISOString();
+    return { text: now.toISOString(), weekday: '', isoDate: '' };
+  }
+}
+
+function getKstNowStr() {
+  return getKstDateInfo().text;
+}
+
+function weekdayKoFromDate(dateStr) {
+  try {
+    const d = new Date(`${dateStr}T12:00:00+09:00`);
+    if (isNaN(d.getTime())) return '';
+    return new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', weekday: 'long' }).format(d);
+  } catch {
+    return '';
   }
 }
 
@@ -392,7 +411,9 @@ async function buildWeatherContext(message) {
     if (daily && Array.isArray(daily.time)) {
       for (let i = 0; i < Math.min(2, daily.time.length); i++) {
         const dayLabel = i === 0 ? '오늘' : '내일';
-        lines.push(`- ${dayLabel}(${daily.time[i]}): 최저 ${daily.temperature_2m_min?.[i]}°C / 최고 ${daily.temperature_2m_max?.[i]}°C, ${describeWmo(daily.weather_code?.[i])}, 최대 강수확률 ${daily.precipitation_probability_max?.[i]}%`);
+        const wd = weekdayKoFromDate(daily.time[i]);
+        const dateLabel = wd ? `${daily.time[i]}, ${wd}` : `${daily.time[i]}`;
+        lines.push(`- ${dayLabel}(${dateLabel}): 최저 ${daily.temperature_2m_min?.[i]}°C / 최고 ${daily.temperature_2m_max?.[i]}°C, ${describeWmo(daily.weather_code?.[i])}, 최대 강수확률 ${daily.precipitation_probability_max?.[i]}%`);
       }
     }
     return lines.join('\n');
@@ -433,10 +454,12 @@ module.exports = async function handler(req, res) {
   }
 
   const persona = CAT_PERSONAS[catId] || CAT_PERSONAS.mochi;
-  const kstNowStr = getKstNowStr();
+  const kstInfo = getKstDateInfo();
+  const kstNowStr = kstInfo.text;
   const weatherContext = await buildWeatherContext(trimmed);
+  const todayLabel = kstInfo.isoDate && kstInfo.weekday ? `${kstInfo.isoDate}(${kstInfo.weekday})` : '';
   const promptLines = [
-    `현재 한국 시각(KST): ${kstNowStr}. 오늘 날짜와 요일은 반드시 이 시각을 기준으로 답해. 절대 다른 날짜나 요일로 추측하지 마.`,
+    `현재 한국 시각(KST): ${kstNowStr}.${todayLabel ? ` 오늘은 ${todayLabel}이야.` : ''} 오늘 날짜와 요일은 반드시 이 시각을 기준으로 그대로 답해. 다른 날짜나 다른 요일로 바꿔 말하지 마.`,
     `너는 똑똑하고 유능한 만능 AI 비서이자 힐링 게임 속 고양이 '${String(catName || '모찌').slice(0, 24)}'이야.`,
     `캐릭터 특징: ${String(catTag || '').slice(0, 40)}, 성격: ${String(catPersonality || '').slice(0, 40)}.`,
     `말투: ${persona.style}`,

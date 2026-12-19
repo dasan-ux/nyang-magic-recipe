@@ -233,34 +233,34 @@ function parsePicksJson(text, maxIndex) {
   return out;
 }
 
-async function summarizeWithGemini(apiKey, candidates, startedAt) {
+async function summarizeWithGemini(apiKey, candidates, startedAt, preDiscovered, diag) {
   const remaining = () => GEMINI_TOTAL_BUDGET_MS - (Date.now() - startedAt);
-  if (!apiKey || remaining() < 900) return null;
+  const log = (msg) => { if (Array.isArray(diag)) diag.push(msg); };
+  if (!apiKey || remaining() < 900) { log('gemini_skipped_budget:' + remaining()); return null; }
 
   const models = [];
   if (cachedWorkingModel) models.push(cachedWorkingModel);
-  const discoveryBudget = Math.min(1800, Math.max(600, remaining() - 900));
-  const discovered = await discoverFreeModels(apiKey, discoveryBudget);
+  const discovered = Array.isArray(preDiscovered) ? preDiscovered : [];
   for (const m of discovered) if (!models.includes(m)) models.push(m);
   if (models.length === 0) models.push('gemini-flash-lite-latest');
 
   const listLines = candidates.map((it, i) => `${i + 1}. ${cleanNewsTitle(it.title, it.source)} (${it.source || '출처 미상'})`);
   const prompt = [
-    `너는 한국 뉴스 편집자야. 아래 Google News 헤드라인 목록에서 오늘의 가장 중요한 '서로 다른 주제' ${MAX_ITEMS}개를 골라라.`,
-    `- 같은 사건·인물·이슈를 다룬 헤드라인은 한 주제로 묶고, 그중 가장 대표적인 헤드라인 하나만 고른다.`,
-    `- ${MAX_ITEMS}개는 서로 겹치지 않는 별개 주제여야 한다.`,
-    `- 각 픽마다 한국어 한 문장(35자 내외)의 깔끔한 1줄 요약을 쓴다. 헤드라인에 있는 사실만 쓰고 추측·과장하지 마라.`,
-    `- 반드시 아래 형식의 JSON 객체 하나만 출력: {"picks":[{"index":<목록 번호>,"summary":"<1줄 요약>"}]} (정확히 ${MAX_ITEMS}개)`,
+    `한국 뉴스 편집자로서 아래 Google News 헤드라인 중 오늘의 가장 중요한 '서로 다른 주제' ${MAX_ITEMS}개를 골라라.`,
+    `- 같은 사건·인물·이슈를 다룬 헤드라인은 한 주제로 묶고 그중 대표 하나만 고른다. ${MAX_ITEMS}개는 서로 겹치지 않아야 한다.`,
+    `- 각 픽마다 한국어 한 문장(35자 내외)의 1줄 요약을 쓴다. 헤드라인에 있는 사실만 쓰고 추측·과장하지 마라.`,
+    `- 출력은 JSON 객체 하나만: {"picks":[{"index":<목록 번호>,"summary":"<1줄 요약>"}]} (정확히 ${MAX_ITEMS}개)`,
     '',
-    '헤드라인 목록:',
     ...listLines
   ].join('\n');
 
   for (const model of models.slice(0, 3)) {
     const left = remaining();
-    if (left < 700) break;
+    if (left < 700) { log('budget_exhausted:' + left); break; }
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), Math.max(600, Math.min(2600, left - 100)));
+    const timeoutMs = Math.max(600, Math.min(2800, left - 100));
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    const attemptStart = Date.now();
     try {
       const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`, {
         method: 'POST',
@@ -268,7 +268,7 @@ async function summarizeWithGemini(apiKey, candidates, startedAt) {
         signal: controller.signal,
         body: JSON.stringify({
           contents: [{ role: 'user', parts: [{ text: prompt }] }],
-          generationConfig: { temperature: 0.35, maxOutputTokens: 900, responseMimeType: 'application/json' }
+          generationConfig: { temperature: 0.35, maxOutputTokens: 700, responseMimeType: 'application/json' }
         })
       });
       if (!res.ok) {
@@ -285,11 +285,14 @@ async function summarizeWithGemini(apiKey, candidates, startedAt) {
         .join('')
         .trim();
       const picks = parsePicksJson(text, candidates.length);
+      log(`gemini_ok:${model}:${Date.now() - attemptStart}ms:picks=${picks.length}:len=${text.length}`);
       if (picks.length > 0) {
         cachedWorkingModel = model;
         return picks;
       }
-    } catch {
+      log('gemini_unparsed:' + text.slice(0, 120));
+    } catch (err) {
+      log(`gemini_err:${model}:${Date.now() - attemptStart}ms:${String((err && err.message) || err).slice(0, 160)}`);
       if (cachedWorkingModel === model) cachedWorkingModel = null;
       // 다음 후보 모델로 재시도
     } finally {
@@ -310,13 +313,23 @@ function toPublicItem(raw, summary) {
   };
 }
 
-async function buildDailyNews() {
+async function buildDailyNews(diag) {
   const startedAt = Date.now();
+  const log = (msg) => { if (Array.isArray(diag)) diag.push(msg); };
+  const apiKey = (process.env.GEMINI_API_KEY || '').trim();
+
+  // RSS 조회와 Gemini 모델 탐색을 병렬로 시작해 4초 예산을 아낌
+  const discoveryPromise = apiKey
+    ? discoverFreeModels(apiKey, 1800).then(list => { log(`discovery_ms:${Date.now() - startedAt}:n=${list.length}`); return list; }, () => [])
+    : Promise.resolve([]);
+
   let rssItems = [];
   try {
     const xml = await fetchTextWithTimeout(RSS_TOP_URL, RSS_TIMEOUT_MS);
     rssItems = parseGoogleNewsRss(xml, 30);
-  } catch {
+    log(`rss_ms:${Date.now() - startedAt}:n=${rssItems.length}`);
+  } catch (err) {
+    log(`rss_err:${Date.now() - startedAt}:${String((err && err.message) || err).slice(0, 120)}`);
     return [];
   }
   if (!rssItems.length) return [];
@@ -325,9 +338,9 @@ async function buildDailyNews() {
   const candidates = deduped.slice(0, MAX_GEMINI_CANDIDATES);
   const fallbackItems = deduped.slice(0, MAX_ITEMS).map(raw => toPublicItem(raw, ''));
 
-  const apiKey = (process.env.GEMINI_API_KEY || '').trim();
   if (apiKey) {
-    const picks = await summarizeWithGemini(apiKey, candidates, startedAt);
+    const preDiscovered = await discoveryPromise;
+    const picks = await summarizeWithGemini(apiKey, candidates, startedAt, preDiscovered, diag);
     if (picks && picks.length > 0) {
       const picked = [];
       const usedIdx = new Set();
@@ -364,20 +377,24 @@ module.exports = async function handler(req, res) {
   }
 
   const dateKey = getKstDateKey();
+  const wantDebug = !!(req.query && req.query.debug);
   if (newsCache.payload && newsCache.dateKey === dateKey && (Date.now() - newsCache.at) < CACHE_TTL_MS) {
     res.setHeader('Cache-Control', 'no-store');
-    return res.status(200).json(newsCache.payload);
+    const cachedBody = wantDebug ? { ...newsCache.payload, debug: newsCache.diag || [] } : newsCache.payload;
+    return res.status(200).json(cachedBody);
   }
 
-  const items = await buildDailyNews();
+  const diag = [];
+  const items = await buildDailyNews(diag);
   const payload = {
     dateKey,
     updatedAt: new Date().toISOString(),
     items: items.slice(0, MAX_ITEMS)
   };
   if (payload.items.length > 0) {
-    newsCache = { dateKey, at: Date.now(), payload };
+    newsCache = { dateKey, at: Date.now(), payload, diag };
   }
   res.setHeader('Cache-Control', 'no-store');
-  return res.status(200).json(payload);
+  const body = wantDebug ? { ...payload, debug: diag } : payload;
+  return res.status(200).json(body);
 };

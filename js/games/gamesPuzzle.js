@@ -2456,5 +2456,359 @@ export function createPuzzleGame(id, env) {
     };
   }
 
+// =========================================================================
+  // 냥도쿠 (컬러 영역 고양이 스도쿠 · 4x4 ~ 7x7 자동 생성 · 힌트/초기화 지원)
+  // =========================================================================
+  if (id === 'nyang_doku') {
+    const REGION_COLORS = [
+      '#FFD1DC', // 코랄 핑크
+      '#FFE7A0', // 버터 옐로우
+      '#C4F0C5', // 민트 그린
+      '#BDE0FE', // 스카이 블루
+      '#DEC9FF', // 라벤더
+      '#FFD2A6', // 피치 오렌지
+      '#C7EDE6'  // 세이지 민트
+    ];
+
+    let stage = 1;
+    let N = 4;
+    let regions = [];   // N x N (0 ~ N-1)
+    let solution = [];  // 길이 N 배열: solution[r] = c
+    let board = [];     // N x N: 0=빈칸, 1=X, 2=고양이
+    let conflicts = []; // 충돌 좌표 Set ("r,c")
+    let hintsLeft = 3;
+    let timeLeft = 90;
+    const maxTime = 120;
+    let clearDelay = 0;
+
+    // 1. N-Queens + 8방향 비인접 정답 생성
+    function generateSolution(size) {
+      const cols = new Array(size).fill(-1);
+      const usedCol = new Array(size).fill(false);
+
+      function backtrack(r) {
+        if (r === size) return true;
+        const order = Array.from({ length: size }, (_, i) => i);
+        for (let i = order.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [order[i], order[j]] = [order[j], order[i]];
+        }
+        for (const c of order) {
+          if (usedCol[c]) continue;
+          if (r > 0 && Math.abs(cols[r - 1] - c) <= 1) continue;
+          cols[r] = c;
+          usedCol[c] = true;
+          if (backtrack(r + 1)) return true;
+          usedCol[c] = false;
+          cols[r] = -1;
+        }
+        return false;
+      }
+
+      backtrack(0);
+      return cols;
+    }
+
+    // 2. 정답 고양이 위치에서 시작해 N개의 연속 색상 구역 확장
+    function generateRegions(size, sol) {
+      const grid = Array.from({ length: size }, () => new Array(size).fill(-1));
+      const frontiers = Array.from({ length: size }, () => []);
+      const dirs = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+
+      for (let r = 0; r < size; r++) {
+        const c = sol[r];
+        grid[r][c] = r;
+        frontiers[r].push([r, c]);
+      }
+
+      let filled = size;
+      const total = size * size;
+      while (filled < total) {
+        const candidates = [];
+        for (let idIdx = 0; idIdx < size; idIdx++) {
+          const cells = frontiers[idIdx];
+          for (const [r, c] of cells) {
+            for (const [dr, dc] of dirs) {
+              const nr = r + dr;
+              const nc = c + dc;
+              if (nr >= 0 && nr < size && nc >= 0 && nc < size && grid[nr][nc] === -1) {
+                candidates.push({ idIdx, nr, nc });
+              }
+            }
+          }
+        }
+        if (candidates.length === 0) break;
+        const pick = candidates[Math.floor(Math.random() * candidates.length)];
+        grid[pick.nr][pick.nc] = pick.idIdx;
+        frontiers[pick.idIdx].push([pick.nr, pick.nc]);
+        filled++;
+      }
+      return grid;
+    }
+
+    function getBoardMetrics() {
+      const topY = 58;
+      const availW = CW - 32;
+      const availH = CH - topY - 62;
+      const boardSize = Math.min(availW, availH, 276);
+      const cell = boardSize / N;
+      const ox = (CW - boardSize) / 2;
+      const oy = topY + (availH - boardSize) / 2;
+      return { ox, oy, cell, boardSize };
+    }
+
+    function setupStage(stg) {
+      stage = stg;
+      N = stg <= 2 ? 4 : (stg <= 4 ? 5 : (stg <= 6 ? 6 : 7));
+      solution = generateSolution(N);
+      regions = generateRegions(N, solution);
+      board = Array.from({ length: N }, () => new Array(N).fill(0));
+      conflicts = new Set();
+      clearDelay = 0;
+    }
+
+    function evaluateBoard() {
+      conflicts = new Set();
+      const cats = [];
+      for (let r = 0; r < N; r++) {
+        for (let c = 0; c < N; c++) {
+          if (board[r][c] === 2) cats.push({ r, c, reg: regions[r][c] });
+        }
+      }
+
+      for (let i = 0; i < cats.length; i++) {
+        for (let j = i + 1; j < cats.length; j++) {
+          const a = cats[i];
+          const b = cats[j];
+          const sameRow = a.r === b.r;
+          const sameCol = a.c === b.c;
+          const sameReg = a.reg === b.reg;
+          const adjacent = Math.abs(a.r - b.r) <= 1 && Math.abs(a.c - b.c) <= 1;
+          if (sameRow || sameCol || sameReg || adjacent) {
+            conflicts.add(`${a.r},${a.c}`);
+            conflicts.add(`${b.r},${b.c}`);
+          }
+        }
+      }
+
+      if (cats.length === N && conflicts.size === 0 && clearDelay <= 0) {
+        clearDelay = 0.85;
+        audio.fanfare();
+        const pts = 50 + N * 15 + stage * 10;
+        timeLeft = Math.min(maxTime, timeLeft + 25);
+        env.addScore(pts, CW / 2, CH / 2 - 10, '#FF9E2C');
+        env.popup(`STAGE ${stage} 클리어! (+25초)`, CW / 2, CH / 2 - 34, '#4CAF50');
+        env.burst(CW / 2, CH / 2, '#FFCA45', 16);
+        if (env.ring) env.ring(CW / 2, CH / 2, '#FFCA45', 52);
+      }
+    }
+
+    function useHint() {
+      if (hintsLeft <= 0 || clearDelay > 0) {
+        audio.miss();
+        return;
+      }
+      // 아직 정답 위치에 고양이가 없는 행 찾기
+      const missingRows = [];
+      for (let r = 0; r < N; r++) {
+        if (board[r][solution[r]] !== 2) missingRows.push(r);
+      }
+      if (missingRows.length === 0) return;
+
+      const r = missingRows[Math.floor(Math.random() * missingRows.length)];
+      const c = solution[r];
+      // 해당 행/열/구역에 잘못 놓인 고양이 제거 후 정답 배치
+      for (let i = 0; i < N; i++) {
+        if (board[r][i] === 2) board[r][i] = 0;
+        if (board[i][c] === 2) board[i][c] = 0;
+      }
+      board[r][c] = 2;
+      hintsLeft--;
+      audio.found();
+      const { ox, oy, cell } = getBoardMetrics();
+      env.burst(ox + c * cell + cell / 2, oy + r * cell + cell / 2, '#FFE066', 10);
+      evaluateBoard();
+    }
+
+    function clearBoard() {
+      if (clearDelay > 0) return;
+      board = Array.from({ length: N }, () => new Array(N).fill(0));
+      conflicts = new Set();
+      audio.pop();
+    }
+
+    setupStage(1);
+
+    return {
+      onDown(x, y) {
+        if (clearDelay > 0) return;
+
+        // 하단 버튼 클릭 판정 (힌트 / 비우기)
+        const btnY = CH - 44;
+        if (y >= btnY && y <= btnY + 32) {
+          if (x >= 24 && x <= CW / 2 - 8) {
+            useHint();
+            return;
+          }
+          if (x >= CW / 2 + 8 && x <= CW - 24) {
+            clearBoard();
+            return;
+          }
+        }
+
+        // 보드 셀 클릭 판정
+        const { ox, oy, cell, boardSize } = getBoardMetrics();
+        if (x >= ox && x < ox + boardSize && y >= oy && y < oy + boardSize) {
+          const c = Math.floor((x - ox) / cell);
+          const r = Math.floor((y - oy) / cell);
+          board[r][c] = (board[r][c] + 1) % 3; // 0(빈칸) -> 1(X) -> 2(냥이)
+          audio.pop();
+          evaluateBoard();
+          if (conflicts.has(`${r},${c}`)) {
+            audio.miss();
+            if (env.shake) env.shake(4);
+          }
+        }
+      },
+
+      update(dt) {
+        if (clearDelay > 0) {
+          clearDelay -= dt;
+          if (clearDelay <= 0) {
+            setupStage(stage + 1);
+          }
+          return;
+        }
+        timeLeft -= dt;
+        if (timeLeft <= 0) {
+          timeLeft = 0;
+          audio.miss();
+          env.gameOver(`시간 종료! Stage ${stage}까지 도달했어요!`);
+        }
+      },
+
+      draw(ctx) {
+        // 배경
+        ctx.fillStyle = '#FFF8EE';
+        ctx.fillRect(0, 0, CW, CH);
+
+        // 상단 HUD (스테이지 · 남은 시간 바 · 배치된 냥이 수)
+        const placedCats = board.flat().filter(v => v === 2).length;
+        roundRect(ctx, 14, 10, 74, 24, 8, '#FFE4C4', '#472E22', 1.6);
+        ctx.fillStyle = '#472E22';
+        ctx.font = '800 12px Jua, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(`LV.${stage} (${N}×${N})`, 51, 26);
+
+        // 시간 바
+        const barX = 96, barY = 14, barW = 144, barH = 16;
+        roundRect(ctx, barX, barY, barW, barH, 8, '#EAD9C5', '#472E22', 1.5);
+        const ratio = Math.max(0, Math.min(1, timeLeft / maxTime));
+        const fillCol = timeLeft < 15 ? '#FF6B6B' : '#65C18C';
+        if (ratio > 0) {
+          roundRect(ctx, barX + 2, barY + 2, Math.max(8, (barW - 4) * ratio), barH - 4, 6, fillCol);
+        }
+        ctx.fillStyle = '#472E22';
+        ctx.font = '800 10.5px Jua, sans-serif';
+        ctx.fillText(`${Math.ceil(timeLeft)}초`, barX + barW / 2, barY + 12);
+
+        // 냥이 카운터
+        roundRect(ctx, CW - 90, 10, 76, 24, 8, '#FFF0D9', '#472E22', 1.6);
+        ctx.fillStyle = placedCats === N && conflicts.size === 0 ? '#2E8B57' : '#472E22';
+        ctx.font = '800 12px Jua, sans-serif';
+        ctx.fillText(`🐱 ${placedCats} / ${N}`, CW - 52, 26);
+
+        // 보드 외곽 그림자 & 프레임
+        const { ox, oy, cell, boardSize } = getBoardMetrics();
+        roundRect(ctx, ox - 6, oy - 6, boardSize + 12, boardSize + 12, 12, '#E6CDB3', '#472E22', 2.2);
+
+        // 각 셀 채우기
+        for (let r = 0; r < N; r++) {
+          for (let c = 0; c < N; c++) {
+            const x = ox + c * cell;
+            const y = oy + r * cell;
+            const reg = regions[r][c];
+            ctx.fillStyle = REGION_COLORS[reg % REGION_COLORS.length];
+            ctx.fillRect(x, y, cell, cell);
+
+            // 충돌 셀 붉은 배경 강조
+            if (conflicts.has(`${r},${c}`)) {
+              ctx.fillStyle = 'rgba(255, 82, 82, 0.34)';
+              ctx.fillRect(x, y, cell, cell);
+            }
+
+            // 얇은 내부 격자선
+            ctx.strokeStyle = 'rgba(71, 46, 34, 0.22)';
+            ctx.lineWidth = 1;
+            ctx.strokeRect(x, y, cell, cell);
+          }
+        }
+
+        // 색상 구역 경계선(굵은 코코아 브라운)
+        ctx.strokeStyle = '#472E22';
+        ctx.lineWidth = 2.6;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        for (let r = 0; r < N; r++) {
+          for (let c = 0; c < N; c++) {
+            const x = ox + c * cell;
+            const y = oy + r * cell;
+            if (c < N - 1 && regions[r][c] !== regions[r][c + 1]) {
+              ctx.moveTo(x + cell, y);
+              ctx.lineTo(x + cell, y + cell);
+            }
+            if (r < N - 1 && regions[r][c] !== regions[r + 1][c]) {
+              ctx.moveTo(x, y + cell);
+              ctx.lineTo(x + cell, y + cell);
+            }
+          }
+        }
+        ctx.stroke();
+        ctx.strokeRect(ox, oy, boardSize, boardSize);
+
+        // X 표시 및 고양이 스프라이트 렌더링
+        for (let r = 0; r < N; r++) {
+          for (let c = 0; c < N; c++) {
+            const cx = ox + c * cell + cell / 2;
+            const cy = oy + r * cell + cell / 2;
+            const val = board[r][c];
+
+            if (val === 1) {
+              const pad = cell * 0.24;
+              ctx.strokeStyle = 'rgba(71, 46, 34, 0.55)';
+              ctx.lineWidth = Math.max(2.2, cell * 0.075);
+              ctx.lineCap = 'round';
+              ctx.beginPath();
+              ctx.moveTo(cx - pad, cy - pad);
+              ctx.lineTo(cx + pad, cy + pad);
+              ctx.moveTo(cx + pad, cy - pad);
+              ctx.lineTo(cx - pad, cy + pad);
+              ctx.stroke();
+            } else if (val === 2) {
+              drawCatSprite(ctx, catImg, cx, cy, cell * 0.78);
+              if (conflicts.has(`${r},${c}`)) {
+                ctx.strokeStyle = '#E53935';
+                ctx.lineWidth = 2.6;
+                ctx.strokeRect(ox + c * cell + 2, oy + r * cell + 2, cell - 4, cell - 4);
+              }
+            }
+          }
+        }
+
+        // 하단 버튼 (힌트 / 비우기)
+        const btnY = CH - 44;
+        const btnW = CW / 2 - 32;
+        roundRect(ctx, 24, btnY, btnW, 32, 10, hintsLeft > 0 ? '#FFE082' : '#E0D6CC', '#472E22', 1.8);
+        ctx.fillStyle = '#472E22';
+        ctx.font = '800 13px Jua, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(`💡 힌트 (${hintsLeft})`, 24 + btnW / 2, btnY + 21);
+
+        roundRect(ctx, CW / 2 + 8, btnY, btnW, 32, 10, '#FFF5E8', '#472E22', 1.8);
+        ctx.fillText('↺ 보드 비우기', CW / 2 + 8 + btnW / 2, btnY + 21);
+      }
+    };
+  }
+  
   return null;
 }

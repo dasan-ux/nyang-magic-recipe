@@ -526,6 +526,23 @@ function toPublicItem(raw, summary) {
   };
 }
 
+// 네이버 기사 페이지의 기사 정보 영역에서 정확한 발행 시각(data-date-time="YYYY-MM-DD HH:MM:SS" KST)을 읽어 보정한다.
+// 섹션 목록의 상대 시각("1시간 전" 등)은 시간 단위로 뭉쳐져 있어 최종 5개 기사만 정확한 시각으로 다듬는다.
+async function enrichExactPublishTimes(items) {
+  await Promise.all(items.map(async (it) => {
+    if (!it || it.provider !== 'naver' || !it.link) return;
+    try {
+      const html = await fetchTextWithTimeout(it.link, 1200);
+      const m = String(html || '').match(/data-date-time="(\d{4})-(\d{2})-(\d{2})\s+(\d{2}):(\d{2}):(\d{2})"/);
+      if (!m) return;
+      const ts = Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4]), Number(m[5]), Number(m[6])) - 9 * 3600 * 1000;
+      if (Number.isFinite(ts)) it.ts = ts;
+    } catch {
+      // 보정 실패 시 목록의 시각을 그대로 사용
+    }
+  }));
+}
+
 async function buildDailyNews(diag) {
   const startedAt = Date.now();
   const log = (msg) => { if (Array.isArray(diag)) diag.push(msg); };
@@ -578,13 +595,12 @@ async function buildDailyNews(diag) {
   if (!deduped.length) return [];
 
   const candidates = deduped.slice(0, MAX_GEMINI_CANDIDATES);
-  const fallbackItems = deduped.slice(0, MAX_ITEMS).map(raw => toPublicItem(raw, ''));
 
   if (apiKey) {
     const preDiscovered = await discoveryPromise;
     const picks = await summarizeWithGemini(apiKey, candidates, startedAt, preDiscovered, diag);
     if (picks && picks.length > 0) {
-      const picked = [];
+      const pickedRaw = [];
       const usedIdx = new Set();
       const usedUrls = new Set();
       for (const p of picks) {
@@ -593,23 +609,31 @@ async function buildDailyNews(diag) {
         if (!raw) continue;
         usedIdx.add(p.index);
         usedUrls.add(raw.link);
-        picked.push(toPublicItem(raw, p.summary));
-        if (picked.length >= MAX_ITEMS) break;
+        pickedRaw.push({ raw, summary: p.summary });
+        if (pickedRaw.length >= MAX_ITEMS) break;
       }
       // 5개가 덜 찼으면 중복 제거된 목록에서 겹치지 않는 항목으로 채움
       for (const raw of deduped) {
-        if (picked.length >= MAX_ITEMS) break;
+        if (pickedRaw.length >= MAX_ITEMS) break;
         if (usedUrls.has(raw.link)) continue;
         const tokens = normalizeTitleTokens(raw.title, raw.source);
-        const dup = picked.some(ex => titleSimilarity(tokens, normalizeTitleTokens(ex.title, '')) > 0);
+        const dup = pickedRaw.some(ex => titleSimilarity(tokens, normalizeTitleTokens(ex.raw.title, ex.raw.source)) > 0);
         if (dup) continue;
         usedUrls.add(raw.link);
-        picked.push(toPublicItem(raw, ''));
+        pickedRaw.push({ raw, summary: '' });
       }
-      if (picked.length > 0) return picked.slice(0, MAX_ITEMS);
+      if (pickedRaw.length > 0) {
+        await enrichExactPublishTimes(pickedRaw.map(x => x.raw));
+        const freshPicked = pickedRaw.filter(x => Number.isFinite(x.raw.ts) && x.raw.ts >= cutoffMs);
+        if (freshPicked.length > 0) return freshPicked.slice(0, MAX_ITEMS).map(x => toPublicItem(x.raw, x.summary));
+      }
     }
   }
-  return fallbackItems;
+  const fallbackRaws = deduped.slice(0, MAX_ITEMS);
+  await enrichExactPublishTimes(fallbackRaws);
+  return fallbackRaws
+    .filter(raw => Number.isFinite(raw.ts) && raw.ts >= cutoffMs)
+    .map(raw => toPublicItem(raw, ''));
 }
 
 module.exports = async function handler(req, res) {

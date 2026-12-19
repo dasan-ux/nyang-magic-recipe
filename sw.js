@@ -1,4 +1,4 @@
-const CACHE_NAME = 'nyang-magic-recipe-v53';
+const CACHE_NAME = 'nyang-magic-recipe-v54';
 const ASSETS = [
   './',
   './index.html',
@@ -128,6 +128,11 @@ self.addEventListener('activate', (event) => {
     )
   );
   self.clients.claim();
+});
+
+// 페이지에서 새 워커로 즉시 전환을 요청할 수 있게 함
+self.addEventListener('message', (event) => {
+  if (event.data === 'SKIP_WAITING') self.skipWaiting();
 });
 
 self.addEventListener('fetch', (event) => {

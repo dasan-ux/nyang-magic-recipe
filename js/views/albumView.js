@@ -75,6 +75,15 @@ function renderDailyQuests(state) {
   });
 
   return `
+    <button type="button" class="daily-news-entry" data-action="open-daily-news">
+      <span class="dne-ico" aria-hidden="true">📰</span>
+      <span class="dne-text">
+        <strong>모찌의 오늘의 신문</strong>
+        <small>오늘의 핫뉴스 5선 · 눌러서 다시 읽기</small>
+      </span>
+      <span class="dne-arrow" aria-hidden="true">›</span>
+    </button>
+
     <div class="hidden-treasure-card ${hp.ready ? 'is-ready' : (hp.claimed ? 'is-claimed' : '')}">
       <div class="htc-top">
         <div class="htc-ico">${icon('gift')}</div>

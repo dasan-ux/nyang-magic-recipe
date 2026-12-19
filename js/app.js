@@ -15,7 +15,7 @@ import {
 import { audio } from './audio.js';
 import { renderCatSVG } from './art/cats.js';
 import { FLOOR_SPOTS, getTimePeriod } from './art/room.js';
-import { getTodayKey } from './art/hiddenStages.js';
+import { getTodayKey, getTodayDisplayLabel } from './art/hiddenStages.js';
 import { icon } from './art/icons.js';
 import { ARCADE_GAMES, getTodayBonusGameIds, calcArcadeRewards } from './games/arcadeCatalog.js';
 import { startArcadeGame, stopArcadeGame, finishArcadeGame } from './games/arcadeEngine.js';
@@ -27,6 +27,18 @@ import { renderMergeView, canFulfillOrder } from './views/mergeView.js';
 import { renderCatsView } from './views/catsView.js';
 import { renderMinigameView } from './views/minigameView.js';
 import { renderAlbumView, getReadyMissionCounts } from './views/albumView.js';
+
+// ===== 앱 버전 · 패치 노트 (새 버전 배포 시 APP_VERSION과 sw.js CACHE_NAME을 함께 올려요) =====
+const APP_VERSION = 'v54';
+const APP_VERSION_STORAGE_KEY = 'nyang_seen_version';
+const NEWS_DATE_STORAGE_KEY = 'nyang_last_news_date';
+const PATCH_NOTES = [
+  { icon: '🌦️', text: '기상청(KMA) 날씨 모델을 먼저 조회해 더 정확해졌어요 (데이터가 없으면 기본 모델로 자동 폴백)' },
+  { icon: '💱', text: '달러·엔화·유로·위안 실시간 환율을 물어보면 바로 알려줘요' },
+  { icon: '📰', text: '구글뉴스 실시간 검색으로 요즘 뉴스와 이슈를 정리해줘요' },
+  { icon: '🐱', text: '매일 0시, 「모찌의 오늘의 신문」 핫뉴스 5선이 도착해요' },
+  { icon: '✨', text: '새 패치가 배포되면 알림 배너로 바로 새로고침할 수 있어요' }
+];
 
 const { state: initialState, offlineReward: initialOffline } = loadState();
 
@@ -100,7 +112,10 @@ const app = {
   justDragged: false,
   modal: null,
   toastTimer: null,
-  hiddenAt: null
+  hiddenAt: null,
+  todayNews: null,            // 오늘의 신문 캐시 { dateKey, updatedAt, items }
+  pendingStartupModals: [],   // 앱 시작 직후 순서대로 띄울 모달 큐 ('patch' → 'news')
+  dailyNewsChecking: false
 };
 
 audio.setEnabled(app.state.settings.sound);
@@ -495,6 +510,166 @@ function openRewardModal({ hero = '✦', title, desc, stars = 0, jelly = 0, ener
     badge,
     btnText
   };
+}
+
+// ===== 새 패치 안내 · 모찌의 오늘의 신문 · 서비스워커 업데이트 배너 =====
+function safeLocalGet(key) {
+  try { return localStorage.getItem(key); } catch { return null; }
+}
+
+function safeLocalSet(key, value) {
+  try { localStorage.setItem(key, value); } catch {}
+}
+
+function escapeHtml(str) {
+  return String(str == null ? '' : str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function formatNewsTime(pubDate) {
+  const d = new Date(pubDate);
+  if (isNaN(d.getTime())) return '';
+  const diffMin = Math.floor((Date.now() - d.getTime()) / 60000);
+  if (diffMin < 1) return '방금 전';
+  if (diffMin < 60) return `${diffMin}분 전`;
+  const diffH = Math.floor(diffMin / 60);
+  if (diffH < 24) return `${diffH}시간 전`;
+  try {
+    return new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric' }).format(d);
+  } catch {
+    return `${d.getMonth() + 1}월 ${d.getDate()}일`;
+  }
+}
+
+// 앱 시작 직후 모달 큐: 휴식 보상 등 다른 모달이 떠 있으면 닫힌 뒤에 순서대로 이어서 보여줌
+function queueStartupModal(type) {
+  if (!Array.isArray(app.pendingStartupModals)) app.pendingStartupModals = [];
+  if (!app.pendingStartupModals.includes(type)) app.pendingStartupModals.push(type);
+}
+
+function showNextStartupModal() {
+  if (app.modal) return;
+  const queue = Array.isArray(app.pendingStartupModals) ? app.pendingStartupModals : [];
+  while (queue.length > 0) {
+    const next = queue.shift();
+    if (next === 'patch') {
+      safeLocalSet(APP_VERSION_STORAGE_KEY, APP_VERSION);
+      app.modal = { type: 'patch' };
+      renderModal();
+      return;
+    }
+    if (next === 'news') {
+      if (!app.todayNews || !Array.isArray(app.todayNews.items) || app.todayNews.items.length === 0) continue;
+      app.modal = { type: 'daily-news', data: app.todayNews };
+      renderModal();
+      safeLocalSet(NEWS_DATE_STORAGE_KEY, getTodayKey());
+      return;
+    }
+  }
+}
+
+function enqueuePatchNoticeIfNeeded() {
+  const seen = safeLocalGet(APP_VERSION_STORAGE_KEY);
+  if (seen !== APP_VERSION) queueStartupModal('patch');
+}
+
+async function fetchDailyNews() {
+  const res = await fetch('/api/daily-news', { headers: { Accept: 'application/json' } });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  const data = await res.json();
+  if (!data || !Array.isArray(data.items) || data.items.length === 0) throw new Error('empty daily news');
+  return data;
+}
+
+// 00시(KST)가 지나 새 날이 되었고 아직 오늘의 신문을 읽지 않았다면 백그라운드에서 받아와 모달 예약
+async function maybeAutoShowDailyNews() {
+  if (app.dailyNewsChecking) return;
+  const todayKey = getTodayKey();
+  if (safeLocalGet(NEWS_DATE_STORAGE_KEY) === todayKey) return;
+  if (app.todayNews && app.todayNews.dateKey === todayKey) return;
+  app.dailyNewsChecking = true;
+  try {
+    const data = await fetchDailyNews();
+    app.todayNews = { ...data, dateKey: data.dateKey || todayKey };
+    queueStartupModal('news');
+    showNextStartupModal();
+  } catch {
+    // 오프라인 등으로 실패하면 날짜를 저장하지 않아 다음 실행 때 다시 시도
+  } finally {
+    app.dailyNewsChecking = false;
+  }
+}
+
+// 오늘의 신문 바로 열기 (헤더 📰 버튼 · 게시판 '오늘 뉴스' · 모달 새로고침)
+async function openDailyNewsModal({ forceRefresh = false } = {}) {
+  const todayKey = getTodayKey();
+  if (!forceRefresh && app.todayNews && Array.isArray(app.todayNews.items) && app.todayNews.items.length > 0 && (app.todayNews.dateKey || todayKey) === todayKey) {
+    app.pendingStartupModals = (app.pendingStartupModals || []).filter(t => t !== 'news');
+    app.modal = { type: 'daily-news', data: app.todayNews };
+    renderModal();
+    safeLocalSet(NEWS_DATE_STORAGE_KEY, todayKey);
+    return;
+  }
+  app.modal = { type: 'daily-news', loading: true };
+  renderModal();
+  try {
+    const data = await fetchDailyNews();
+    app.todayNews = { ...data, dateKey: data.dateKey || todayKey };
+    app.pendingStartupModals = (app.pendingStartupModals || []).filter(t => t !== 'news');
+    safeLocalSet(NEWS_DATE_STORAGE_KEY, todayKey);
+    if (app.modal && app.modal.type === 'daily-news') {
+      app.modal = { type: 'daily-news', data: app.todayNews };
+      renderModal();
+    }
+  } catch {
+    if (app.modal && app.modal.type === 'daily-news') {
+      app.modal = null;
+      renderModal();
+    }
+    showToast('오늘의 신문을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.');
+  }
+}
+
+function showSwUpdateBanner() {
+  const banner = document.getElementById('swUpdateBanner');
+  if (!banner || !banner.hidden) return;
+  banner.hidden = false;
+  requestAnimationFrame(() => banner.classList.add('show'));
+}
+
+// 탭을 이미 열어둔 상태에서 새 버전이 배포되면 "눌러서 새로고침" 배너 표시
+function initServiceWorkerUpdates() {
+  if (!('serviceWorker' in navigator)) return;
+  const hadController = !!navigator.serviceWorker.controller;
+
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    // 최초 설치 때는 배너를 띄우지 않고, 기존 워커가 새 워커로 교체될 때만
+    if (!hadController) return;
+    showSwUpdateBanner();
+  });
+
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').then((reg) => {
+      if (reg.waiting) showSwUpdateBanner();
+      reg.addEventListener('updatefound', () => {
+        const installing = reg.installing;
+        if (!installing) return;
+        installing.addEventListener('statechange', () => {
+          if (installing.state === 'installed' && navigator.serviceWorker.controller) {
+            showSwUpdateBanner();
+          }
+        });
+      });
+      // 백그라운드에 오래 떠 있던 PWA가 다시 보일 때 새 배포가 있는지 확인
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) reg.update().catch(() => {});
+      });
+    }).catch(() => {});
+  });
 }
 
 // Phase 4: 고양이 친밀도 경험치 지급 + 레벨업 시 최대 에너지 영구 +2 연동
@@ -1402,6 +1577,72 @@ function renderModal() {
         </div>
       </div>
     `;
+  } else if (m.type === 'patch') {
+    modalRoot.innerHTML = `
+      <div class="modal-backdrop" data-modal-backdrop="true">
+        <div class="modal-card modal-pop patch-modal">
+          <div class="modal-top-badge">새 패치 안내</div>
+          <div class="modal-hero">✨</div>
+          <h3>새 패치 안내 (${APP_VERSION})</h3>
+          <ul class="patch-notes-list">
+            ${PATCH_NOTES.map(n => `<li><span class="pn-ico">${n.icon}</span><span class="pn-txt">${escapeHtml(n.text)}</span></li>`).join('')}
+          </ul>
+          <button type="button" class="modal-primary-btn" data-action="close-modal">좋아요, 확인!</button>
+        </div>
+      </div>
+    `;
+  } else if (m.type === 'daily-news') {
+    if (m.loading || !m.data) {
+      modalRoot.innerHTML = `
+        <div class="modal-backdrop" data-modal-backdrop="true">
+          <div class="modal-card modal-pop news-modal">
+            <div class="modal-top-badge">고양이 아침 신문</div>
+            <div class="modal-hero">📰</div>
+            <h3>모찌의 오늘의 신문</h3>
+            <p class="modal-desc">오늘의 핫뉴스 5선을 배달하는 중이에요… 🐾</p>
+          </div>
+        </div>
+      `;
+    } else {
+      const items = Array.isArray(m.data.items) ? m.data.items.slice(0, 5) : [];
+      modalRoot.innerHTML = `
+        <div class="modal-backdrop" data-modal-backdrop="true">
+          <div class="modal-card modal-pop news-modal">
+            <div class="news-modal-head">
+              <div class="modal-top-badge">고양이 아침 신문</div>
+              <div class="news-modal-hero">📰</div>
+              <h3>모찌의 오늘의 신문</h3>
+              <div class="news-modal-date">${getTodayDisplayLabel()} · 오늘의 핫뉴스 ${items.length}선</div>
+            </div>
+            <div class="news-list">
+              ${items.map((it, idx) => {
+                const title = escapeHtml(it.title || '');
+                const summary = escapeHtml(it.summary || '');
+                const source = escapeHtml(it.source || '');
+                const rawUrl = String(it.url || '');
+                const safeUrl = /^https?:\/\//i.test(rawUrl) ? escapeHtml(rawUrl) : '#';
+                const when = formatNewsTime(it.pubDate);
+                return `
+                  <a class="news-item" href="${safeUrl}" target="_blank" rel="noopener noreferrer">
+                    <span class="news-rank">${idx + 1}</span>
+                    <span class="news-body">
+                      <strong class="news-title">${title}</strong>
+                      ${summary && summary !== title ? `<span class="news-summary">${summary}</span>` : ''}
+                      <span class="news-meta">${source}${when ? ` · ${when}` : ''}</span>
+                    </span>
+                    <span class="news-open" aria-hidden="true">↗</span>
+                  </a>`;
+              }).join('')}
+            </div>
+            <div class="news-foot">Google News 실시간 헤드라인 기준 · 기사를 누르면 원문이 새 창으로 열려요</div>
+            <div class="modal-btn-row">
+              <button type="button" class="mini-btn outline" data-action="refresh-daily-news">새로고침</button>
+              <button type="button" class="modal-primary-btn" data-action="close-modal">확인</button>
+            </div>
+          </div>
+        </div>
+      `;
+    }
   }
 }
 
@@ -2362,6 +2603,9 @@ function closeActiveModal() {
     app.secretChats = {};
   }
   const prevType = app.modal.type;
+  if (prevType === 'daily-news') {
+    app.pendingStartupModals = (app.pendingStartupModals || []).filter(t => t !== 'news');
+  }
   if (prevType === 'offline') {
     app.state.jelly += app.modal.jelly;
     app.state.hearts += app.modal.hearts;
@@ -2377,6 +2621,7 @@ function closeActiveModal() {
     app.activeArcadeId = null;
   }
   render();
+  showNextStartupModal();
 }
 
 // ===== 글로벌 클릭 이벤트 위임 =====
@@ -2516,7 +2761,22 @@ document.addEventListener('click', (e) => {
           saveState(app.state);
           showToast(`휴식 선물 수령 완료 · 젤리 +${formatNum(m.jelly)}`);
           render();
+          showNextStartupModal();
         }
+        return;
+
+      case 'open-daily-news':
+        audio.pop();
+        openDailyNewsModal();
+        return;
+
+      case 'refresh-daily-news':
+        audio.pop();
+        openDailyNewsModal({ forceRefresh: true });
+        return;
+
+      case 'reload-for-update':
+        window.location.reload();
         return;
 
       case 'open-daily-quests':
@@ -3298,6 +3558,7 @@ setInterval(() => {
       saveState(app.state);
       showToast('새로운 하루가 시작되었어요! 오늘의 2× 보너스 게임과 미션이 갱신되었어요.');
       render();
+      maybeAutoShowDailyNews();
       return;
     }
   }
@@ -3336,6 +3597,7 @@ document.addEventListener('visibilitychange', () => {
     } else {
       updateHeaderOnly();
     }
+    maybeAutoShowDailyNews();
   }
 });
 
@@ -3345,14 +3607,15 @@ if (initialOffline) {
   app.modal = { type: 'offline', ...initialOffline };
 }
 
-if ('serviceWorker' in navigator) {
-  window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js').catch(() => {});
-  });
-}
+// 새 버전 첫 실행 시 패치 안내 → (필요하면) 오늘의 신문 순서로 이어서 표시
+enqueuePatchNoticeIfNeeded();
 
 bindWorldCameraGestures();
 render();
+
+showNextStartupModal();
+maybeAutoShowDailyNews();
+initServiceWorkerUpdates();
 
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && document.activeElement?.id === 'catChatInput') {

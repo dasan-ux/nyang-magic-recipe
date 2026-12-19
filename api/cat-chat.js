@@ -371,10 +371,18 @@ async function geocodePlace(query) {
   return value;
 }
 
-async function fetchForecastData(lat, lon) {
-  const key = `${Number(lat).toFixed(2)},${Number(lon).toFixed(2)}`;
-  const cached = weatherDataCache.get(key);
-  if (cached && (Date.now() - cached.at) < WEATHER_CACHE_TTL_MS) return cached.value;
+function isValidForecastPayload(data) {
+  const t = data && data.current && data.current.temperature_2m;
+  if (typeof t !== 'number' || !Number.isFinite(t)) return false;
+  const dmax = data.daily && data.daily.temperature_2m_max;
+  const dmin = data.daily && data.daily.temperature_2m_min;
+  const hasDay = Array.isArray(dmax) && Array.isArray(dmin) &&
+    typeof dmax[0] === 'number' && Number.isFinite(dmax[0]) &&
+    typeof dmin[0] === 'number' && Number.isFinite(dmin[0]);
+  return hasDay;
+}
+
+async function fetchOpenMeteoForecast(lat, lon, model) {
   const params = new URLSearchParams({
     latitude: String(lat),
     longitude: String(lon),
@@ -383,9 +391,50 @@ async function fetchForecastData(lat, lon) {
     timezone: 'Asia/Seoul',
     forecast_days: '2'
   });
-  const data = await fetchJsonWithTimeout(`https://api.open-meteo.com/v1/forecast?${params}`, {}, 3500);
-  weatherDataCache.set(key, { at: Date.now(), value: data });
-  return data;
+  if (model) params.set('models', model);
+  return await fetchJsonWithTimeout(`https://api.open-meteo.com/v1/forecast?${params}`, {}, 3500);
+}
+
+async function fetchForecastData(lat, lon) {
+  const key = `${Number(lat).toFixed(2)},${Number(lon).toFixed(2)}`;
+  const cached = weatherDataCache.get(key);
+  if (cached && (Date.now() - cached.at) < WEATHER_CACHE_TTL_MS) return cached.value;
+
+  // 1순위: 기상청(KMA) 모델 — 한국 휴대폰 날씨앱과 가장 가까운 수치
+  let value = null;
+  let sourceLabel = '';
+  try {
+    const kma = await fetchOpenMeteoForecast(lat, lon, 'kma_seamless');
+    if (isValidForecastPayload(kma)) {
+      value = kma;
+      sourceLabel = 'Open-Meteo KMA 기상청 모델';
+    }
+  } catch {
+    // KMA 호출 실패 시 아래 기본 모델로 폴백
+  }
+
+  // KMA 데이터가 비어 있거나(전 항목 null 등) 오류면 기본 Open-Meteo(Best Match)로 폴백
+  if (!value) {
+    try {
+      const fallback = await fetchOpenMeteoForecast(lat, lon, '');
+      if (isValidForecastPayload(fallback)) {
+        value = fallback;
+        sourceLabel = 'Open-Meteo 기본 모델 (KMA 데이터 없음 폴백)';
+      }
+    } catch {
+      // 기본 모델도 실패하면 아래에서 빈 값 반환
+    }
+  }
+
+  if (!value) return null;
+  const result = { data: value, sourceLabel };
+  weatherDataCache.set(key, { at: Date.now(), value: result });
+  return result;
+}
+
+function fmtNumOrDash(v, suffix = '') {
+  if (typeof v !== 'number' || !Number.isFinite(v)) return '-';
+  return `${v}${suffix}`;
 }
 
 function describeWmo(code) {
@@ -400,22 +449,200 @@ async function buildWeatherContext(message) {
   try {
     const geo = await geocodePlace(location);
     if (!geo) return '';
-    const data = await fetchForecastData(geo.lat, geo.lon);
+    const forecast = await fetchForecastData(geo.lat, geo.lon);
+    if (!forecast || !forecast.data) return '';
+    const data = forecast.data;
     const cur = data && data.current;
     const daily = data && data.daily;
     if (!cur) return '';
     const lines = [];
-    lines.push(`[실시간 날씨 데이터 (Open-Meteo 실측 조회)]`);
+    lines.push(`[실시간 날씨 데이터 (${forecast.sourceLabel} · Open-Meteo 실측 조회)]`);
     lines.push(`- 질문에서 찾은 지역: ${location} (좌표 기준: ${String(geo.displayName).slice(0, 90)})`);
-    lines.push(`- 현재(${cur.time} KST): 기온 ${cur.temperature_2m}°C, 체감 ${cur.apparent_temperature}°C, 습도 ${cur.relative_humidity_2m}%, 바람 ${cur.wind_speed_10m} km/h, 강수량 ${cur.precipitation} mm, 하늘: ${describeWmo(cur.weather_code)}`);
+    lines.push(`- 현재(${cur.time} KST): 기온 ${fmtNumOrDash(cur.temperature_2m, '°C')}, 체감 ${fmtNumOrDash(cur.apparent_temperature, '°C')}, 습도 ${fmtNumOrDash(cur.relative_humidity_2m, '%')}, 바람 ${fmtNumOrDash(cur.wind_speed_10m, ' km/h')}, 강수량 ${fmtNumOrDash(cur.precipitation, ' mm')}, 하늘: ${cur.weather_code != null ? describeWmo(cur.weather_code) : '-'}`);
     if (daily && Array.isArray(daily.time)) {
       for (let i = 0; i < Math.min(2, daily.time.length); i++) {
         const dayLabel = i === 0 ? '오늘' : '내일';
         const wd = weekdayKoFromDate(daily.time[i]);
         const dateLabel = wd ? `${daily.time[i]}, ${wd}` : `${daily.time[i]}`;
-        lines.push(`- ${dayLabel}(${dateLabel}): 최저 ${daily.temperature_2m_min?.[i]}°C / 최고 ${daily.temperature_2m_max?.[i]}°C, ${describeWmo(daily.weather_code?.[i])}, 최대 강수확률 ${daily.precipitation_probability_max?.[i]}%`);
+        const prob = daily.precipitation_probability_max?.[i];
+        const sky = daily.weather_code?.[i] != null ? describeWmo(daily.weather_code[i]) : '-';
+        const probTxt = (typeof prob === 'number' && Number.isFinite(prob)) ? `, 최대 강수확률 ${prob}%` : '';
+        lines.push(`- ${dayLabel}(${dateLabel}): 최저 ${fmtNumOrDash(daily.temperature_2m_min?.[i], '°C')} / 최고 ${fmtNumOrDash(daily.temperature_2m_max?.[i], '°C')}, ${sky}${probTxt}`);
       }
     }
+    return lines.join('\n');
+  } catch {
+    return '';
+  }
+}
+
+// ---------- 실시간 환율 데이터 (무료 open.er-api.com · 3.5초 타임아웃 · 10분 캐시) ----------
+const EXCHANGE_INTENT_RE = /(환율|환전|달러|엔화|유로|위안|원화|달러당|엔당|usd|jpy|eur|cny|krw|exchange\s*rate)/i;
+const EXCHANGE_CACHE_TTL_MS = 10 * 60 * 1000;
+let exchangeRateCache = { at: 0, value: null };
+
+async function fetchExchangeRates() {
+  if (exchangeRateCache.value && (Date.now() - exchangeRateCache.at) < EXCHANGE_CACHE_TTL_MS) {
+    return exchangeRateCache.value;
+  }
+  const data = await fetchJsonWithTimeout('https://open.er-api.com/v6/latest/USD', {}, 3500);
+  if (!data || data.result !== 'success' || !data.rates) throw new Error('exchange rate fetch failed');
+  exchangeRateCache = { at: Date.now(), value: data };
+  return data;
+}
+
+function formatRate(num) {
+  if (typeof num !== 'number' || !Number.isFinite(num)) return '-';
+  return num.toLocaleString('ko-KR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+async function buildExchangeContext(message) {
+  const msg = String(message || '');
+  if (!EXCHANGE_INTENT_RE.test(msg)) return '';
+  try {
+    const data = await fetchExchangeRates();
+    const r = data.rates || {};
+    const krw = Number(r.KRW);
+    if (!Number.isFinite(krw) || krw <= 0) return '';
+    const jpy = Number(r.JPY);
+    const eur = Number(r.EUR);
+    const cny = Number(r.CNY);
+    const lines = [];
+    lines.push(`[실시간 환율 데이터 (open.er-api.com 실측 조회)]`);
+    lines.push(`- 조회 시각: ${getKstDateInfo().text} KST`);
+    if (data.time_last_update_utc) lines.push(`- 기준 환율 고시 시각: ${data.time_last_update_utc} (UTC)`);
+    lines.push(`- 1 USD(미국 달러) = ${formatRate(krw)} KRW`);
+    if (Number.isFinite(jpy) && jpy > 0) lines.push(`- 100 JPY(일본 엔) = ${formatRate((krw / jpy) * 100)} KRW (1 JPY = ${formatRate(krw / jpy)} KRW)`);
+    if (Number.isFinite(eur) && eur > 0) lines.push(`- 1 EUR(유로) = ${formatRate(krw / eur)} KRW`);
+    if (Number.isFinite(cny) && cny > 0) lines.push(`- 1 CNY(중국 위안) = ${formatRate(krw / cny)} KRW`);
+    lines.push(`- 출처: ${data.provider || 'ExchangeRate-API'} (기준 통화 ${data.base_code || 'USD'})`);
+    return lines.join('\n');
+  } catch {
+    return '';
+  }
+}
+
+// ---------- 실시간 뉴스 검색 (Google News Korea RSS · 3.5초 타임아웃 · 5분 캐시) ----------
+const NEWS_INTENT_RE = /(뉴스|속보|이슈|사건|화제|트렌드|시사|정치|경제|증시|주가|스포츠|연예|헤드라인|인기\s*검색어|(?:요즘|최근|실시간)\s*(?:뉴스|이슈|속보|소식|상황|분위기|트렌드|어때|무슨|뭐가|뭐|근황|정리|알려)|무슨\s*일|근황)/i;
+const NEWS_GENERIC_RE = /(주요\s*뉴스|오늘\s*(?:의\s*)?뉴스|실시간\s*뉴스|최신\s*뉴스|헤드라인|주요\s*이슈|오늘\s*이슈|무슨\s*일|근황|top\s*headlines)/i;
+const NEWS_STOPWORDS = new Set([
+  '오늘', '지금', '현재', '요즘', '최근', '실시간', '주요', '뉴스', '속보', '이슈', '사건', '화제', '트렌드', '시사',
+  '알려줘', '알려', '알려주세요', '주세요', '해줘', '줘', '검색', '검색해줘', '보여줘', '어때', '어때요', '궁금해', '궁금',
+  '무슨', '뭐', '뭐가', '뭔가', '어떤', '있는지', '있어', '정리', '정리해줘', '최신', '관련', '소식', '내용', '헤드라인',
+  '그리고', '이랑', '랑', '좀', '한번', '대해', '관해', '알고싶어', '말해줘', '오늘의', '지금의', '대한', '대충', '간단히', '요약'
+]);
+const NEWS_CACHE_TTL_MS = 5 * 60 * 1000;
+const newsRssCache = new Map();
+
+async function fetchTextWithTimeout(url, timeoutMs) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(url, {
+      signal: controller.signal,
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+        'Accept': 'application/rss+xml,application/xml,text/xml;q=0.9,*/*;q=0.8',
+        'Accept-Language': 'ko-KR,ko;q=0.9'
+      }
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return await res.text();
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function decodeXmlEntities(str) {
+  return String(str || '')
+    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;|&apos;/g, "'")
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n)))
+    .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCharCode(parseInt(n, 16)))
+    .replace(/&amp;/g, '&')
+    .trim();
+}
+
+function parseGoogleNewsRss(xml, limit = 8) {
+  const items = [];
+  const chunks = String(xml || '').match(/<item>[\s\S]*?<\/item>/g) || [];
+  for (const chunk of chunks) {
+    const grab = (tag) => {
+      const m = chunk.match(new RegExp(`<${tag}[^>]*>([\\s\\S]*?)<\\/${tag}>`, 'i'));
+      return m ? decodeXmlEntities(m[1]) : '';
+    };
+    const title = grab('title');
+    const link = grab('link');
+    const pubDate = grab('pubDate');
+    const source = grab('source');
+    if (!title || !link) continue;
+    items.push({ title, link, pubDate, source });
+    if (items.length >= limit) break;
+  }
+  return items;
+}
+
+function cleanNewsTitle(title, source) {
+  let t = String(title || '').trim();
+  const suffix = source ? ` - ${source}` : '';
+  if (suffix && t.endsWith(suffix)) t = t.slice(0, -suffix.length).trim();
+  return t;
+}
+
+function formatPubDateKst(pubDate) {
+  try {
+    const d = new Date(pubDate);
+    if (isNaN(d.getTime())) return '';
+    return new Intl.DateTimeFormat('ko-KR', {
+      timeZone: 'Asia/Seoul', month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false
+    }).format(d);
+  } catch {
+    return '';
+  }
+}
+
+function extractNewsSearchQuery(message) {
+  const msg = String(message || '').trim();
+  if (!msg || NEWS_GENERIC_RE.test(msg)) return '';
+  const tokens = msg
+    .split(/[\s,?!.~·/'"()\[\]{}]+/)
+    .map(t => t.replace(/[^가-힣A-Za-z0-9]/g, '').replace(/(은|는|이|가|을|를|의|에|에서|이랑|랑|과|와|도|만|으로|로)$/, ''))
+    .filter(t => t.length >= 2 && !NEWS_STOPWORDS.has(t));
+  return Array.from(new Set(tokens)).slice(0, 4).join(' ');
+}
+
+async function fetchGoogleNewsRss(query) {
+  const url = query
+    ? `https://news.google.com/rss/search?q=${encodeURIComponent(query)}&hl=ko&gl=KR&ceid=KR:ko`
+    : 'https://news.google.com/rss?hl=ko&gl=KR&ceid=KR:ko';
+  const cached = newsRssCache.get(url);
+  if (cached && (Date.now() - cached.at) < NEWS_CACHE_TTL_MS) return cached.value;
+  const xml = await fetchTextWithTimeout(url, 3500);
+  const items = parseGoogleNewsRss(xml, 8);
+  if (items.length > 0) newsRssCache.set(url, { at: Date.now(), value: items });
+  return items;
+}
+
+async function buildNewsContext(message) {
+  const msg = String(message || '');
+  if (!NEWS_INTENT_RE.test(msg)) return '';
+  try {
+    const query = extractNewsSearchQuery(msg);
+    const items = await fetchGoogleNewsRss(query);
+    if (!items.length) return '';
+    const lines = [];
+    lines.push(`[실시간 뉴스 검색 결과 (Google News RSS 실측 조회${query ? ` · 검색어: ${query}` : ' · 오늘의 주요 헤드라인'})]`);
+    lines.push(`- 조회 시각: ${getKstDateInfo().text} KST`);
+    items.slice(0, 6).forEach((it, i) => {
+      const title = cleanNewsTitle(it.title, it.source);
+      const src = it.source || '출처 미상';
+      const when = formatPubDateKst(it.pubDate);
+      lines.push(`${i + 1}. ${title} (${src}${when ? `, ${when}` : ''})`);
+    });
     return lines.join('\n');
   } catch {
     return '';
@@ -456,7 +683,12 @@ module.exports = async function handler(req, res) {
   const persona = CAT_PERSONAS[catId] || CAT_PERSONAS.mochi;
   const kstInfo = getKstDateInfo();
   const kstNowStr = kstInfo.text;
-  const weatherContext = await buildWeatherContext(trimmed);
+  // 날씨·환율·뉴스 실시간 데이터를 병렬로 조회 (각각 타임아웃·실패 시 빈 값 처리)
+  const [weatherContext, exchangeContext, newsContext] = await Promise.all([
+    buildWeatherContext(trimmed),
+    buildExchangeContext(trimmed),
+    buildNewsContext(trimmed)
+  ]);
   const todayLabel = kstInfo.isoDate && kstInfo.weekday ? `${kstInfo.isoDate}(${kstInfo.weekday})` : '';
   const promptLines = [
     `현재 한국 시각(KST): ${kstNowStr}.${todayLabel ? ` 오늘은 ${todayLabel}이야.` : ''} 오늘 날짜와 요일은 반드시 이 시각을 기준으로 그대로 답해. 다른 날짜나 다른 요일로 바꿔 말하지 마.`,
@@ -468,13 +700,19 @@ module.exports = async function handler(req, res) {
   if (weatherContext) {
     promptLines.push('', weatherContext, `위 [실시간 날씨 데이터]는 방금 조회한 실제 수치야. 날씨 질문에는 이 수치를 최우선 근거로 사용하고, 여기에 없는 기온·날짜·수치는 절대 지어내지 마. 답에는 '실시간 날씨 조회 기준'이라고 짧게 밝혀줘.`);
   }
+  if (exchangeContext) {
+    promptLines.push('', exchangeContext, `위 [실시간 환율 데이터]는 방금 조회한 실제 환율이야. 환율·환전·달러/엔화/유로/위안 질문에는 이 수치를 최우선 근거로 사용하고, 여기에 없는 수치는 절대 지어내지 마. 답에는 '실시간 환율 조회 기준'이라고 짧게 밝혀줘.`);
+  }
+  if (newsContext) {
+    promptLines.push('', newsContext, `위 [실시간 뉴스 검색 결과]는 방금 조회한 Google News 실제 헤드라인이야. 뉴스·시사·실시간 이슈 질문에는 이 목록에 있는 내용만 근거로 정리하고, 목록에 없는 사건·인물·수치·날짜는 절대 지어내지 마. 답에는 '실시간 뉴스 검색 기준'이라고 짧게 밝혀줘.`);
+  }
   promptLines.push(
     `[답변 원칙]`,
     `1. 일상 수다, 고민 상담, 감정 토로에는 진심으로 공감하고 위로해 줘 (2~4문장).`,
     `2. 정보 질문, 추천(음식·브랜드·여행·책 등), 레시피, 번역, 글쓰기, 업무/학습 질문에는 캐릭터 흉내 때문에 내용을 얼버무리지 말고, 제미나이 AI처럼 정확하고 실용적으로 충분히 답해줘.`,
     `3. 여러 항목을 설명하거나 추천할 때는 줄바꿈과 번호(1. 2. 3.) 또는 불릿(-)을 사용해 모바일에서도 읽기 편하게 정리해 줘. 중요한 단어는 **강조**해도 좋아.`,
     `4. 고양이 말투(~옹, ~냥)는 문단 끝이나 인사말에 자연스럽게 섞되, 전문 정보나 번역문 자체는 정확하게 전달해.`,
-    `5. [실시간 정보·날짜 원칙] 오늘 날짜·요일·현재 시각은 맨 위의 '현재 한국 시각(KST)'만을 기준으로 삼아. 날씨 질문에는 위에 제공된 [실시간 날씨 데이터]가 있으면 반드시 그 수치를 그대로 근거로 답하고, 없으면 Google 검색 그라운딩 결과만 근거로 답해. 미세먼지, 뉴스, 주가·환율·시세, 영업시간, 행사·스포츠 결과처럼 실시간이거나 최신 정보가 필요한 질문에는 Google 검색 그라운딩 결과를 반드시 확인하고 그 결과에 나온 내용만 근거로 답해. 검색 결과나 제공된 데이터에서 확인되지 않은 온도·수치·날짜·요일·사실은 절대 지어내지 말고, 확인하지 못했으면 솔직하게 '실시간 정보를 확인하지 못했다'고 말해줘.`
+    `5. [실시간 정보·날짜 원칙] 오늘 날짜·요일·현재 시각은 맨 위의 '현재 한국 시각(KST)'만을 기준으로 삼아. 날씨 질문에는 위에 제공된 [실시간 날씨 데이터]가 있으면 반드시 그 수치를 그대로 근거로 답하고, 없으면 Google 검색 그라운딩 결과만 근거로 답해. 환율 질문에는 [실시간 환율 데이터]가 있으면 그 수치를 우선 근거로 답하고, 뉴스·시사 질문에는 [실시간 뉴스 검색 결과]가 있으면 그 헤드라인만 근거로 답해. 미세먼지, 뉴스, 주가·환율·시세, 영업시간, 행사·스포츠 결과처럼 실시간이거나 최신 정보가 필요한 질문에는 위에 제공된 실시간 데이터나 Google 검색 그라운딩 결과를 반드시 확인하고 그 결과에 나온 내용만 근거로 답해. 검색 결과나 제공된 데이터에서 확인되지 않은 온도·수치·날짜·요일·사실은 절대 지어내지 말고, 확인하지 못했으면 솔직하게 '실시간 정보를 확인하지 못했다'고 말해줘.`
   );
   const systemPrompt = promptLines.join('\n');
 

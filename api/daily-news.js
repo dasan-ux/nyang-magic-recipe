@@ -1,0 +1,383 @@
+// Vercel Serverless Function: 매일 아침 "모찌의 오늘의 신문" — 오늘의 핫뉴스 5선
+// - Google News Korea 주요 헤드라인 RSS(4.5초 타임아웃)에서 오늘의 뉴스를 추출
+// - 제목 토큰/Jaccard 유사도 1차 중복 제거 + (GEMINI_API_KEY 있으면) 무료 최신 Flash 모델로
+//   서로 겹치지 않는 주제 5개를 선정하고 1줄 요약을 작성
+// - Gemini가 실패하거나 4초 예산을 넘기면 중복 제거된 RSS 상위 5개로 깔끔하게 폴백
+// - KST 날짜 기준 30분 메모리 캐시로 반복 열람은 즉시 응답
+
+const RSS_TOP_URL = 'https://news.google.com/rss?hl=ko&gl=KR&ceid=KR:ko';
+const CACHE_TTL_MS = 30 * 60 * 1000;
+const RSS_TIMEOUT_MS = 4500;
+const GEMINI_TOTAL_BUDGET_MS = 4000;
+const DISCOVERY_TTL_MS = 10 * 60 * 1000;
+const MAX_ITEMS = 5;
+const MAX_GEMINI_CANDIDATES = 16;
+
+let newsCache = { dateKey: '', at: 0, payload: null };
+let cachedDiscoveredModels = null;
+let cachedDiscoveryAt = 0;
+let cachedWorkingModel = null;
+
+const TITLE_STOPWORDS = new Set([
+  '오늘', '내일', '어제', '이번', '지난', '올해', '내년', '최초', '최대', '역대', '단독', '속보', '영상', '사진', '종합',
+  '인터뷰', '업데이트', '현장', '르포', '분석', '전망', '논란', '확산', '가능성', '상황', '문제', '해결', '진행', '계속',
+  '관련', '대응', '발표', '공개', '확인', '조사', '우리', '세계', '미국', '중국', '일본', '대통령', '정부', '국회', '여당', '야당',
+  '민주', '민주당', '국민의힘', '기자', '뉴스', '대한', '위해', '때문', '이후', '이전', '가운데', '밝혀', '주장', '강조'
+]);
+
+function getKstDateKey(now = new Date()) {
+  try {
+    return new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit'
+    }).format(now);
+  } catch {
+    const kst = new Date(now.getTime() + 9 * 3600 * 1000);
+    return kst.toISOString().slice(0, 10);
+  }
+}
+
+function decodeXmlEntities(str) {
+  return String(str || '')
+    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;|&apos;/g, "'")
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n)))
+    .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCharCode(parseInt(n, 16)))
+    .replace(/&amp;/g, '&')
+    .trim();
+}
+
+function parseGoogleNewsRss(xml, limit = 30) {
+  const items = [];
+  const chunks = String(xml || '').match(/<item>[\s\S]*?<\/item>/g) || [];
+  for (const chunk of chunks) {
+    const grab = (tag) => {
+      const m = chunk.match(new RegExp(`<${tag}[^>]*>([\\s\\S]*?)<\\/${tag}>`, 'i'));
+      return m ? decodeXmlEntities(m[1]) : '';
+    };
+    const title = grab('title');
+    const link = grab('link');
+    const pubDate = grab('pubDate');
+    const source = grab('source');
+    if (!title || !link) continue;
+    items.push({ title, link, pubDate, source });
+    if (items.length >= limit) break;
+  }
+  return items;
+}
+
+function cleanNewsTitle(title, source) {
+  let t = String(title || '').trim();
+  const suffix = source ? ` - ${source}` : '';
+  if (suffix && t.endsWith(suffix)) t = t.slice(0, -suffix.length).trim();
+  return t;
+}
+
+function normalizeTitleTokens(title, source) {
+  return cleanNewsTitle(title, source)
+    .replace(/\[[^\]]*\]|\([^)]*\)|<[^>]*>/g, ' ')
+    .replace(/[^가-힣A-Za-z0-9\s]/g, ' ')
+    .split(/\s+/)
+    .map(t => t.replace(/(은|는|이|가|을|를|의|에|에서|으로|로|와|과|도|만|까지|부터)$/, ''))
+    .filter(t => t.length >= 2 && !TITLE_STOPWORDS.has(t) && !/^(이다|였다|한다|했다|된다|있었다|없다|않다)$/.test(t));
+}
+
+function titleSimilarity(tokensA, tokensB) {
+  if (!tokensA.length || !tokensB.length) return 0;
+  const setA = new Set(tokensA);
+  const setB = new Set(tokensB);
+  let inter = 0;
+  for (const t of setA) if (setB.has(t)) inter++;
+  const union = setA.size + setB.size - inter;
+  const jaccard = union > 0 ? inter / union : 0;
+  const minSize = Math.min(setA.size, setB.size);
+  const overlapOfSmaller = minSize > 0 ? inter / minSize : 0;
+  // Jaccard 0.24 이상이거나, 토큰 2개 이상이 짧은 제목의 35% 이상과 겹치면 같은 이슈로 간주
+  if (jaccard >= 0.24) return jaccard;
+  if (inter >= 2 && overlapOfSmaller >= 0.35) return overlapOfSmaller;
+  return 0;
+}
+
+function dedupeByTitle(items) {
+  // 같은 이슈가 여러 기사로 쏟아지는 키워드(예: '탄핵' 4건)를 파악하기 위해 토큰 문서빈도 계산
+  const tokenized = items.map(item => normalizeTitleTokens(item.title, item.source));
+  const df = new Map();
+  for (const tokens of tokenized) {
+    for (const t of new Set(tokens)) df.set(t, (df.get(t) || 0) + 1);
+  }
+
+  const kept = [];
+  const keptTokens = [];
+  const seen = new Set();
+  for (let i = 0; i < items.length; i++) {
+    const tokens = tokenized[i];
+    const key = tokens.join(' ');
+    if (!key || seen.has(key)) continue;
+    let duplicate = false;
+    for (const prev of keptTokens) {
+      if (titleSimilarity(tokens, prev) > 0) { duplicate = true; break; }
+      // 여러 기사에서 반복 등장하는 핵심 키워드(df>=3)를 공유하면 같은 이슈 클러스터로 간주
+      const prevSet = new Set(prev);
+      const hotShared = tokens.some(t => prevSet.has(t) && (df.get(t) || 0) >= 3);
+      if (hotShared) { duplicate = true; break; }
+    }
+    if (duplicate) continue;
+    seen.add(key);
+    kept.push(items[i]);
+    keptTokens.push(tokens);
+  }
+  return kept;
+}
+
+async function fetchTextWithTimeout(url, timeoutMs) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(url, {
+      signal: controller.signal,
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+        'Accept': 'application/rss+xml,application/xml,text/xml;q=0.9,*/*;q=0.8',
+        'Accept-Language': 'ko-KR,ko;q=0.9'
+      }
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return await res.text();
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function parseModelVersionScore(name) {
+  const verMatch = name.match(/gemini-(\d+(?:\.\d+)?)/i);
+  const ver = verMatch ? parseFloat(verMatch[1]) : (name.includes('latest') ? 99 : 0);
+  const isStable = !/exp|preview|thinking/i.test(name) ? 1 : 0;
+  const isLite = /lite|8b/i.test(name) ? 1 : 0;
+  return { ver, isStable, isLite };
+}
+
+async function discoverFreeModels(apiKey, timeoutMs = 1800) {
+  const now = Date.now();
+  if (cachedDiscoveredModels && cachedDiscoveredModels.length > 0 && (now - cachedDiscoveryAt) < DISCOVERY_TTL_MS) {
+    return cachedDiscoveredModels;
+  }
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${apiKey}`, {
+      signal: controller.signal
+    });
+    if (!res.ok) return cachedDiscoveredModels || [];
+    const data = await res.json();
+    const candidates = (data.models || [])
+      .filter(m =>
+        Array.isArray(m.supportedGenerationMethods) &&
+        m.supportedGenerationMethods.includes('generateContent') &&
+        /gemini/i.test(m.name) &&
+        /flash/i.test(m.name) &&
+        !/pro|ultra|tts|image|imagen|audio|embedding|veo|live|robotics|computer-use|learnlm|aqa/i.test(m.name)
+      )
+      .map(m => m.name.replace(/^models\//, ''));
+
+    candidates.sort((a, b) => {
+      const sa = parseModelVersionScore(a);
+      const sb = parseModelVersionScore(b);
+      const va = sa.ver === 99 ? -1 : sa.ver;
+      const vb = sb.ver === 99 ? -1 : sb.ver;
+      if (vb !== va) return vb - va;
+      // 같은 세대면 4초 예산 안에 빨리 끝나도록 Lite 모델 우선
+      if (sb.isLite !== sa.isLite) return sb.isLite - sa.isLite;
+      if (sb.isStable !== sa.isStable) return sb.isStable - sa.isStable;
+      return a.localeCompare(b);
+    });
+
+    const unique = Array.from(new Set(candidates)).slice(0, 5);
+    if (unique.length > 0) {
+      cachedDiscoveredModels = unique;
+      cachedDiscoveryAt = now;
+    }
+    return unique;
+  } catch {
+    return cachedDiscoveredModels || [];
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function parsePicksJson(text, maxIndex) {
+  let cleaned = String(text || '').trim();
+  cleaned = cleaned.replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/i, '').trim();
+  let parsed = null;
+  try {
+    parsed = JSON.parse(cleaned);
+  } catch {
+    const m = cleaned.match(/[\[{][\s\S]*[\]}]/);
+    if (m) { try { parsed = JSON.parse(m[0]); } catch {} }
+  }
+  if (!parsed) return [];
+  const arr = Array.isArray(parsed)
+    ? parsed
+    : (Array.isArray(parsed.picks) ? parsed.picks : (Array.isArray(parsed.items) ? parsed.items : []));
+  const out = [];
+  for (const p of arr) {
+    if (!p || typeof p !== 'object') continue;
+    const idx = Number(p.index ?? p.id ?? p.i);
+    const summary = String(p.summary ?? p.oneLine ?? p.line ?? '').replace(/\s+/g, ' ').trim().slice(0, 140);
+    if (Number.isInteger(idx) && idx >= 1 && idx <= maxIndex) {
+      out.push({ index: idx - 1, summary });
+    }
+  }
+  return out;
+}
+
+async function summarizeWithGemini(apiKey, candidates, startedAt) {
+  const remaining = () => GEMINI_TOTAL_BUDGET_MS - (Date.now() - startedAt);
+  if (!apiKey || remaining() < 900) return null;
+
+  const models = [];
+  if (cachedWorkingModel) models.push(cachedWorkingModel);
+  const discoveryBudget = Math.min(1800, Math.max(600, remaining() - 900));
+  const discovered = await discoverFreeModels(apiKey, discoveryBudget);
+  for (const m of discovered) if (!models.includes(m)) models.push(m);
+  if (models.length === 0) models.push('gemini-flash-lite-latest');
+
+  const listLines = candidates.map((it, i) => `${i + 1}. ${cleanNewsTitle(it.title, it.source)} (${it.source || '출처 미상'})`);
+  const prompt = [
+    `너는 한국 뉴스 편집자야. 아래 Google News 헤드라인 목록에서 오늘의 가장 중요한 '서로 다른 주제' ${MAX_ITEMS}개를 골라라.`,
+    `- 같은 사건·인물·이슈를 다룬 헤드라인은 한 주제로 묶고, 그중 가장 대표적인 헤드라인 하나만 고른다.`,
+    `- ${MAX_ITEMS}개는 서로 겹치지 않는 별개 주제여야 한다.`,
+    `- 각 픽마다 한국어 한 문장(35자 내외)의 깔끔한 1줄 요약을 쓴다. 헤드라인에 있는 사실만 쓰고 추측·과장하지 마라.`,
+    `- 반드시 아래 형식의 JSON 객체 하나만 출력: {"picks":[{"index":<목록 번호>,"summary":"<1줄 요약>"}]} (정확히 ${MAX_ITEMS}개)`,
+    '',
+    '헤드라인 목록:',
+    ...listLines
+  ].join('\n');
+
+  for (const model of models.slice(0, 3)) {
+    const left = remaining();
+    if (left < 700) break;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), Math.max(600, Math.min(2600, left - 100)));
+    try {
+      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
+        body: JSON.stringify({
+          contents: [{ role: 'user', parts: [{ text: prompt }] }],
+          generationConfig: { temperature: 0.35, maxOutputTokens: 900, responseMimeType: 'application/json' }
+        })
+      });
+      if (!res.ok) {
+        const errText = await res.text().catch(() => '');
+        const err = new Error(`${model} HTTP ${res.status}: ${errText.slice(0, 120)}`);
+        err.status = res.status;
+        throw err;
+      }
+      const data = await res.json();
+      const parts = data?.candidates?.[0]?.content?.parts || [];
+      const text = parts
+        .filter(p => !p.thought && typeof p.text === 'string')
+        .map(p => p.text)
+        .join('')
+        .trim();
+      const picks = parsePicksJson(text, candidates.length);
+      if (picks.length > 0) {
+        cachedWorkingModel = model;
+        return picks;
+      }
+    } catch {
+      if (cachedWorkingModel === model) cachedWorkingModel = null;
+      // 다음 후보 모델로 재시도
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  return null;
+}
+
+function toPublicItem(raw, summary) {
+  const title = cleanNewsTitle(raw.title, raw.source);
+  return {
+    title,
+    summary: summary && summary !== title ? summary : title,
+    source: raw.source || '',
+    url: raw.link,
+    pubDate: raw.pubDate || ''
+  };
+}
+
+async function buildDailyNews() {
+  const startedAt = Date.now();
+  let rssItems = [];
+  try {
+    const xml = await fetchTextWithTimeout(RSS_TOP_URL, RSS_TIMEOUT_MS);
+    rssItems = parseGoogleNewsRss(xml, 30);
+  } catch {
+    return [];
+  }
+  if (!rssItems.length) return [];
+
+  const deduped = dedupeByTitle(rssItems);
+  const candidates = deduped.slice(0, MAX_GEMINI_CANDIDATES);
+  const fallbackItems = deduped.slice(0, MAX_ITEMS).map(raw => toPublicItem(raw, ''));
+
+  const apiKey = (process.env.GEMINI_API_KEY || '').trim();
+  if (apiKey) {
+    const picks = await summarizeWithGemini(apiKey, candidates, startedAt);
+    if (picks && picks.length > 0) {
+      const picked = [];
+      const usedIdx = new Set();
+      const usedUrls = new Set();
+      for (const p of picks) {
+        if (usedIdx.has(p.index)) continue;
+        const raw = candidates[p.index];
+        if (!raw) continue;
+        usedIdx.add(p.index);
+        usedUrls.add(raw.link);
+        picked.push(toPublicItem(raw, p.summary));
+        if (picked.length >= MAX_ITEMS) break;
+      }
+      // 5개가 덜 찼으면 중복 제거된 RSS 목록에서 겹치지 않는 항목으로 채움
+      for (const raw of deduped) {
+        if (picked.length >= MAX_ITEMS) break;
+        if (usedUrls.has(raw.link)) continue;
+        const tokens = normalizeTitleTokens(raw.title, raw.source);
+        const dup = picked.some(ex => titleSimilarity(tokens, normalizeTitleTokens(ex.title, '')) > 0);
+        if (dup) continue;
+        usedUrls.add(raw.link);
+        picked.push(toPublicItem(raw, ''));
+      }
+      if (picked.length > 0) return picked.slice(0, MAX_ITEMS);
+    }
+  }
+  return fallbackItems;
+}
+
+module.exports = async function handler(req, res) {
+  if (req.method && req.method !== 'GET' && req.method !== 'HEAD') {
+    res.setHeader('Allow', 'GET');
+    return res.status(405).json({ error: 'Method not allowed' });
+  }
+
+  const dateKey = getKstDateKey();
+  if (newsCache.payload && newsCache.dateKey === dateKey && (Date.now() - newsCache.at) < CACHE_TTL_MS) {
+    res.setHeader('Cache-Control', 'no-store');
+    return res.status(200).json(newsCache.payload);
+  }
+
+  const items = await buildDailyNews();
+  const payload = {
+    dateKey,
+    updatedAt: new Date().toISOString(),
+    items: items.slice(0, MAX_ITEMS)
+  };
+  if (payload.items.length > 0) {
+    newsCache = { dateKey, at: Date.now(), payload };
+  }
+  res.setHeader('Cache-Control', 'no-store');
+  return res.status(200).json(payload);
+};

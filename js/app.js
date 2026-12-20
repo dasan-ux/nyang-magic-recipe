@@ -2092,7 +2092,15 @@ function render() {
 
   // 날짜·시간·날씨 위젯은 마을 화면에서만 보이게 (건물 오버레이·모달 위를 가리지 않음)
   const dtWidget = document.getElementById('worldDateTimeWidget');
-  if (dtWidget) dtWidget.classList.toggle('is-hidden', app.activeTab !== 'room');
+  if (dtWidget) {
+    const hideDtWidget = app.activeTab !== 'room';
+    dtWidget.classList.toggle('is-hidden', hideDtWidget);
+    // 위젯 앞의 구분선도 함께 숨겨 빈 구분선이 남지 않게
+    const dtDivider = dtWidget.previousElementSibling;
+    if (dtDivider && dtDivider.classList.contains('dock-divider')) {
+      dtDivider.style.display = hideDtWidget ? 'none' : '';
+    }
+  }
 
   // 월드맵은 항상 배경에 살아있게 유지 (마을 화면이거나 최초 마운트 시 갱신)
   if (app.activeTab === 'room' || !worldRoot?.firstElementChild) {

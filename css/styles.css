@@ -6835,44 +6835,57 @@ body.is-playing-arcade .acd-step-btn {
 }
 
 /* ==========================================================================
-   v56 · 우측 하단 날짜·시간 + 오늘의 날씨(오전/오후) 위젯 (확대·축소 버튼 자리)
+   v57 · 날짜·시간 + 오늘의 날씨(오전/오후) 위젯 — 하단 메뉴 독과 한 줄·한 몸
+   - 독(#bottomNavDock) 안에 들어가 독의 반투명 배경·라운드 테두리·자동 숨김
+     (is-visible) 상태를 그대로 물려받는다. 별도 배경·테두리 없음.
    ========================================================================== */
 .world-dt-widget {
-  position: fixed;
-  right: max(10px, env(safe-area-inset-right));
-  bottom: calc(78px + env(safe-area-inset-bottom));
-  z-index: 44;
+  flex: 0 0 auto;
   display: flex;
   flex-direction: column;
   align-items: flex-end;
+  justify-content: center;
   gap: 2px;
-  max-width: calc(100vw - 20px);
-  padding: 6px 9px 7px;
-  border-radius: 14px;
-  border: 1.5px solid rgba(154, 114, 82, 0.32);
-  background: rgba(255, 250, 242, 0.88);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  box-shadow: 0 6px 16px rgba(58, 40, 24, 0.18);
-  color: #5F4334;
+  margin-left: 2px;
+  padding: 0 2px 0 0;
+  color: #FFFDF8;
   font-family: 'Jua', 'Noto Sans KR', system-ui, sans-serif;
   line-height: 1.15;
+  white-space: nowrap;
   pointer-events: none;
   user-select: none;
   -webkit-user-select: none;
-  transition: opacity 0.2s ease, transform 0.2s ease;
+  text-shadow: 0 1px 3px rgba(16, 10, 6, 0.85);
 }
 
-.world-dt-widget.is-hidden {
-  opacity: 0;
-  transform: translateY(8px);
+.world-dt-widget.is-hidden { display: none; }
+
+.world-dt-widget .dtw-date-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
 }
+
+.world-dt-widget .dtw-loc {
+  display: inline-block;
+  max-width: 62px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-family: 'Noto Sans KR', system-ui, sans-serif;
+  font-size: 10px;
+  font-weight: 800;
+  color: #FFEBB8;
+  letter-spacing: -0.01em;
+}
+
+.world-dt-widget .dtw-loc:empty { display: none; }
 
 .world-dt-widget .dtw-date {
   font-size: 12px;
   font-weight: 700;
   letter-spacing: -0.01em;
-  color: #5A3E2D;
+  color: #FFFDF8;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
@@ -6882,25 +6895,34 @@ body.is-playing-arcade .acd-step-btn {
   align-items: center;
   gap: 4px;
   font-family: 'Noto Sans KR', system-ui, sans-serif;
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 700;
-  color: #7A5A43;
+  color: #FFFDF8;
   white-space: nowrap;
 }
 
 .world-dt-widget .dtw-witem { display: inline-flex; align-items: center; gap: 2px; }
-.world-dt-widget .dtw-wlbl { color: #A07755; font-weight: 800; }
-.world-dt-widget .dtw-wicon { font-size: 12px; line-height: 1; }
-.world-dt-widget .dtw-wtemp { color: #5A3E2D; font-weight: 800; font-variant-numeric: tabular-nums; }
-.world-dt-widget .dtw-wsep { color: #C9AB8B; font-weight: 800; }
+.world-dt-widget .dtw-wlbl { color: #FFEBB8; font-weight: 800; }
+.world-dt-widget .dtw-wicon { font-size: 11px; line-height: 1; }
+.world-dt-widget .dtw-wtemp { color: #FFFDF8; font-weight: 800; font-variant-numeric: tabular-nums; }
+.world-dt-widget .dtw-wsep { color: rgba(255, 244, 220, 0.55); font-weight: 800; }
 
-@media (max-width: 420px) {
-  .world-dt-widget {
-    right: max(8px, env(safe-area-inset-right));
-    padding: 5px 9px 6px;
-    border-radius: 12px;
+@media (max-width: 520px) {
+  .bottom-nav.world-dock.auto-hide-nav {
+    gap: 5px;
+    padding: 6px 8px;
   }
-  .world-dt-widget .dtw-date { font-size: 11px; }
-  .world-dt-widget .dtw-weather { font-size: 10px; gap: 3px; }
-  .world-dt-widget .dtw-wicon { font-size: 11px; }
+  .bottom-nav.world-dock.auto-hide-nav .dock-group-tabs { gap: 3px; }
+  .bottom-nav.world-dock.auto-hide-nav .nav-btn { padding: 4px 1px; }
+  .bottom-nav.world-dock.auto-hide-nav .nav-btn .nav-lbl { font-size: 9.5px; }
+  .bottom-nav.world-dock.auto-hide-nav .nav-btn .nav-ico { width: 22px; height: 20px; }
+  .bottom-nav.world-dock.auto-hide-nav .nav-btn .ui-svg { width: 20px; height: 20px; }
+  .bottom-nav.world-dock.auto-hide-nav .dock-divider { margin: 0 1px; height: 22px; }
+  .world-dt-widget { gap: 1px; margin-left: 0; padding: 0; }
+  .world-dt-widget .dtw-date-row { gap: 3px; }
+  .world-dt-widget .dtw-loc { font-size: 9px; max-width: 46px; }
+  .world-dt-widget .dtw-date { font-size: 10px; }
+  .world-dt-widget .dtw-weather { font-size: 9px; gap: 2.5px; }
+  .world-dt-widget .dtw-wicon { font-size: 10px; }
+  .world-dt-widget .dtw-witem { gap: 1px; }
 }

@@ -1,18 +1,24 @@
-// Vercel Serverless Function: 우측 하단 날짜·시간 위젯용 "오늘의 날씨 (오전/오후)"
+// Vercel Serverless Function: 하단 메뉴 독 날짜·시간 위젯용 "오늘의 날씨 (오전/오후)"
 // - 1순위: 네이버 날씨 (기상청 KMA 실측·예보) — api/cat-chat.js와 같은 스크래핑 방식
-//   기본 지역: 경기도 부천시 소사구 범박동 (02194103)
+//   * ?lat=<lat>&lon=<lon> (GPS) 이 오면 Nominatim 역지오코딩으로 한국 행정구역(시·구·동)을 얻어
+//     resolveNaverRegion(...)으로 그 위치의 네이버 지역코드를 찾아 실제 GPS 위치의 기상청 날씨를 가져온다
+//   * lat/lon이 없거나 GPS 권한이 거부되면 기본 지역: 경기도 부천시 소사구 범박동 (02194103)
 // - 오전/오후 하늘은 domesticWeeklyFcastList[오늘]의 amWetrTxt / pmWetrTxt,
 //   오전/오후 기온은 오늘 시간별 예보의 09시 / 15시 tmpr (없으면 최저/최고 기온으로 폴백)
-// - 2순위(폴백): Open-Meteo (같은 좌표, 오늘 09시/15시)
+// - 2순위(폴백): Open-Meteo (GPS 좌표 그대로, 또는 기본 좌표) — 역지오코딩/네이버 조회 실패·해외 좌표 포함
 // - 20분 메모리 캐시 (15~30분 범위)
 
 const DEFAULT_REGION_CODE = '02194103';
 const DEFAULT_LOCATION = '경기도 부천시 소사구 범박동';
+const DEFAULT_LOCATION_SHORT = '범박동';
 const DEFAULT_LAT = 37.4819;
 const DEFAULT_LON = 126.7861;
 
 const CACHE_TTL_MS = 20 * 60 * 1000;
 const FETCH_TIMEOUT_MS = 4000;
+const GEOCODE_TIMEOUT_MS = 2500;
+const GEOCODE_CACHE_TTL_MS = 12 * 60 * 60 * 1000;
+const MAX_CACHE_ENTRIES = 100;
 
 const NAVER_WEATHER_HEADERS = {
   'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
@@ -20,10 +26,22 @@ const NAVER_WEATHER_HEADERS = {
   'Referer': 'https://weather.naver.com/'
 };
 
-let weatherCache = { key: '', at: 0, payload: null };
+// OpenStreetMap Nominatim 정책: 앱을 식별할 수 있는 User-Agent 필요
+const GEOCODE_HEADERS = {
+  'User-Agent': 'nyang-magic-recipe/1.0 (https://nyang-magic-recipe.vercel.app)',
+  'Accept-Language': 'ko-KR,ko;q=0.9',
+  'Accept': 'application/json'
+};
+
+let weatherCache = new Map();   // cacheKey -> { at, payload }
+let geocodeCache = new Map();   // "lat,lon" -> { at, value }
 
 function round1(v) {
   return typeof v === 'number' && Number.isFinite(v) ? Math.round(v * 10) / 10 : null;
+}
+
+function round4(v) {
+  return typeof v === 'number' && Number.isFinite(v) ? Math.round(v * 10000) / 10000 : null;
 }
 
 function toInt(v) {
@@ -108,11 +126,14 @@ async function fetchText(url, accept, timeoutMs = FETCH_TIMEOUT_MS) {
   }
 }
 
-async function fetchJson(url, timeoutMs = FETCH_TIMEOUT_MS) {
+async function fetchJson(url, timeoutMs = FETCH_TIMEOUT_MS, headers = null) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const res = await fetch(url, { signal: controller.signal, headers: { Accept: 'application/json' } });
+    const res = await fetch(url, {
+      signal: controller.signal,
+      headers: { Accept: 'application/json', ...(headers || {}) }
+    });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     return await res.json();
   } finally {
@@ -174,11 +195,92 @@ async function resolveNaverRegion(location) {
       if (r.sareaName && qTokens.includes(r.sareaName)) score += 2;
       if (score > bestScore) { bestScore = score; best = r; }
     }
+    if (bestScore <= 0) return null;
     const regionName = [best.lareaName, best.mareaName, best.sareaName].filter(Boolean).join(' ') || `${best.lareaName || ''} ${best.regionName || ''}`.trim() || key;
     return { regionCode: best.regionCode, regionName };
   } catch {
     return null;
   }
+}
+
+// Nominatim address(한국어) → 행정구역 토큰. 예) 강남구 역삼1동, 경기도 부천시 소사구 심곡본동
+function adminInfoFromAddress(address) {
+  const addr = address && typeof address === 'object' ? address : {};
+  const pick = (...keys) => {
+    for (const k of keys) {
+      const v = addr[k];
+      if (typeof v === 'string' && v.trim()) return v.trim();
+    }
+    return '';
+  };
+  const province = pick('province', 'state', 'region');
+  const city = pick('city', 'municipality');
+  const district = pick('county', 'city_district', 'district', 'borough');
+  const dong = pick('suburb', 'quarter', 'neighbourhood', 'village', 'town', 'hamlet');
+  const tokens = [];
+  for (const t of [province, city, district, dong]) {
+    if (t && !tokens.includes(t)) tokens.push(t);
+  }
+  // 가장 세부 지명: 동/읍/면 → 없으면 구/시
+  const shortName = dong || district || city || province || '';
+  return { province, city, district, dong, tokens, shortName };
+}
+
+async function reverseGeocode(lat, lon) {
+  const key = `${lat.toFixed(3)},${lon.toFixed(3)}`;
+  const now = Date.now();
+  const hit = geocodeCache.get(key);
+  if (hit && (now - hit.at) < GEOCODE_CACHE_TTL_MS) return hit.value;
+
+  const params = new URLSearchParams({
+    format: 'jsonv2',
+    lat: String(lat),
+    lon: String(lon),
+    zoom: '14',
+    addressdetails: '1',
+    'accept-language': 'ko'
+  });
+  let data;
+  try {
+    data = await fetchJson(`https://nominatim.openstreetmap.org/reverse?${params}`, GEOCODE_TIMEOUT_MS, GEOCODE_HEADERS);
+  } catch {
+    return null; // 실패는 캐시하지 않음
+  }
+  if (!data || data.error) return null;
+
+  const address = (data && data.address) || {};
+  const admin = adminInfoFromAddress(address);
+  const value = {
+    countryCode: String(address.country_code || '').toLowerCase(),
+    name: String(data.name || ''),
+    displayName: String(data.display_name || ''),
+    ...admin
+  };
+  if (geocodeCache.size >= MAX_CACHE_ENTRIES) geocodeCache.delete(geocodeCache.keys().next().value);
+  geocodeCache.set(key, { at: now, value });
+  return value;
+}
+
+// 역지오코딩된 한국 행정구역으로 네이버 지역코드 찾기 (가장 구체적인 주소부터 순서대로 시도)
+async function resolveNaverRegionByCoords(geo) {
+  if (!geo) return null;
+  const district = geo.district && geo.district !== geo.dong ? geo.district : '';
+  const candidates = [];
+  const push = (parts) => {
+    const q = parts.filter(Boolean).join(' ').trim();
+    if (q && !candidates.includes(q)) candidates.push(q);
+  };
+  push(geo.tokens);                       // 예: 경기도 부천시 소사구 심곡본동 / 서울특별시 강남구 역삼1동
+  push([geo.city, district, geo.dong]);   // 예: 부천시 소사구 심곡본동
+  push([district, geo.dong]);             // 예: 강남구 역삼1동
+  push([geo.dong]);                       // 예: 역삼1동
+  push([geo.city, district || geo.district]);
+
+  for (const q of candidates.slice(0, 3)) {
+    const region = await resolveNaverRegion(q);
+    if (region && region.regionCode) return region;
+  }
+  return null;
 }
 
 async function fetchNaverWeather(regionCode) {
@@ -212,7 +314,7 @@ function pickHourTemp(todayHourly, target, minH, maxH) {
   return pool[0].temp;
 }
 
-async function buildNaverPayload(regionCode, fallbackLocation) {
+async function buildNaverPayload(regionCode, fallbackLocation, fallbackShort) {
   const w = await fetchNaverWeather(regionCode);
   if (!w || !w.now || !Array.isArray(w.weekly) || w.weekly.length === 0) return null;
   const { now, weekly, hourly } = w;
@@ -234,6 +336,7 @@ async function buildNaverPayload(regionCode, fallbackLocation) {
   const pmProb = numOrNull(day.pmRainProb);
 
   const location = [now.lareaNm, now.mareaNm, now.sareaNm].filter(Boolean).join(' ') || fallbackLocation || DEFAULT_LOCATION;
+  const locationShort = [now.sareaNm, now.mareaNm, now.lareaNm].find(v => typeof v === 'string' && v.trim()) || fallbackShort || DEFAULT_LOCATION_SHORT;
   const wd = day.dayString || weekdayKoFromYmd(ymd);
   const dateStr = `${fmtDotYmd(ymd)}${wd ? ` (${wd})` : ''}`;
 
@@ -247,6 +350,7 @@ async function buildNaverPayload(regionCode, fallbackLocation) {
     lowTemp,
     highTemp,
     location,
+    locationShort: String(locationShort).trim(),
     source: 'naver-kma'
   };
 }
@@ -272,10 +376,17 @@ function describeWmo(code) {
   return { sky: '구름많음', icon: '⛅' };
 }
 
-async function buildOpenMeteoPayload() {
+// coords: { lat, lon, location, locationShort } — 없으면 기본 좌표(범박동)
+async function buildOpenMeteoPayload(coords) {
+  const custom = !!(coords && Number.isFinite(coords.lat) && Number.isFinite(coords.lon));
+  const lat = custom ? coords.lat : DEFAULT_LAT;
+  const lon = custom ? coords.lon : DEFAULT_LON;
+  const location = (coords && coords.location) || (custom ? '현재 위치' : DEFAULT_LOCATION);
+  const locationShort = (coords && coords.locationShort) || (custom ? '현재 위치' : DEFAULT_LOCATION_SHORT);
+
   const params = new URLSearchParams({
-    latitude: String(DEFAULT_LAT),
-    longitude: String(DEFAULT_LON),
+    latitude: String(lat),
+    longitude: String(lon),
     current: 'temperature_2m,weather_code',
     hourly: 'temperature_2m,weather_code',
     daily: 'weather_code,temperature_2m_max,temperature_2m_min',
@@ -312,7 +423,8 @@ async function buildOpenMeteoPayload() {
     currentSky: curDesc.sky,
     lowTemp: toInt(dmin),
     highTemp: toInt(dmax),
-    location: DEFAULT_LOCATION,
+    location,
+    locationShort: String(locationShort).trim(),
     source: 'open-meteo'
   };
 }
@@ -323,40 +435,89 @@ module.exports = async function handler(req, res) {
     return res.status(405).json({ error: 'Method not allowed' });
   }
 
-  const reqLocation = String((req.query && req.query.location) || '').replace(/\s+/g, ' ').trim().slice(0, 40);
-  const cacheKey = reqLocation || DEFAULT_REGION_CODE;
+  const q = (req && req.query) || {};
+  const latRaw = numOrNull(q.lat);
+  const lonRaw = numOrNull(q.lon);
+  const hasCoords = latRaw != null && lonRaw != null
+    && Math.abs(latRaw) <= 90 && Math.abs(lonRaw) <= 180;
+
+  const reqLocation = String(q.location || '').replace(/\s+/g, ' ').trim().slice(0, 40);
+  const cacheKey = hasCoords
+    ? `geo:${latRaw.toFixed(2)},${lonRaw.toFixed(2)}`
+    : (reqLocation ? `loc:${reqLocation}` : `default:${DEFAULT_REGION_CODE}`);
+
   const now = Date.now();
-  if (weatherCache.payload && weatherCache.key === cacheKey && (now - weatherCache.at) < CACHE_TTL_MS) {
+  const cached = weatherCache.get(cacheKey);
+  if (cached && cached.payload && (now - cached.at) < CACHE_TTL_MS) {
     res.setHeader('Cache-Control', 'no-store');
-    return res.status(200).json(weatherCache.payload);
+    return res.status(200).json(cached.payload);
   }
 
   let payload = null;
-  try {
-    const region = reqLocation ? await resolveNaverRegion(reqLocation) : { regionCode: DEFAULT_REGION_CODE, regionName: DEFAULT_LOCATION };
-    if (region && region.regionCode) {
+
+  if (hasCoords) {
+    let geo = null;
+    try { geo = await reverseGeocode(latRaw, lonRaw); } catch { geo = null; }
+
+    // 한국이면 역지오코딩한 행정구역으로 네이버 날씨(기상청 KMA) 조회
+    if (geo && geo.countryCode === 'kr') {
       try {
-        payload = await buildNaverPayload(region.regionCode, region.regionName);
+        const region = await resolveNaverRegionByCoords(geo);
+        if (region && region.regionCode) {
+          try {
+            payload = await buildNaverPayload(region.regionCode, region.regionName, geo.shortName);
+          } catch {
+            // 네이버 날씨 실패 시 아래 Open-Meteo 폴백
+          }
+        }
       } catch {
-        // 네이버 날씨 실패 시 아래 Open-Meteo 폴백
+        // 지역 검색 실패 시 아래 Open-Meteo 폴백
       }
     }
-  } catch {
-    // 지역 검색 실패 시 아래 Open-Meteo 폴백
-  }
 
-  if (!payload) {
+    // 역지오코딩·네이버 조회 실패 또는 해외 좌표 → 요청 좌표 그대로 Open-Meteo
+    if (!payload) {
+      try {
+        payload = await buildOpenMeteoPayload({
+          lat: latRaw,
+          lon: lonRaw,
+          location: geo ? (geo.tokens.join(' ') || geo.displayName) : '',
+          locationShort: geo ? geo.shortName : ''
+        });
+      } catch {
+        // 아래 503
+      }
+    }
+  } else {
+    // 기본 지역(범박동) 또는 ?location= 지정 지역
     try {
-      payload = await buildOpenMeteoPayload();
+      const region = reqLocation ? await resolveNaverRegion(reqLocation) : { regionCode: DEFAULT_REGION_CODE, regionName: DEFAULT_LOCATION };
+      if (region && region.regionCode) {
+        try {
+          payload = await buildNaverPayload(region.regionCode, region.regionName);
+        } catch {
+          // 네이버 날씨 실패 시 아래 Open-Meteo 폴백
+        }
+      }
     } catch {
-      // 둘 다 실패하면 503
+      // 지역 검색 실패 시 아래 Open-Meteo 폴백
+    }
+
+    if (!payload) {
+      try {
+        payload = await buildOpenMeteoPayload(null);
+      } catch {
+        // 둘 다 실패하면 503
+      }
     }
   }
 
   res.setHeader('Cache-Control', 'no-store');
   if (!payload) return res.status(503).json({ error: 'weather_unavailable' });
 
+  if (hasCoords) payload.coords = { lat: round4(latRaw), lon: round4(lonRaw) };
   payload.updatedAt = new Date().toISOString();
-  weatherCache = { key: cacheKey, at: Date.now(), payload };
+  if (weatherCache.size >= MAX_CACHE_ENTRIES) weatherCache.delete(weatherCache.keys().next().value);
+  weatherCache.set(cacheKey, { at: Date.now(), payload });
   return res.status(200).json(payload);
 };

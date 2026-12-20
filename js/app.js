@@ -29,13 +29,14 @@ import { renderMinigameView } from './views/minigameView.js';
 import { renderAlbumView, getReadyMissionCounts } from './views/albumView.js';
 
 // ===== 앱 버전 · 패치 노트 (새 버전 배포 시 APP_VERSION과 sw.js CACHE_NAME을 함께 올려요) =====
-const APP_VERSION = 'v56';
+const APP_VERSION = 'v57';
 const APP_VERSION_STORAGE_KEY = 'nyang_seen_version';
 const NEWS_DATE_STORAGE_KEY = 'nyang_last_news_date';
 const PATCH_NOTES = [
-  { icon: '🕒', text: '우측 하단에 날짜·시간과 오늘의 날씨(오전/오후) 위젯이 생겼어요' },
-  { icon: '🌤️', text: '범박동 기상청 날씨로 오전·오후 하늘과 기온을 보여줘요' },
-  { icon: '🧹', text: '하단 확대·축소 버튼을 정리했어요 (핀치·휠로 계속 확대할 수 있어요)' }
+  { icon: '📍', text: '날씨가 이제 내 위치(GPS) 기준이에요 — 위치 권한을 허용하면 지금 있는 동네 날씨를 알려줘요' },
+  { icon: '🧭', text: '날짜·시간·날씨 위젯을 하단 메뉴와 같은 줄에 나란히 넣었어요' },
+  { icon: '👀', text: '하단 메뉴와 똑같이 투명한 스타일이고, 메뉴처럼 나타났다가 함께 숨겨져요' },
+  { icon: '🏙️', text: '위치 권한을 허용하지 않으면 기존처럼 범박동 날씨를 보여줘요' }
 ];
 
 const { state: initialState, offlineReward: initialOffline } = loadState();
@@ -686,10 +687,12 @@ function initServiceWorkerUpdates() {
   });
 }
 
-// ===== 우측 하단 날짜·시간(KST) + 오늘의 날씨(오전/오후) 위젯 =====
-const WEATHER_WIDGET_CACHE_KEY = 'nyang_weather_widget_v1';
+// ===== 하단 메뉴 독 안 날짜·시간(KST) + 오늘의 날씨(오전/오후 · GPS 위치 기준) 위젯 =====
+const WEATHER_WIDGET_CACHE_KEY = 'nyang_weather_widget_v2';
 const WEATHER_WIDGET_TTL_MS = 20 * 60 * 1000;
 const WEATHER_WIDGET_RETRY_MS = 2 * 60 * 1000;
+const WEATHER_GEO_TIMEOUT_MS = 6000;
+const WEATHER_GEO_MAX_AGE_MS = 600000;
 const KOR_WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
 let weatherWidgetFetching = false;
 let weatherWidgetLoadedAt = 0;
@@ -714,12 +717,14 @@ function getKstNowParts(now = new Date()) {
   };
 }
 
-// 예: 2026.12.20 (일) 10:15
+// 2026.12.20 (일) 10:15 / 좁은 화면(≤520px)에서는 연도 생략: 12.20 (일) 10:15
 function renderDateTimeWidgetClock() {
   const dateEl = document.getElementById('dtwDate');
   if (!dateEl) return;
   const c = getKstNowParts();
-  dateEl.textContent = `${c.year}.${pad2(c.month)}.${pad2(c.day)} (${KOR_WEEKDAYS[c.weekday]}) ${pad2(c.hour)}:${pad2(c.minute)}`;
+  const compact = typeof window.matchMedia === 'function' && window.matchMedia('(max-width: 520px)').matches;
+  const ymd = compact ? `${pad2(c.month)}.${pad2(c.day)}` : `${c.year}.${pad2(c.month)}.${pad2(c.day)}`;
+  dateEl.textContent = `${ymd} (${KOR_WEEKDAYS[c.weekday]}) ${pad2(c.hour)}:${pad2(c.minute)}`;
 }
 
 function formatWeatherWidgetTemp(v) {
@@ -730,6 +735,7 @@ function formatWeatherWidgetTemp(v) {
 function applyWeatherWidgetData(data) {
   if (!data || !data.am || !data.pm) return;
   const setText = (id, text) => { const el = document.getElementById(id); if (el) el.textContent = text; };
+  setText('dtwLoc', data.locationShort || data.location || '');
   setText('dtwAmIcon', data.am.icon || '⛅');
   setText('dtwAmTemp', formatWeatherWidgetTemp(data.am.temp));
   setText('dtwPmIcon', data.pm.icon || '⛅');
@@ -747,6 +753,36 @@ function setWeatherWidgetUnavailable() {
   const pmT = document.getElementById('dtwPmTemp');
   if (amT) amT.textContent = '–°';
   if (pmT) pmT.textContent = '–°';
+}
+
+// GPS 좌표 조회 — 권한 거부·미지원·시간 초과면 null(서버 기본 지역으로 폴백)
+function requestWeatherGeolocation() {
+  return new Promise((resolve) => {
+    if (!navigator.geolocation) return resolve(null);
+    let settled = false;
+    let guard = null;
+    const finish = (v) => {
+      if (settled) return;
+      settled = true;
+      if (guard) clearTimeout(guard);
+      resolve(v);
+    };
+    // getCurrentPosition의 timeout 외에 안전장치(권한 팝업 대기 등으로 멈추지 않게)
+    guard = setTimeout(() => finish(null), WEATHER_GEO_TIMEOUT_MS + 1500);
+    try {
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          const lat = pos && pos.coords ? pos.coords.latitude : NaN;
+          const lon = pos && pos.coords ? pos.coords.longitude : NaN;
+          finish((typeof lat === 'number' && typeof lon === 'number' && Number.isFinite(lat) && Number.isFinite(lon)) ? { lat, lon } : null);
+        },
+        () => finish(null),
+        { enableHighAccuracy: false, timeout: WEATHER_GEO_TIMEOUT_MS, maximumAge: WEATHER_GEO_MAX_AGE_MS }
+      );
+    } catch {
+      finish(null);
+    }
+  });
 }
 
 async function loadWeatherWidget({ force = false } = {}) {
@@ -771,14 +807,19 @@ async function loadWeatherWidget({ force = false } = {}) {
 
   weatherWidgetFetching = true;
   try {
-    const res = await fetch('/api/weather', { headers: { Accept: 'application/json' }, cache: 'no-store' });
+    // 1) GPS 좌표를 먼저 받아 내 위치 기준 날씨를 요청, 2) 실패하면 좌표 없이 기본 지역 요청
+    const coords = await requestWeatherGeolocation();
+    const url = coords
+      ? `/api/weather?lat=${coords.lat.toFixed(4)}&lon=${coords.lon.toFixed(4)}`
+      : '/api/weather';
+    const res = await fetch(url, { headers: { Accept: 'application/json' }, cache: 'no-store' });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
     if (!data || !data.am || !data.pm) throw new Error('invalid weather payload');
     applyWeatherWidgetData(data);
     weatherWidgetLoadedAt = Date.now();
     weatherWidgetDayKey = todayKey;
-    safeLocalSet(WEATHER_WIDGET_CACHE_KEY, JSON.stringify({ at: weatherWidgetLoadedAt, dayKey: todayKey, data }));
+    safeLocalSet(WEATHER_WIDGET_CACHE_KEY, JSON.stringify({ at: weatherWidgetLoadedAt, dayKey: todayKey, coords, data }));
   } catch {
     // 실패하면 캐시가 있을 때는 캐시를 유지하고, 없으면 2분 뒤 다시 시도
     if (!cached || !cached.data) setWeatherWidgetUnavailable();
@@ -793,6 +834,17 @@ function initDateTimeWeatherWidget() {
   if (!document.getElementById('worldDateTimeWidget')) return;
   renderDateTimeWidgetClock();
   loadWeatherWidget();
+
+  // 위치 권한을 나중에라도 허용하면 바로 내 위치 날씨로 다시 조회
+  try {
+    if (navigator.permissions && navigator.permissions.query) {
+      navigator.permissions.query({ name: 'geolocation' }).then((status) => {
+        status.onchange = () => {
+          if (status.state === 'granted') loadWeatherWidget({ force: true });
+        };
+      }).catch(() => {});
+    }
+  } catch {}
 
   // 30초마다 KST 시계 갱신 + 캐시가 오래됐거나 날짜가 바뀌면 날씨 다시 조회
   setInterval(() => {

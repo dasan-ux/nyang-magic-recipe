@@ -29,16 +29,16 @@ import { renderMinigameView } from './views/minigameView.js';
 import { renderAlbumView, getReadyMissionCounts } from './views/albumView.js';
 
 // ===== 앱 버전 · 패치 노트 (새 버전 배포 시 APP_VERSION과 sw.js CACHE_NAME을 함께 올려요) =====
-const APP_VERSION = 'v61';
+const APP_VERSION = 'v62';
 const APP_VERSION_STORAGE_KEY = 'nyang_seen_version';
 const NEWS_DATE_STORAGE_KEY = 'nyang_last_news_date';
 const GUESTBOOK_NICK_KEY = 'nyang_guestbook_nick_v1';
 const GUESTBOOK_CAT_KEY = 'nyang_guestbook_cat_v1';
 const PATCH_NOTES = [
-  { icon: '✨', text: '상단 헤더를 정리했어요 — 제목과 발바닥 게이지 사이를 줄이고 음량·신문·게시판 버튼을 더 크고 반듯한 정사각형으로 맞췄어요' },
-  { icon: '🌤️', text: '하단 날씨는 오전·오후 두 개 대신 지금 기온과 현재 기상상태 이미지 하나만 보여줘요' },
-  { icon: '🗓️', text: '하단 날짜·날씨 위젯을 두 줄로 정리했어요 — 윗줄 날짜·시간, 아랫줄 지역(동)·날씨 이미지·현재 기온' },
-  { icon: '📰', text: '모찌의 오늘의 신문은 네이버 뉴스만으로 정치·경제·사회·스포츠·연예 섹션별 이슈 기사를 하나씩 전해요' }
+  { icon: '🖼️', text: '방 꾸미기 창문·캣타워·러그 수채화 그림 103종을 새로 넣었어요 — 고양이와 스프 감성의 포근한 수채화로 방이 한층 더 동화 같아졌어요' },
+  { icon: '🌷', text: '화분·조명·작은 소품과 히든 전설 가구까지 전부 수채화 PNG로 바뀌었어요' },
+  { icon: '🍲', text: '마을 광장의 마법의 가마솥도 김 모락모락 피어오르는 수채화 가마솥으로 새단장했어요' },
+  { icon: '📐', text: '가구 그림마다 모양이 달라도 방 벽·바닥에 알맞은 크기로 가지런히 놓이도록 배치를 다듬었어요' }
 ];
 
 const { state: initialState, offlineReward: initialOffline } = loadState();

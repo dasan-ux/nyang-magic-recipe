@@ -15,23 +15,117 @@ export const CAULDRON_PNG = './assets/furniture/cauldron_main.png';
 // (해당 경로에 PNG 파일을 올리면 코드 수정 없이 자동 반영, 아직 없으면 기존 SVG 자동 유지)
 export const FURNITURE_PNG_MAP = {
   // 창문 · 커튼
-  win_basic:      './assets/furniture/win_basic.png',
-  win_lace:       './assets/furniture/win_lace.png',
+  win_basic:                  './assets/furniture/win_basic.png',
+  win_lace:                   './assets/furniture/win_lace.png',
+  win_arch:                   './assets/furniture/win_arch.png',
+  win_flower:                 './assets/furniture/win_flower.png',
+  win_chiffon:                './assets/furniture/win_chiffon.png',
+  win_gingham:                './assets/furniture/win_gingham.png',
+  win_starlight:              './assets/furniture/win_starlight.png',
+  win_stained:                './assets/furniture/win_stained.png',
+  win_sakura:                 './assets/furniture/win_sakura.png',
+  win_french:                 './assets/furniture/win_french.png',
+  win_velvet:                 './assets/furniture/win_velvet.png',
+  win_blind:                  './assets/furniture/win_blind.png',
+  win_ivy:                    './assets/furniture/win_ivy.png',
+  win_dreamcatcher:           './assets/furniture/win_dreamcatcher.png',
+  win_pompom:                 './assets/furniture/win_pompom.png',
+  win_macrame:                './assets/furniture/win_macrame.png',
+  win_sunflower:              './assets/furniture/win_sunflower.png',
+  win_camellia:               './assets/furniture/win_camellia.png',
+  win_raindrop:               './assets/furniture/win_raindrop.png',
+  win_canopy:                 './assets/furniture/win_canopy.png',
+  hidden_furn_moon_window:    './assets/furniture/hidden_furn_moon_window.png',
+
   // 캣타워 · 숨숨집
-  tower_box:      './assets/furniture/tower_box.png',
-  tower_wood:     './assets/furniture/tower_wood.png',
-  tower_cloud:    './assets/furniture/tower_cloud.png',
+  tower_box:                  './assets/furniture/tower_box.png',
+  tower_wood:                 './assets/furniture/tower_wood.png',
+  tower_berry:                './assets/furniture/tower_berry.png',
+  tower_cloud:                './assets/furniture/tower_cloud.png',
+  tower_sakura:               './assets/furniture/tower_sakura.png',
+  tower_cheese:               './assets/furniture/tower_cheese.png',
+  tower_bread:                './assets/furniture/tower_bread.png',
+  tower_donut:                './assets/furniture/tower_donut.png',
+  tower_mushroom:             './assets/furniture/tower_mushroom.png',
+  tower_macaron:              './assets/furniture/tower_macaron.png',
+  tower_honey:                './assets/furniture/tower_honey.png',
+  tower_melon:                './assets/furniture/tower_melon.png',
+  tower_pumpkin:              './assets/furniture/tower_pumpkin.png',
+  tower_observatory:          './assets/furniture/tower_observatory.png',
+  tower_teacup:               './assets/furniture/tower_teacup.png',
+  tower_tent:                 './assets/furniture/tower_tent.png',
+  tower_hammock:              './assets/furniture/tower_hammock.png',
+  tower_castle:               './assets/furniture/tower_castle.png',
+  tower_shell:                './assets/furniture/tower_shell.png',
+  tower_palace:               './assets/furniture/tower_palace.png',
+  hidden_furn_crystal_tower:  './assets/furniture/hidden_furn_crystal_tower.png',
+
   // 러그 · 쿠션
-  rug_knit:       './assets/furniture/rug_knit.png',
-  rug_paw:        './assets/furniture/rug_paw.png',
-  rug_flower:     './assets/furniture/rug_flower.png',
+  rug_knit:                   './assets/furniture/rug_knit.png',
+  rug_paw:                    './assets/furniture/rug_paw.png',
+  rug_flower:                 './assets/furniture/rug_flower.png',
+  rug_quilt:                  './assets/furniture/rug_quilt.png',
+  rug_cloud:                  './assets/furniture/rug_cloud.png',
+  rug_rainbow:                './assets/furniture/rug_rainbow.png',
+  rug_picnic:                 './assets/furniture/rug_picnic.png',
+  rug_bear:                   './assets/furniture/rug_bear.png',
+  rug_sunflower:              './assets/furniture/rug_sunflower.png',
+  rug_sakura:                 './assets/furniture/rug_sakura.png',
+  rug_zodiac:                 './assets/furniture/rug_zodiac.png',
+  rug_persian:                './assets/furniture/rug_persian.png',
+  rug_lemon:                  './assets/furniture/rug_lemon.png',
+  rug_croissant:              './assets/furniture/rug_croissant.png',
+  rug_donut:                  './assets/furniture/rug_donut.png',
+  rug_macaron:                './assets/furniture/rug_macaron.png',
+  rug_velvet:                 './assets/furniture/rug_velvet.png',
+  rug_cotton:                 './assets/furniture/rug_cotton.png',
+  rug_moonlace:               './assets/furniture/rug_moonlace.png',
+  hidden_furn_cloud_rug:      './assets/furniture/hidden_furn_cloud_rug.png',
+
   // 화분 · 조명
-  plant_tulip:    './assets/furniture/plant_tulip.png',
-  plant_monstera: './assets/furniture/plant_monstera.png',
-  plant_lamp:     './assets/furniture/plant_lamp.png',
+  plant_tulip:                './assets/furniture/plant_tulip.png',
+  plant_lamp:                 './assets/furniture/plant_lamp.png',
+  plant_fairy:                './assets/furniture/plant_fairy.png',
+  plant_monstera:             './assets/furniture/plant_monstera.png',
+  plant_sakura:               './assets/furniture/plant_sakura.png',
+  plant_cactus:               './assets/furniture/plant_cactus.png',
+  plant_lavender:             './assets/furniture/plant_lavender.png',
+  plant_sunflower:            './assets/furniture/plant_sunflower.png',
+  plant_rose:                 './assets/furniture/plant_rose.png',
+  plant_mushroom:             './assets/furniture/plant_mushroom.png',
+  plant_projector:            './assets/furniture/plant_projector.png',
+  plant_neoncat:              './assets/furniture/plant_neoncat.png',
+  plant_candle:               './assets/furniture/plant_candle.png',
+  plant_stained:              './assets/furniture/plant_stained.png',
+  plant_lantern:              './assets/furniture/plant_lantern.png',
+  plant_chandelier:           './assets/furniture/plant_chandelier.png',
+  plant_firefly:              './assets/furniture/plant_firefly.png',
+  plant_snowtree:             './assets/furniture/plant_snowtree.png',
+  plant_sungarland:           './assets/furniture/plant_sungarland.png',
+  hidden_furn_fairy_tree:     './assets/furniture/hidden_furn_fairy_tree.png',
+
   // 작은 소품
-  prop_yarn:      './assets/furniture/prop_yarn.png',
-  prop_tea:       './assets/furniture/prop_tea.png'
+  prop_yarn:                  './assets/furniture/prop_yarn.png',
+  prop_tea:                   './assets/furniture/prop_tea.png',
+  prop_books:                 './assets/furniture/prop_books.png',
+  prop_musicbox:              './assets/furniture/prop_musicbox.png',
+  prop_turntable:             './assets/furniture/prop_turntable.png',
+  prop_easel:                 './assets/furniture/prop_easel.png',
+  prop_coffee:                './assets/furniture/prop_coffee.png',
+  prop_cookiejar:             './assets/furniture/prop_cookiejar.png',
+  prop_piggybank:             './assets/furniture/prop_piggybank.png',
+  prop_diffuser:              './assets/furniture/prop_diffuser.png',
+  prop_knitting:              './assets/furniture/prop_knitting.png',
+  prop_jewelry:               './assets/furniture/prop_jewelry.png',
+  prop_fountain:              './assets/furniture/prop_fountain.png',
+  prop_snowglobe:             './assets/furniture/prop_snowglobe.png',
+  prop_clock:                 './assets/furniture/prop_clock.png',
+  prop_taiyaki:               './assets/furniture/prop_taiyaki.png',
+  prop_cakestand:             './assets/furniture/prop_cakestand.png',
+  prop_telescope:             './assets/furniture/prop_telescope.png',
+  prop_crystalball:           './assets/furniture/prop_crystalball.png',
+  prop_recipebook:            './assets/furniture/prop_recipebook.png',
+  hidden_furn_golden_cauldron: './assets/furniture/hidden_furn_golden_cauldron.png',
 };
 
 // 아직 업로드되지 않은 PNG를 기억해 재렌더링 시 깜빡임/404 반복 방지
@@ -46,20 +140,22 @@ function renderFurnitureLayerWithPng(pngSrc, altText, posStyle, zIndex, fallback
   const missing = getMissingPngSet();
   const canTryPng = Boolean(pngSrc && !missing.has(pngSrc));
 
+  // posStyle은 방 무대 기준 % 슬롯 박스(width + height) — 크롭된 PNG의 가로·세로 비율이 달라도
+  // 슬롯 안에 비율을 유지한 채(contain) 가운데 정렬되어 벽·바닥 경계를 넘지 않게 함 (v62)
   if (!canTryPng) {
     return `
-      <div style="position:absolute;${posStyle};pointer-events:none;z-index:${zIndex};">
-        ${fallbackSvgHtml}
+      <div style="position:absolute;${posStyle};display:flex;align-items:center;justify-content:center;pointer-events:none;z-index:${zIndex};">
+        <div style="width:100%;max-height:100%;display:flex;align-items:center;justify-content:center;">${fallbackSvgHtml}</div>
       </div>
     `;
   }
 
   return `
-    <div style="position:absolute;${posStyle};pointer-events:none;z-index:${zIndex};">
+    <div style="position:absolute;${posStyle};display:flex;align-items:center;justify-content:center;pointer-events:none;z-index:${zIndex};">
       <img src="${pngSrc}" alt="${altText}" class="room-furn-png" draggable="false"
-           style="width:100%;height:auto;display:block;filter:${SOFT_SHADOW};"
-           onerror="window.__nyangMissingFurn&&window.__nyangMissingFurn.add('${pngSrc}');this.style.display='none';if(this.nextElementSibling)this.nextElementSibling.style.display='block';" />
-      <div class="room-furn-svg-fallback" style="display:none;width:100%;">
+           style="max-width:100%;max-height:100%;width:auto;height:auto;display:block;filter:${SOFT_SHADOW};"
+           onerror="window.__nyangMissingFurn&&window.__nyangMissingFurn.add('${pngSrc}');this.style.display='none';if(this.nextElementSibling)this.nextElementSibling.style.display='flex';" />
+      <div class="room-furn-svg-fallback" style="display:none;max-width:100%;max-height:100%;align-items:center;justify-content:center;">
         ${fallbackSvgHtml}
       </div>
     </div>
@@ -373,7 +469,7 @@ function renderWindowSection(winItem, period, floorId) {
   }
 
   const fallbackSvg = `
-    <svg viewBox="0 0 160 106" style="width:100%;height:auto;display:block;filter:${SOFT_SHADOW};">
+    <svg viewBox="0 0 160 106" style="width:100%;height:auto;max-height:100%;display:block;filter:${SOFT_SHADOW};">
       <defs>
         <linearGradient id="winSky_${uid}" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0%" stop-color="${skyGrad[0]}"/>
@@ -393,7 +489,7 @@ function renderWindowSection(winItem, period, floorId) {
   return renderFurnitureLayerWithPng(
     FURNITURE_PNG_MAP[id],
     winItem?.name || '창문',
-    'left:50%;top:31%;transform:translate(-50%,-50%);width:45%',
+    'left:50%;top:30%;transform:translate(-50%,-50%);width:46%;height:40%',
     2,
     fallbackSvg
   );
@@ -438,7 +534,7 @@ function renderRugDecor(item) {
   }
 
   const fallbackSvg = `
-    <svg viewBox="0 0 200 80" style="width:100%;height:auto;display:block;">
+    <svg viewBox="0 0 200 80" style="width:100%;height:auto;max-height:100%;display:block;">
       <ellipse cx="100" cy="46" rx="91" ry="29" fill="rgba(90,62,48,0.18)"/>
       <ellipse cx="100" cy="40" rx="89" ry="28" fill="${c}" stroke="${STORY_INK}" stroke-width="2.5"/>
       <ellipse cx="100" cy="39" rx="81" ry="23" fill="none" stroke="rgba(255,253,245,0.85)" stroke-width="2" stroke-dasharray="6 4" stroke-linecap="round"/>
@@ -449,7 +545,7 @@ function renderRugDecor(item) {
   return renderFurnitureLayerWithPng(
     FURNITURE_PNG_MAP[id],
     item.name,
-    'left:50%;top:81%;transform:translate(-50%,-50%);width:62%',
+    'left:50%;top:81%;transform:translate(-50%,-50%);width:62%;height:36%',
     3,
     fallbackSvg
   );
@@ -463,7 +559,7 @@ function renderCatTowerDecor(item) {
 
   if (id === 'tower_box') {
     const fallbackSvg = `
-      <svg viewBox="0 0 100 94" style="width:100%;height:auto;display:block;filter:${SOFT_SHADOW};">
+      <svg viewBox="0 0 100 94" style="width:100%;height:auto;max-height:100%;display:block;filter:${SOFT_SHADOW};">
         <ellipse cx="50" cy="83" rx="38" ry="7" fill="rgba(90,62,48,0.18)"/>
         <rect x="15" y="34" width="70" height="46" rx="7" fill="#E5BE96" stroke="${STORY_INK}" stroke-width="2.5"/>
         <rect x="19" y="38" width="62" height="4.5" rx="2" fill="#FFF2DF"/>
@@ -475,7 +571,7 @@ function renderCatTowerDecor(item) {
     return renderFurnitureLayerWithPng(
       FURNITURE_PNG_MAP[id],
       item.name,
-      'left:15%;top:62%;transform:translate(-50%,-50%);width:20%',
+      'left:16%;top:60%;transform:translate(-50%,-50%);width:22%;height:30%',
       3,
       fallbackSvg
     );
@@ -484,7 +580,7 @@ function renderCatTowerDecor(item) {
   const isTallTower = /wood|cloud|sakura|macaron|observatory|hammock|castle|palace|crystal/.test(id);
   if (isTallTower) {
     const fallbackSvg = `
-      <svg viewBox="0 0 110 148" style="width:100%;height:auto;display:block;filter:${SOFT_SHADOW};">
+      <svg viewBox="0 0 110 148" style="width:100%;height:auto;max-height:100%;display:block;filter:${SOFT_SHADOW};">
         <ellipse cx="55" cy="138" rx="46" ry="7" fill="rgba(90,62,48,0.18)"/>
         <rect x="10" y="124" width="90" height="14" rx="7" fill="${c}" stroke="${STORY_INK}" stroke-width="2.5"/>
         <rect x="27" y="68" width="13" height="58" rx="4" fill="#E3BC94" stroke="${STORY_INK}" stroke-width="2.2"/>
@@ -502,14 +598,14 @@ function renderCatTowerDecor(item) {
     return renderFurnitureLayerWithPng(
       FURNITURE_PNG_MAP[id],
       item.name,
-      'left:15%;top:55%;transform:translate(-50%,-50%);width:22%',
+      'left:16%;top:55%;transform:translate(-50%,-50%);width:24%;height:44%',
       3,
       fallbackSvg
     );
   }
 
   const fallbackSvg = `
-    <svg viewBox="0 0 110 98" style="width:100%;height:auto;display:block;filter:${SOFT_SHADOW};">
+    <svg viewBox="0 0 110 98" style="width:100%;height:auto;max-height:100%;display:block;filter:${SOFT_SHADOW};">
       <ellipse cx="55" cy="87" rx="42" ry="7.5" fill="rgba(90,62,48,0.18)"/>
       <path d="M24 30 Q30 11 44 25" fill="${c}" stroke="${STORY_INK}" stroke-width="2.4" stroke-linejoin="round"/>
       <path d="M86 30 Q80 11 66 25" fill="${c}" stroke="${STORY_INK}" stroke-width="2.4" stroke-linejoin="round"/>
@@ -522,7 +618,7 @@ function renderCatTowerDecor(item) {
   return renderFurnitureLayerWithPng(
     FURNITURE_PNG_MAP[id],
     item.name,
-    'left:15%;top:61%;transform:translate(-50%,-50%);width:21%',
+    'left:16%;top:60%;transform:translate(-50%,-50%);width:22%;height:30%',
     3,
     fallbackSvg
   );
@@ -537,7 +633,7 @@ function renderPlantDecor(item) {
 
   if (isLamp) {
     const fallbackSvg = `
-      <svg viewBox="0 0 80 138" style="width:100%;height:auto;display:block;filter:${WARM_GLOW};">
+      <svg viewBox="0 0 80 138" style="width:100%;height:auto;max-height:100%;display:block;filter:${WARM_GLOW};">
         <ellipse cx="40" cy="126" rx="22" ry="6.5" fill="rgba(90,62,48,0.18)"/>
         <ellipse cx="40" cy="122" rx="20" ry="6" fill="#C4956B" stroke="${STORY_INK}" stroke-width="2.2"/>
         <rect x="37" y="48" width="6" height="72" rx="3" fill="#E3BC94" stroke="${STORY_INK}" stroke-width="2.1"/>
@@ -547,17 +643,20 @@ function renderPlantDecor(item) {
         <circle cx="40" cy="52" r="5.5" fill="#FFF2B2" stroke="${STORY_INK}" stroke-width="1.8"/>
       </svg>
     `;
+    const lampBox = id === 'plant_sungarland'
+      ? 'left:50%;top:15%;transform:translate(-50%,-50%);width:64%;height:15%'
+      : 'left:86%;top:58%;transform:translate(-50%,-50%);width:17%;height:30%';
     return renderFurnitureLayerWithPng(
       FURNITURE_PNG_MAP[id],
       item.name,
-      'left:86%;top:56%;transform:translate(-50%,-50%);width:15%',
+      lampBox,
       3,
       fallbackSvg
     );
   }
 
   const fallbackSvg = `
-    <svg viewBox="0 0 80 116" style="width:100%;height:auto;display:block;filter:${SOFT_SHADOW};">
+    <svg viewBox="0 0 80 116" style="width:100%;height:auto;max-height:100%;display:block;filter:${SOFT_SHADOW};">
       <ellipse cx="40" cy="105" rx="22" ry="6" fill="rgba(90,62,48,0.18)"/>
       <path d="M40 58 C24 44 16 28 29 22 C39 18 40 36 40 58 Z" fill="#78C984" stroke="${STORY_INK}" stroke-width="2.2" stroke-linejoin="round"/>
       <path d="M40 58 C56 44 64 28 51 22 C41 18 40 36 40 58 Z" fill="#8DD998" stroke="${STORY_INK}" stroke-width="2.2" stroke-linejoin="round"/>
@@ -572,7 +671,7 @@ function renderPlantDecor(item) {
   return renderFurnitureLayerWithPng(
     FURNITURE_PNG_MAP[id],
     item.name,
-    'left:86%;top:60%;transform:translate(-50%,-50%);width:15%',
+    'left:86%;top:58%;transform:translate(-50%,-50%);width:17%;height:30%',
     3,
     fallbackSvg
   );
@@ -624,7 +723,7 @@ function renderSmallPropDecor(item) {
   }
 
   const fallbackSvg = `
-    <svg viewBox="0 0 80 96" style="width:100%;height:auto;display:block;filter:${SOFT_SHADOW};">
+    <svg viewBox="0 0 80 96" style="width:100%;height:auto;max-height:100%;display:block;filter:${SOFT_SHADOW};">
       <rect x="19" y="62" width="7" height="26" rx="3" fill="#C4956B" stroke="${STORY_INK}" stroke-width="1.7"/>
       <rect x="54" y="62" width="7" height="26" rx="3" fill="#C4956B" stroke="${STORY_INK}" stroke-width="1.7"/>
       <rect x="9" y="55" width="62" height="11" rx="5" fill="#ECC8A4" stroke="${STORY_INK}" stroke-width="1.9"/>
@@ -636,7 +735,7 @@ function renderSmallPropDecor(item) {
   return renderFurnitureLayerWithPng(
     FURNITURE_PNG_MAP[id],
     item.name,
-    'left:72%;top:66%;transform:translate(-50%,-50%);width:17%',
+    'left:72%;top:66%;transform:translate(-50%,-50%);width:18%;height:26%',
     3,
     fallbackSvg
   );
@@ -735,7 +834,7 @@ export function renderFurniturePixelBadge(item) {
   if (!pngSrc || missing.has(pngSrc)) return fallbackBadge;
 
   return `
-    <img src="${pngSrc}" alt="${item.name}" class="pixepal-furn-svg" draggable="false"
+    <img src="${pngSrc}" alt="${item.name}" class="pixepal-furn-svg" draggable="false" loading="lazy" decoding="async"
          style="width:100%;height:100%;object-fit:contain;display:block;"
          onerror="window.__nyangMissingFurn&&window.__nyangMissingFurn.add('${pngSrc}');this.style.display='none';if(this.nextElementSibling)this.nextElementSibling.style.display='block';" />
     <span style="display:none;width:100%;height:100%;">${fallbackBadge}</span>

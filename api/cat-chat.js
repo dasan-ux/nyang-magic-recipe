@@ -39,6 +39,7 @@ const CAT_PERSONAS = {
 let cachedDiscoveredModels = null;
 let cachedAt = 0;
 let cachedWorkingModel = null;
+const modelCooldownUntil = new Map(); // 429·503 등으로 실패한 모델은 잠시 뒤로 미뤄 매 요청마다 같은 실패를 반복하지 않게 함
 let searchGroundingDisabledUntil = 0; // 무료 티어 등에서 검색 그라운딩이 429로 거부되면 잠시 끄고 도구 없이 호출
 const DISCOVERY_TTL_MS = 10 * 60 * 1000; // 10분마다 최신 모델 목록 자동 갱신
 
@@ -77,7 +78,7 @@ async function discoverLatestFreeModels(apiKey, forceRefresh = false) {
 
   try {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 4500);
+    const timer = setTimeout(() => controller.abort(), 2800);
     try {
       const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${apiKey}`, {
         signal: controller.signal
@@ -204,10 +205,10 @@ function weekdayKoFromDate(dateStr) {
   }
 }
 
-async function requestGemini(apiKey, model, systemPrompt, contents, useSearchGrounding) {
+async function requestGemini(apiKey, model, systemPrompt, contents, useSearchGrounding, noThinking) {
   const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 9500);
+  const timer = setTimeout(() => controller.abort(), 8000);
 
   try {
     const payload = {
@@ -218,6 +219,10 @@ async function requestGemini(apiKey, model, systemPrompt, contents, useSearchGro
         maxOutputTokens: 1536
       }
     };
+    // 빠른 응답을 위해 내부 추론(thinking)을 끈다 — thinkingConfig를 모르는 모델이면 아래 callGemini에서 빼고 재시도
+    if (noThinking) {
+      payload.generationConfig.thinkingConfig = { thinkingBudget: 0 };
+    }
     // Google 검색 그라운딩: 실시간 날씨·뉴스·시세 등 최신 정보를 검색 결과에 근거해 답하게 함
     if (useSearchGrounding) {
       payload.tools = [{ google_search: {} }];
@@ -260,28 +265,31 @@ async function requestGemini(apiKey, model, systemPrompt, contents, useSearchGro
 }
 
 async function callGemini(apiKey, model, systemPrompt, contents) {
-  if (Date.now() < searchGroundingDisabledUntil) {
-    return await requestGemini(apiKey, model, systemPrompt, contents, false);
-  }
-  try {
-    return await requestGemini(apiKey, model, systemPrompt, contents, true);
-  } catch (err) {
-    const status = err && err.status;
-    const msg = String((err && err.message) || err || '');
-    // 모델이 google_search 도구를 지원하지 않으면(400/404), 또는 무료 티어처럼 검색 그라운딩 사용이 거부되면(429)
-    // 도구 없이 재시도해 모델 폴백이 끊기지 않게 함
-    const toolRejected = (status === 400 || status === 404) &&
-      /tool|google_search|grounding|function.?call|not supported|unknown/i.test(msg);
-    const groundingQuotaRejected = status === 429;
-    if (toolRejected || groundingQuotaRejected) {
-      const retried = await requestGemini(apiKey, model, systemPrompt, contents, false);
-      if (groundingQuotaRejected) {
-        searchGroundingDisabledUntil = Date.now() + 30 * 60 * 1000;
+  const attempt = async (useGrounding, noThinking) => {
+    try {
+      return await requestGemini(apiKey, model, systemPrompt, contents, useGrounding, noThinking);
+    } catch (err) {
+      const status = err && err.status;
+      const msg = String((err && err.message) || err || '');
+      // thinkingConfig를 지원하지 않는 모델이면 빼고 같은 모델로 한 번 더 시도
+      if (noThinking && status === 400 && /thinking/i.test(msg)) {
+        return await attempt(useGrounding, false);
       }
-      return retried;
+      // 모델이 google_search 도구를 지원하지 않으면(400/404), 또는 무료 티어처럼 검색 그라운딩 사용이 거부되면(429)
+      // 도구 없이 재시도해 모델 폴백이 끊기지 않게 함
+      const toolRejected = useGrounding && (status === 400 || status === 404) &&
+        /tool|google_search|grounding|function.?call|not supported|unknown/i.test(msg);
+      const groundingQuotaRejected = useGrounding && status === 429;
+      if (toolRejected || groundingQuotaRejected) {
+        if (groundingQuotaRejected) {
+          searchGroundingDisabledUntil = Date.now() + 30 * 60 * 1000;
+        }
+        return await attempt(false, noThinking);
+      }
+      throw err;
     }
-    throw err;
-  }
+  };
+  return await attempt(Date.now() >= searchGroundingDisabledUntil, true);
 }
 
 // ---------- 실시간 날씨 실측 데이터 (검색 그라운딩을 못 쓰는 무료 티어에서도 날씨를 지어내지 않도록) ----------
@@ -850,6 +858,320 @@ async function buildNewsContext(message) {
   }
 }
 
+// ---------- 범용 실시간 웹 검색 (DuckDuckGo HTML · 네이버 검색 · 다음 통합검색 · 3초 타임아웃 · 3분 캐시) ----------
+// 날씨·환율·뉴스 전용 핸들러가 아닌 일반 정보 질문에도 최신 사실을 근거로 답할 수 있도록 검색 결과(제목·요약·출처)를 모은다.
+const WEB_SEARCH_CACHE_TTL_MS = 3 * 60 * 1000;
+const WEB_SEARCH_TIMEOUT_MS = 3000;
+const webSearchCache = new Map();
+const WEB_SEARCH_HEADERS = {
+  'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+  'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+  'Accept-Language': 'ko-KR,ko;q=0.9'
+};
+
+// 인사·감정 표현·역할극 등 정보 검색이 필요 없는 말 (내용 토큰이 전부 여기에 속하면 웹 검색을 건너뛴다)
+const WEB_SEARCH_SMALLTALK_STEMS = [
+  '안녕', '반가', '하이', '헬로', '굿모닝', '굿나잇', '잘자', '잘잤', '잘지냈', '지냈', '일어났', '다녀왔', '왔어', '왔니',
+  '고마', '고맙', '감사', '미안', '죄송', '축하', '수고', '고생',
+  '사랑', '보고싶', '보고 싶', '그리', '좋아해', '귀여', '예쁘', '멋지', '아끼',
+  '배고', '배불', '심심', '졸려', '피곤', '힘들', '지쳤', '아파', '슬프', '우울', '기뻐', '행복', '신나', '화나', '짜증',
+  '무서', '걱정', '불안', '외로', '설레', '두근', '재밌', '재미있', '뿌듯', '속상', '답답',
+  '쓰담', '토닥', '안아', '뽀뽀', '냥냥', '야옹', '간식', '츄르', '놀자', '놀아',
+  '뭐해', '뭐하', '뭐하고', '밥먹', '밥 먹', '먹었', '잘했', '어때', '어땠', '괜찮', '좋아', '싫어', '맞아', '그래', '그렇',
+  '알았', '기분', '컨디션', '마음', '하루', '응', '네', '예', '아니', 'ㅇㅋ', 'ㅋㅋ', 'ㅎㅎ', 'ㅠㅠ', '헐', '대박',
+  '주인', '자기', '고양이', '냥이', '수다', '모찌', '오레오', '콩이', '구름이', '라떼', '눈송이', '보리', '복숭아'
+];
+const WEB_SEARCH_FLUFF_WORDS = new Set([
+  '알려줘', '알려주세요', '알려줄래', '알려줘요', '알려', '주세요', '줘', '해줘', '해줄래', '해줘요', '줘요', '보여줘', '찾아줘', '검색해줘', '검색해', '검색',
+  '말해줘', '말해', '얘기해줘', '궁금해', '궁금해요', '궁금', '어때', '어때요', '어떤지', '어떤가요', '어떤', '어느',
+  '뭐야', '뭐지', '뭐예요', '뭐에요', '뭔가요', '뭔데', '뭔지', '뭐', '뭐가', '무슨', '뭔', '얼마', '얼마나', '몇', '몇개', '몇명', '몇시',
+  '있어', '있어요', '있나요', '있나', '있니', '있는지', '있을까', '하는', '하는지', '한번', '좀', '제발', '부탁해', '부탁', '대충', '간단히', '간단하게', '요약', '요약해줘', '정리', '정리해줘',
+  '이거', '그거', '저거', '이게', '그게', '저게', '여기', '거기', '저기', '나', '내', '내가', '나는', '우리', '너', '네', '니가', '너는',
+  '지금', '현재', '요즘', '오늘', '오늘의', '어제', '최신', '대해', '관해', '대해서', '관해서', '대한', '관한', '어떻게', '왜', '라고', '인지', '일까', '인가', '이지', '이야', '예요', '에요',
+  '해서', '하고', '하면', '되나요', '돼', '될까', '할까', '해', '하는데', '인데', '추천해줘', '추천해', '추천좀', '추천', '비교해줘', '비교해', '비교', '봐줘', '봐', '볼까',
+  '했어', '했니', '했어요', '했지', '했는지', '한', '된', '될', '인', '가', '이', '은', '는', '을', '를', '의', '에', '도', '만', '로', '요',
+  '뉴스', '속보', '이슈', '소식', '정보', '내용', '관련', '기준', '검색어', '정도', '대략'
+]);
+const WEB_SEARCH_DATE_ONLY_RE = /^(?:오늘|지금|현재|내일|어제|이번\s*주|이번\s*달)?\s*(?:날짜|며칠|몇\s*일|몇\s*월\s*몇\s*일|무슨\s*요일|몇\s*요일|요일|시각|시간|몇\s*시)[\s?!.~]*$/;
+
+function decodeHtmlEntities(str) {
+  return String(str || '')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;|&apos;/g, "'")
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n)))
+    .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCharCode(parseInt(n, 16)))
+    .replace(/&amp;/g, '&');
+}
+
+function stripHtmlToText(html) {
+  return decodeHtmlEntities(String(html || '').replace(/<[^>]+>/g, ' '))
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function shortHostOf(url) {
+  try {
+    return new URL(url).hostname.replace(/^www\./, '');
+  } catch {
+    return '';
+  }
+}
+
+function escapeRegExpSafe(s) {
+  return String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function stripVocative(message, catName) {
+  let s = String(message || '').trim();
+  const names = ['모찌', '오레오', '콩이', '구름이', '라떼', '눈송이', '보리', '복숭아', '수다', '냥이', '고양이'];
+  if (catName) names.push(String(catName).trim());
+  for (let round = 0; round < 3; round++) {
+    let changed = false;
+    for (const n of names) {
+      if (!n) continue;
+      const re = new RegExp(`^${escapeRegExpSafe(n)}(?:야|아|님)?[\\s,!?.~]*`);
+      if (re.test(s)) {
+        s = s.replace(re, '');
+        changed = true;
+      }
+    }
+    if (!changed) break;
+  }
+  return s.trim();
+}
+
+function isSmallTalkToken(core) {
+  return WEB_SEARCH_SMALLTALK_STEMS.some(st => {
+    if (core === st) return true;
+    if (st.length < 2) return false;
+    return core.startsWith(st) || core.endsWith(st);
+  });
+}
+
+// 사용자 메시지에서 대화체 군더더기를 걷어내고 검색에 쓸 핵심 검색어를 만든다. 순수 인사말·수다는 빈 문자열을 돌려 검색을 건너뛰게 한다.
+function extractWebSearchQuery(message, catName) {
+  const stripped = stripVocative(message, catName);
+  if (!stripped) return '';
+  // 날짜·요일·현재 시각은 시스템 프롬프트의 KST 시각으로 바로 답하므로 웹 검색을 건너쩜다
+  if (/^(?:지금|현재|오늘|내일|어제)?\s*(?:몇\s*시|무슨\s*요일|몇\s*요일|며칠|몇\s*일|날짜|시각|시간)\s*(?:이야|야|인가|일까|예요|에요|이지|지|알려줘|알려|뭐야|뭐지|뭐예요|뭐에요)?[\s?!.~]*$/.test(stripped)) return '';
+  const rawTokens = stripped
+    .split(/[\s,?!.~·/'"“”‘’()\[\]{}<>|:;]+/)
+    .map(t => t.replace(/[^가-힣A-Za-z0-9+\-%.]/g, '').replace(/[.]+$/, ''))
+    .filter(Boolean);
+  const contentTokens = [];
+  let smalltalkOnly = true;
+  for (const tok of rawTokens) {
+    let core = stripKoreanParticle(tok);
+    if (core.length >= 3 && core.endsWith('나')) core = core.slice(0, -1);
+    if (!core) continue;
+    if (WEB_SEARCH_FLUFF_WORDS.has(tok) || WEB_SEARCH_FLUFF_WORDS.has(core) || WEB_SEARCH_FLUFF_WORDS.has(core.replace(/요$/, ''))) continue;
+    if (!isSmallTalkToken(core)) smalltalkOnly = false;
+    // 조사가 떨어져 나간 깔끔한 형태로 검색어를 구성한다 (C++ 같은 기호는 원형 유지)
+    contentTokens.push(/[+#]/.test(tok) ? tok : core);
+  }
+  if (contentTokens.length === 0 || smalltalkOnly) return '';
+  const query = Array.from(new Set(contentTokens)).join(' ').replace(/\s+/g, ' ').slice(0, 60).trim();
+  if (!query || WEB_SEARCH_DATE_ONLY_RE.test(query)) return '';
+  return query;
+}
+
+async function fetchWebSearchHtml(url) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), WEB_SEARCH_TIMEOUT_MS);
+  try {
+    const res = await fetch(url, { signal: controller.signal, headers: WEB_SEARCH_HEADERS, redirect: 'follow' });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return await res.text();
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// DuckDuckGo HTML 검색 결과 파싱
+function parseDuckDuckGoHtml(html, limit = 6) {
+  const results = [];
+  const re = /<a\b[^>]*class="result__a"[^>]*href="([^"]+)"[^>]*>([\s\S]*?)<\/a>[\s\S]*?class="result__snippet"[^>]*>([\s\S]*?)<\/a>/g;
+  let m;
+  while ((m = re.exec(String(html || ''))) && results.length < limit) {
+    let url = decodeHtmlEntities(m[1]);
+    const uddg = url.match(/[?&]uddg=([^&]+)/);
+    if (uddg) { try { url = decodeURIComponent(uddg[1]); } catch {} }
+    if (url.startsWith('//')) url = `https:${url}`;
+    const title = stripHtmlToText(m[2]);
+    const snippet = stripHtmlToText(m[3]);
+    if (!title || !/^https?:\/\//i.test(url)) continue;
+    results.push({ title: title.slice(0, 180), snippet: snippet.slice(0, 320), url, source: shortHostOf(url) || 'duckduckgo.com', date: '' });
+  }
+  return results;
+}
+
+// 다음 통합검색의 <c-card> 안에 심긴 제목·요약·날짜·링크를 파싱
+function parseDaumSearchHtml(html, limit = 6) {
+  const results = [];
+  const cards = String(html || '').match(/<c-card\b[\s\S]*?<\/c-card>/g) || [];
+  for (const card of cards) {
+    if (results.length >= limit) break;
+    const titleM = card.match(/<c-title[^>]*\bslot="title"[^>]*\bdata-href="([^"]+)"[^>]*>([\s\S]*?)<\/c-title>/);
+    if (!titleM) continue;
+    const url = decodeHtmlEntities(titleM[1]);
+    if (!/^https?:\/\//i.test(url)) continue;
+    if (/ader\.naver|search\.daum\.net/i.test(url)) continue;
+    const title = stripHtmlToText(titleM[2]);
+    if (!title) continue;
+    const snippetM = card.match(/<c-contents-desc[^>]*\bslot="contents"[^>]*>([\s\S]*?)<\/c-contents-desc>/);
+    const dateM = card.match(/<c-footer-desc[^>]*\bslot="info"[^>]*>([\s\S]*?)<\/c-footer-desc>/);
+    results.push({
+      title: title.slice(0, 180),
+      snippet: snippetM ? stripHtmlToText(snippetM[1]).slice(0, 320) : '',
+      url,
+      source: shortHostOf(url) || 'daum.net',
+      date: dateM ? stripHtmlToText(dateM[1]).slice(0, 24) : ''
+    });
+  }
+  return results;
+}
+
+// 네이버 PC 검색 결과는 DOM 구조가 복잡해 같은 링크로 묶이는 앵커들을 짧은 제목/긴 요약으로 정리해 파싱한다
+function parseNaverSearchHtml(html, limit = 6) {
+  const anchors = String(html || '').match(/<a\b[^>]*>[\s\S]*?<\/a>/g) || [];
+  const byUrl = new Map();
+  const order = [];
+  for (const a of anchors) {
+    const hm = a.match(/href="([^"]+)"/);
+    if (!hm) continue;
+    const href = decodeHtmlEntities(hm[1]);
+    if (!/^https?:\/\//i.test(href)) continue;
+    if (/naver\.com\/(?:search|main)|search\.naver|nid\.naver|help\.naver|ad\.naver|ader\.naver|saedu\.naver|PostView/i.test(href)) continue;
+    const host = shortHostOf(href);
+    if (host.endsWith('naver.com') && !/^(?:m\.)?(?:blog|cafe|in|kin|dict|series)\.naver\.com$/.test(host)) continue;
+    try {
+      if (new URL(href).pathname.replace(/\/+$/, '').length < 2) continue;
+    } catch { continue; }
+    const text = stripHtmlToText(a.replace(/새 창 열림/g, ''));
+    if (text.length < 8) continue;
+    if (!byUrl.has(href)) {
+      byUrl.set(href, { host, chunks: [] });
+      order.push(href);
+    }
+    byUrl.get(href).chunks.push(text);
+  }
+  const results = [];
+  for (const href of order) {
+    if (results.length >= limit) break;
+    const entry = byUrl.get(href);
+    if (entry.chunks.length < 2) continue;
+    const chunks = entry.chunks.slice().sort((x, y) => x.length - y.length);
+    const title = chunks[0];
+    const snippet = chunks[chunks.length - 1];
+    if (snippet.length < 25 || title.length < 8) continue;
+    if (/^\d{4}\.\d{2}\.\d{2}/.test(title) || /^[\d.]+$/.test(title)) continue;
+    results.push({ title: title.slice(0, 180), snippet: snippet.slice(0, 320), url: href, source: entry.host || 'naver.com', date: '' });
+  }
+  return results;
+}
+
+// 여러 검색 소스의 결과를 번갈아 합치며 중복 링크·제목과 한 출처(도메인) 쏠림을 줄인다
+function mergeWebSearchResults(groups, limit = 6) {
+  const normUrl = (u) => {
+    try {
+      const x = new URL(u);
+      return `${x.hostname.replace(/^www\./, '')}${x.pathname.replace(/\/+$/, '')}`.toLowerCase();
+    } catch {
+      return String(u || '').toLowerCase();
+    }
+  };
+  const normTitle = (t) => String(t || '').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+  const merged = [];
+  const seenUrl = new Set();
+  const seenTitle = new Set();
+  const hostCount = new Map();
+  const maxPerHost = 2;
+  const tryAdd = (it, via, ignoreHostCap) => {
+    if (!it || !it.title || !it.url) return;
+    if (/ader\.naver|search\.daum\.net\/search|search\.naver\.com\/search|duckduckgo\.com\/(?:y\.js|l\/)/i.test(it.url)) return;
+    const nu = normUrl(it.url);
+    const nt = normTitle(it.title);
+    if (!nu || seenUrl.has(nu)) return;
+    if (nt && seenTitle.has(nt)) return;
+    const host = it.source || shortHostOf(it.url);
+    if (!ignoreHostCap && (hostCount.get(host) || 0) >= maxPerHost) return;
+    seenUrl.add(nu);
+    if (nt) seenTitle.add(nt);
+    hostCount.set(host, (hostCount.get(host) || 0) + 1);
+    merged.push({ ...it, via });
+  };
+  const maxLen = groups.reduce((n, g) => Math.max(n, g.items.length), 0);
+  for (let i = 0; i < maxLen && merged.length < limit; i++) {
+    for (const g of groups) {
+      if (merged.length >= limit) break;
+      if (g.items[i]) tryAdd(g.items[i], g.via, false);
+    }
+  }
+  if (merged.length < limit) {
+    for (let i = 0; i < maxLen && merged.length < limit; i++) {
+      for (const g of groups) {
+        if (merged.length >= limit) break;
+        if (g.items[i]) tryAdd(g.items[i], g.via, true);
+      }
+    }
+  }
+  return merged;
+}
+
+async function buildWebSearchContext(message, catName) {
+  const msg = String(message || '');
+  if (!msg) return null;
+  // 날씨·환율은 전용 실측 핸들러가 더 정확하므로 범용 웹 검색을 실행하지 않는다
+  if (WEATHER_INTENT_RE.test(msg) || EXCHANGE_INTENT_RE.test(msg)) return null;
+  const query = extractWebSearchQuery(msg, catName);
+  if (!query) return null;
+
+  const cached = webSearchCache.get(query);
+  if (cached && (Date.now() - cached.at) < WEB_SEARCH_CACHE_TTL_MS) return cached.value;
+
+  // 세 소스를 동시에 조회하고, 실패한 소스는 조용히 건너뛴다 (3초 타임아웃)
+  const tasks = [
+    { via: 'DuckDuckGo', run: () => fetchWebSearchHtml(`https://html.duckduckgo.com/html/?q=${encodeURIComponent(query)}&kl=kr-ko`).then(h => parseDuckDuckGoHtml(h, 6)) },
+    { via: '네이버', run: () => fetchWebSearchHtml(`https://search.naver.com/search.naver?where=nexearch&query=${encodeURIComponent(query)}`).then(h => parseNaverSearchHtml(h, 6)) },
+    { via: '다음', run: () => fetchWebSearchHtml(`https://search.daum.net/search?w=tot&q=${encodeURIComponent(query)}`).then(h => parseDaumSearchHtml(h, 6)) }
+  ];
+  const settled = await Promise.allSettled(tasks.map(t => t.run()));
+  const groups = [];
+  const sources = [];
+  settled.forEach((r, i) => {
+    const via = tasks[i].via;
+    if (r.status === 'fulfilled' && Array.isArray(r.value) && r.value.length > 0) {
+      groups.push({ via, items: r.value });
+      sources.push(`${via}:${r.value.length}`);
+    } else {
+      sources.push(`${via}:0`);
+    }
+  });
+  const results = mergeWebSearchResults(groups, 6);
+  if (!results.length) return null;
+  const value = { query, results, sources };
+  webSearchCache.set(query, { at: Date.now(), value });
+  return value;
+}
+
+function formatWebSearchContext(webSearch) {
+  if (!webSearch || !Array.isArray(webSearch.results) || webSearch.results.length === 0) return '';
+  const lines = [];
+  lines.push(`[실시간 웹 검색 결과 (DuckDuckGo·네이버·다음 실측 조회 · 검색어: "${webSearch.query}")]`);
+  lines.push(`- 조회 시각: ${getKstDateInfo().text} KST`);
+  webSearch.results.forEach((it, i) => {
+    const meta = [it.source, it.date, it.via].filter(Boolean).join(' · ');
+    const title = String(it.title || '').replace(/\s+/g, ' ').slice(0, 110);
+    const snippet = String(it.snippet || '').replace(/\s+/g, ' ').slice(0, 200);
+    const url = String(it.url || '').replace(/\?.*$/, '').slice(0, 110);
+    lines.push(`${i + 1}. ${title}${meta ? ` (${meta})` : ''}${snippet ? ` — ${snippet}` : ''}${url ? ` ${url}` : ''}`);
+  });
+  return lines.join('\n');
+}
+
 module.exports = async function handler(req, res) {
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Method not allowed' });
@@ -884,12 +1206,18 @@ module.exports = async function handler(req, res) {
   const persona = CAT_PERSONAS[catId] || CAT_PERSONAS.mochi;
   const kstInfo = getKstDateInfo();
   const kstNowStr = kstInfo.text;
-  // 날씨·환율·뉴스 실시간 데이터를 병렬로 조회 (각각 타임아웃·실패 시 빈 값 처리)
-  const [weatherContext, exchangeContext, newsContext] = await Promise.all([
+  const reqStartedAt = Date.now();
+  // 날씨·환율·뉴스·범용 웹 검색 실시간 데이터와 Gemini 무료 모델 탐색을 모두 병렬로 실행해 대기 시간을 줄인다
+  const [weatherContext, exchangeContext, newsContext, webSearch, discovered] = await Promise.all([
     buildWeatherContext(trimmed),
     buildExchangeContext(trimmed),
-    buildNewsContext(trimmed)
+    buildNewsContext(trimmed),
+    buildWebSearchContext(trimmed, catName).catch(() => null),
+    discoverLatestFreeModels(apiKey)
   ]);
+  const dataReadyAt = Date.now();
+  // 날씨·환율처럼 더 정확한 전용 실측 데이터가 이미 있으면 범용 웹 검색 결과는 중복 주입하지 않는다
+  const webSearchContext = (webSearch && !weatherContext && !exchangeContext) ? formatWebSearchContext(webSearch) : '';
   const todayLabel = kstInfo.isoDate && kstInfo.weekday ? `${kstInfo.isoDate}(${kstInfo.weekday})` : '';
   const promptLines = [
     `현재 한국 시각(KST): ${kstNowStr}.${todayLabel ? ` 오늘은 ${todayLabel}이야.` : ''} 오늘 날짜와 요일은 반드시 이 시각을 기준으로 그대로 답해. 다른 날짜나 다른 요일로 바꿔 말하지 마.`,
@@ -907,41 +1235,82 @@ module.exports = async function handler(req, res) {
   if (newsContext) {
     promptLines.push('', newsContext, `위 [실시간 뉴스 검색 결과]는 방금 조회한 Google News 실제 헤드라인이야. 뉴스·시사·실시간 이슈 질문에는 이 목록에 있는 내용만 근거로 정리하고, 목록에 없는 사건·인물·수치·날짜는 절대 지어내지 마. 답에는 '실시간 뉴스 검색 기준'이라고 짧게 밝혀줘.`);
   }
+  if (webSearchContext) {
+    promptLines.push('', webSearchContext, `위 [실시간 웹 검색 결과]는 방금 네이버·다음·DuckDuckGo 웹 검색에서 받아온 실제 검색 결과(제목·요약·출처)야. 최신 정보·사실·가격·일정·인물·추천 질문에는 이 검색 결과를 최우선 근거로 사용하고, 검색 결과에 없는 수치·날짜·사실은 절대 지어내지 마. 검색 결과만으로 정확한 답을 확인할 수 없으면 "실시간 웹 검색 결과에서 정확한 정보를 확인하지 못했다"고 솔직하게 말해줘. 답에 필요하면 '실시간 웹 검색 기준'이라고 짧게 밝혀도 좋아.`);
+  }
   promptLines.push(
     `[답변 원칙]`,
     `1. 일상 수다, 고민 상담, 감정 토로에는 진심으로 공감하고 위로해 줘 (2~4문장).`,
     `2. 정보 질문, 추천(음식·브랜드·여행·책 등), 레시피, 번역, 글쓰기, 업무/학습 질문에는 캐릭터 흉내 때문에 내용을 얼버무리지 말고, 제미나이 AI처럼 정확하고 실용적으로 충분히 답해줘.`,
     `3. 여러 항목을 설명하거나 추천할 때는 줄바꿈과 번호(1. 2. 3.) 또는 불릿(-)을 사용해 모바일에서도 읽기 편하게 정리해 줘. 중요한 단어는 **강조**해도 좋아.`,
     `4. 고양이 말투(~옹, ~냥)는 문단 끝이나 인사말에 자연스럽게 섞되, 전문 정보나 번역문 자체는 정확하게 전달해.`,
-    `5. [실시간 정보·날짜 원칙] 오늘 날짜·요일·현재 시각은 맨 위의 '현재 한국 시각(KST)'만을 기준으로 삼아. 날씨 질문에는 위에 제공된 [실시간 날씨 데이터]가 있으면 반드시 그 수치를 그대로 근거로 답하고, 없으면 Google 검색 그라운딩 결과만 근거로 답해. 환율 질문에는 [실시간 환율 데이터]가 있으면 그 수치를 우선 근거로 답하고, 뉴스·시사 질문에는 [실시간 뉴스 검색 결과]가 있으면 그 헤드라인만 근거로 답해. 미세먼지, 뉴스, 주가·환율·시세, 영업시간, 행사·스포츠 결과처럼 실시간이거나 최신 정보가 필요한 질문에는 위에 제공된 실시간 데이터나 Google 검색 그라운딩 결과를 반드시 확인하고 그 결과에 나온 내용만 근거로 답해. 검색 결과나 제공된 데이터에서 확인되지 않은 온도·수치·날짜·요일·사실은 절대 지어내지 말고, 확인하지 못했으면 솔직하게 '실시간 정보를 확인하지 못했다'고 말해줘.`
+    `5. [실시간 정보·날짜 원칙] 오늘 날짜·요일·현재 시각은 맨 위의 '현재 한국 시각(KST)'만을 기준으로 삼아. 날씨 질문에는 위에 제공된 [실시간 날씨 데이터]가 있으면 반드시 그 수치를 그대로 근거로 답하고, 없으면 Google 검색 그라운딩 결과만 근거로 답해. 환율 질문에는 [실시간 환율 데이터]가 있으면 그 수치를 우선 근거로 답하고, 뉴스·시사 질문에는 [실시간 뉴스 검색 결과]가 있으면 그 헤드라인만 근거로 답해. 그 밖의 일반 정보·최신 사실·가격·일정·인물·추천 질문에는 [실시간 웹 검색 결과]가 있으면 그 검색 결과를 우선 근거로 답해. 미세먼지, 뉴스, 주가·환율·시세, 영업시간, 행사·스포츠 결과, 신제품·개봉작·인물 근황처럼 실시간이거나 최신 정보가 필요한 질문에는 위에 제공된 실시간 데이터와 [실시간 웹 검색 결과], Google 검색 그라운딩 결과를 반드시 확인하고 그 결과에 나온 내용만 근거로 답해. 검색 결과나 제공된 데이터에서 확인되지 않은 온도·수치·날짜·요일·사실은 절대 지어내지 말고, 확인하지 못했으면 솔직하게 '실시간 정보를 확인하지 못했다'고 말해줘.`
   );
   const systemPrompt = promptLines.join('\n');
 
   const contents = buildSanitizedContents(history, trimmed);
+  const debug = !!(body && body.debug);
+  const attempts = [];
+  const buildDebugInfo = () => ({
+    totalMs: Date.now() - reqStartedAt,
+    dataReadyMs: dataReadyAt - reqStartedAt,
+    discovered,
+    attempts,
+    live: {
+      weather: !!weatherContext,
+      exchange: !!exchangeContext,
+      news: !!newsContext,
+      web: webSearch ? { query: webSearch.query, count: webSearch.results.length, sources: webSearch.sources } : null
+    }
+  });
 
-  // API 키에서 현재 사용 가능한 무료 최신 모델들을 실시간 조회(10분 캐시)하여 최신순으로 시도
-  const discovered = await discoverLatestFreeModels(apiKey);
-  const candidates = [];
-  if (cachedWorkingModel && discovered.includes(cachedWorkingModel)) {
-    candidates.push(cachedWorkingModel);
-  }
-  for (const m of discovered) {
-    if (!candidates.includes(m)) candidates.push(m);
-  }
-  // 만약 ListModels 네트워크 호출만 일시 실패했을 경우 최신 공식 별칭('gemini-flash-latest') 사용
-  if (!candidates.includes('gemini-flash-latest')) {
-    candidates.push('gemini-flash-latest');
-  }
+  // 실패한 모델(429·503 등)은 쿨다운 동안 뒤로 미뤄 매 요청마다 같은 실패를 반복하지 않게 한다
+  const orderByCooldown = (list) => {
+    const nowMs = Date.now();
+    const isCooling = (m) => (modelCooldownUntil.get(m) || 0) > nowMs;
+    return [...list.filter(m => !isCooling(m)), ...list.filter(m => isCooling(m))];
+  };
+  const buildCandidateList = (models) => {
+    // API 키에서 실시간 조회한 무료 최신 모델들을 최신순으로 시도 (ListModels 실패 시 공식 별칭 폴백)
+    const base = [];
+    if (cachedWorkingModel && models.includes(cachedWorkingModel)) base.push(cachedWorkingModel);
+    for (const m of models) {
+      if (!base.includes(m)) base.push(m);
+    }
+    if (!base.includes('gemini-flash-latest')) base.push('gemini-flash-latest');
+    return base;
+  };
+  const tryModel = async (model) => {
+    const startedAt = Date.now();
+    try {
+      const { reply, usage } = await callGemini(apiKey, model, systemPrompt, contents);
+      attempts.push({ model, ms: Date.now() - startedAt, ok: true });
+      cachedWorkingModel = model;
+      modelCooldownUntil.delete(model);
+      return { reply, usage };
+    } catch (err) {
+      const status = err && err.status;
+      attempts.push({ model, ms: Date.now() - startedAt, ok: false, status: status || 'error', error: String((err && err.message) || err).slice(0, 140) });
+      if (cachedWorkingModel === model) cachedWorkingModel = null;
+      const cooldownMs = status === 429 ? 60 * 1000
+        : status === 503 ? 30 * 1000
+        : (status === 400 || status === 404) ? 10 * 60 * 1000
+        : /abort/i.test(`${err && err.name} ${err && err.message}`) ? 30 * 1000
+        : 20 * 1000;
+      modelCooldownUntil.set(model, Date.now() + cooldownMs);
+      throw err;
+    }
+  };
+  const buildPayload = (replyPayload) => (debug ? { ...replyPayload, debug: buildDebugInfo() } : replyPayload);
 
+  const candidates = orderByCooldown(buildCandidateList(discovered));
   const errors = [];
   for (const model of candidates) {
     try {
-      const { reply, usage } = await callGemini(apiKey, model, systemPrompt, contents);
-      cachedWorkingModel = model;
-      return res.status(200).json({ reply, mode: 'ai', model, usage });
+      const { reply, usage } = await tryModel(model);
+      return res.status(200).json(buildPayload({ reply, mode: 'ai', model, usage }));
     } catch (err) {
       errors.push(`${model}: ${err.message || String(err)}`);
-      if (cachedWorkingModel === model) cachedWorkingModel = null;
     }
   }
 
@@ -951,18 +1320,17 @@ module.exports = async function handler(req, res) {
     if (candidates.includes(model)) continue;
     candidates.push(model);
     try {
-      const { reply, usage } = await callGemini(apiKey, model, systemPrompt, contents);
-      cachedWorkingModel = model;
-      return res.status(200).json({ reply, mode: 'ai', model, usage });
+      const { reply, usage } = await tryModel(model);
+      return res.status(200).json(buildPayload({ reply, mode: 'ai', model, usage }));
     } catch (err) {
       errors.push(`${model}: ${err.message || String(err)}`);
     }
   }
 
-  return res.status(200).json({
+  return res.status(200).json(buildPayload({
     reply: buildFallbackReply(catId, safeNick),
     mode: 'fallback',
     candidates,
     reason: errors.join(' | ')
-  });
+  }));
 };

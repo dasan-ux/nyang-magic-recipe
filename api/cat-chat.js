@@ -97,16 +97,19 @@ async function discoverLatestFreeModels(apiKey, forceRefresh = false) {
         )
         .map(m => m.name.replace(/^models\//, ''));
 
-      // 최신 메이저/마이너 버전 우선 -> 정식(stable) 우선 -> 일반 Flash 우선 -> Lite 폴백 순으로 정렬
+      // 무료 티어에서 전체 Flash 모델은 할당량 초과(429)·과부하(503)·지연이 잦으므로,
+      // 응답이 빠르고 실제로 동작하는 Lite 모델을 먼저 => 그다음 최신 Flash 순으로 시도한다.
       candidates.sort((a, b) => {
         const sa = parseModelVersionScore(a);
         const sb = parseModelVersionScore(b);
+        const la = /lite|8b/i.test(a) ? 1 : 0;
+        const lb = /lite|8b/i.test(b) ? 1 : 0;
+        if (lb !== la) return lb - la;
         // 'latest' 별칭은 버전 숫자가 있는 최신 모델 바로 다음 순위로 배치
         const va = sa.ver === 99 ? -1 : sa.ver;
         const vb = sb.ver === 99 ? -1 : sb.ver;
         if (vb !== va) return vb - va;
         if (sb.isStable !== sa.isStable) return sb.isStable - sa.isStable;
-        if (sb.isStandardFlash !== sa.isStandardFlash) return sb.isStandardFlash - sa.isStandardFlash;
         return b.localeCompare(a);
       });
 
@@ -208,7 +211,7 @@ function weekdayKoFromDate(dateStr) {
 async function requestGemini(apiKey, model, systemPrompt, contents, useSearchGrounding, noThinking) {
   const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 8000);
+  const timer = setTimeout(() => controller.abort(), 6500);
 
   try {
     const payload = {
@@ -270,18 +273,15 @@ async function callGemini(apiKey, model, systemPrompt, contents) {
       return await requestGemini(apiKey, model, systemPrompt, contents, useGrounding, noThinking);
     } catch (err) {
       const status = err && err.status;
-      const msg = String((err && err.message) || err || '');
-      // thinkingConfig를 지원하지 않는 모델이면 빼고 같은 모델로 한 번 더 시도
-      if (noThinking && status === 400 && /thinking/i.test(msg)) {
+      // thinkingConfig를 지원하지 않는 모델이면 빼고 같은 모델로 한 번 더 시도 (400 메시지가 필드명을 안 알려주는 경우가 있음)
+      if (noThinking && status === 400) {
         return await attempt(useGrounding, false);
       }
-      // 모델이 google_search 도구를 지원하지 않으면(400/404), 또는 무료 티어처럼 검색 그라운딩 사용이 거부되면(429)
+      // 모델이 google_search 도구를 지원하지 않거나 요청을 거부하면(400/404), 또는 무료 티어처럼 검색 그라운딩 사용이 거부되면(429)
       // 도구 없이 재시도해 모델 폴백이 끊기지 않게 함
-      const toolRejected = useGrounding && (status === 400 || status === 404) &&
-        /tool|google_search|grounding|function.?call|not supported|unknown/i.test(msg);
-      const groundingQuotaRejected = useGrounding && status === 429;
-      if (toolRejected || groundingQuotaRejected) {
-        if (groundingQuotaRejected) {
+      const groundingRejected = useGrounding && (status === 400 || status === 404 || status === 429);
+      if (groundingRejected) {
+        if (status === 429) {
           searchGroundingDisabledUntil = Date.now() + 30 * 60 * 1000;
         }
         return await attempt(false, noThinking);

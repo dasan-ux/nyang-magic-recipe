@@ -1,4 +1,4 @@
-// 냥이네 마법의 레시피 - 60fps HiDPI 아케이드 엔진 & 19종 게임별 전용 하단 컨트롤 덱 시스템
+// 냥이네 마법의 레시피 - 60fps HiDPI 아케이드 엔진 & 20종 게임별 전용 하단 컨트롤 덱 시스템
 
 import { audio } from '../audio.js';
 import { createActionGame } from './gamesAction.js';
@@ -363,7 +363,7 @@ function mountBottomControlDeck(controlEl, spec, env, game, isEnded) {
     return { tick() {}, destroy() { cleanups.forEach(fn => fn()); } };
   }
 
-  // 3) 듀얼 액션 패드 (cliff_dash: 슬라이드 / 점프)
+  // 3) 듀얼 액션 패드 (cat_knead: 왼발 꾹꾹 / 오른발 꾹꾹)
   if (spec.mode === 'dual') {
     controlEl.innerHTML = `
       <div class="acd-shell acd-dual">

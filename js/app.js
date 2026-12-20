@@ -29,15 +29,15 @@ import { renderMinigameView } from './views/minigameView.js';
 import { renderAlbumView, getReadyMissionCounts } from './views/albumView.js';
 
 // ===== 앱 버전 · 패치 노트 (새 버전 배포 시 APP_VERSION과 sw.js CACHE_NAME을 함께 올려요) =====
-const APP_VERSION = 'v66';
+const APP_VERSION = 'v67';
 const APP_VERSION_STORAGE_KEY = 'nyang_seen_version';
 const NEWS_DATE_STORAGE_KEY = 'nyang_last_news_date';
 const GUESTBOOK_NICK_KEY = 'nyang_guestbook_nick_v1';
 const GUESTBOOK_CAT_KEY = 'nyang_guestbook_cat_v1';
 const PATCH_NOTES = [
-  { icon: '🏡', text: '냥이네 셰어하우스 카드가 지붕 아래로 이어지는 크림 스투코 반목조 벽·오크 들보·담쟁이 수채화 배경으로 새단장했어요 — 한 폭의 동화책 집처럼 보여요' },
-  { icon: '🍲', text: '마법의 가마솥·냥이 의상실·오락실·마을 게시판 패널마다 어울리는 약제실·부티크·별빛 광장·크림 양피지 수채화 배경을 입혔어요' },
-  { icon: '🎨', text: '꾸미기·간식 드로어와 수다·뉴스·패치 안내 모달도 크림 양피지 수채화 배경으로 통일했어요 (방명록은 기존 배경 그대로)' }
+  { icon: '🏡', text: '냥이네 셰어하우스의 두꺼운 카드 테두리를 없앴어요 — 지붕 처마 아래로 수채화 벽이 자연스럽게 이어지고, 아래쪽은 마을 잔디로 부드럽게 스며들어요' },
+  { icon: '🌤', text: '하단 날짜·날씨 위젯의 아랫줄(소사동 · 날씨 · 기온)이 윗줄과 같은 너비로 가지런히 정렬돼요' },
+  { icon: '🐾', text: '오락실의 "절벽 질주"가 사라지고, 입양한 고양이와 꾹꾹이 리듬을 타며 하트를 모으는 「냥이 꾹꾹이 리듬」이 새로 열렸어요!' }
 ];
 
 const { state: initialState, offlineReward: initialOffline } = loadState();
@@ -2407,8 +2407,8 @@ function fitRoomSplitLayout() {
   const availH = top.clientHeight - (parseFloat(cs.paddingTop) || 0) - (parseFloat(cs.paddingBottom) || 0);
   const availW = top.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0);
   if (availH <= 0 || availW <= 0) return;
-  // 카드 테두리(6) + 상하 패딩(20) + 층 탭(35) + 프레임 테두리(12) = 73px, 방 비율 16:11
-  const EXTRA = 6 + 8 + 12 + 35 + 12;
+  // v67: 카드 테두리 제거(0) + 상하 패딩(20) + 층 탭(35) + 프레임 테두리(12) = 67px, 방 비율 16:11
+  const EXTRA = 0 + 8 + 12 + 35 + 12;
   const byHeight = 42 + Math.max(0, availH - EXTRA) * (16 / 11);
   const maxWidth = Math.min(520, availW);
   const width = Math.max(120, Math.min(maxWidth, byHeight));

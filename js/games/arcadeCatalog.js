@@ -1,4 +1,4 @@
-// 냥이네 마법의 레시피 - 미니게임 카탈로그 (슈팅 스타 골 삭제 · 300/600/900 밸런스 반영)
+// 냥이네 마법의 레시피 - 미니게임 카탈로그 (절벽 질주 → 냥이 꾹꾹이 리듬 교체 · 300/600/900 밸런스 반영)
 
 export const ARCADE_CATEGORIES = [
   { id: 'all', label: '전체 20' },
@@ -9,7 +9,7 @@ export const ARCADE_CATEGORIES = [
 ];
 
 export const ARCADE_GAMES = [
-  // === 점프 · 런 (4종) ===
+  // === 점프 · 런 (3종) ===
   {
     id: 'sky_jump',
     cat: 'jump',
@@ -19,17 +19,6 @@ export const ARCADE_GAMES = [
     bg: '#E3F2FD',
     accent: '#4A90D9',
     svg: `<circle cx="27" cy="9" r="4" fill="#FFE07D"/><rect x="7" y="24" width="22" height="6" rx="3" fill="#BBDDF8"/><path d="M8 26c0-2.5 2-4.5 4.5-4.5.6 0 1.2.1 1.7.4a5.2 5.2 0 0 1 9.8.6 3.5 3.5 0 0 1-.5 6.5H10a2.5 2.5 0 0 1-2-3z" fill="#fff" stroke="#6AA9DC" stroke-width="1.2"/><path d="M18 18V7m0 0l-4 4m4-4l4 4" stroke="#3A80C9" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>`,
-    scoreScale: 45
-  },
-  {
-    id: 'cliff_dash',
-    cat: 'jump',
-    title: '절벽 질주',
-    sub: '좌측 하단 슬라이드 · 우측 하단 점프로 장애물 돌파!',
-    control: '하단 슬라이드 / 점프 버튼',
-    bg: '#FFF0E3',
-    accent: '#E67A45',
-    svg: `<rect x="4" y="25" width="11" height="7" rx="2" fill="#C48B5C"/><rect x="3.5" y="23" width="12" height="4" rx="2" fill="#76C268"/><rect x="21" y="22" width="11" height="10" rx="2" fill="#C48B5C"/><rect x="20.5" y="20" width="12" height="4" rx="2" fill="#76C268"/><circle cx="18" cy="11" r="4.5" fill="#FFCA45" stroke="#D18B17" stroke-width="1.2"/><path d="M9 20c3-5 10-5 13-2" stroke="#E06D3B" stroke-width="2.2" fill="none" stroke-linecap="round"/>`,
     scoreScale: 45
   },
   {
@@ -55,7 +44,18 @@ export const ARCADE_GAMES = [
     scoreScale: 45
   },
 
-  // === 액션 (5종) ===
+  // === 액션 (6종) ===
+  {
+    id: 'cat_knead',
+    cat: 'action',
+    title: '냥이 꾹꾹이 리듬',
+    sub: '입양한 냥이와 왼발·오른발 꾹꾹이로 리듬을 타고 하트를 모아요!',
+    control: '하단 왼발/오른발 꾹꾹 버튼 (45초)',
+    bg: '#FFF0F4',
+    accent: '#E27A9B',
+    svg: `<ellipse cx="14.5" cy="22.5" rx="7.2" ry="5.6" fill="#F584A2" stroke="#9E4460" stroke-width="1.2"/><ellipse cx="7.4" cy="16.4" rx="2.6" ry="3.3" fill="#F9A7BC" stroke="#9E4460" stroke-width="1"/><ellipse cx="12.2" cy="11.8" rx="2.6" ry="3.3" fill="#F9A7BC" stroke="#9E4460" stroke-width="1"/><ellipse cx="17.9" cy="11.8" rx="2.6" ry="3.3" fill="#F9A7BC" stroke="#9E4460" stroke-width="1"/><ellipse cx="22.7" cy="16.4" rx="2.6" ry="3.3" fill="#F9A7BC" stroke="#9E4460" stroke-width="1"/><circle cx="27" cy="27" r="3" fill="#9B7BE0" stroke="#5F4699" stroke-width="1"/><path d="M30 27V17.5l-4.4 1.4" fill="none" stroke="#5F4699" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>`,
+    scoreScale: 45
+  },
   {
     id: 'food_drop',
     cat: 'action',

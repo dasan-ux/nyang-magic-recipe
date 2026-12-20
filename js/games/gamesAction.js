@@ -2,7 +2,7 @@
 
 import {
   roundRect, drawCatSprite, drawStarShape,
-  drawLivesHUD, drawDifficultyBadge, getSprite
+  drawLivesHUD, drawTimeBar, drawDifficultyBadge, getSprite
 } from './arcadeEngine.js';
 import {
   drawBevelBox, drawFluffyCloud, drawSpringPad, drawStormCloud,
@@ -519,300 +519,618 @@ export function createActionGame(id, env) {
   }
 
   // =========================================================================
-  // 2. 절벽 질주 (좌측 하단 슬라이드 / 우측 하단 점프 · 300/600/900 난이도)
+  // 2. 냥이 꾹꾹이 리듬 (왼발/오른발 꾹꾹이 리듬 게임 · 45초 코지 세션 · 300/600/900 난이도)
   // =========================================================================
-  if (id === 'cliff_dash') {
-    const groundY = 290;
-    let py = groundY, vy = 0, jumps = 0;
-    let speed = 195, dist = 0;
-    let stretchTimer = 0;
-    let slideTimer = 0;
-    const SLIDE_DURATION = 0.48;
-    const obs = [];
-    const dust = [];
-    let nextSpawn = 1.0;
+  if (id === 'cat_knead') {
+    const SESSION_TIME = 45;
+    const HIT_Y = 304;
+    const SPAWN_Y = -24;
+    const LANE_X = [76, CW - 76];
+    const PAD_Y = HIT_Y + 6;
+    const CAT_X = CW / 2;
+    const CAT_Y = 248;
+    const CAT_SIZE = 122;
 
-    function spawnDashDust(x, y, count = 5) {
+    const PERFECT_WIN = 0.085;
+    const GOOD_WIN = 0.17;
+
+    // 선택한 입양 고양이의 윙크 수채화 포즈 (없으면 평소 표정 유지)
+    const idMatch = ((catImg && catImg.src) || '').match(/\/assets\/cats\/([a-z0-9_-]+)\.png/i);
+    const winkCatId = idMatch ? idMatch[1] : 'mochi';
+    const winkImg = getSprite(`./assets/cats/poses/${winkCatId}_wink.png`);
+
+    // 칼림바 / 마림바 풍 펜타토닉 음계
+    const KALIMBA_SCALE = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66, 1318.51];
+    // 난이도 단계별 템포 (점수가 300/600/900을 넘을수록 빨라져요)
+    const TIERS = {
+      1: { beat: 0.72, travel: 1.32, rest: 0.16, dbl: 0.0, gold: 0.07 },
+      2: { beat: 0.62, travel: 1.20, rest: 0.09, dbl: 0.10, gold: 0.08 },
+      3: { beat: 0.54, travel: 1.10, rest: 0.06, dbl: 0.16, gold: 0.09 },
+      4: { beat: 0.46, travel: 1.00, rest: 0.03, dbl: 0.22, gold: 0.10 }
+    };
+
+    let time = 0;
+    let timeLeft = SESSION_TIME;
+    let lives = 3;
+    let ended = false;
+    let sessionDone = false;
+    const notes = [];
+    let nextHitAt = 1.7;
+    let lastLane = 0;
+    let lastWasGold = false;
+    let combo = 0;
+    let maxCombo = 0;
+    let hits = 0;
+    let feverTimer = 0;
+    let winkTimer = 0;
+    let catBounce = 0;
+    const pawBounce = [0, 0];
+    const padFlash = [0, 0];
+    let judgeText = '';
+    let judgeColor = '#FF5E88';
+    let judgeLife = 0;
+    let judgeLane = -1;
+    const heartsFx = [];
+
+    const sparkles = Array.from({ length: 16 }, (_, i) => ({
+      x: (i * 73 + 29) % CW,
+      y: ((i * 47 + 21) % (CH - 90)) + 70,
+      r: 1.2 + (i % 3) * 0.8,
+      phase: i * 0.9,
+      col: i % 3 === 0 ? '#FFD0DD' : (i % 3 === 1 ? '#FFF0B8' : '#D9CCFF')
+    }));
+
+    function spawnHeartBurst(x, y, count, strong = false) {
       for (let i = 0; i < count; i++) {
-        dust.push({
-          x: x + (Math.random() - 0.5) * 14,
-          y: y + (Math.random() - 0.5) * 4,
-          vx: -speed * 0.35 - Math.random() * 45,
-          vy: -25 - Math.random() * 45,
-          r: 3.5 + Math.random() * 2,
-          life: 0.35
+        const ang = -Math.PI / 2 + (Math.random() - 0.5) * Math.PI * 1.15;
+        const spd = (strong ? 70 : 45) + Math.random() * 75;
+        heartsFx.push({
+          x: x + (Math.random() - 0.5) * 26,
+          y: y + (Math.random() - 0.5) * 10,
+          vx: Math.cos(ang) * spd,
+          vy: Math.sin(ang) * spd - 30,
+          r: (strong ? 4.2 : 3.1) + Math.random() * 2.4,
+          rot: (Math.random() - 0.5) * 0.8,
+          vr: (Math.random() - 0.5) * 3,
+          life: 0.55 + Math.random() * 0.35,
+          maxLife: 0.9,
+          col: i % 3 === 0 ? '#FF6F91' : (i % 3 === 1 ? '#FFA6BC' : '#FFD5E0')
         });
       }
     }
 
-    function doSlide() {
-      if (py >= groundY - 2) {
-        slideTimer = SLIDE_DURATION;
-        jumps = 0;
-        spawnDashDust(66, groundY, 6);
-        audio.pop();
+    function playKalimba(lane, grade, comb) {
+      const step = (comb + lane * 2) % KALIMBA_SCALE.length;
+      const f = KALIMBA_SCALE[step];
+      const gain = grade === 'PERFECT' ? 0.085 : 0.05;
+      audio.playTone(f, 0.34, 'sine', gain, 0);
+      audio.playTone(f * 2, 0.15, 'triangle', gain * 0.32, 0.008);
+      if (grade === 'PERFECT') audio.playTone(f * 1.5, 0.24, 'sine', gain * 0.24, 0.03);
+    }
+
+    function ensureScheduled() {
+      while (nextHitAt <= time + 2.1 && nextHitAt <= SESSION_TIME - 0.1) {
+        const cfg = TIERS[getDifficultyTier(env.getScore())];
+        const hitAt = nextHitAt;
+        const lanes = [];
+        if (Math.random() >= cfg.rest) {
+          if (Math.random() < cfg.dbl) {
+            lanes.push(0, 1);
+          } else {
+            let lane = Math.random() < 0.5 ? 0 : 1;
+            if (lane === lastLane && Math.random() < 0.55) lane = 1 - lane;
+            lanes.push(lane);
+            lastLane = lane;
+          }
+        }
+        for (const lane of lanes) {
+          let type;
+          if (!lastWasGold && hitAt > 7 && Math.random() < cfg.gold) {
+            type = 'gold';
+            lastWasGold = true;
+          } else {
+            type = Math.random() < 0.42 ? 'heart' : 'paw';
+            lastWasGold = false;
+          }
+          notes.push({
+            lane,
+            type,
+            hitAt,
+            spawnAt: hitAt - cfg.travel,
+            resolved: false,
+            missed: false,
+            wobble: Math.random() * Math.PI * 2
+          });
+        }
+        nextHitAt += cfg.beat;
       }
     }
 
-    function doJump() {
-      slideTimer = 0;
-      if (jumps < 2) {
-        vy = jumps === 0 ? -435 : -385;
-        jumps++;
-        stretchTimer = 0.14;
-        spawnDashDust(76, py, jumps === 2 ? 7 : 5);
-        if (jumps === 2 && env.ring) env.ring(76, py - 10, '#FFE082', 26);
-        audio.pop();
+    function handleMiss(note) {
+      combo = 0;
+      lives -= 1;
+      judgeText = 'MISS';
+      judgeColor = '#8A8FA3';
+      judgeLife = 0.45;
+      judgeLane = note.lane;
+      audio.miss();
+      if (env.shake) env.shake(6);
+      if (env.flash) env.flash('#FF9DB5', 0.13);
+      if (lives <= 0) {
+        lives = 0;
+        ended = true;
+        env.gameOver('하트를 모두 잃었어요… 천천히 다시 꾹꾹해요 🐾');
       }
     }
 
-    function handleBottomTouch(x) {
-      if (x < CW * 0.5) doSlide();
-      else doJump();
-    }
+    function judgeLane(lane) {
+      if (ended) return;
+      pawBounce[lane] = 1;
+      padFlash[lane] = 1;
 
-    function drawCliffSegment(ctx, x1, x2) {
-      const w = x2 - x1;
-      if (w <= 2) return;
-      roundRect(ctx, x1, groundY + 6, w, CH - groundY, 8, '#B8845A', '#472E22', 1.8);
-      ctx.fillStyle = 'rgba(120, 74, 42, 0.25)';
-      ctx.fillRect(x1 + 3, groundY + 32, Math.max(0, w - 6), 10);
-      ctx.fillRect(x1 + 3, groundY + 62, Math.max(0, w - 6), 14);
-      roundRect(ctx, x1 - 2, groundY - 2, w + 4, 16, 7, '#7CC46E', '#472E22', 1.8);
-      roundRect(ctx, x1 + 2, groundY, Math.max(0, w - 4), 5, 2.5, '#A5E096');
-    }
+      let best = null;
+      let bestAbs = Infinity;
+      for (const n of notes) {
+        if (n.resolved || n.lane !== lane || time < n.spawnAt) continue;
+        const abs = Math.abs(time - n.hitAt);
+        if (abs <= GOOD_WIN && abs < bestAbs) {
+          best = n;
+          bestAbs = abs;
+        }
+      }
 
-    function drawRockOrCrate(ctx, o) {
-      if (o.kind === 'overhead') {
-        const barBottom = groundY - 28;
-        const barTop = barBottom - o.h;
-        drawBevelBox(ctx, o.x, barTop, o.w, o.h, 6, '#E58A5E', '#9E4B28', 'rgba(255,255,255,0.35)', '#472E22');
-        ctx.fillStyle = '#FFE082';
-        ctx.font = '800 10px Jua, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.fillText('SLIDE', o.x + o.w / 2, barBottom - 7);
+      if (!best) {
+        // 빈 발딛임: 벌점 없이 부드러운 나무 소리만
+        audio.playTone(lane === 0 ? 392.0 : 440.0, 0.06, 'sine', 0.022, 0);
         return;
       }
-      const topY = groundY - o.h;
-      if (o.kind === 'crate') {
-        drawBevelBox(ctx, o.x, topY, o.w, o.h, 5, '#D99B5E', '#9C6634', 'rgba(255,255,255,0.35)', '#472E22');
-        ctx.strokeStyle = '#784B22';
+
+      const grade = bestAbs <= PERFECT_WIN ? 'PERFECT' : 'GOOD';
+      best.resolved = true;
+      best.grade = grade;
+
+      combo += 1;
+      if (combo > maxCombo) maxCombo = combo;
+      hits += 1;
+
+      const isGold = best.type === 'gold';
+      const feverActive = feverTimer > 0;
+      let base = isGold ? (grade === 'PERFECT' ? 30 : 15) : (grade === 'PERFECT' ? 10 : 5);
+      if (grade === 'PERFECT') base += Math.min(10, Math.floor(combo / 5) * 2);
+      const gain = base * (feverActive ? 2 : 1);
+      env.addScore(gain, LANE_X[lane], HIT_Y - 56, isGold ? '#D99400' : (grade === 'PERFECT' ? '#FF5E88' : '#7E6CC8'));
+
+      winkTimer = 0.42;
+      catBounce = 1;
+      judgeText = grade;
+      judgeColor = isGold ? '#E39A00' : (grade === 'PERFECT' ? '#FF5E88' : '#8A79CE');
+      judgeLife = 0.5;
+      judgeLane = lane;
+
+      const px = LANE_X[lane];
+      const py = PAD_Y - 12;
+      if (grade === 'PERFECT') {
+        env.ring(px, py, isGold ? '#FFD45C' : '#FF8FA8', 40);
+        env.burst(px, py, isGold ? '#FFD45C' : '#FFB3C6', 12);
+        spawnHeartBurst(px, py, isGold ? 12 : 8, true);
+        audio.vibrate(14);
+      } else {
+        env.ring(px, py, '#C9B6F5', 30);
+        spawnHeartBurst(px, py, 4);
+      }
+
+      if (isGold) {
+        feverTimer = 4.6;
+        env.flash('#FFE38A', 0.22);
+        env.popup('츄르 보너스! 하트 피버', CW / 2, 148, '#D99400');
+        audio.found();
+      } else {
+        playKalimba(lane, grade, combo);
+      }
+    }
+
+    function drawNote(ctx, x, y, type, lane, scale = 1, dim = false, inZone = false) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(scale, scale);
+      if (inZone && !dim) {
+        ctx.globalAlpha = 0.35 + 0.25 * Math.sin(performance.now() * 0.018);
+        ctx.fillStyle = type === 'gold' ? '#FFD45C' : (lane === 0 ? '#FF9DB5' : '#B39AF0');
+        ctx.beginPath();
+        ctx.arc(0, 0, 27, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+      }
+      if (type === 'gold') {
+        // 골든 츄르 보너스 노트
+        const pulse = 1 + 0.05 * Math.sin(performance.now() * 0.012);
+        ctx.scale(pulse, pulse);
+        ctx.shadowColor = 'rgba(255, 196, 60, 0.9)';
+        ctx.shadowBlur = 14;
+        ctx.fillStyle = '#FFE27A';
+        ctx.strokeStyle = '#A96B12';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.arc(0, 0, 22, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+        // 작은 츄르 막대
+        ctx.save();
+        ctx.rotate(-0.5);
+        roundRect(ctx, -13, -5, 26, 10, 5, '#FFFDF5', '#A96B12', 1.6);
+        ctx.fillStyle = '#FF9EB5';
+        ctx.fillRect(-3, -4, 6, 8);
+        ctx.restore();
+        drawStarShape(ctx, 15, -15, 5.5, '#FFF7C2', '#C48A1A');
+        drawStarShape(ctx, -16, 13, 4, '#FFF7C2', '#C48A1A');
+      } else if (type === 'heart') {
+        const fillCol = dim ? '#CFC8CF' : (lane === 0 ? '#FF9DB5' : '#B79BF0');
+        const dark = dim ? '#9A929A' : (lane === 0 ? '#B95574' : '#7759B9');
+        ctx.fillStyle = fillCol;
+        ctx.strokeStyle = dark;
         ctx.lineWidth = 2;
         ctx.beginPath();
-        ctx.moveTo(o.x + 4, topY + 4); ctx.lineTo(o.x + o.w - 4, topY + o.h - 4);
-        ctx.moveTo(o.x + o.w - 4, topY + 4); ctx.lineTo(o.x + 4, topY + o.h - 4);
+        ctx.moveTo(0, 15);
+        ctx.bezierCurveTo(-22, 0, -19, -15, -8, -15);
+        ctx.bezierCurveTo(-3, -15, 0, -11, 0, -8);
+        ctx.bezierCurveTo(0, -11, 3, -15, 8, -15);
+        ctx.bezierCurveTo(19, -15, 21, 0, 0, 15);
+        ctx.closePath();
+        ctx.fill();
         ctx.stroke();
+        ctx.fillStyle = 'rgba(255,255,255,0.65)';
+        ctx.beginPath();
+        ctx.ellipse(-7, -8, 4.5, 2.6, -0.5, 0, Math.PI * 2);
+        ctx.fill();
       } else {
-        ctx.fillStyle = '#7E8791';
-        ctx.strokeStyle = '#472E22';
-        ctx.lineWidth = 1.8;
+        // 발바닥 노트
+        const fillCol = dim ? '#D3CDD2' : (lane === 0 ? '#FFD0DC' : '#DCCDFB');
+        const dark = dim ? '#9A929A' : (lane === 0 ? '#B95574' : '#7759B9');
+        const jelly = dim ? '#B9B2B8' : (lane === 0 ? '#FF8FAA' : '#A88BE4');
+        ctx.fillStyle = fillCol;
+        ctx.strokeStyle = dark;
+        ctx.lineWidth = 2;
         ctx.beginPath();
-        ctx.moveTo(o.x, groundY);
-        ctx.lineTo(o.x + 3, topY + 9);
-        ctx.lineTo(o.x + o.w * 0.45, topY);
-        ctx.lineTo(o.x + o.w - 3, topY + 7);
-        ctx.lineTo(o.x + o.w, groundY);
-        ctx.closePath();
+        ctx.arc(0, 0, 21, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
-
-        ctx.fillStyle = '#A4AEB8';
+        ctx.fillStyle = jelly;
         ctx.beginPath();
-        ctx.moveTo(o.x + 4, topY + 10);
-        ctx.lineTo(o.x + o.w * 0.45, topY + 2);
-        ctx.lineTo(o.x + o.w * 0.55, topY + 14);
-        ctx.lineTo(o.x + 6, topY + 18);
-        ctx.closePath();
+        ctx.ellipse(0, 4, 8.5, 6.5, 0, 0, Math.PI * 2);
         ctx.fill();
-
-        ctx.fillStyle = '#76C268';
-        ctx.beginPath();
-        ctx.arc(o.x + o.w * 0.45, topY + 2, 5, Math.PI, 0);
-        ctx.fill();
+        [[-11, -4], [-4, -10], [4, -10], [11, -4]].forEach(([bx, by]) => {
+          ctx.beginPath();
+          ctx.ellipse(bx, by, 3.4, 4.2, 0, 0, Math.PI * 2);
+          ctx.fill();
+        });
       }
+      ctx.restore();
     }
 
     return {
       controls: {
         mode: 'dual',
-        leftIcon: '⬇',
-        leftLabel: '슬라이드',
-        leftColor: '#F2AD3D',
-        leftDark: '#B87716',
-        rightIcon: '⬆',
-        rightLabel: '점프 (2단)',
-        rightColor: '#56C794',
-        rightDark: '#2E8C62',
-        onLeft: doSlide,
-        onRight: doJump
+        leftIcon: '🐾',
+        leftLabel: '왼발 꾹꾹',
+        leftColor: '#FF9DB5',
+        leftDark: '#C96582',
+        rightIcon: '🐾',
+        rightLabel: '오른발 꾹꾹',
+        rightColor: '#B79BF0',
+        rightDark: '#7E63C4',
+        onLeft: () => judgeLane(0),
+        onRight: () => judgeLane(1)
       },
-      onDown(x) { handleBottomTouch(x); },
+      onDown(x) { judgeLane(x < CW / 2 ? 0 : 1); },
       onKey(k) {
-        if (k === 'ArrowDown' || k === 's' || k === 'S') doSlide();
-        if (k === ' ' || k === 'ArrowUp' || k === 'w' || k === 'W') doJump();
+        if (k === 'ArrowLeft') judgeLane(0);
+        else if (k === 'ArrowRight') judgeLane(1);
       },
       update(dt) {
-        const curScore = env.getScore();
-        const stage = getDifficultyTier(curScore);
-        const maxSpd = stage === 1 ? 245 : (stage === 2 ? 295 : (stage === 3 ? 345 : 395));
-        speed = Math.min(maxSpd, 195 + curScore * (0.18 + stage * 0.08));
-        dist += speed * dt;
-        env.setScore(Math.floor(dist / 10));
+        if (ended) return;
+        time += dt;
+        timeLeft = Math.max(0, SESSION_TIME - time);
 
-        if (stretchTimer > 0) stretchTimer = Math.max(0, stretchTimer - dt);
-        if (slideTimer > 0) {
-          slideTimer = Math.max(0, slideTimer - dt);
-          if (Math.random() < 0.45) spawnDashDust(64, groundY, 1);
+        if (feverTimer > 0) feverTimer = Math.max(0, feverTimer - dt);
+        if (winkTimer > 0) winkTimer = Math.max(0, winkTimer - dt);
+        if (catBounce > 0) catBounce = Math.max(0, catBounce - dt * 4.2);
+        if (judgeLife > 0) judgeLife = Math.max(0, judgeLife - dt);
+        for (let l = 0; l < 2; l++) {
+          if (pawBounce[l] > 0) pawBounce[l] = Math.max(0, pawBounce[l] - dt * 4.4);
+          if (padFlash[l] > 0) padFlash[l] = Math.max(0, padFlash[l] - dt * 3.4);
         }
 
-        vy += 1050 * dt;
-        py += vy * dt;
+        ensureScheduled();
 
-        for (let i = dust.length - 1; i >= 0; i--) {
-          const d = dust[i];
-          d.life -= dt;
-          if (d.life <= 0) { dust.splice(i, 1); continue; }
-          d.x += d.vx * dt;
-          d.y += d.vy * dt;
-        }
-
-        let overGap = false;
-        for (const o of obs) {
-          if (o.type === 'gap' && 76 > o.x + 8 && 76 < o.x + o.w - 8) {
-            overGap = true;
-          }
-        }
-
-        if (!overGap && py >= groundY && py - vy * dt <= groundY + 14) {
-          if (vy > 180) spawnDashDust(76, groundY, 4);
-          py = groundY;
-          vy = 0;
-          jumps = 0;
-        }
-
-        nextSpawn -= dt;
-        if (nextSpawn <= 0) {
-          const gapChance = stage === 1 ? 0.24 : (stage === 2 ? 0.34 : 0.42);
-          const isGap = Math.random() < gapChance;
-          if (isGap) {
-            const gw = stage === 1 ? (54 + Math.random() * 18) : (stage === 2 ? (64 + Math.random() * 22) : (72 + Math.random() * 28));
-            obs.push({ type: 'gap', x: CW + 20, w: gw });
-          } else if (stage >= 2 && Math.random() < 0.32) {
-            obs.push({
-              type: 'rock',
-              kind: 'overhead',
-              x: CW + 20,
-              w: 44,
-              h: 22,
-              star: Math.random() < 0.4
-            });
+        for (let i = notes.length - 1; i >= 0; i--) {
+          const n = notes[i];
+          if (!n.resolved) {
+            if (time > n.hitAt + GOOD_WIN) {
+              n.resolved = true;
+              n.missed = true;
+              handleMiss(n);
+              if (ended) return;
+            }
+          } else if (n.missed) {
+            if (time > n.hitAt + GOOD_WIN + 0.55) notes.splice(i, 1);
           } else {
-            const oh = stage === 1 ? (24 + Math.random() * 8) : (stage === 2 ? (28 + Math.random() * 12) : (32 + Math.random() * 14));
-            obs.push({
-              type: 'rock',
-              kind: Math.random() < 0.45 ? 'crate' : 'boulder',
-              x: CW + 20,
-              w: 28,
-              h: oh,
-              star: Math.random() < 0.55
-            });
+            notes.splice(i, 1);
           }
-          const minGapSec = stage === 1 ? 1.02 : (stage === 2 ? 0.85 : (stage === 3 ? 0.72 : 0.62));
-          nextSpawn = minGapSec + Math.random() * 0.5;
         }
 
-        const isSliding = slideTimer > 0 && py >= groundY - 2;
-        const catTop = isSliding ? py - 20 : py - 42;
-        const catBottom = py - 4;
-
-        for (let i = obs.length - 1; i >= 0; i--) {
-          const o = obs[i];
-          o.x -= speed * dt;
-          if (o.type === 'rock') {
-            if (o.star && Math.hypot(76 - (o.x + 14), (py - 22) - (groundY - o.h - 36)) < 27) {
-              o.star = false;
-              audio.found();
-              dist += 180;
-              env.popup('+18', 76, py - 46, '#FFCA45');
-              env.burst(76, py - 40, '#FFCA45', 8);
-            }
-            if (o.kind === 'overhead') {
-              const barBottom = groundY - 28;
-              const barTop = barBottom - o.h;
-              if (76 + 14 > o.x && 76 - 14 < o.x + o.w && catTop < barBottom && catBottom > barTop) {
-                audio.miss();
-                if (env.shake) env.shake(9);
-                if (env.flash) env.flash('#FF6B6B', 0.25);
-                env.gameOver('낮은 장애물에 부딪혔어요!');
-                return;
-              }
-            } else if (Math.abs(76 - (o.x + o.w / 2)) < 18 && catBottom > groundY - o.h) {
-              audio.miss();
-              if (env.shake) env.shake(9);
-              if (env.flash) env.flash('#FF6B6B', 0.25);
-              env.gameOver('장애물에 부딪혔어요!');
-              return;
-            }
+        for (let i = heartsFx.length - 1; i >= 0; i--) {
+          const hp = heartsFx[i];
+          hp.life -= dt;
+          if (hp.life <= 0) {
+            heartsFx.splice(i, 1);
+            continue;
           }
-          if (o.x + (o.w || 40) < -40) obs.splice(i, 1);
+          hp.x += hp.vx * dt;
+          hp.y += hp.vy * dt;
+          hp.vy += 95 * dt;
+          hp.rot += hp.vr * dt;
         }
 
-        if (py > CH + 30) {
-          audio.miss();
-          if (env.shake) env.shake(7);
-          env.gameOver('절벽 아래로 떨어졌어요!');
+        if (!sessionDone && time >= SESSION_TIME) sessionDone = true;
+        if (sessionDone && time >= SESSION_TIME + 0.35) {
+          ended = true;
+          env.gameOver(`45초 꾹꾹이 세션 완주! ${Math.max(1, hits)}번 꾹꾹 · 최고 ${maxCombo}콤보 🐾`);
         }
       },
       draw(ctx) {
-        drawMeadowBackdrop(ctx, CW, CH, groundY + 12, dist, '#FFE3C8', '#FFF8EC');
+        const tNow = performance.now();
 
-        for (let i = 0; i < 4; i++) {
-          const tx = ((CW + 80) - ((dist * 0.55 + i * 110) % (CW + 80))) - 40;
-          ctx.fillStyle = '#9C724E';
-          ctx.fillRect(tx - 3, groundY - 22, 6, 24);
-          ctx.fillStyle = '#7EC479';
-          ctx.beginPath(); ctx.arc(tx, groundY - 30, 15, 0, Math.PI * 2); ctx.fill();
-          ctx.fillStyle = '#98D694';
-          ctx.beginPath(); ctx.arc(tx - 4, groundY - 34, 8, 0, Math.PI * 2); ctx.fill();
-        }
+        // 1) 크림-블러시 파스텔 수채화 배경
+        const bg = ctx.createLinearGradient(0, 0, 0, CH);
+        bg.addColorStop(0, '#FFF4F0');
+        bg.addColorStop(0.55, '#FFEAF0');
+        bg.addColorStop(1, '#F5E6FF');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, CW, CH);
 
-        const gaps = obs.filter(o => o.type === 'gap').sort((a, b) => a.x - b.x);
-        let curX = -10;
-        for (const g of gaps) {
-          drawCliffSegment(ctx, curX, g.x);
-          curX = g.x + g.w;
-        }
-        drawCliffSegment(ctx, curX, CW + 12);
+        const glow = ctx.createRadialGradient(CAT_X, 235, 20, CAT_X, 235, 175);
+        glow.addColorStop(0, feverTimer > 0 ? 'rgba(255, 225, 140, 0.55)' : 'rgba(255, 255, 255, 0.78)');
+        glow.addColorStop(1, 'rgba(255, 255, 255, 0)');
+        ctx.fillStyle = glow;
+        ctx.fillRect(0, 40, CW, CH - 40);
 
-        for (const o of obs) {
-          if (o.type === 'rock') {
-            drawRockOrCrate(ctx, o);
-            if (o.star) drawShinyCoin(ctx, o.x + 14, groundY - o.h - 36, 10);
-          }
-        }
-
-        for (const d of dust) {
-          ctx.globalAlpha = Math.max(0, d.life / 0.35) * 0.85;
-          ctx.fillStyle = '#FFFFFF';
+        for (const s of sparkles) {
+          const tw = 0.45 + 0.55 * Math.sin(tNow * 0.0024 + s.phase);
+          ctx.globalAlpha = Math.max(0.15, tw * 0.75);
+          ctx.fillStyle = s.col;
           ctx.beginPath();
-          ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
+          ctx.arc(s.x, s.y + Math.sin(tNow * 0.0012 + s.phase) * 4, s.r, 0, Math.PI * 2);
           ctx.fill();
         }
         ctx.globalAlpha = 1;
 
-        const isSliding = slideTimer > 0 && py >= groundY - 2;
-        const sRatio = stretchTimer / 0.14;
-        const sy = isSliding
-          ? 0.58
-          : (stretchTimer > 0 ? 1 + 0.18 * Math.sin(sRatio * Math.PI * 0.5) : 1);
-        const sx = isSliding
-          ? 1.28
-          : (stretchTimer > 0 ? 1 - 0.1 * Math.sin(sRatio * Math.PI * 0.5) : 1);
-        const catCenterY = isSliding ? py - 13 : py - 22;
-        const catTilt = isSliding ? -0.18 : vy * 0.0005;
-        drawCatSprite(ctx, catImg, 76, catCenterY, 50, false, catTilt, sx, sy);
+        // 2) 두 레인 길
+        for (let l = 0; l < 2; l++) {
+          const x = LANE_X[l];
+          roundRect(ctx, x - 34, 68, 68, HIT_Y - 50, 30,
+            l === 0 ? 'rgba(255, 179, 199, 0.22)' : 'rgba(183, 155, 242, 0.22)',
+            'rgba(255, 255, 255, 0.85)', 1.6);
+          ctx.save();
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.92)';
+          ctx.lineWidth = 2;
+          ctx.setLineDash([2, 9]);
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(x, 82);
+          ctx.lineTo(x, HIT_Y - 28);
+          ctx.stroke();
+          ctx.restore();
+        }
 
-        drawDifficultyBadge(ctx, env.getScore());
+        // 3) 판정선 & 꾹꾹이 쿠션 패드 (왼발 핑크 / 오른발 라벤더)
+        for (let l = 0; l < 2; l++) {
+          const x = LANE_X[l];
+          const scale = 1 + padFlash[l] * 0.14;
+          const col = l === 0 ? '#FFC7D6' : '#D7C6FA';
+          const hi = l === 0 ? '#FFE9EF' : '#EEE6FF';
+          roundRect(ctx, x - 28, HIT_Y - 16, 56, 3.2, 1.6,
+            l === 0 ? 'rgba(255, 111, 145, 0.55)' : 'rgba(138, 112, 208, 0.55)');
+          ctx.save();
+          ctx.translate(x, PAD_Y + 8);
+          ctx.scale(scale, scale);
+          ctx.fillStyle = 'rgba(90, 55, 70, 0.14)';
+          ctx.beginPath();
+          ctx.ellipse(0, 13, 33, 9, 0, 0, Math.PI * 2);
+          ctx.fill();
+          const pg = ctx.createLinearGradient(0, -18, 0, 20);
+          pg.addColorStop(0, hi);
+          pg.addColorStop(1, col);
+          ctx.fillStyle = pg;
+          ctx.strokeStyle = '#6B4A57';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.ellipse(0, 0, 31, 19, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = l === 0 ? '#F48CA6' : '#A688E8';
+          ctx.beginPath();
+          ctx.ellipse(0, 4, 11, 8, 0, 0, Math.PI * 2);
+          ctx.fill();
+          for (let k = 0; k < 4; k++) {
+            const a = -1.9 + k * 0.62;
+            ctx.beginPath();
+            ctx.ellipse(Math.cos(a) * 16, Math.sin(a) * 8 - 4, 4, 5, a + Math.PI / 2, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+        }
+
+        // 4) 떨어지는 노트 (발바닥 · 하트 · 골드 츄르)
+        for (const n of notes) {
+          if (time < n.spawnAt) continue;
+          if (n.resolved && n.missed) {
+            const over = time - (n.hitAt + GOOD_WIN);
+            const yMiss = HIT_Y + over * 250;
+            ctx.save();
+            ctx.globalAlpha = Math.max(0, 1 - over / 0.5);
+            drawNote(ctx, LANE_X[n.lane], yMiss, n.type, n.lane, 0.86, true);
+            ctx.restore();
+            continue;
+          }
+          if (n.resolved) continue;
+          const prog = Math.max(0, Math.min(1.1, (time - n.spawnAt) / (n.hitAt - n.spawnAt)));
+          const y = SPAWN_Y + (HIT_Y - SPAWN_Y) * prog;
+          const wob = Math.sin(tNow * 0.004 + n.wobble) * 2;
+          drawNote(ctx, LANE_X[n.lane] + wob, y, n.type, n.lane, 1, false, time >= n.hitAt - GOOD_WIN);
+        }
+
+        // 5) 꾹꾹이 도우 쿠션
+        ctx.save();
+        ctx.translate(CAT_X, 329);
+        ctx.fillStyle = 'rgba(70, 40, 55, 0.16)';
+        ctx.beginPath();
+        ctx.ellipse(0, 12, 82, 15, 0, 0, Math.PI * 2);
+        ctx.fill();
+        const dg = ctx.createLinearGradient(0, -26, 0, 22);
+        dg.addColorStop(0, '#FFF1D6');
+        dg.addColorStop(0.55, '#F7DCA9');
+        dg.addColorStop(1, '#EBC286');
+        ctx.fillStyle = dg;
+        ctx.strokeStyle = '#8A6145';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 78, 24, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = 'rgba(255, 250, 235, 0.72)';
+        ctx.beginPath();
+        ctx.ellipse(-10, -8, 52, 11, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+        [[-46, 6, 2.2], [-30, 13, 1.6], [36, 10, 2], [52, 2, 1.5], [10, 16, 1.8]].forEach(([fx, fy, fr]) => {
+          ctx.beginPath();
+          ctx.arc(fx, fy, fr, 0, Math.PI * 2);
+          ctx.fill();
+        });
+        ctx.restore();
+
+        // 6) 고양이 (선택한 입양 냥이 · 꾹꾹이 성공 시 0.42초 윙크)
+        const isWink = winkTimer > 0 && winkImg && winkImg.complete && winkImg.naturalWidth > 0;
+        const activeImg = isWink ? winkImg : catImg;
+        const bounce = catBounce > 0 ? Math.sin(catBounce * Math.PI) : 0;
+        const sy = 1 - bounce * 0.07;
+        const sx = 1 + bounce * 0.06;
+        const tilt = (pawBounce[0] - pawBounce[1]) * 0.08;
+        drawCatSprite(ctx, activeImg, CAT_X, CAT_Y - bounce * 4, CAT_SIZE, false, tilt, sx, sy);
+
+        // 꾹꾹이 앞발 (좌/우) — 누를 때 통통 튀어 오르며 쿠션을 누릅니다
+        for (let l = 0; l < 2; l++) {
+          const b = pawBounce[l];
+          const dir = l === 0 ? -1 : 1;
+          const px = CAT_X + dir * 36 - dir * b * 3;
+          const py = HIT_Y - 24 - b * 20;
+          const pawScale = 1 + b * 0.16;
+          ctx.save();
+          ctx.translate(px, py);
+          ctx.rotate(dir * 0.28);
+          ctx.scale(pawScale, pawScale);
+          ctx.fillStyle = '#FFF4E4';
+          ctx.strokeStyle = '#6B4A3A';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.ellipse(0, 0, 15, 12, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = '#F58CA7';
+          ctx.beginPath();
+          ctx.ellipse(0, 2, 6.5, 5, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.beginPath();
+          ctx.ellipse(-6, -5, 2.7, 3.3, -0.3, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.beginPath();
+          ctx.ellipse(0, -7, 2.7, 3.3, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.beginPath();
+          ctx.ellipse(6, -5, 2.7, 3.3, 0.3, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+
+        // 7) 하트 버스트 파티클
+        for (const hp of heartsFx) {
+          const a = Math.max(0, hp.life / hp.maxLife);
+          ctx.save();
+          ctx.globalAlpha = Math.min(1, a * 1.3);
+          ctx.translate(hp.x, hp.y);
+          ctx.rotate(hp.rot);
+          ctx.fillStyle = hp.col;
+          ctx.strokeStyle = 'rgba(120, 50, 70, 0.35)';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(0, hp.r);
+          ctx.bezierCurveTo(-hp.r * 1.6, -hp.r * 0.2, -hp.r * 1.2, -hp.r * 1.4, 0, -hp.r * 0.5);
+          ctx.bezierCurveTo(hp.r * 1.2, -hp.r * 1.4, hp.r * 1.6, -hp.r * 0.2, 0, hp.r);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+          ctx.restore();
+        }
+        ctx.globalAlpha = 1;
+
+        // 8) 판정 텍스트 (PERFECT / GOOD / MISS)
+        if (judgeLife > 0) {
+          const age = 0.5 - judgeLife;
+          const pop = age < 0.1 ? 0.7 + (age / 0.1) * 0.45 : Math.max(1, 1.15 - (age - 0.1) * 1.6);
+          ctx.save();
+          ctx.translate(CW / 2, 150);
+          ctx.scale(pop, pop);
+          ctx.globalAlpha = Math.min(1, judgeLife * 3.2);
+          ctx.font = '800 22px Jua, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.lineJoin = 'round';
+          ctx.strokeStyle = '#FFFFFF';
+          ctx.lineWidth = 6;
+          ctx.strokeText(judgeText, 0, 0);
+          ctx.strokeStyle = '#5B3A46';
+          ctx.lineWidth = 2.6;
+          ctx.strokeText(judgeText, 0, 0);
+          ctx.fillStyle = judgeColor;
+          ctx.fillText(judgeText, 0, 0);
+          ctx.restore();
+        }
+        ctx.globalAlpha = 1;
+
+        // 9) 하트 피버 표시
+        if (feverTimer > 0) {
+          const fp = 1 + 0.04 * Math.sin(tNow * 0.014);
+          ctx.save();
+          ctx.translate(CW / 2, 68);
+          ctx.scale(fp, fp);
+          roundRect(ctx, -56, -12, 112, 24, 12, 'rgba(255, 228, 138, 0.94)', '#C48A1A', 1.6);
+          ctx.fillStyle = '#8A5A08';
+          ctx.font = '800 12px Jua, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('💛 하트 피버 ×2', 0, 4);
+          ctx.restore();
+        }
+
+        // 10) HUD — 45초 타임바 · 하트 3개 · 콤보 · LV 배지
+        drawTimeBar(ctx, timeLeft / SESSION_TIME, feverTimer > 0 ? '#F2B84B' : '#F08DA8');
+        drawLivesHUD(ctx, lives, 3, 24, 46);
+        drawDifficultyBadge(ctx, env.getScore(), CW - 54, 42);
+        if (combo >= 2) {
+          ctx.save();
+          ctx.textAlign = 'center';
+          ctx.lineJoin = 'round';
+          ctx.font = '800 13px Jua, sans-serif';
+          ctx.strokeStyle = '#FFFFFF';
+          ctx.lineWidth = 4.5;
+          ctx.strokeText(`COMBO ${combo}`, CW / 2, 49);
+          ctx.strokeStyle = '#5B3A46';
+          ctx.lineWidth = 2;
+          ctx.strokeText(`COMBO ${combo}`, CW / 2, 49);
+          ctx.fillStyle = combo >= 10 ? '#FF5E88' : '#D97B9C';
+          ctx.fillText(`COMBO ${combo}`, CW / 2, 49);
+          ctx.restore();
+        }
+        if (judgeLane >= 0) { /* 판정 레인은 이펙트로만 표시 */ }
       }
     };
   }

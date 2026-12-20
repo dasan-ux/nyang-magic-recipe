@@ -1,4 +1,4 @@
-// 냥이네 마법의 레시피 - 냥이 오락실 뷰 (19종 미니게임 로비 & 하단 전용 컨트롤 패드 플레이 화면)
+// 냥이네 마법의 레시피 - 냥이 오락실 뷰 (20종 미니게임 로비 & 하단 전용 컨트롤 패드 플레이 화면)
 
 import { CATS, getCatDisplayName, formatNum } from '../data.js';
 import { ARCADE_CATEGORIES, ARCADE_GAMES, getTodayBonusGameIds } from '../games/arcadeCatalog.js';
@@ -128,7 +128,7 @@ export function renderMinigameView(ctx) {
         `).join('')}
       </div>
 
-      <!-- 19종 미니게임 2열 그리드 -->
+      <!-- 20종 미니게임 2열 그리드 -->
       <div class="arcade-grid">
         ${filtered.map(g => {
           const best = highScores[g.id] || 0;

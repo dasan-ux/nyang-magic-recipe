@@ -5859,7 +5859,8 @@ body.world-body,
 
 .wm-spot-building.boutique-bldg,
 .wm-spot-building.arcade-bldg,
-.wm-spot-building.board-bldg {
+.wm-spot-building.board-bldg,
+.wm-spot-building.guestbook-bldg {
   padding: 0;
   min-height: 0;
   border: none;
@@ -5885,6 +5886,13 @@ body.world-body,
   width: 224px;
   height: 168px;
   background: url('../assets/world/spot-board.png') center bottom / contain no-repeat;
+}
+
+.wm-spot-building.guestbook-bldg {
+  width: 190px;
+  height: 142px;
+  background: url('../assets/world/spot-guestbook.png') center bottom / contain no-repeat;
+  filter: drop-shadow(0 8px 10px rgba(55, 35, 20, 0.22));
 }
 
 .board-bldg .wm-board-mini-prog {
@@ -6492,11 +6500,13 @@ body.is-playing-arcade .acd-step-btn {
 .wm-cauldron-spot { --wm-lift: 8px; }
 
 .wm-board-spot,
-.wm-guest-spot { --wm-lift: 16px; }
+.wm-guest-spot,
+.wm-guestbook-spot { --wm-lift: 16px; }
 
 .wm-cauldron-spot .wm-spot-label,
 .wm-board-spot .wm-spot-label,
-.wm-guest-spot .wm-spot-label {
+.wm-guest-spot .wm-spot-label,
+.wm-guestbook-spot .wm-spot-label {
   margin-top: -20px;
   padding: 5px 14px 6px;
 }
@@ -7204,4 +7214,377 @@ body.room-split-open .world-canvas .wm-secret-star {
   border: 1px solid #F2C4B8;
   color: #A3482E;
   font-weight: 700;
+}
+
+/* ==========================================================================
+   v60 · 마을 방명록 (공용) — 고양이와 스프 스타일 원목·크림 모달
+   ========================================================================== */
+.modal-card.guestbook-modal {
+  width: 100%;
+  max-width: 440px;
+  max-height: min(90dvh, 760px);
+  padding: 0;
+  margin: 0;
+  border-radius: 24px;
+  border: 5px solid #8A5D38;
+  outline: 2px solid #5B391E;
+  background: #FBF2E0;
+  box-shadow: 0 22px 48px rgba(34, 22, 12, 0.5);
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.gb-hero {
+  position: relative;
+  flex: 0 0 auto;
+  aspect-ratio: 16 / 9;
+  max-height: 186px;
+  background: #FBF2E0 url('../assets/world/guestbook-bg.png') center center / cover no-repeat;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 14px 20px 10px;
+  text-align: center;
+}
+
+.gb-hero-title {
+  font-family: 'Jua', 'Noto Sans KR', sans-serif;
+  font-size: 21px;
+  line-height: 1.15;
+  color: #4E2F18;
+  text-shadow: 0 1px 0 rgba(255, 252, 240, 0.9);
+}
+
+.gb-hero-sub {
+  margin-top: 3px;
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #7A5730;
+  text-shadow: 0 1px 0 rgba(255, 252, 240, 0.85);
+}
+
+.gb-close-btn {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 4;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 2px solid #8A5D38;
+  background: rgba(255, 250, 240, 0.92);
+  color: #5B391E;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 2px 6px rgba(50, 30, 15, 0.22);
+}
+
+.gb-close-btn .ui-svg {
+  width: 15px;
+  height: 15px;
+}
+
+.gb-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 13px 13px;
+  background:
+    radial-gradient(circle at 12px 12px, rgba(217, 180, 138, 0.16) 2.2px, transparent 2.4px) 0 0 / 26px 26px,
+    linear-gradient(180deg, #FDF8EC 0%, #FBF2E0 100%);
+}
+
+.gb-list {
+  flex: 1 1 auto;
+  min-height: 84px;
+  max-height: 250px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 2px 2px 4px;
+  -webkit-overflow-scrolling: touch;
+}
+
+.gb-entry {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 14px;
+  background: rgba(255, 253, 247, 0.92);
+  border: 1.5px solid #E6CFA9;
+  box-shadow: 0 2px 5px rgba(90, 60, 30, 0.08);
+}
+
+.gb-avatar {
+  flex: 0 0 36px;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: #FFF3D8;
+  border: 2px solid #D9B48A;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 17px;
+}
+
+.gb-avatar .anime-cat-avatar {
+  width: 100%;
+  height: 100%;
+}
+
+.gb-entry-body {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.gb-entry-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.gb-nick {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #4E2F18;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.gb-time {
+  flex: 0 0 auto;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #9A7B5E;
+  white-space: nowrap;
+}
+
+.gb-msg {
+  margin-top: 2px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: #5A3E28;
+  word-break: break-word;
+  white-space: pre-wrap;
+}
+
+.gb-status {
+  text-align: center;
+  padding: 18px 10px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #8A6A4E;
+  background: rgba(255, 252, 244, 0.75);
+  border: 1.5px dashed #D9B48A;
+  border-radius: 14px;
+}
+
+.gb-compose {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 1.5px dashed #D9B48A;
+}
+
+.gb-notice {
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: #FFF6E3;
+  border: 1.5px solid #EED4A4;
+  color: #7A5730;
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1.5;
+  word-break: keep-all;
+}
+
+.gb-notice code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  font-weight: 800;
+  color: #8A4A1E;
+  background: #FFEFD0;
+  padding: 1px 4px;
+  border-radius: 5px;
+}
+
+.gb-compose-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.gb-nick-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 8px 11px;
+  border-radius: 12px;
+  border: 1.5px solid #D9B48A;
+  background: #FFFDF7;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #4E2F18;
+  outline: none;
+}
+
+.gb-nick-input:focus,
+.gb-msg-input:focus {
+  border-color: #B7844F;
+  box-shadow: 0 0 0 3px rgba(217, 180, 138, 0.28);
+}
+
+.gb-nick-input:disabled,
+.gb-msg-input:disabled {
+  background: #F6EEDF;
+  color: #9A8268;
+  cursor: not-allowed;
+}
+
+.gb-cats {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  overflow-x: auto;
+  padding: 2px 1px 3px;
+  -webkit-overflow-scrolling: touch;
+}
+
+.gb-cats-label {
+  flex: 0 0 auto;
+  font-size: 11px;
+  font-weight: 800;
+  color: #8A6A4E;
+  margin-right: 2px;
+}
+
+.gb-cat-btn {
+  flex: 0 0 auto;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  padding: 2px;
+  border: 2px solid #E0C49E;
+  background: #FFF9EC;
+  overflow: hidden;
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.12s ease;
+}
+
+.gb-cat-btn .anime-cat-avatar {
+  width: 100%;
+  height: 100%;
+}
+
+.gb-cat-btn.active {
+  border-color: #B76E3C;
+  background: #FFECC9;
+  box-shadow: 0 0 0 2px rgba(183, 110, 60, 0.25);
+  transform: scale(1.08);
+}
+
+.gb-cat-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.gb-msg-input {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 54px;
+  max-height: 110px;
+  resize: none;
+  padding: 8px 11px;
+  border-radius: 12px;
+  border: 1.5px solid #D9B48A;
+  background: #FFFDF7;
+  font-family: inherit;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: #4E2F18;
+  outline: none;
+}
+
+.gb-compose-foot {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.gb-count {
+  margin-right: auto;
+  font-size: 11px;
+  font-weight: 700;
+  color: #9A7B5E;
+}
+
+.gb-refresh-btn {
+  padding: 6px 10px;
+  border-radius: 999px;
+  border: 1.5px solid #D9B48A;
+  background: #FFF9EC;
+  color: #7A5730;
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.gb-refresh-btn:active {
+  transform: translateY(1px);
+  background: #FAF0DC;
+}
+
+.gb-submit-btn {
+  padding: 7px 16px;
+  border-radius: 999px;
+  border: 2px solid #6D4424;
+  background: linear-gradient(180deg, #F2B265 0%, #DB7F3E 100%);
+  color: #FFFDF6;
+  font-family: 'Jua', 'Noto Sans KR', sans-serif;
+  font-size: 13.5px;
+  letter-spacing: 0.02em;
+  box-shadow: 0 3px 0 #5A371C, 0 6px 12px rgba(60, 35, 12, 0.25);
+  cursor: pointer;
+}
+
+.gb-submit-btn:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #5A371C;
+}
+
+.gb-submit-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+@media (max-width: 420px) {
+  .modal-backdrop:has(.guestbook-modal) {
+    padding: 10px;
+  }
+  .gb-hero {
+    max-height: 150px;
+  }
+  .gb-hero-title {
+    font-size: 19px;
+  }
+  .gb-list {
+    max-height: 210px;
+  }
 }

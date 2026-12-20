@@ -450,7 +450,18 @@ export function renderWorldMap(ctx) {
           </div>
         </button>
 
-        <!-- 7) 숲속 구석 비밀 이스터에그 반짝이 -->
+        <!-- 7) 앞마당 우측 산책로 옆: 마을 방명록 (공용) -->
+        <button type="button" class="wm-landmark wm-guestbook-spot"
+                style="left:1118px; top:1004px;"
+                data-action="open-guestbook" aria-label="마을 방명록 열기">
+          <div class="wm-spot-building guestbook-bldg"></div>
+          <div class="wm-spot-label">
+            <strong>💌 방명록</strong>
+            <small>마을 이웃에게 한 줄</small>
+          </div>
+        </button>
+
+        <!-- 8) 숲속 구석 비밀 이스터에그 반짝이 -->
         <button type="button" class="wm-secret-star" style="left:1540px; top:325px;"
                 data-action="trigger-secret-cat" title="숲속에 반짝이는 무언가가 있어요!" aria-label="숲속 비밀 반짝이">
           <span>✦</span>

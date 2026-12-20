@@ -1,4 +1,4 @@
-const CACHE_NAME = 'nyang-magic-recipe-v59';
+const CACHE_NAME = 'nyang-magic-recipe-v60';
 const ASSETS = [
   './',
   './index.html',
@@ -111,6 +111,8 @@ const ASSETS = [
   './assets/world/spot-arcade.png',
   './assets/world/spot-board.png',
   './assets/world/spot-bench.png',
+  './assets/world/spot-guestbook.png',
+  './assets/world/guestbook-bg.png',
   './assets/world/village-bg.png',
 ];
 

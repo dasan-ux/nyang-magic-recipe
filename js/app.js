@@ -29,14 +29,15 @@ import { renderMinigameView } from './views/minigameView.js';
 import { renderAlbumView, getReadyMissionCounts } from './views/albumView.js';
 
 // ===== 앱 버전 · 패치 노트 (새 버전 배포 시 APP_VERSION과 sw.js CACHE_NAME을 함께 올려요) =====
-const APP_VERSION = 'v59';
+const APP_VERSION = 'v60';
 const APP_VERSION_STORAGE_KEY = 'nyang_seen_version';
 const NEWS_DATE_STORAGE_KEY = 'nyang_last_news_date';
+const GUESTBOOK_NICK_KEY = 'nyang_guestbook_nick_v1';
+const GUESTBOOK_CAT_KEY = 'nyang_guestbook_cat_v1';
 const PATCH_NOTES = [
-  { icon: '📍', text: '설정에 위치 정보(오늘의 날씨) 켜기/끄기를 넣었어요 — 꺼 두면 소사동 기준 날씨로 보여요' },
-  { icon: '🛡️', text: '위치 정보는 오늘의 날씨를 표시할 때만 쓰고, 끄면 바로 GPS 위치를 지우고 다시 묻지 않아요' },
-  { icon: '🏠', text: '방꾸미기·간식 챙겨주기 패널의 좌우 너비를 위의 방 카드와 똑같이 맞추고 크림·원목 느낌으로 통일했어요' },
-  { icon: '🔍', text: '화면을 줌아웃하거나 줄여도 방과 패널이 나란히, 같은 너비로 함께 보여요' }
+  { icon: '💌', text: '마을 우측 산책로에 공용 방명록이 생겼어요 — 첫 화면의 💌 방명록 아이콘을 눌러 보세요' },
+  { icon: '🐾', text: '방명록에 닉네임·고양이 아이콘과 함께 한 줄(최대 200자)을 남기고 이웃들의 글을 볼 수 있어요' },
+  { icon: '🎨', text: '방명록 아이콘과 배경을 고양이와 스프 느낌의 따뜻한 수채화풍으로 새로 그렸어요' }
 ];
 
 const { state: initialState, offlineReward: initialOffline } = loadState();
@@ -118,7 +119,20 @@ const app = {
   hiddenAt: null,
   todayNews: null,            // 오늘의 신문 캐시 { dateKey, updatedAt, items }
   pendingStartupModals: [],   // 앱 시작 직후 순서대로 띄울 모달 큐 ('patch' → 'news')
-  dailyNewsChecking: false
+  dailyNewsChecking: false,
+  // v60 마을 방명록 상태
+  guestbook: {
+    prefsLoaded: false,
+    loading: false,
+    loaded: false,
+    entries: [],
+    writable: true,
+    error: '',
+    submitting: false,
+    catId: '',
+    nickname: '',
+    message: ''
+  }
 };
 
 audio.setEnabled(app.state.settings.sound);
@@ -1961,6 +1975,225 @@ function renderModal() {
         </div>
       </div>
     `;
+  } else if (m.type === 'guestbook') {
+    modalRoot.innerHTML = renderGuestbookModal(m);
+  }
+}
+
+// ===== v60 마을 방명록 (GitHub Issues Comments API) =====
+function loadGuestbookPrefs() {
+  const gb = app.guestbook;
+  if (gb.prefsLoaded) return;
+  gb.prefsLoaded = true;
+  const savedNick = (safeLocalGet(GUESTBOOK_NICK_KEY) || '').trim().slice(0, 12);
+  const stateNick = app.state.settings && app.state.settings.nickname;
+  gb.nickname = savedNick || ((stateNick && stateNick !== '엄마') ? String(stateNick).trim().slice(0, 12) : '');
+  const savedCat = safeLocalGet(GUESTBOOK_CAT_KEY) || '';
+  gb.catId = CATS.some(c => c.id === savedCat) ? savedCat : '';
+}
+
+function formatGuestbookTime(iso) {
+  const t = Date.parse(iso || '');
+  if (!Number.isFinite(t)) return '';
+  const diff = Math.max(0, Date.now() - t);
+  const min = Math.floor(diff / 60000);
+  if (min < 1) return '방금 전';
+  if (min < 60) return `${min}분 전`;
+  const hrs = Math.floor(min / 60);
+  if (hrs < 24) return `${hrs}시간 전`;
+  const days = Math.floor(hrs / 24);
+  if (days < 7) return `${days}일 전`;
+  try {
+    const d = new Date(t);
+    const parts = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', year: 'numeric', month: 'numeric', day: 'numeric' }).formatToParts(d);
+    const get = (type) => (parts.find(p => p.type === type) || {}).value || '';
+    const nowParts = new Intl.DateTimeFormat('ko-KR', { timeZone: 'Asia/Seoul', year: 'numeric' }).formatToParts(new Date());
+    const nowYear = (nowParts.find(p => p.type === 'year') || {}).value || '';
+    const y = get('year');
+    return y === nowYear ? `${get('month')}월 ${get('day')}일` : `${y}.${get('month')}.${get('day')}`;
+  } catch {
+    return new Date(t).toLocaleDateString('ko-KR');
+  }
+}
+
+function renderGuestbookModal() {
+  const gb = app.guestbook;
+  const entries = Array.isArray(gb.entries) ? gb.entries : [];
+  const writable = gb.writable !== false;
+  const nickname = gb.nickname || '';
+  const message = gb.message || '';
+  const selectedCat = CATS.some(c => c.id === gb.catId) ? gb.catId : '';
+
+  let entriesHtml = '';
+  if (gb.loading && entries.length === 0) {
+    entriesHtml = `<div class="gb-status">💌 방명록을 가져오는 중이에요…</div>`;
+  } else if (gb.error && entries.length === 0) {
+    entriesHtml = `<div class="gb-status">${escapeHtml(gb.error)}</div>`;
+  } else if (entries.length === 0) {
+    entriesHtml = `<div class="gb-status">아직 남긴 방명록이 없어요.<br />첫 번째 한 줄을 남겨 보세요! 🐾</div>`;
+  } else {
+    entriesHtml = entries.map(e => {
+      const cat = CATS.find(c => c.id === e.catId);
+      const avatar = cat
+        ? `<div class="gb-avatar">${renderCatSVG(cat.id, { mood: 'happy', costume: 'none' })}</div>`
+        : `<div class="gb-avatar" aria-hidden="true">🐾</div>`;
+      return `
+        <div class="gb-entry">
+          ${avatar}
+          <div class="gb-entry-body">
+            <div class="gb-entry-head">
+              <span class="gb-nick">${escapeHtml(e.nickname || '익명 집사')}</span>
+              <span class="gb-time">${escapeHtml(formatGuestbookTime(e.createdAt))}</span>
+            </div>
+            <div class="gb-msg">${escapeHtml(e.message || '')}</div>
+          </div>
+        </div>`;
+    }).join('');
+  }
+
+  const noticeHtml = writable ? '' : `
+    <div class="gb-notice">
+      🔒 지금은 읽기 전용이에요. 새 글을 남기려면 관리자가 Vercel 프로젝트의 환경 변수에
+      <code>GITHUB_TOKEN</code>을 연결해야 해요. (기존 방명록은 그대로 볼 수 있어요)
+    </div>`;
+
+  return `
+    <div class="modal-backdrop" data-modal-backdrop="true">
+      <div class="modal-card modal-pop guestbook-modal">
+        <div class="gb-hero">
+          <button type="button" class="gb-close-btn" data-action="close-modal" aria-label="닫기">${icon('close')}</button>
+          <div class="gb-hero-title">💌 마을 방명록</div>
+          <div class="gb-hero-sub">냥이네 마을을 다녀간 이웃들의 한마디</div>
+        </div>
+        <div class="gb-body">
+          <div class="gb-list" id="guestbookList">
+            ${entriesHtml}
+          </div>
+          <div class="gb-compose ${writable ? '' : 'is-locked'}">
+            ${noticeHtml}
+            <div class="gb-compose-top">
+              <input type="text" id="guestbookNick" class="gb-nick-input" maxlength="12"
+                     placeholder="닉네임 (최대 12자)" value="${escapeHtml(nickname)}" ${writable ? '' : 'disabled'} />
+            </div>
+            <div class="gb-cats" role="group" aria-label="고양이 아이콘 선택">
+              <span class="gb-cats-label">아이콘</span>
+              ${CATS.map(c => `
+                <button type="button" class="gb-cat-btn ${selectedCat === c.id ? 'active' : ''}"
+                        data-action="select-guestbook-cat" data-cat-id="${c.id}" title="${escapeHtml(c.name)}"
+                        ${writable ? '' : 'disabled'} aria-label="${escapeHtml(c.name)} 아이콘 선택">
+                  ${renderCatSVG(c.id, { mood: 'happy', costume: 'none' })}
+                </button>`).join('')}
+            </div>
+            <textarea id="guestbookMessage" class="gb-msg-input" maxlength="200" rows="2"
+                      placeholder="따뜻한 한 줄 남겨 주세요 (2~200자)" ${writable ? '' : 'disabled'}>${escapeHtml(message)}</textarea>
+            <div class="gb-compose-foot">
+              <span class="gb-count" id="guestbookCount">${message.length}/200</span>
+              <button type="button" class="gb-refresh-btn" data-action="refresh-guestbook">새로고침</button>
+              <button type="button" class="gb-submit-btn" data-action="submit-guestbook" ${(!writable || gb.submitting) ? 'disabled' : ''}>
+                ${gb.submitting ? '남기는 중…' : '남기기'}
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+async function openGuestbookModal({ forceRefresh = false } = {}) {
+  const gb = app.guestbook;
+  loadGuestbookPrefs();
+  if (!app.modal || app.modal.type !== 'guestbook') {
+    gb.error = '';
+  }
+  app.modal = { type: 'guestbook' };
+
+  const needFetch = forceRefresh || !gb.loaded;
+  if (needFetch) {
+    gb.loading = true;
+    gb.error = '';
+    renderModal();
+    try {
+      const res = await fetch('/api/guestbook', { headers: { Accept: 'application/json' } });
+      let data = null;
+      try { data = await res.json(); } catch { data = null; }
+      if (data && typeof data === 'object') {
+        gb.entries = Array.isArray(data.entries) ? data.entries : [];
+        if (typeof data.writable === 'boolean') gb.writable = data.writable;
+        if (data.ok === false) gb.error = data.message || '방명록을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.';
+        gb.loaded = data.ok !== false || gb.entries.length > 0;
+      } else {
+        gb.error = `방명록을 불러오지 못했어요. (HTTP ${res.status})`;
+      }
+    } catch {
+      gb.error = '방명록을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.';
+    } finally {
+      gb.loading = false;
+      if (app.modal && app.modal.type === 'guestbook') renderModal();
+    }
+  } else {
+    renderModal();
+  }
+}
+
+async function submitGuestbookEntry() {
+  const gb = app.guestbook;
+  if (gb.submitting) return;
+  if (gb.writable === false) {
+    showToast('지금은 읽기 전용이에요. GITHUB_TOKEN 설정이 필요해요.');
+    return;
+  }
+  const nickEl = document.getElementById('guestbookNick');
+  const msgEl = document.getElementById('guestbookMessage');
+  if (nickEl) gb.nickname = String(nickEl.value || '').trim().slice(0, 12);
+  if (msgEl) gb.message = String(msgEl.value || '').trim();
+  const nickname = gb.nickname || '';
+  const message = gb.message || '';
+
+  if (message.length < 2) {
+    showToast('방명록 메시지를 2자 이상 적어 주세요.');
+    return;
+  }
+  if (message.length > 200) {
+    showToast('방명록 메시지는 200자까지 남길 수 있어요.');
+    return;
+  }
+
+  gb.submitting = true;
+  renderModal();
+  try {
+    const res = await fetch('/api/guestbook', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify({ nickname, catId: gb.catId || null, message })
+    });
+    let data = null;
+    try { data = await res.json(); } catch { data = null; }
+    gb.submitting = false;
+    if (res.ok && data && data.ok) {
+      if (data.entry) {
+        gb.entries = [data.entry, ...gb.entries.filter(e => String(e.id) !== String(data.entry.id))].slice(0, 50);
+        gb.loaded = true;
+      }
+      gb.message = '';
+      if (nickname) safeLocalSet(GUESTBOOK_NICK_KEY, nickname);
+      if (gb.catId) safeLocalSet(GUESTBOOK_CAT_KEY, gb.catId);
+      audio.fanfare();
+      showToast('💌 방명록에 한 줄 남겼어요!');
+      if (app.modal && app.modal.type === 'guestbook') renderModal();
+      const listEl = document.getElementById('guestbookList');
+      if (listEl) listEl.scrollTop = 0;
+    } else {
+      if (data && data.code === 'token_not_configured') {
+        gb.writable = false;
+      }
+      showToast((data && data.message) || '남기지 못했어요. 잠시 후 다시 시도해 주세요.');
+      if (app.modal && app.modal.type === 'guestbook') renderModal();
+    }
+  } catch {
+    gb.submitting = false;
+    showToast('방명록을 남기지 못했어요. 인터넷 연결을 확인해 주세요.');
+    if (app.modal && app.modal.type === 'guestbook') renderModal();
   }
 }
 
@@ -3157,6 +3390,34 @@ document.addEventListener('click', (e) => {
         openDailyNewsModal({ forceRefresh: true });
         return;
 
+      case 'open-guestbook':
+        audio.pop();
+        openGuestbookModal();
+        return;
+
+      case 'refresh-guestbook':
+        audio.pop();
+        openGuestbookModal({ forceRefresh: true });
+        return;
+
+      case 'submit-guestbook':
+        submitGuestbookEntry();
+        return;
+
+      case 'select-guestbook-cat': {
+        const cid = btn.dataset.catId || '';
+        const gb = app.guestbook;
+        gb.catId = gb.catId === cid ? '' : cid;
+        if (gb.catId) safeLocalSet(GUESTBOOK_CAT_KEY, gb.catId);
+        const nickEl = document.getElementById('guestbookNick');
+        const msgEl = document.getElementById('guestbookMessage');
+        if (nickEl) gb.nickname = String(nickEl.value || '').slice(0, 12);
+        if (msgEl) gb.message = String(msgEl.value || '').slice(0, 200);
+        audio.pop();
+        renderModal();
+        return;
+      }
+
       case 'geo-notice-allow': {
         audio.pop();
         safeLocalSet(GEO_NOTICE_STORAGE_KEY, 'allow');
@@ -4047,10 +4308,26 @@ showNextStartupModal();
 maybeAutoShowDailyNews();
 initServiceWorkerUpdates();
 
+document.addEventListener('input', (e) => {
+  const el = e.target;
+  if (!el || !el.id) return;
+  if (el.id === 'guestbookNick') {
+    app.guestbook.nickname = String(el.value || '').slice(0, 12);
+  } else if (el.id === 'guestbookMessage') {
+    app.guestbook.message = String(el.value || '').slice(0, 200);
+    const counter = document.getElementById('guestbookCount');
+    if (counter) counter.textContent = `${app.guestbook.message.length}/200`;
+  }
+});
+
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && document.activeElement?.id === 'catChatInput') {
     e.preventDefault();
     sendCatChatMessage();
+  }
+  if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && document.activeElement?.id === 'guestbookMessage') {
+    e.preventDefault();
+    submitGuestbookEntry();
   }
   if (e.key === 'Escape') {
     if (app.modal) {

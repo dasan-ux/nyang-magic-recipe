@@ -2200,10 +2200,11 @@ button {
 
 .wardrobe-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 7px;
   max-height: 290px;
   overflow-y: auto;
+  overflow-x: hidden;
   padding-right: 2px;
 }
 

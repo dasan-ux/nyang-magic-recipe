@@ -29,14 +29,13 @@ import { renderMinigameView } from './views/minigameView.js';
 import { renderAlbumView, getReadyMissionCounts } from './views/albumView.js';
 
 // ===== 앱 버전 · 패치 노트 (새 버전 배포 시 APP_VERSION과 sw.js CACHE_NAME을 함께 올려요) =====
-const APP_VERSION = 'v55';
+const APP_VERSION = 'v56';
 const APP_VERSION_STORAGE_KEY = 'nyang_seen_version';
 const NEWS_DATE_STORAGE_KEY = 'nyang_last_news_date';
 const PATCH_NOTES = [
-  { icon: '📱', text: '휴대폰 화면에서도 상단 헤더가 잘리지 않도록 정리했어요' },
-  { icon: '📰', text: '「모찌의 오늘의 신문」이 네이버 뉴스·다음 뉴스 최신 헤드라인을 가져와요' },
-  { icon: '🕛', text: '어제 0시 이후 새 뉴스만 골라 오래된 기사가 섞이지 않아요' },
-  { icon: '🧱', text: '별빛 벽돌깨기는 10스테이지를 깨면 1스테이지로 돌아가 다시 순환해요' }
+  { icon: '🕒', text: '우측 하단에 날짜·시간과 오늘의 날씨(오전/오후) 위젯이 생겼어요' },
+  { icon: '🌤️', text: '범박동 기상청 날씨로 오전·오후 하늘과 기온을 보여줘요' },
+  { icon: '🧹', text: '하단 확대·축소 버튼을 정리했어요 (핀치·휠로 계속 확대할 수 있어요)' }
 ];
 
 const { state: initialState, offlineReward: initialOffline } = loadState();
@@ -684,6 +683,136 @@ function initServiceWorkerUpdates() {
         if (!document.hidden) reg.update().catch(() => {});
       });
     }).catch(() => {});
+  });
+}
+
+// ===== 우측 하단 날짜·시간(KST) + 오늘의 날씨(오전/오후) 위젯 =====
+const WEATHER_WIDGET_CACHE_KEY = 'nyang_weather_widget_v1';
+const WEATHER_WIDGET_TTL_MS = 20 * 60 * 1000;
+const WEATHER_WIDGET_RETRY_MS = 2 * 60 * 1000;
+const KOR_WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
+let weatherWidgetFetching = false;
+let weatherWidgetLoadedAt = 0;
+let weatherWidgetDayKey = '';
+
+function pad2(n) {
+  return String(n).padStart(2, '0');
+}
+
+// KST(UTC+9) 기준 현재 연·월·일·요일·시·분
+function getKstNowParts(now = new Date()) {
+  const k = new Date(now.getTime() + 9 * 60 * 60 * 1000);
+  const year = k.getUTCFullYear();
+  const month = k.getUTCMonth() + 1;
+  const day = k.getUTCDate();
+  return {
+    year, month, day,
+    weekday: k.getUTCDay(),
+    hour: k.getUTCHours(),
+    minute: k.getUTCMinutes(),
+    dateKey: `${year}-${pad2(month)}-${pad2(day)}`
+  };
+}
+
+// 예: 2026.12.20 (일) 10:15
+function renderDateTimeWidgetClock() {
+  const dateEl = document.getElementById('dtwDate');
+  if (!dateEl) return;
+  const c = getKstNowParts();
+  dateEl.textContent = `${c.year}.${pad2(c.month)}.${pad2(c.day)} (${KOR_WEEKDAYS[c.weekday]}) ${pad2(c.hour)}:${pad2(c.minute)}`;
+}
+
+function formatWeatherWidgetTemp(v) {
+  if (typeof v !== 'number' || !Number.isFinite(v)) return '–°';
+  return `${Math.round(v)}°`;
+}
+
+function applyWeatherWidgetData(data) {
+  if (!data || !data.am || !data.pm) return;
+  const setText = (id, text) => { const el = document.getElementById(id); if (el) el.textContent = text; };
+  setText('dtwAmIcon', data.am.icon || '⛅');
+  setText('dtwAmTemp', formatWeatherWidgetTemp(data.am.temp));
+  setText('dtwPmIcon', data.pm.icon || '⛅');
+  setText('dtwPmTemp', formatWeatherWidgetTemp(data.pm.temp));
+  const wrap = document.getElementById('dtwWeather');
+  if (wrap) {
+    const amSky = data.am.sky && data.am.sky !== '-' ? data.am.sky : '';
+    const pmSky = data.pm.sky && data.pm.sky !== '-' ? data.pm.sky : '';
+    wrap.setAttribute('aria-label', `오늘의 날씨 ${data.location ? `${data.location} ` : ''}오전 ${amSky} ${formatWeatherWidgetTemp(data.am.temp)}, 오후 ${pmSky} ${formatWeatherWidgetTemp(data.pm.temp)}`.replace(/\s+/g, ' ').trim());
+  }
+}
+
+function setWeatherWidgetUnavailable() {
+  const amT = document.getElementById('dtwAmTemp');
+  const pmT = document.getElementById('dtwPmTemp');
+  if (amT) amT.textContent = '–°';
+  if (pmT) pmT.textContent = '–°';
+}
+
+async function loadWeatherWidget({ force = false } = {}) {
+  const todayKey = getKstNowParts().dateKey;
+  let cached = null;
+  try {
+    const raw = safeLocalGet(WEATHER_WIDGET_CACHE_KEY);
+    if (raw) cached = JSON.parse(raw);
+  } catch { cached = null; }
+
+  if (cached && cached.data) {
+    applyWeatherWidgetData(cached.data);
+    if (!weatherWidgetLoadedAt) weatherWidgetLoadedAt = cached.at || 0;
+  }
+
+  const cacheFresh = cached && cached.data && cached.dayKey === todayKey && (Date.now() - (cached.at || 0)) < WEATHER_WIDGET_TTL_MS;
+  if (cacheFresh && !force) {
+    weatherWidgetDayKey = todayKey;
+    return;
+  }
+  if (weatherWidgetFetching) return;
+
+  weatherWidgetFetching = true;
+  try {
+    const res = await fetch('/api/weather', { headers: { Accept: 'application/json' }, cache: 'no-store' });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+    if (!data || !data.am || !data.pm) throw new Error('invalid weather payload');
+    applyWeatherWidgetData(data);
+    weatherWidgetLoadedAt = Date.now();
+    weatherWidgetDayKey = todayKey;
+    safeLocalSet(WEATHER_WIDGET_CACHE_KEY, JSON.stringify({ at: weatherWidgetLoadedAt, dayKey: todayKey, data }));
+  } catch {
+    // 실패하면 캐시가 있을 때는 캐시를 유지하고, 없으면 2분 뒤 다시 시도
+    if (!cached || !cached.data) setWeatherWidgetUnavailable();
+    weatherWidgetDayKey = todayKey;
+    weatherWidgetLoadedAt = Date.now() - WEATHER_WIDGET_TTL_MS + WEATHER_WIDGET_RETRY_MS;
+  } finally {
+    weatherWidgetFetching = false;
+  }
+}
+
+function initDateTimeWeatherWidget() {
+  if (!document.getElementById('worldDateTimeWidget')) return;
+  renderDateTimeWidgetClock();
+  loadWeatherWidget();
+
+  // 30초마다 KST 시계 갱신 + 캐시가 오래됐거나 날짜가 바뀌면 날씨 다시 조회
+  setInterval(() => {
+    renderDateTimeWidgetClock();
+    const todayKey = getKstNowParts().dateKey;
+    const dayChanged = weatherWidgetDayKey && weatherWidgetDayKey !== todayKey;
+    if (dayChanged || (Date.now() - weatherWidgetLoadedAt) >= WEATHER_WIDGET_TTL_MS) {
+      loadWeatherWidget({ force: dayChanged });
+    }
+  }, 30 * 1000);
+
+  // 폰 화면을 다시 켰을 때 날씨가 오래됐으면 새로 조회
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) return;
+    renderDateTimeWidgetClock();
+    const todayKey = getKstNowParts().dateKey;
+    const dayChanged = weatherWidgetDayKey && weatherWidgetDayKey !== todayKey;
+    if (dayChanged || (Date.now() - weatherWidgetLoadedAt) >= WEATHER_WIDGET_TTL_MS) {
+      loadWeatherWidget({ force: dayChanged });
+    }
   });
 }
 
@@ -1909,6 +2038,10 @@ function render() {
 
   stopArcadeGame();
 
+  // 날짜·시간·날씨 위젯은 마을 화면에서만 보이게 (건물 오버레이·모달 위를 가리지 않음)
+  const dtWidget = document.getElementById('worldDateTimeWidget');
+  if (dtWidget) dtWidget.classList.toggle('is-hidden', app.activeTab !== 'room');
+
   // 월드맵은 항상 배경에 살아있게 유지 (마을 화면이거나 최초 마운트 시 갱신)
   if (app.activeTab === 'room' || !worldRoot?.firstElementChild) {
     renderWorld();
@@ -2675,16 +2808,6 @@ document.addEventListener('click', (e) => {
       case 'close-overlay':
         audio.pop();
         switchTab('room');
-        return;
-
-      case 'world-zoom-in':
-        audio.pop();
-        zoomWorldBy(1.22);
-        return;
-
-      case 'world-zoom-out':
-        audio.pop();
-        zoomWorldBy(0.82);
         return;
 
       case 'world-reset-cam':
@@ -3627,6 +3750,7 @@ enqueuePatchNoticeIfNeeded();
 
 bindWorldCameraGestures();
 render();
+initDateTimeWeatherWidget();
 
 showNextStartupModal();
 maybeAutoShowDailyNews();

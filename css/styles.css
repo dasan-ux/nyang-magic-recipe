@@ -6847,7 +6847,7 @@ body.is-playing-arcade .acd-step-btn {
   align-items: flex-end;
   gap: 2px;
   max-width: calc(100vw - 20px);
-  padding: 6px 11px 7px;
+  padding: 6px 9px 7px;
   border-radius: 14px;
   border: 1.5px solid rgba(154, 114, 82, 0.32);
   background: rgba(255, 250, 242, 0.88);
@@ -6869,7 +6869,7 @@ body.is-playing-arcade .acd-step-btn {
 }
 
 .world-dt-widget .dtw-date {
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 700;
   letter-spacing: -0.01em;
   color: #5A3E2D;
@@ -6882,7 +6882,7 @@ body.is-playing-arcade .acd-step-btn {
   align-items: center;
   gap: 4px;
   font-family: 'Noto Sans KR', system-ui, sans-serif;
-  font-size: 11.5px;
+  font-size: 11px;
   font-weight: 700;
   color: #7A5A43;
   white-space: nowrap;
@@ -6890,7 +6890,7 @@ body.is-playing-arcade .acd-step-btn {
 
 .world-dt-widget .dtw-witem { display: inline-flex; align-items: center; gap: 2px; }
 .world-dt-widget .dtw-wlbl { color: #A07755; font-weight: 800; }
-.world-dt-widget .dtw-wicon { font-size: 12.5px; line-height: 1; }
+.world-dt-widget .dtw-wicon { font-size: 12px; line-height: 1; }
 .world-dt-widget .dtw-wtemp { color: #5A3E2D; font-weight: 800; font-variant-numeric: tabular-nums; }
 .world-dt-widget .dtw-wsep { color: #C9AB8B; font-weight: 800; }
 

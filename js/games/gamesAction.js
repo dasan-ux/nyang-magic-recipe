@@ -526,7 +526,7 @@ export function createActionGame(id, env) {
     const HIT_Y = 304;
     const SPAWN_Y = -24;
     const LANE_X = [76, CW - 76];
-    const PAD_Y = HIT_Y + 6;
+    const PAD_Y = HIT_Y - 10;
     const CAT_X = CW / 2;
     const CAT_Y = 248;
     const CAT_SIZE = 122;
@@ -923,7 +923,7 @@ export function createActionGame(id, env) {
           ctx.lineCap = 'round';
           ctx.beginPath();
           ctx.moveTo(x, 82);
-          ctx.lineTo(x, HIT_Y - 28);
+          ctx.lineTo(x, HIT_Y - 34);
           ctx.stroke();
           ctx.restore();
         }
@@ -934,8 +934,6 @@ export function createActionGame(id, env) {
           const scale = 1 + padFlash[l] * 0.14;
           const col = l === 0 ? '#FFC7D6' : '#D7C6FA';
           const hi = l === 0 ? '#FFE9EF' : '#EEE6FF';
-          roundRect(ctx, x - 28, HIT_Y - 16, 56, 3.2, 1.6,
-            l === 0 ? 'rgba(255, 111, 145, 0.55)' : 'rgba(138, 112, 208, 0.55)');
           ctx.save();
           ctx.translate(x, PAD_Y + 8);
           ctx.scale(scale, scale);

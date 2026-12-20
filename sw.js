@@ -1,4 +1,4 @@
-const CACHE_NAME = 'nyang-magic-recipe-v65';
+const CACHE_NAME = 'nyang-magic-recipe-v66';
 const ASSETS = [
   './',
   './index.html',
@@ -109,6 +109,11 @@ const ASSETS = [
   './assets/world/spot-guestbook.png',
   './assets/world/guestbook-bg.png',
   './assets/world/village-bg.png',
+  './assets/world/bg-sharehouse.png',
+  './assets/world/bg-cauldron.png',
+  './assets/world/bg-boutique.png',
+  './assets/world/bg-arcade.png',
+  './assets/world/bg-parchment.png',
 ];
 
 self.addEventListener('install', (event) => {

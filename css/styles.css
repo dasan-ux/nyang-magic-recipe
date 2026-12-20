@@ -7846,3 +7846,70 @@ body.room-split-open .world-canvas .wm-secret-star {
   -webkit-user-select: none;
   -webkit-user-drag: none;
 }
+
+
+/* ==========================================================================
+   v66: 메뉴·쉐어하우스 수채화 배경 PNG (고양이와 스프 동화책 수채화 톤)
+   — 중앙 80%는 밝고 옅은 크림/파스텔로 유지해 어두운 갈색 글씨·UI 카드 가독성 보장
+   ========================================================================== */
+
+/* 1) 메인 냥이네 셰어하우스 카드 — house-roof.png 지붕 아래로 이어지는
+      크림 스투코 반목조 벽 · 오크 들보 · 담쟁이 잎 배경 */
+.wm-house-landmark {
+  background: #FFFBF5 url('../assets/world/bg-sharehouse.png') center center / cover no-repeat;
+}
+
+.decor-split-top .wm-house-landmark.is-split {
+  background: #FFFBF5 url('../assets/world/bg-sharehouse.png') center center / cover no-repeat;
+}
+
+/* 수채화 벽 위에서도 지붕 간판·상태 알약·층 탭 글씨가 또렷하게 */
+.wm-house-landmark .wm-roof-sign {
+  box-shadow: 0 2px 0 rgba(95, 67, 52, 0.22), 0 0 0 3px rgba(255, 251, 245, 0.5);
+}
+
+.wm-house-landmark .pill-badge {
+  background: rgba(255, 252, 245, 0.94);
+}
+
+/* 2) 건물 오버레이 시트 — 패널별 수채화 배경 (기본: 크림 양피지) */
+.overlay-sheet {
+  background: #FFFBF5 url('../assets/world/bg-parchment.png') center center / cover no-repeat;
+}
+
+.overlay-sheet.panel-merge {
+  background: #FFFBF5 url('../assets/world/bg-cauldron.png') center center / cover no-repeat;
+}
+
+.overlay-sheet.panel-cats {
+  background: #FFFBF5 url('../assets/world/bg-boutique.png') center center / cover no-repeat;
+}
+
+.overlay-sheet.panel-minigame {
+  background: #FFFBF5 url('../assets/world/bg-arcade.png') center center / cover no-repeat;
+}
+
+.overlay-sheet.panel-album {
+  background: #FFFBF5 url('../assets/world/bg-parchment.png') center center / cover no-repeat;
+}
+
+/* 시트 헤더는 반투명 크림으로 수채화 테두리가 은은하게 비치도록 (제목·닫기 버튼 가독성 유지) */
+.overlay-sheet .overlay-sheet-head,
+#overlayRoot.panel-is-merge .overlay-sheet-head {
+  background: rgba(255, 251, 244, 0.78);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+}
+
+/* 3) 하단 드로어 시트(꾸미기·간식) — 크림 양피지 수채화 */
+.world-drawer-sheet {
+  background: #FFFBF5 url('../assets/world/bg-parchment.png') center center / cover no-repeat;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+/* 4) 일반 모달(수다·뉴스·패치 안내·보상 등) — 크림 양피지 수채화
+      (방명록 모달 .guestbook-modal 은 기존 guestbook-bg.png 배경 유지) */
+.modal-card:not(.guestbook-modal) {
+  background: #FFFBF5 url('../assets/world/bg-parchment.png') center center / cover no-repeat;
+}

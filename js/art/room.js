@@ -644,7 +644,7 @@ function renderPlantDecor(item) {
       </svg>
     `;
     const lampBox = id === 'plant_sungarland'
-      ? 'left:50%;top:15%;transform:translate(-50%,-50%);width:64%;height:15%'
+      ? 'left:50%;top:7%;transform:translate(-50%,-50%);width:70%;height:10%'
       : 'left:86%;top:58%;transform:translate(-50%,-50%);width:17%;height:30%';
     return renderFurnitureLayerWithPng(
       FURNITURE_PNG_MAP[id],

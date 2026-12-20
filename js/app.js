@@ -29,16 +29,14 @@ import { renderMinigameView } from './views/minigameView.js';
 import { renderAlbumView, getReadyMissionCounts } from './views/albumView.js';
 
 // ===== 앱 버전 · 패치 노트 (새 버전 배포 시 APP_VERSION과 sw.js CACHE_NAME을 함께 올려요) =====
-const APP_VERSION = 'v63';
+const APP_VERSION = 'v64';
 const APP_VERSION_STORAGE_KEY = 'nyang_seen_version';
 const NEWS_DATE_STORAGE_KEY = 'nyang_last_news_date';
 const GUESTBOOK_NICK_KEY = 'nyang_guestbook_nick_v1';
 const GUESTBOOK_CAT_KEY = 'nyang_guestbook_cat_v1';
 const PATCH_NOTES = [
-  { icon: '🖼️', text: '벽지·테마 21종(히든 전설 오로라 별궁 벽지 포함)이 수채화 PNG로 새단장했어요 — 벚꽃 정원, 숲속 코티지, 원목 통나무벽까지 방마다 다른 분위기' },
-  { icon: '🎨', text: '꾸미기 벽지·테마 목록 썸네일도 수채화 벽지 그림으로 보여서 고르기 쉬워졌어요' },
-  { icon: '✨', text: '배치한 벽지가 벽 전체에 자연스럽게 펼쳐지고, 그 위에 창문·가구·고양이들이 그대로 어울려요' },
-  { icon: '⚡', text: '앱을 처음 열 때 받는 용량을 줄여 더 빠르게 열리도록 정리했어요' }
+  { icon: '🎨', text: '보리 걷기 포즈 두 번째 컷의 노란빛을 걷어내고, 은회색 태비 털빛과 민트 두건 색을 첫 번째 컷과 똑같이 맞췄어요' },
+  { icon: '🍑', text: '막내 복숭아에게도 윙크·걷기 2종·달리기·낮잠 5가지 모션 포즈가 생겼어요 — 폭신한 크림빛 장모와 파란 눈 그대로 집 안을 뛰어다녀요!' }
 ];
 
 const { state: initialState, offlineReward: initialOffline } = loadState();

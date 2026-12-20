@@ -767,7 +767,8 @@ const POSE_SETS = {
   cloud: buildStandardPoseSet('cloud'),
   latte: buildStandardPoseSet('latte'),
   snow: buildStandardPoseSet('snow'),
-  bori: buildStandardPoseSet('bori')
+  bori: buildStandardPoseSet('bori'),
+  peach: buildStandardPoseSet('peach')
 };
 
 export const POSE_CAT_IDS = Object.keys(POSE_SETS);

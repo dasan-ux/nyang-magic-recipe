@@ -1,4 +1,4 @@
-const CACHE_NAME = 'nyang-magic-recipe-v63';
+const CACHE_NAME = 'nyang-magic-recipe-v64';
 const ASSETS = [
   './',
   './index.html',
@@ -71,11 +71,16 @@ const ASSETS = [
   './assets/cats/snow_walk_b.png',
   './assets/cats/snow_run.png',
   './assets/cats/snow_sleep.png',
-  './assets/cats/bori_wink.png',
-  './assets/cats/bori_walk_a.png',
-  './assets/cats/bori_walk_b.png',
-  './assets/cats/bori_run.png',
-  './assets/cats/bori_sleep.png',
+  './assets/cats/poses/bori_wink.png',
+  './assets/cats/poses/bori_walk_a.png',
+  './assets/cats/poses/bori_walk_b.png',
+  './assets/cats/poses/bori_run.png',
+  './assets/cats/poses/bori_sleep.png',
+  './assets/cats/poses/peach_wink.png',
+  './assets/cats/poses/peach_walk_a.png',
+  './assets/cats/poses/peach_walk_b.png',
+  './assets/cats/poses/peach_run.png',
+  './assets/cats/poses/peach_sleep.png',
   './assets/items/soup_1.png',
   './assets/items/soup_2.png',
   './assets/items/soup_3.png',

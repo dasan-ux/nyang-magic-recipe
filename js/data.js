@@ -389,7 +389,7 @@ export const DAILY_QUESTS = [
     id: 'dq_hidden',
     icon: '🎮',
     title: '오락실 미니게임 2판 플레이',
-    desc: '19종 미니게임 중 원하는 게임을 즐겨보세요',
+    desc: '20종 미니게임 중 원하는 게임을 즐겨보세요',
     target: 2,
     getVal: s => s.daily?.arcadePlays || 0,
     rewardStars: 10,
@@ -454,7 +454,7 @@ export const ACHIEVEMENTS = [
   { id: 'ach_hidden_3', tier: 'bronze', title: '오락실 새내기', desc: '미니게임 5판 플레이하기', target: 5, getVal: s => (s.stats.arcadePlays || 0) + (s.stats.hiddenClearedCount || 0), rewardJelly: 180, rewardStars: 14, rewardHearts: 12 },
   { id: 'ach_hidden_12', tier: 'silver', title: '오락실 단골 냥이', desc: '미니게임 25판 플레이하기', target: 25, getVal: s => (s.stats.arcadePlays || 0) + (s.stats.hiddenClearedCount || 0), rewardJelly: 620, rewardStars: 36, rewardHearts: 35 },
   { id: 'ach_diff_3', tier: 'bronze', title: '다재다능 게이머', desc: '서로 다른 미니게임 8종 기록 세우기', target: 8, getVal: s => Object.keys(s.arcadeHighScores || {}).length, rewardJelly: 220, rewardStars: 16, rewardHearts: 14 },
-  { id: 'ach_diff_12', tier: 'silver', title: '19종 올마스터', desc: '모든 미니게임(19종) 기록 달성하기', target: 19, getVal: s => Object.keys(s.arcadeHighScores || {}).length, rewardJelly: 950, rewardStars: 48, rewardHearts: 42 },
+  { id: 'ach_diff_12', tier: 'silver', title: '20종 올마스터', desc: '모든 미니게임(20종) 기록 달성하기', target: 20, getVal: s => Object.keys(s.arcadeHighScores || {}).length, rewardJelly: 950, rewardStars: 48, rewardHearts: 42 },
   { id: 'ach_perfect_5', tier: 'gold', title: 'S등급 하이스코어러', desc: '미니게임 S등급 10회 달성', target: 10, getVal: s => (s.stats.arcadeSGrades || 0) + (s.stats.perfectPuzzleCount || 0), rewardJelly: 820, rewardStars: 45, rewardHearts: 40 },
 
   // 하우스 & 가족 & 꾸미기

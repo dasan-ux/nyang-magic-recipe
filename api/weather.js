@@ -2,17 +2,17 @@
 // - 1순위: 네이버 날씨 (기상청 KMA 실측·예보) — api/cat-chat.js와 같은 스크래핑 방식
 //   * ?lat=<lat>&lon=<lon> (GPS) 이 오면 Nominatim 역지오코딩으로 한국 행정구역(시·구·동)을 얻어
 //     resolveNaverRegion(...)으로 그 위치의 네이버 지역코드를 찾아 실제 GPS 위치의 기상청 날씨를 가져온다
-//   * lat/lon이 없거나 GPS 권한이 거부되면 기본 지역: 경기도 부천시 소사구 범박동 (02194103)
+//   * lat/lon이 없거나 GPS 권한이 거부되면 기본 지역: 경기도 부천시 소사동 (02192106)
 // - 오전/오후 하늘은 domesticWeeklyFcastList[오늘]의 amWetrTxt / pmWetrTxt,
 //   오전/오후 기온은 오늘 시간별 예보의 09시 / 15시 tmpr (없으면 최저/최고 기온으로 폴백)
 // - 2순위(폴백): Open-Meteo (GPS 좌표 그대로, 또는 기본 좌표) — 역지오코딩/네이버 조회 실패·해외 좌표 포함
 // - 20분 메모리 캐시 (15~30분 범위)
 
-const DEFAULT_REGION_CODE = '02194103';
-const DEFAULT_LOCATION = '경기도 부천시 소사구 범박동';
-const DEFAULT_LOCATION_SHORT = '범박동';
-const DEFAULT_LAT = 37.4819;
-const DEFAULT_LON = 126.7861;
+const DEFAULT_REGION_CODE = '02192106';
+const DEFAULT_LOCATION = '경기도 부천시 소사동';
+const DEFAULT_LOCATION_SHORT = '소사동';
+const DEFAULT_LAT = 37.4862;
+const DEFAULT_LON = 126.7953;
 
 const CACHE_TTL_MS = 20 * 60 * 1000;
 const FETCH_TIMEOUT_MS = 4000;
@@ -376,7 +376,7 @@ function describeWmo(code) {
   return { sky: '구름많음', icon: '⛅' };
 }
 
-// coords: { lat, lon, location, locationShort } — 없으면 기본 좌표(범박동)
+// coords: { lat, lon, location, locationShort } — 없으면 기본 좌표(소사동)
 async function buildOpenMeteoPayload(coords) {
   const custom = !!(coords && Number.isFinite(coords.lat) && Number.isFinite(coords.lon));
   const lat = custom ? coords.lat : DEFAULT_LAT;
@@ -489,12 +489,17 @@ module.exports = async function handler(req, res) {
       }
     }
   } else {
-    // 기본 지역(범박동) 또는 ?location= 지정 지역
+    // 기본 지역(소사동) 또는 ?location= 지정 지역
     try {
       const region = reqLocation ? await resolveNaverRegion(reqLocation) : { regionCode: DEFAULT_REGION_CODE, regionName: DEFAULT_LOCATION };
       if (region && region.regionCode) {
         try {
-          payload = await buildNaverPayload(region.regionCode, region.regionName);
+          payload = await buildNaverPayload(region.regionCode, region.regionName, reqLocation ? undefined : DEFAULT_LOCATION_SHORT);
+          // 기본 지역은 네이버 표기(경기도 부천시 원미구 소사동) 대신 요청한 표기로 맞춘다
+          if (payload && !reqLocation) {
+            payload.location = DEFAULT_LOCATION;
+            payload.locationShort = DEFAULT_LOCATION_SHORT;
+          }
         } catch {
           // 네이버 날씨 실패 시 아래 Open-Meteo 폴백
         }

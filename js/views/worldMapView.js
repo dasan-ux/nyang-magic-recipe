@@ -227,7 +227,8 @@ export function renderWorldDrawer(ctx) {
 export function renderWorldMap(ctx) {
   const {
     state, activeFloor, happyCats, speechBubble,
-    allPetCooldown, showSnacks, showDecorPanel, previewFurnId
+    allPetCooldown, showSnacks, showDecorPanel, previewFurnId,
+    decorSplitEnter, houseRestoreAnim
   } = ctx;
 
   const period = getTimePeriod(state.settings.timeOverride);
@@ -287,13 +288,12 @@ export function renderWorldMap(ctx) {
     </div>
   ` : '';
 
-  return `
-    <div class="world-viewport period-${period}" id="worldViewport">
-      <div class="world-canvas" id="worldCanvas" style="width:${WORLD_WIDTH}px; height:${WORLD_HEIGHT}px;">
-        ${renderWorldTerrainSVG(period)}
-
-        <!-- 1) 중앙 구역: 3층 냥이 셰어하우스 (살아 움직이는 메인 무대) -->
-        <section class="wm-house-landmark" style="left:900px; top:515px;">
+  // v58: 방꾸미기(인테리어 패널)가 열려 있으면 지붕·퀵바를 접고
+  // 하우스를 월드 캔버스 밖 상단 고정 분할 영역으로 꺼내 방 전체가 가려지지 않게 보여준다
+  const splitDecor = !!showDecorPanel;
+  const houseLandmarkHtml = `
+        <section class="wm-house-landmark ${splitDecor ? 'is-split' : ''} ${splitDecor && decorSplitEnter ? 'decor-split-enter' : ''} ${!splitDecor && houseRestoreAnim ? 'decor-house-restore' : ''}"${splitDecor ? '' : ' style="left:900px; top:515px;"'}>
+          ${splitDecor ? '' : `
           <div class="wm-house-roof">
             <div class="wm-roof-sign">🏡 냥이네 셰어하우스</div>
             <div class="wm-house-status-row">
@@ -301,7 +301,7 @@ export function renderWorldMap(ctx) {
               <span class="pill-badge rate-badge">${icon('paw')} +${income}/s</span>
               <span class="pill-badge heart-badge">${icon('heart')} ${formatNum(state.hearts || 0)}</span>
             </div>
-          </div>
+          </div>`}
 
           <div class="wm-floor-tabs">
             ${HOUSE_FLOORS.map(f => {
@@ -332,6 +332,7 @@ export function renderWorldMap(ctx) {
             </div>
           </div>
 
+          ${splitDecor ? '' : `
           <div class="wm-house-quickbar">
             <button type="button" class="wm-qbtn tone-rose ${allPetCooldown > 0 ? 'cooldown' : ''}" data-action="pet-all">
               <span>${icon('heart')}</span>
@@ -349,8 +350,17 @@ export function renderWorldMap(ctx) {
               <span>💬</span>
               <span>수다</span>
             </button>
-          </div>
+          </div>`}
         </section>
+  `;
+
+  return `
+    <div class="world-viewport period-${period}" id="worldViewport">
+      <div class="world-canvas" id="worldCanvas" style="width:${WORLD_WIDTH}px; height:${WORLD_HEIGHT}px;">
+        ${renderWorldTerrainSVG(period)}
+
+        <!-- 1) 중앙 구역: 3층 냥이 셰어하우스 (살아 움직이는 메인 무대) -->
+        ${splitDecor ? '' : houseLandmarkHtml}
 
         <!-- 2) 앞마당 중앙: 마법의 가마솥 광장 (머지 요리) -->
         <button type="button" class="wm-landmark wm-cauldron-spot ${readyOrdersCount > 0 ? 'has-alert' : ''}"
@@ -445,6 +455,7 @@ export function renderWorldMap(ctx) {
           <span>✦</span>
         </button>
       </div>
+      ${splitDecor ? `<div class="decor-split-top" id="decorSplitTop">${houseLandmarkHtml}</div>` : ''}
     </div>
   `;
 }

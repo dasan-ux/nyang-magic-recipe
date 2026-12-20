@@ -29,14 +29,14 @@ import { renderMinigameView } from './views/minigameView.js';
 import { renderAlbumView, getReadyMissionCounts } from './views/albumView.js';
 
 // ===== 앱 버전 · 패치 노트 (새 버전 배포 시 APP_VERSION과 sw.js CACHE_NAME을 함께 올려요) =====
-const APP_VERSION = 'v57';
+const APP_VERSION = 'v58';
 const APP_VERSION_STORAGE_KEY = 'nyang_seen_version';
 const NEWS_DATE_STORAGE_KEY = 'nyang_last_news_date';
 const PATCH_NOTES = [
-  { icon: '📍', text: '날씨가 이제 내 위치(GPS) 기준이에요 — 위치 권한을 허용하면 지금 있는 동네 날씨를 알려줘요' },
-  { icon: '🧭', text: '날짜·시간·날씨 위젯을 하단 메뉴와 같은 줄에 나란히 넣었어요' },
-  { icon: '👀', text: '하단 메뉴와 똑같이 투명한 스타일이고, 메뉴처럼 나타났다가 함께 숨겨져요' },
-  { icon: '🏙️', text: '위치 권한을 허용하지 않으면 기존처럼 범박동 날씨를 보여줘요' }
+  { icon: '📍', text: '기본 날씨 위치를 소사동으로 바꿨어요 — 위치를 허용하면 지금 있는 동네 날씨를 알려줘요' },
+  { icon: '🛡️', text: '위치 정보를 쓰기 전에 어떤 곳에만 쓰는지 먼저 안내해요 (오늘의 날씨 표시 전용 · 서버에 저장하지 않아요)' },
+  { icon: '🏠', text: '방꾸미기를 열면 지붕이 접히고, 위에는 방 전체·아래에는 꾸미기 목록이 나뉘어 보여요' },
+  { icon: '✨', text: '벽지·커튼·캣타워·러그를 눌러도 방이 가려지지 않아서 바뀐 모습을 바로 확인할 수 있어요' }
 ];
 
 const { state: initialState, offlineReward: initialOffline } = loadState();
@@ -76,6 +76,8 @@ const app = {
   activeFloor: 'kitchen',    // 'kitchen' | 'study' | 'terrace'
   showDecorPanel: false,
   activeDecorCat: 'wallpaper',
+  decorSplitEnter: false,    // 방꾸미기 분할 열림 직후 1회 입장 애니메이션 플래그
+  houseRestoreAnim: false,   // 방꾸미기 닫힘 직후 1회 지붕 복귀 애니메이션 플래그
   activeWardrobeCat: 'all',
   previewFurnId: null,
   previewCostumeId: null,
@@ -293,7 +295,7 @@ function bindWorldCameraGestures() {
   let touchState = null;
   let mouseState = null;
 
-  const canInteractMap = () => app.activeTab === 'room' && !app.modal;
+  const canInteractMap = () => app.activeTab === 'room' && !app.modal && !app.showDecorPanel;
 
   // 모바일 터치 드래그 & 두 손가락 핀치 줌
   worldRoot.addEventListener('touchstart', (e) => {
@@ -475,6 +477,7 @@ function bindWorldCameraGestures() {
 
   window.addEventListener('resize', () => {
     applyWorldCamera();
+    if (app.showDecorPanel) fitDecorSplitLayout();
   });
 }
 
@@ -582,6 +585,13 @@ function showNextStartupModal() {
       app.modal = { type: 'daily-news', data: app.todayNews };
       renderModal();
       safeLocalSet(NEWS_DATE_STORAGE_KEY, getTodayKey());
+      return;
+    }
+    if (next === 'geo-notice') {
+      // 이미 답했거나(dismissed 포함) 위치 권한이 이미 결정됐으면 건너뜀
+      if (safeLocalGet(GEO_NOTICE_STORAGE_KEY)) continue;
+      app.modal = { type: 'geo-notice' };
+      renderModal();
       return;
     }
   }
@@ -693,8 +703,11 @@ const WEATHER_WIDGET_TTL_MS = 20 * 60 * 1000;
 const WEATHER_WIDGET_RETRY_MS = 2 * 60 * 1000;
 const WEATHER_GEO_TIMEOUT_MS = 6000;
 const WEATHER_GEO_MAX_AGE_MS = 600000;
+const GEO_NOTICE_STORAGE_KEY = 'nyang_geo_notice_v1'; // 'allow' | 'skip' | 'dismissed'
 const KOR_WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
 let weatherWidgetFetching = false;
+let weatherWidgetForceQueued = false;
+let weatherWidgetQueuedCoordsPromise = null;
 let weatherWidgetLoadedAt = 0;
 let weatherWidgetDayKey = '';
 
@@ -785,7 +798,41 @@ function requestWeatherGeolocation() {
   });
 }
 
-async function loadWeatherWidget({ force = false } = {}) {
+// 현재 위치 권한 상태 조회 ('granted' | 'prompt' | 'denied' | 'unknown')
+function queryGeolocationPermissionState() {
+  return new Promise((resolve) => {
+    try {
+      if (!navigator.permissions || !navigator.permissions.query) return resolve('unknown');
+      navigator.permissions.query({ name: 'geolocation' })
+        .then((status) => resolve(status && status.state ? status.state : 'unknown'))
+        .catch(() => resolve('unknown'));
+    } catch {
+      resolve('unknown');
+    }
+  });
+}
+
+// 브라우저 위치 권한 팝업을 띄우기 전에 앱 안내 팝업을 먼저 보여주는 게이트
+// - 이미 허용(granted): 바로 GPS 조회
+// - 이미 거부(denied): 말 없이 기본 지역(소사동) 사용
+// - 아직 결정 전(prompt): 한 번도 안내/답변하지 않았으면 앱 안내 팝업을 예약하고 이번엔 기본 지역 사용
+async function resolveWeatherGeolocation() {
+  if (!navigator.geolocation) return null;
+  const perm = await queryGeolocationPermissionState();
+  if (perm === 'granted') return await requestWeatherGeolocation();
+  if (perm === 'denied') return null;
+
+  const answer = safeLocalGet(GEO_NOTICE_STORAGE_KEY);
+  if (answer === 'allow') return await requestWeatherGeolocation();
+  if (answer === 'skip' || answer === 'dismissed') return null;
+
+  // 처음 방문: 앱 안내 팝업을 먼저 띄우고, 사용자가 고르기 전에는 소사동으로 표시
+  queueStartupModal('geo-notice');
+  showNextStartupModal();
+  return null;
+}
+
+async function loadWeatherWidget({ force = false, coordsPromise = null } = {}) {
   const todayKey = getKstNowParts().dateKey;
   let cached = null;
   try {
@@ -803,12 +850,18 @@ async function loadWeatherWidget({ force = false } = {}) {
     weatherWidgetDayKey = todayKey;
     return;
   }
-  if (weatherWidgetFetching) return;
+  if (weatherWidgetFetching) {
+    if (force) {
+      weatherWidgetForceQueued = true;
+      if (coordsPromise) weatherWidgetQueuedCoordsPromise = coordsPromise;
+    }
+    return;
+  }
 
   weatherWidgetFetching = true;
   try {
-    // 1) GPS 좌표를 먼저 받아 내 위치 기준 날씨를 요청, 2) 실패하면 좌표 없이 기본 지역 요청
-    const coords = await requestWeatherGeolocation();
+    // 1) GPS 좌표(권한 허용 시)를 먼저 받아 내 위치 기준 날씨를 요청, 2) 실패하면 좌표 없이 기본 지역(소사동) 요청
+    const coords = coordsPromise ? await coordsPromise : await resolveWeatherGeolocation();
     const url = coords
       ? `/api/weather?lat=${coords.lat.toFixed(4)}&lon=${coords.lon.toFixed(4)}`
       : '/api/weather';
@@ -827,6 +880,12 @@ async function loadWeatherWidget({ force = false } = {}) {
     weatherWidgetLoadedAt = Date.now() - WEATHER_WIDGET_TTL_MS + WEATHER_WIDGET_RETRY_MS;
   } finally {
     weatherWidgetFetching = false;
+    if (weatherWidgetForceQueued) {
+      weatherWidgetForceQueued = false;
+      const nextCoordsPromise = weatherWidgetQueuedCoordsPromise;
+      weatherWidgetQueuedCoordsPromise = null;
+      loadWeatherWidget({ force: true, coordsPromise: nextCoordsPromise });
+    }
   }
 }
 
@@ -1839,6 +1898,24 @@ function renderModal() {
         </div>
       `;
     }
+  } else if (m.type === 'geo-notice') {
+    modalRoot.innerHTML = `
+      <div class="modal-backdrop" data-modal-backdrop="true">
+        <div class="modal-card modal-pop geo-notice-modal">
+          <div class="modal-top-badge">위치 정보 안내</div>
+          <div class="modal-hero">📍</div>
+          <h3>오늘의 날씨에만 위치를 쓸까요?</h3>
+          <p class="modal-desc geo-notice-desc">
+            위치 정보는 화면의 오늘의 날씨를 표시하는 데에만 사용돼요.<br />
+            (서버에 저장하거나 다른 곳에 쓰지 않아요)
+          </p>
+          <div class="geo-notice-actions">
+            <button type="button" class="modal-primary-btn geo-allow-btn" data-action="geo-notice-allow">위치 허용하기</button>
+            <button type="button" class="geo-skip-btn" data-action="geo-notice-skip">괜찮아요 (소사동으로 보기)</button>
+          </div>
+        </div>
+      </div>
+    `;
   }
 }
 
@@ -1993,8 +2070,11 @@ function switchTab(newTab, extra = {}) {
 
   // 이미 마을에 있는데 '마을' 퀵 버튼을 또 누르면 중앙 하우스로 부드럽게 복귀
   if (newTab === 'room' && app.activeTab === 'room') {
+    const wasDecor = app.showDecorPanel;
     app.showSnacks = false;
     app.showDecorPanel = false;
+    app.decorSplitEnter = false;
+    app.houseRestoreAnim = wasDecor;
     app.previewFurnId = null;
     focusWorldLandmark('room');
     render();
@@ -2013,6 +2093,8 @@ function switchTab(newTab, extra = {}) {
   if (newTab !== 'room') {
     app.showSnacks = false;
     app.showDecorPanel = false;
+    app.decorSplitEnter = false;
+    app.houseRestoreAnim = false;
   }
   if (extra.albumSubTab) app.albumSubTab = extra.albumSubTab;
 
@@ -2021,13 +2103,53 @@ function switchTab(newTab, extra = {}) {
   if (scrollBody) scrollBody.scrollTop = 0;
 }
 
+// v58 방꾸미기 상하 분할: 상단 분할 영역 높이에 맞춰 방 카드 너비를 줄여
+// 방(바닥·러그·캣타워·화분·가구)이 아래 꾸미기 패널에 절대 가리지 않도록 한다
+function fitDecorSplitLayout() {
+  const top = document.getElementById('decorSplitTop');
+  const card = top && top.querySelector('.wm-house-landmark.is-split');
+  if (!top || !card) return;
+  const cs = getComputedStyle(top);
+  const availH = top.clientHeight - (parseFloat(cs.paddingTop) || 0) - (parseFloat(cs.paddingBottom) || 0);
+  const availW = top.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0);
+  if (availH <= 0 || availW <= 0) return;
+  // 카드 테두리(6) + 패딩(20) + 층 탭(35) + 프레임 테두리(12) = 73px, 방 비율 16:11
+  const EXTRA = 6 + 8 + 12 + 35 + 12;
+  const byHeight = 42 + Math.max(0, availH - EXTRA) * (16 / 11);
+  const width = Math.max(200, Math.min(520, availW, byHeight));
+  card.style.width = `${Math.floor(width)}px`;
+}
+
+let lastRenderedDecorCat = null;
+
 function renderWorld() {
   if (!worldRoot) return;
+
+  // 꾸미기 목록 스크롤·카테고리 탭 위치를 재렌더링 뒤에도 유지 (카테고리를 바꿀 때는 목록 맨 위부터)
+  const prevGrid = worldDrawerRoot?.querySelector('.decor-grid');
+  const prevPills = worldDrawerRoot?.querySelector('.cat-pills-scroll');
+  const prevGridScroll = prevGrid ? prevGrid.scrollTop : 0;
+  const prevPillsScroll = prevPills ? prevPills.scrollLeft : 0;
+  const sameCat = lastRenderedDecorCat === app.activeDecorCat;
+
   worldRoot.innerHTML = renderWorldMap(app);
   if (worldDrawerRoot) {
     worldDrawerRoot.innerHTML = renderWorldDrawer(app);
     worldDrawerRoot.classList.toggle('open', !!(app.showSnacks || app.showDecorPanel));
   }
+  if (app.showDecorPanel) fitDecorSplitLayout();
+  if (sameCat && prevGridScroll) {
+    const nextGrid = worldDrawerRoot?.querySelector('.decor-grid');
+    if (nextGrid) nextGrid.scrollTop = prevGridScroll;
+  }
+  if (sameCat && prevPillsScroll) {
+    const nextPills = worldDrawerRoot?.querySelector('.cat-pills-scroll');
+    if (nextPills) nextPills.scrollLeft = prevPillsScroll;
+  }
+  lastRenderedDecorCat = app.activeDecorCat;
+  // 입장·복귀 애니메이션 플래그는 한 번만 쓰고 소모
+  app.decorSplitEnter = false;
+  app.houseRestoreAnim = false;
   applyWorldCamera();
   syncAllCatsDOM();
 }
@@ -2089,6 +2211,9 @@ function render() {
   renderNav();
 
   stopArcadeGame();
+
+  // 방꾸미기 분할 모드(지붕 접힘 + 상단 방 / 하단 꾸미기 패널)는 마을 탭에서만
+  document.body.classList.toggle('decor-open', !!(app.activeTab === 'room' && app.showDecorPanel));
 
   // 날짜·시간·날씨 위젯은 마을 화면에서만 보이게 (건물 오버레이·모달 위를 가리지 않음)
   const dtWidget = document.getElementById('worldDateTimeWidget');
@@ -2820,6 +2945,10 @@ function closeActiveModal() {
     app.state.stats.totalJellyEarned += app.modal.jelly;
     saveState(app.state);
   }
+  if (prevType === 'geo-notice' && !safeLocalGet(GEO_NOTICE_STORAGE_KEY)) {
+    // 버튼 선택 없이 닫힘(배경 터치·Esc) → 다시 묻지 않도록 건너뜀으로 기록
+    safeLocalSet(GEO_NOTICE_STORAGE_KEY, 'dismissed');
+  }
   app.modal = null;
   if (prevType === 'arcade-result') {
     stopArcadeGame();
@@ -2973,6 +3102,24 @@ document.addEventListener('click', (e) => {
         openDailyNewsModal({ forceRefresh: true });
         return;
 
+      case 'geo-notice-allow': {
+        audio.pop();
+        safeLocalSet(GEO_NOTICE_STORAGE_KEY, 'allow');
+        // 사용자가 누른 이 순간 바로 브라우저 위치 권한 팝업을 띄우도록 제스처 안에서 요청
+        const coordsPromise = requestWeatherGeolocation();
+        closeActiveModal();
+        loadWeatherWidget({ force: true, coordsPromise });
+        return;
+      }
+
+      case 'geo-notice-skip': {
+        audio.pop();
+        safeLocalSet(GEO_NOTICE_STORAGE_KEY, 'skip');
+        closeActiveModal();
+        loadWeatherWidget({ force: true });
+        return;
+      }
+
       case 'reload-for-update':
         window.location.reload();
         return;
@@ -3048,9 +3195,10 @@ document.addEventListener('click', (e) => {
         app.showDecorPanel = !app.showDecorPanel;
         if (app.showDecorPanel) {
           app.showSnacks = false;
-          focusWorldLandmark('room', 140);
+          app.decorSplitEnter = true;
         } else {
           app.previewFurnId = null;
+          app.houseRestoreAnim = true;
         }
         render();
         return;

@@ -1,7 +1,7 @@
 // 냥이네 마법의 레시피 - 고양이와 스프 수채화 동화책 톤 1/2/3층 인테리어 & 액션 포즈 룸 렌더러
 
 import { CATS, FURNITURE, getCatDisplayName, getCatCareStatus, getEquippedForFloor } from '../data.js';
-import { renderCostumeOverlay } from './cats.js';
+import { renderCostumeOverlay, getCostumePoseAnchors } from './cats.js';
 
 // 고양이와 스프 수채화 손그림 톤 공통 상수
 const STORY_INK = '#5A3E30';
@@ -971,7 +971,7 @@ export function renderRoomSVG(state, happyCatIds = new Set(), floorId = 'kitchen
 
     return `
       <div class="room-cat-actor cat-interactive state-${motionState} ${isHappy ? 'is-happy' : ''} ${isSleep ? 'is-sleep' : ''}"
-           data-cat-id="${cat.id}"
+           data-cat-id="${cat.id}" data-costume="${costume}" data-pose-src="${poseSrc}"
            style="left:${pos.left}%; top:${pos.top}%; width:${pos.size * scaleBaby}%; z-index:${Math.round(pos.top)};"
            title="${dispName} 쓰다듬기">
         <div class="room-cat-shadow"></div>
@@ -980,7 +980,7 @@ export function renderRoomSVG(state, happyCatIds = new Set(), floorId = 'kitchen
             <div class="cat-3d-torso">
               <img src="${poseSrc}" alt="${dispName}" class="room-cat-img" draggable="false"
                    onerror="this.onerror=null;this.src='${fallbackSrc}';" />
-              ${renderCostumeOverlay(costume, cat.id)}
+              ${renderCostumeOverlay(costume, cat.id, getCostumePoseAnchors(cat.id, poseSrc))}
             </div>
           </div>
         </div>

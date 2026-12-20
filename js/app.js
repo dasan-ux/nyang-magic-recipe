@@ -13,7 +13,7 @@ import {
   generateOrder, ensureDailyState, getEnergyRecoverIntervalSec, computeOfflineProgress
 } from './storage.js';
 import { audio } from './audio.js';
-import { renderCatSVG } from './art/cats.js';
+import { renderCatSVG, renderCostumeOverlay, getCostumePoseAnchors } from './art/cats.js';
 import { FLOOR_SPOTS, getTimePeriod } from './art/room.js';
 import { getTodayKey, getTodayDisplayLabel } from './art/hiddenStages.js';
 import { icon } from './art/icons.js';
@@ -1415,6 +1415,18 @@ function syncSingleCatDOM(catId, m) {
         imgEl.src = fallbackSrc;
       };
       imgEl.src = nextSrc;
+    }
+    // v65: 포즈가 바뀌면(걷기·달리기·윙크·낮잠) 수채화 의상 오버레이도 그 포즈의 머리·목 앵커로 다시 배치
+    if (el.dataset.poseSrc !== nextSrc) {
+      el.dataset.poseSrc = nextSrc;
+      const costumeId = el.dataset.costume || 'none';
+      const ovHost = el.querySelector('.cat-costume-overlay');
+      if (ovHost && costumeId !== 'none') {
+        const tpl = document.createElement('template');
+        tpl.innerHTML = renderCostumeOverlay(costumeId, catId, getCostumePoseAnchors(catId, nextSrc)).trim();
+        const nextOv = tpl.content.firstElementChild;
+        if (nextOv) ovHost.replaceWith(nextOv);
+      }
     }
   }
 }

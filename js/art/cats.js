@@ -941,6 +941,24 @@ const POSE_SETS = {
 
 export const POSE_CAT_IDS = Object.keys(POSE_SETS);
 
+// 포즈 이미지 경로 → 포즈 키 (sit 원본 이미지는 null → 앉은 자세 앵커 사용)
+export function getPoseKeyFromSrc(src = '') {
+  if (/_sleep\.png$/.test(src)) return 'sleep';
+  if (/_wink\.png$/.test(src)) return 'wink';
+  if (/_walk_a\.png$/.test(src)) return 'walkA';
+  if (/_walk_b\.png$/.test(src)) return 'walkB';
+  if (/_run\.png$/.test(src)) return 'run';
+  return null;
+}
+
+// 현재 고양이의 포즈 이미지에 맞는 코스튬 앵커 세트 (포즈 세트가 없으면 null → 기본 앵커)
+export function getCostumePoseAnchors(catId, poseSrc) {
+  const key = getPoseKeyFromSrc(poseSrc);
+  if (!key) return null;
+  const pose = POSE_SETS[catId] && POSE_SETS[catId][key];
+  return pose ? pose.anchors : null;
+}
+
 function renderPoseLayer(cls, pose, catId, costume, alt) {
   return `
     <div class="pose-layer ${cls}">

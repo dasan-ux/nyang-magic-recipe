@@ -400,7 +400,7 @@ async function fetchForecastData(lat, lon) {
   const cached = weatherDataCache.get(key);
   if (cached && (Date.now() - cached.at) < WEATHER_CACHE_TTL_MS) return cached.value;
 
-  // 1순위: 기상청(KMA) 모델 — 한국 휴대폰 날씨앱과 가장 가까운 수치
+  // 폴백 경로에서도 기상청(KMA) 모델을 먼저 시도 (한국 휴대폰 날씨앱과 가장 가까운 수치)
   let value = null;
   let sourceLabel = '';
   try {
@@ -441,11 +441,212 @@ function describeWmo(code) {
   return WMO_CODE_KO[code] || `날씨 코드 ${code}`;
 }
 
+// ---------- 네이버 날씨 (기상청 KMA 실측·예보) — 한국 지역 1순위 소스 ----------
+// Open-Meteo의 kma_seamless 모델이 중단(전 항목 null)되면서 기본 모델이 한국 기온을 ~4°C 낮게 보여주던 문제를 고치기 위해
+// 한국 휴대폰 날씨앱과 같은 기상청 데이터를 쓰는 네이버 날씨를 먼저 조회하고, 실패할 때만 Open-Meteo로 폴백한다.
+const NAVER_WEATHER_TTL_MS = 10 * 60 * 1000;
+const naverRegionCache = new Map();
+const naverWeatherCache = new Map();
+const NAVER_WEATHER_HEADERS = {
+  'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+  'Accept-Language': 'ko-KR,ko;q=0.9',
+  'Referer': 'https://weather.naver.com/'
+};
+const NAVER_WIND_KO = { N: '북', NE: '북동', E: '동', SE: '남동', S: '남', SW: '남서', W: '서', NW: '북서' };
+
+async function fetchNaverText(url, accept, timeoutMs) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const res = await fetch(url, {
+      signal: controller.signal,
+      headers: { ...NAVER_WEATHER_HEADERS, Accept: accept }
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return await res.text();
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function resolveNaverRegion(location) {
+  const key = String(location || '').replace(/\s+/g, ' ').trim();
+  if (!key) return null;
+  const cached = naverRegionCache.get(key);
+  if (cached && (Date.now() - cached.at) < NAVER_WEATHER_TTL_MS) return cached.value;
+  try {
+    const raw = await fetchNaverText(
+      `https://weather.naver.com/search/api/searchRegion?keyword=${encodeURIComponent(key)}`,
+      'application/json',
+      2500
+    );
+    const data = JSON.parse(raw);
+    const list = (Array.isArray(data && data.keywordSearchResultList) ? data.keywordSearchResultList : [])
+      .filter(r => r && r.regionCode && (!r.regionType || r.regionType === 'DM'));
+    if (list.length === 0) {
+      // 해외 지역이거나 매칭 실패 — Open-Meteo 폴백에 맡긴다
+      naverRegionCache.set(key, { at: Date.now(), value: null });
+      return null;
+    }
+    const qTokens = key.split(' ').filter(Boolean);
+    let best = list[0];
+    let bestScore = -1;
+    for (const r of list) {
+      const hay = `${r.lareaName || ''} ${r.mareaName || ''} ${r.sareaName || ''} ${r.regionName || ''}`;
+      let score = 0;
+      for (const t of qTokens) if (hay.includes(t)) score++;
+      if (r.sareaName && qTokens.includes(r.sareaName)) score += 2;
+      if (score > bestScore) { bestScore = score; best = r; }
+    }
+    const regionName = `${best.lareaName || ''} ${best.regionName || ''}`.trim() || key;
+    const value = { regionCode: best.regionCode, regionName };
+    naverRegionCache.set(key, { at: Date.now(), value });
+    return value;
+  } catch {
+    return null;
+  }
+}
+
+// 페이지에 심어 둔 `var blockApiResult = {...};` JSON을 마커 뒤부터 중괄호 짝을 맞춰 잘라낸다
+function extractEmbeddedJsonObject(text, marker) {
+  const idx = String(text || '').indexOf(marker);
+  if (idx < 0) return null;
+  let i = idx + marker.length;
+  while (i < text.length && text[i] !== '{') i++;
+  if (i >= text.length) return null;
+  const start = i;
+  let depth = 0;
+  let inStr = false;
+  let escaped = false;
+  for (; i < text.length; i++) {
+    const ch = text[i];
+    if (inStr) {
+      if (escaped) escaped = false;
+      else if (ch === '\\') escaped = true;
+      else if (ch === '"') inStr = false;
+      continue;
+    }
+    if (ch === '"') { inStr = true; continue; }
+    if (ch === '{') depth++;
+    else if (ch === '}') {
+      depth--;
+      if (depth === 0) {
+        try { return JSON.parse(text.slice(start, i + 1)); } catch { return null; }
+      }
+    }
+  }
+  return null;
+}
+
+async function fetchNaverWeather(regionCode) {
+  const cached = naverWeatherCache.get(regionCode);
+  if (cached && (Date.now() - cached.at) < NAVER_WEATHER_TTL_MS) return cached.value;
+  const html = await fetchNaverText(
+    `https://weather.naver.com/today/${encodeURIComponent(regionCode)}`,
+    'text/html,application/xhtml+xml',
+    4000
+  );
+  const parsed = extractEmbeddedJsonObject(html, 'var blockApiResult =');
+  const choice = parsed && parsed.results && parsed.results.choiceResult;
+  if (!choice) return null;
+  const nowBlock = choice['nowSynthesisFcast~~1'] || {};
+  const now = nowBlock.nowFcast;
+  if (!now || typeof now.tmpr !== 'number' || !Number.isFinite(now.tmpr)) return null;
+  const weekly = (choice['weeklyFcast~~1'] && choice['weeklyFcast~~1'].domesticWeeklyFcastList) || nowBlock.weeklyFcastList || [];
+  const hourly = (choice['hourlyFcast~~1'] && choice['hourlyFcast~~1'].domesticHourlyFcastList) || [];
+  const value = { now, weekly, hourly, air: nowBlock.airFcast || null };
+  naverWeatherCache.set(regionCode, { at: Date.now(), value });
+  return value;
+}
+
+function fmtNaverStamp(ymdt) {
+  const s = String(ymdt || '').replace(/[^0-9]/g, '');
+  if (s.length >= 12) return `${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6, 8)} ${s.slice(8, 10)}:${s.slice(10, 12)}`;
+  if (s.length >= 8) return `${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6, 8)}`;
+  return '';
+}
+
+function fmtTempC(v) {
+  return (typeof v === 'number' && Number.isFinite(v)) ? `${v}°C` : '-';
+}
+
+function getKstNowCompact() {
+  try {
+    const parts = new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23'
+    }).formatToParts(new Date());
+    const map = {};
+    for (const p of parts) if (p && p.type !== 'literal') map[p.type] = p.value;
+    if (map.year && map.month && map.day && map.hour) {
+      return { ymd: `${map.year}${map.month}${map.day}`, hour: map.hour };
+    }
+  } catch {}
+  return { ymd: '', hour: '' };
+}
+
+async function buildNaverWeatherContext(location) {
+  const region = await resolveNaverRegion(location);
+  if (!region) return null;
+  const w = await fetchNaverWeather(region.regionCode);
+  if (!w) return null;
+  const { now, weekly, hourly, air } = w;
+  const lines = [];
+  const areaName = [now.lareaNm, now.mareaNm, now.sareaNm].filter(Boolean).join(' ') || region.regionName;
+  lines.push(`[실시간 날씨 데이터 (네이버 날씨 · 기상청 KMA 실측/예보)]`);
+  lines.push(`- 질문에서 찾은 지역: ${location} (네이버 날씨 지역: ${areaName})`);
+  const stamp = fmtNaverStamp(now.lastUdtYmdt);
+  const windDir = NAVER_WIND_KO[now.windDrctn] || now.windDrctn || '-';
+  const windSpd = (typeof now.windSpd === 'number' && Number.isFinite(now.windSpd)) ? ` ${now.windSpd} km/h` : '';
+  lines.push(`- 현재${stamp ? `(${stamp} KST 기준)` : ''}: 기온 ${fmtTempC(now.tmpr)}, 체감 ${fmtTempC(now.stmpr)}, 하늘: ${now.wetrTxt || '-'}, 습도 ${(typeof now.humd === 'number' && Number.isFinite(now.humd)) ? `${now.humd}%` : '-'}, 바람: ${windDir}${windSpd}, 1시간 강수량: ${now.oneHourRainAmt != null ? `${now.oneHourRainAmt} mm` : '-'}`);
+  for (let i = 0; i < Math.min(3, weekly.length); i++) {
+    const d = weekly[i];
+    const dayLabel = i === 0 ? '오늘' : i === 1 ? '내일' : '모레';
+    const dateStr = fmtNaverStamp(d.aplYmd);
+    const wd = d.dayString || (dateStr ? weekdayKoFromDate(dateStr) : '');
+    const dateLabel = dateStr ? `${dateStr}${wd ? `, ${wd}` : ''}` : (wd || '');
+    const amProb = (typeof d.amRainProb === 'number') ? `강수확률 ${d.amRainProb}%` : '강수확률 -';
+    const pmProb = (typeof d.pmRainProb === 'number') ? `강수확률 ${d.pmRainProb}%` : '강수확률 -';
+    lines.push(`- ${dayLabel}${dateLabel ? `(${dateLabel})` : ''}: 최저 ${fmtTempC(d.minTmpr)} / 최고 ${fmtTempC(d.maxTmpr)}, 오전 ${d.amWetrTxt || '-'}(${amProb}), 오후 ${d.pmWetrTxt || '-'}(${pmProb})`);
+  }
+  const kstNow = getKstNowCompact();
+  const upcoming = kstNow.ymd
+    ? hourly.filter(h => {
+      const key = `${h.aplYmd}${String(h.aplTm || '').padStart(2, '0')}`;
+      return key >= `${kstNow.ymd}${kstNow.hour}`;
+    }).slice(0, 8)
+    : hourly.slice(0, 8);
+  if (upcoming.length) {
+    const hourlyText = upcoming.map(h => {
+      const prob = (h.rainProb && h.rainProb !== '-' && h.rainProb !== 0) ? ` 강수 ${h.rainProb}%` : '';
+      return `${String(h.aplTm || '').padStart(2, '0')}시 ${h.wetrTxt || '-'} ${fmtTempC(h.tmpr)}(체감 ${fmtTempC(h.stmpr)})${prob}`;
+    }).join(' → ');
+    lines.push(`- 시간별 예보: ${hourlyText}`);
+  }
+  if (air && (typeof air.stationPM10 === 'number' || typeof air.stationPM25 === 'number')) {
+    const airParts = [];
+    if (typeof air.stationPM10 === 'number') airParts.push(`미세먼지(PM10) ${air.stationPM10}㎍/㎥ ${air.stationPM10Legend1 || ''}`.trim());
+    if (typeof air.stationPM25 === 'number') airParts.push(`초미세먼지(PM2.5) ${air.stationPM25}㎍/㎥ ${air.stationPM25Legend1 || ''}`.trim());
+    if (typeof air.stationO3 === 'number') airParts.push(`오존 ${air.stationO3}ppm ${air.stationO3Legend1 || ''}`.trim());
+    lines.push(`- 대기질(${air.stationName || '측정소'}${air.aplTm ? `, ${air.aplTm}시 기준` : ''}): ${airParts.join(', ')}`);
+  }
+  return lines.join('\n');
+}
+
 async function buildWeatherContext(message) {
   const msg = String(message || '');
   if (!WEATHER_INTENT_RE.test(msg)) return '';
   const location = extractWeatherLocation(msg);
   if (!location) return '';
+
+  // 1순위: 네이버 날씨 (기상청 KMA 실측·예보) — 한국 지역은 이 소스로 바로 답한다
+  try {
+    const naverContext = await buildNaverWeatherContext(location);
+    if (naverContext) return naverContext;
+  } catch {
+    // 네이버 조회 실패 시 아래 Open-Meteo 폴백으로 넘어간다
+  }
+
+  // 2순위(폴백): Nominatim 지오코딩 + Open-Meteo (기상청 모델 → 기본 모델)
   try {
     const geo = await geocodePlace(location);
     if (!geo) return '';

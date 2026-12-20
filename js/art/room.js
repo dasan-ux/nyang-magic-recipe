@@ -330,7 +330,7 @@ function renderWallpaperLayer(wallItem, floorId) {
     ? floorPalette.wainscot.replace(/rgba\(([^)]+),([\d.]+)\)/, (m, rgb, a) => `rgba(${rgb},${(parseFloat(a) * 0.5).toFixed(2)})`)
     : floorPalette.wainscot;
   const wallPngHtml = showWallPng ? `
-        <img src="${wallPng}" alt="${wallItem?.name || ''} 벽지" class="wallpaper-png" draggable="false"
+        <img src="${wallPng}" alt="${wallItem?.name || '벽지'}" class="wallpaper-png" draggable="false"
              style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 42%;display:block;"
              onerror="window.__nyangMissingFurn&&window.__nyangMissingFurn.add('${wallPng}');this.style.display='none';" />
   ` : '';

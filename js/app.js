@@ -698,7 +698,7 @@ function initServiceWorkerUpdates() {
 }
 
 // ===== 하단 메뉴 독 안 날짜·시간(KST) + 오늘의 날씨(오전/오후 · GPS 위치 기준) 위젯 =====
-const WEATHER_WIDGET_CACHE_KEY = 'nyang_weather_widget_v2';
+const WEATHER_WIDGET_CACHE_KEY = 'nyang_weather_widget_v3'; // v58: 기본 위치 소사동 변경 → 기존 범박동 캐시를 즉시 새로 받도록 키 갱신
 const WEATHER_WIDGET_TTL_MS = 20 * 60 * 1000;
 const WEATHER_WIDGET_RETRY_MS = 2 * 60 * 1000;
 const WEATHER_GEO_TIMEOUT_MS = 6000;

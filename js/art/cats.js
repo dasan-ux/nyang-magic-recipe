@@ -8,6 +8,133 @@ export function getCatImgPath(catId) {
   return `./assets/cats/${catId}.png`;
 }
 
+// ===== 의상 102종 수채화 PNG (v65) — COSTUMES(catalog.js) 102종 id ↔ assets/costumes/{id}.png 1:1 매핑 =====
+export const COSTUME_PNG_MAP = {
+  ribbon: './assets/costumes/ribbon.png',
+  rib_lavender: './assets/costumes/rib_lavender.png',
+  rib_mint: './assets/costumes/rib_mint.png',
+  rib_velvet: './assets/costumes/rib_velvet.png',
+  rib_gold: './assets/costumes/rib_gold.png',
+  rib_sky: './assets/costumes/rib_sky.png',
+  rib_cherry: './assets/costumes/rib_cherry.png',
+  rib_star: './assets/costumes/rib_star.png',
+  rib_berry: './assets/costumes/rib_berry.png',
+  rib_heart: './assets/costumes/rib_heart.png',
+  rib_butterfly: './assets/costumes/rib_butterfly.png',
+  rib_pearl: './assets/costumes/rib_pearl.png',
+  chef: './assets/costumes/chef.png',
+  strawhat: './assets/costumes/strawhat.png',
+  hat_beret_pink: './assets/costumes/hat_beret_pink.png',
+  hat_beret_cocoa: './assets/costumes/hat_beret_cocoa.png',
+  hat_beret_mint: './assets/costumes/hat_beret_mint.png',
+  hat_beanie: './assets/costumes/hat_beanie.png',
+  hat_sailor: './assets/costumes/hat_sailor.png',
+  hat_detective: './assets/costumes/hat_detective.png',
+  hat_acorn: './assets/costumes/hat_acorn.png',
+  hat_bear: './assets/costumes/hat_bear.png',
+  hat_bunny: './assets/costumes/hat_bunny.png',
+  hat_cloud: './assets/costumes/hat_cloud.png',
+  wizard: './assets/costumes/wizard.png',
+  mag_sakura: './assets/costumes/mag_sakura.png',
+  mag_emerald: './assets/costumes/mag_emerald.png',
+  mag_midnight: './assets/costumes/mag_midnight.png',
+  mag_angel: './assets/costumes/mag_angel.png',
+  mag_devil: './assets/costumes/mag_devil.png',
+  mag_unicorn: './assets/costumes/mag_unicorn.png',
+  mag_leaf: './assets/costumes/mag_leaf.png',
+  mag_clover: './assets/costumes/mag_clover.png',
+  mag_moon: './assets/costumes/mag_moon.png',
+  mag_crystal: './assets/costumes/mag_crystal.png',
+  mag_rainbow: './assets/costumes/mag_rainbow.png',
+  crown: './assets/costumes/crown.png',
+  crn_rose: './assets/costumes/crn_rose.png',
+  crn_pearl: './assets/costumes/crn_pearl.png',
+  crn_ice: './assets/costumes/crn_ice.png',
+  crn_ruby: './assets/costumes/crn_ruby.png',
+  crn_sapphire: './assets/costumes/crn_sapphire.png',
+  crn_emerald: './assets/costumes/crn_emerald.png',
+  crn_sakura: './assets/costumes/crn_sakura.png',
+  crn_star: './assets/costumes/crn_star.png',
+  crn_cat: './assets/costumes/crn_cat.png',
+  crn_lavender: './assets/costumes/crn_lavender.png',
+  crn_diamond: './assets/costumes/crn_diamond.png',
+  flower: './assets/costumes/flower.png',
+  flw_sakura: './assets/costumes/flw_sakura.png',
+  flw_sunflower: './assets/costumes/flw_sunflower.png',
+  flw_lavender: './assets/costumes/flw_lavender.png',
+  flw_rose: './assets/costumes/flw_rose.png',
+  flw_hydrangea: './assets/costumes/flw_hydrangea.png',
+  flw_camellia: './assets/costumes/flw_camellia.png',
+  flw_canola: './assets/costumes/flw_canola.png',
+  flw_autumn: './assets/costumes/flw_autumn.png',
+  flw_berry: './assets/costumes/flw_berry.png',
+  flw_babybreath: './assets/costumes/flw_babybreath.png',
+  flw_gold: './assets/costumes/flw_gold.png',
+  glasses: './assets/costumes/glasses.png',
+  gls_silver: './assets/costumes/gls_silver.png',
+  gls_tortoise: './assets/costumes/gls_tortoise.png',
+  gls_pink_heart: './assets/costumes/gls_pink_heart.png',
+  gls_red_heart: './assets/costumes/gls_red_heart.png',
+  gls_star: './assets/costumes/gls_star.png',
+  gls_peach: './assets/costumes/gls_peach.png',
+  gls_mint: './assets/costumes/gls_mint.png',
+  gls_beach: './assets/costumes/gls_beach.png',
+  gls_lavender: './assets/costumes/gls_lavender.png',
+  gls_monocle: './assets/costumes/gls_monocle.png',
+  gls_sky: './assets/costumes/gls_sky.png',
+  nck_scarf_red: './assets/costumes/nck_scarf_red.png',
+  nck_scarf_cream: './assets/costumes/nck_scarf_cream.png',
+  nck_scarf_mint: './assets/costumes/nck_scarf_mint.png',
+  nck_scarf_lav: './assets/costumes/nck_scarf_lav.png',
+  nck_bell_gold: './assets/costumes/nck_bell_gold.png',
+  nck_bell_sky: './assets/costumes/nck_bell_sky.png',
+  nck_pearl: './assets/costumes/nck_pearl.png',
+  nck_bowtie: './assets/costumes/nck_bowtie.png',
+  nck_bib_berry: './assets/costumes/nck_bib_berry.png',
+  nck_cape_mint: './assets/costumes/nck_cape_mint.png',
+  nck_pendant: './assets/costumes/nck_pendant.png',
+  nck_royal_cape: './assets/costumes/nck_royal_cape.png',
+  aura_stars: './assets/costumes/aura_stars.png',
+  aura_hearts: './assets/costumes/aura_hearts.png',
+  aura_sakura: './assets/costumes/aura_sakura.png',
+  aura_bubbles: './assets/costumes/aura_bubbles.png',
+  aura_notes: './assets/costumes/aura_notes.png',
+  aura_snow: './assets/costumes/aura_snow.png',
+  aura_butterflies: './assets/costumes/aura_butterflies.png',
+  aura_clover: './assets/costumes/aura_clover.png',
+  aura_sunbeam: './assets/costumes/aura_sunbeam.png',
+  aura_moonlight: './assets/costumes/aura_moonlight.png',
+  aura_rainbow: './assets/costumes/aura_rainbow.png',
+  aura_royal_spark: './assets/costumes/aura_royal_spark.png',
+  hidden_aurora_crown: './assets/costumes/hidden_aurora_crown.png',
+  hidden_crystal_wings: './assets/costumes/hidden_crystal_wings.png',
+  hidden_galaxy_hat: './assets/costumes/hidden_galaxy_hat.png',
+  hidden_sakura_halo: './assets/costumes/hidden_sakura_halo.png',
+  hidden_star_cape: './assets/costumes/hidden_star_cape.png',
+  hidden_rainbow_glasses: './assets/costumes/hidden_rainbow_glasses.png',
+};
+
+// 수채화 PNG를 기존 x·y·s·rot 앵커(0~100 프레임 기준)에 맞춰 배치하기 위한 슬롯별 박스
+// w·h: 프레임 대비 박스 크기(% × s), px·py: 앵커가 박스의 어느 지점인지(%), dy: 앵커 아래로 미세 이동(× s), op: object-position
+const COSTUME_PNG_GEOM = {
+  hat:     { w: 68, h: 44, px: 50, py: 100, dy: 3, op: 'center bottom' },
+  ribbon:  { w: 64, h: 68, px: 50, py: 50,  dy: 0, op: 'center' },
+  flower:  { w: 72, h: 68, px: 50, py: 56,  dy: 0, op: 'center' },
+  glasses: { w: 78, h: 44, px: 50, py: 50,  dy: 0, op: 'center' },
+  neck:    { w: 72, h: 80, px: 50, py: 50,  dy: 0, op: 'center' },
+  aura:    { w: 92, h: 92, px: 50, py: 50,  dy: 0, op: 'center' }
+};
+// 슬롯 기본값에서 조금 조정이 필요한 아이템만
+const COSTUME_PNG_OVERRIDES = {
+  nck_pearl: { dy: 8 }
+};
+
+// PNG 로드 실패 시 기존 SVG 폴백으로 되돌아가기 위한 기억(재렌더링 때 404 반복 방지)
+const missingCostumePngs = new Set();
+if (typeof window !== 'undefined') {
+  window.__nyangMissingPng = window.__nyangMissingPng || missingCostumePngs;
+}
+
 // 8마리 고양이 각각의 실제 머리·귀·눈·목·오라 정밀 앵커 (1:1 정사각형 0~100 기준)
 export const CAT_ANCHORS = {
   mochi: {
@@ -620,10 +747,8 @@ function renderCostumeShape(co, filterAttr = '') {
 
 let costumeSvgSeq = 0;
 
-// 고양이별 정밀 앵커가 적용된 Pixepal 아케이드 코스튬 SVG (흰색 스티커 외곽 림 + 픽셀 드롭섀도우)
-export function renderCostumeOverlay(costumeId, catId = 'mochi', anchorSet = null) {
-  if (!costumeId || costumeId === 'none') return '';
-  const co = COSTUMES.find(c => c.id === costumeId);
+// (기존) 고양이별 정밀 앵커가 적용된 Pixepal 아케이드 코스튬 SVG — PNG가 없을 때의 폴백
+function renderCostumeSvgOverlay(co, catId = 'mochi', anchorSet = null) {
   if (!co || co.shape === 'none') return '';
 
   const anchors = anchorSet || CAT_ANCHORS[catId] || CAT_ANCHORS.mochi;
@@ -660,6 +785,43 @@ export function renderCostumeOverlay(costumeId, catId = 'mochi', anchorSet = nul
   `;
 }
 
+// v65: 고양이별 x·y·s·rot 앵커에 수채화 PNG 의상을 그대로 얹는 오버레이 (출렁·걷기·달리기·낮잠 포즈 레이어 포함)
+export function renderCostumeOverlay(costumeId, catId = 'mochi', anchorSet = null) {
+  if (!costumeId || costumeId === 'none') return '';
+  const co = COSTUMES.find(c => c.id === costumeId);
+  if (!co || co.shape === 'none') return '';
+
+  const pngPath = COSTUME_PNG_MAP[co.id];
+  if (!pngPath || missingCostumePngs.has(pngPath)) {
+    return renderCostumeSvgOverlay(co, catId, anchorSet);
+  }
+
+  const anchors = anchorSet || CAT_ANCHORS[catId] || CAT_ANCHORS.mochi;
+  const a = anchors[co.slot] || anchors.hat;
+  const g = { ...(COSTUME_PNG_GEOM[co.slot] || COSTUME_PNG_GEOM.hat), ...(COSTUME_PNG_OVERRIDES[co.id] || {}) };
+  const w = (g.w * a.s).toFixed(2);
+  const h = (g.h * a.s).toFixed(2);
+  const y = (a.y + (g.dy || 0) * a.s).toFixed(2);
+  // 오라 PNG는 고양이를 감싸는 프레임 그림이라 고양이 이미지 뒤에 깔아야 얼굴이 가려지지 않아요
+  const behindClass = co.slot === 'aura' ? 'behind-cat' : '';
+  const style = [
+    `left:${a.x}%`,
+    `top:${y}%`,
+    `width:${w}%`,
+    `height:${h}%`,
+    `object-position:${g.op}`,
+    `transform:translate(-${g.px}%, -${g.py}%) rotate(${a.rot}deg)`,
+    `transform-origin:${g.px}% ${g.py}%`
+  ].join(';');
+
+  return `
+    <div class="cat-costume-overlay costume-png-overlay ${behindClass}" aria-hidden="true">
+      <img src="${pngPath}" alt="" class="costume-png" draggable="false" decoding="async" style="${style}"
+           onerror="(window.__nyangMissingPng&&window.__nyangMissingPng.add('${pngPath}'));this.style.display='none';" />
+    </div>
+  `;
+}
+
 // 옷장 타일용 Pixepal 스타일 아이템 아이콘 배지 (시스템 이모지 대신 실제 Pixepal 코스튬 아트워크 표시!)
 export function renderCostumePixelBadge(co) {
   if (!co || co.id === 'none') {
@@ -674,6 +836,12 @@ export function renderCostumePixelBadge(co) {
         </svg>
       `;
     }
+
+  const pngPath = COSTUME_PNG_MAP[co.id];
+  if (pngPath && !missingCostumePngs.has(pngPath)) {
+    return `<img src="${pngPath}" alt="" class="costume-icon-png" loading="lazy" decoding="async" draggable="false"
+                 onerror="(window.__nyangMissingPng&&window.__nyangMissingPng.add('${pngPath}'));this.style.display='none';" />`;
+  }
 
   const isTall = /chef|wizard|animal_bunny|unicorn|acorn|beanie/.test(co.shape);
   const viewBox = isTall ? '-44 -48 88 68' : '-44 -38 88 70';

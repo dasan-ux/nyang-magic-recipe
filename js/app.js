@@ -29,14 +29,15 @@ import { renderMinigameView } from './views/minigameView.js';
 import { renderAlbumView, getReadyMissionCounts } from './views/albumView.js';
 
 // ===== 앱 버전 · 패치 노트 (새 버전 배포 시 APP_VERSION과 sw.js CACHE_NAME을 함께 올려요) =====
-const APP_VERSION = 'v64';
+const APP_VERSION = 'v65';
 const APP_VERSION_STORAGE_KEY = 'nyang_seen_version';
 const NEWS_DATE_STORAGE_KEY = 'nyang_last_news_date';
 const GUESTBOOK_NICK_KEY = 'nyang_guestbook_nick_v1';
 const GUESTBOOK_CAT_KEY = 'nyang_guestbook_cat_v1';
 const PATCH_NOTES = [
-  { icon: '🎨', text: '보리 걷기 포즈 두 번째 컷의 노란빛을 걷어내고, 은회색 태비 털빛과 민트 두건 색을 첫 번째 컷과 똑같이 맞췄어요' },
-  { icon: '🍑', text: '막내 복숭아에게도 윙크·걷기 2종·달리기·낮잠 5가지 모션 포즈가 생겼어요 — 폭신한 크림빛 장모와 파란 눈 그대로 집 안을 뛰어다녀요!' }
+  { icon: '🎀', text: '리본·모자·마법·왕관·화관·안경·목도리·오라부터 히든 전설 6종까지, 의상·액세서리 102종이 고양이와 스프 수채화 PNG로 새단장했어요' },
+  { icon: '🖼️', text: '옷장 썸네일·미리보기·방 안 고양이까지 어디서든 같은 수채화 의상 그림으로 보여요 — 오라 의상은 고양이 뒤에서 부드럽게 빛나요' },
+  { icon: '👒', text: '모자·안경·스카프·화관은 앉아 있을 때는 물론 윙크·걷기·달리기·낮잠 포즈에서도 머리와 목 위치에 맞춰 자연스럽게 따라 움직여요' }
 ];
 
 const { state: initialState, offlineReward: initialOffline } = loadState();

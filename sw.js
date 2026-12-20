@@ -1,4 +1,4 @@
-const CACHE_NAME = 'nyang-magic-recipe-v64';
+const CACHE_NAME = 'nyang-magic-recipe-v65';
 const ASSETS = [
   './',
   './index.html',

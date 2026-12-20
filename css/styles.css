@@ -7815,3 +7815,33 @@ body.room-split-open .world-canvas .wm-secret-star {
   font-weight: 800;
   line-height: 1.25;
 }
+
+
+/* ==========================================================================
+   v65: 의상·액세서리 102종 수채화 PNG (고양이 오버레이 + 옷장 썸네일)
+   ========================================================================== */
+.costume-png-overlay {
+  overflow: visible;
+}
+
+.costume-png {
+  position: absolute;
+  display: block;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-user-drag: none;
+  object-fit: contain;
+  filter: drop-shadow(0 1.5px 1.5px rgba(90, 62, 48, 0.22));
+}
+
+.costume-icon-png {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-user-drag: none;
+}

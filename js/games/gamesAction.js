@@ -569,7 +569,6 @@ export function createActionGame(id, env) {
     let judgeText = '';
     let judgeColor = '#FF5E88';
     let judgeLife = 0;
-    let judgeLane = -1;
     const heartsFx = [];
 
     const sparkles = Array.from({ length: 16 }, (_, i) => ({
@@ -652,7 +651,6 @@ export function createActionGame(id, env) {
       judgeText = 'MISS';
       judgeColor = '#8A8FA3';
       judgeLife = 0.45;
-      judgeLane = note.lane;
       audio.miss();
       if (env.shake) env.shake(6);
       if (env.flash) env.flash('#FF9DB5', 0.13);
@@ -705,7 +703,6 @@ export function createActionGame(id, env) {
       judgeText = grade;
       judgeColor = isGold ? '#E39A00' : (grade === 'PERFECT' ? '#FF5E88' : '#8A79CE');
       judgeLife = 0.5;
-      judgeLane = lane;
 
       const px = LANE_X[lane];
       const py = PAD_Y - 12;
@@ -1130,7 +1127,6 @@ export function createActionGame(id, env) {
           ctx.fillText(`COMBO ${combo}`, CW / 2, 49);
           ctx.restore();
         }
-        if (judgeLane >= 0) { /* 판정 레인은 이펙트로만 표시 */ }
       }
     };
   }

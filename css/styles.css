@@ -7921,7 +7921,7 @@ body.room-split-open .world-canvas .wm-secret-star {
      부드럽게 스며들게 하고, 지붕(house-roof.png) 처마가 벽 상단을 덮어 틈을 없앤다
    ========================================================================== */
 .wm-house-landmark {
-  background: radial-gradient(ellipse 58% 24px at 50% 101%, rgba(24, 14, 6, 0.40), rgba(24, 14, 6, 0) 72%);
+  background: radial-gradient(ellipse 54% 20px at 50% 100%, rgba(24, 14, 6, 0.34), rgba(24, 14, 6, 0) 70%);
   border: none;
   border-radius: 0;
   padding: 44px 14px 10px;
@@ -7938,9 +7938,9 @@ body.room-split-open .world-canvas .wm-secret-star {
   inset: 0;
   z-index: -1;
   background: #FFFBF5 url('../assets/world/bg-sharehouse.png') center top / cover no-repeat;
-  border-radius: 10px 10px 26px 26px;
-  -webkit-mask-image: linear-gradient(to bottom, #000 0, #000 calc(100% - 74px), rgba(0, 0, 0, 0.55) calc(100% - 32px), transparent calc(100% - 2px));
-  mask-image: linear-gradient(to bottom, #000 0, #000 calc(100% - 74px), rgba(0, 0, 0, 0.55) calc(100% - 32px), transparent calc(100% - 2px));
+  border-radius: 12px 12px 8px 8px;
+  -webkit-mask-image: linear-gradient(to bottom, #000 0, #000 calc(100% - 118px), rgba(0, 0, 0, 0.72) calc(100% - 74px), rgba(0, 0, 0, 0.34) calc(100% - 34px), transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 0, #000 calc(100% - 118px), rgba(0, 0, 0, 0.72) calc(100% - 74px), rgba(0, 0, 0, 0.34) calc(100% - 34px), transparent 100%);
   pointer-events: none;
 }
 

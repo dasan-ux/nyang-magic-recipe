@@ -543,10 +543,10 @@ export function createActionGame(id, env) {
     const KALIMBA_SCALE = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66, 1318.51];
     // 난이도 단계별 템포 (점수가 300/600/900을 넘을수록 빨라져요)
     const TIERS = {
-      1: { beat: 0.72, travel: 1.32, rest: 0.16, dbl: 0.0, gold: 0.07 },
-      2: { beat: 0.62, travel: 1.20, rest: 0.09, dbl: 0.10, gold: 0.08 },
-      3: { beat: 0.54, travel: 1.10, rest: 0.06, dbl: 0.16, gold: 0.09 },
-      4: { beat: 0.46, travel: 1.00, rest: 0.03, dbl: 0.22, gold: 0.10 }
+      1: { beat: 0.86, travel: 1.34, rest: 0.26, dbl: 0.0, gold: 0.07 },
+      2: { beat: 0.74, travel: 1.22, rest: 0.16, dbl: 0.10, gold: 0.08 },
+      3: { beat: 0.64, travel: 1.12, rest: 0.10, dbl: 0.16, gold: 0.09 },
+      4: { beat: 0.55, travel: 1.02, rest: 0.05, dbl: 0.22, gold: 0.10 }
     };
 
     let time = 0;
@@ -555,7 +555,7 @@ export function createActionGame(id, env) {
     let ended = false;
     let sessionDone = false;
     const notes = [];
-    let nextHitAt = 1.7;
+    let nextHitAt = 2.0;
     let lastLane = 0;
     let lastWasGold = false;
     let combo = 0;
@@ -693,10 +693,18 @@ export function createActionGame(id, env) {
 
       const isGold = best.type === 'gold';
       const feverActive = feverTimer > 0;
-      let base = isGold ? (grade === 'PERFECT' ? 30 : 15) : (grade === 'PERFECT' ? 10 : 5);
-      if (grade === 'PERFECT') base += Math.min(10, Math.floor(combo / 5) * 2);
+      let base = isGold ? (grade === 'PERFECT' ? 40 : 20) : (grade === 'PERFECT' ? 16 : 8);
+      if (grade === 'PERFECT') base += Math.min(8, Math.floor(combo / 4) * 2);
       const gain = base * (feverActive ? 2 : 1);
       env.addScore(gain, LANE_X[lane], HIT_Y - 56, isGold ? '#D99400' : (grade === 'PERFECT' ? '#FF5E88' : '#7E6CC8'));
+
+      // 꾹꾹이 10번마다 잃은 하트 1개 회복 (코지 세션 — 꾸준히 하면 45초를 끝까지 즐길 수 있어요)
+      if (hits % 10 === 0 && lives < 3) {
+        lives += 1;
+        env.popup('💗 하트 회복', CW / 2, 196, '#E8567C');
+        env.burst(CAT_X, 150, '#FFB3C6', 10);
+        audio.chime();
+      }
 
       winkTimer = 0.42;
       catBounce = 1;

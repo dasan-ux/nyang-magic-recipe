@@ -7,7 +7,7 @@ import {
 } from '../data.js';
 import { getTodayKey } from '../art/hiddenStages.js';
 import { renderCatSVG } from '../art/cats.js';
-import { renderRoomSVG, getTimePeriod, getTimeLabel } from '../art/room.js';
+import { renderRoomSVG, renderFurniturePixelBadge, FURNITURE_PNG_MAP, getTimePeriod, getTimeLabel } from '../art/room.js';
 import { icon } from '../art/icons.js';
 import { canFulfillOrder } from './mergeView.js';
 import { getReadyMissionCounts } from './albumView.js';
@@ -202,11 +202,17 @@ export function renderWorldDrawer(ctx) {
           else if (isHiddenLocked) btnHtml = `<button type="button" class="decor-btn hidden-lock" data-action="hidden-item-hint">히든 전설</button>`;
           else btnHtml = `<button type="button" class="decor-btn buy ${canBuy ? '' : 'disabled'}" data-action="buy-furn" data-furn-id="${item.id}">${icon('paw')} ${formatNum(item.cost)}</button>`;
 
+          // v62: 수채화 PNG가 있는 가구는 꾸미기 목록 썸네일도 수채화 그림으로 표시 (잠긴 히든·벽지는 기존 이모지 유지)
+          const showPngThumb = Boolean(FURNITURE_PNG_MAP[item.id]) && !isHiddenLocked;
+          const swatchStyle = showPngThumb
+            ? 'background:linear-gradient(180deg,#FFFDF9 0%,#F5E8D4 100%);padding:2px'
+            : `background:${item.previewColor}`;
+
           return `
             <div class="decor-card compact ${isEquipped ? 'is-equipped' : ''} ${isPreviewing ? 'is-previewing' : ''} ${item.isHidden ? 'is-legendary' : ''}">
-              <button type="button" class="decor-swatch big" style="background:${item.previewColor}"
+              <button type="button" class="decor-swatch big ${showPngThumb ? 'soup-swatch' : ''}" style="${swatchStyle}"
                       data-action="${isHiddenLocked ? 'hidden-item-hint' : 'preview-furn'}" data-furn-id="${item.id}" title="미리보기">
-                <span class="decor-swatch-icon">${item.icon || '✦'}</span>
+                ${showPngThumb ? renderFurniturePixelBadge(item) : `<span class="decor-swatch-icon">${item.icon || '✦'}</span>`}
                 ${item.isHidden ? '<span class="legendary-mini-tag">전설</span>' : ''}
                 ${isPreviewing ? '<span class="preview-mini-tag">미리보기</span>' : ''}
               </button>

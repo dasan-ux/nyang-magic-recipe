@@ -36,7 +36,7 @@ const GUESTBOOK_NICK_KEY = 'nyang_guestbook_nick_v1';
 const GUESTBOOK_CAT_KEY = 'nyang_guestbook_cat_v1';
 const PATCH_NOTES = [
   { icon: '🖼️', text: '방 꾸미기 창문·캣타워·러그 수채화 그림 103종을 새로 넣었어요 — 고양이와 스프 감성의 포근한 수채화로 방이 한층 더 동화 같아졌어요' },
-  { icon: '🌷', text: '화분·조명·작은 소품과 히든 전설 가구까지 전부 수채화 PNG로 바뀌었어요' },
+  { icon: '🌷', text: '화분·조명·작은 소품과 히든 전설 가구까지 전부 수채화 PNG로 바뀌었고, 꾸미기 목록 썸네일도 수채화 그림으로 보여요' },
   { icon: '🍲', text: '마을 광장의 마법의 가마솥도 김 모락모락 피어오르는 수채화 가마솥으로 새단장했어요' },
   { icon: '📐', text: '가구 그림마다 모양이 달라도 방 벽·바닥에 알맞은 크기로 가지런히 놓이도록 배치를 다듬었어요' }
 ];

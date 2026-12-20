@@ -452,7 +452,7 @@ export function renderWorldMap(ctx) {
 
         <!-- 7) 앞마당 우측 산책로 옆: 마을 방명록 (공용) -->
         <button type="button" class="wm-landmark wm-guestbook-spot"
-                style="left:1118px; top:1004px;"
+                style="left:1118px; top:982px;"
                 data-action="open-guestbook" aria-label="마을 방명록 열기">
           <div class="wm-spot-building guestbook-bldg"></div>
           <div class="wm-spot-label">

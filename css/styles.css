@@ -5889,8 +5889,8 @@ body.world-body,
 }
 
 .wm-spot-building.guestbook-bldg {
-  width: 190px;
-  height: 142px;
+  width: 176px;
+  height: 132px;
   background: url('../assets/world/spot-guestbook.png') center bottom / contain no-repeat;
   filter: drop-shadow(0 8px 10px rgba(55, 35, 20, 0.22));
 }
@@ -6502,6 +6502,8 @@ body.is-playing-arcade .acd-step-btn {
 .wm-board-spot,
 .wm-guest-spot,
 .wm-guestbook-spot { --wm-lift: 16px; }
+
+.wm-guestbook-spot { --wm-lift: 20px; }
 
 .wm-cauldron-spot .wm-spot-label,
 .wm-board-spot .wm-spot-label,
@@ -7240,7 +7242,6 @@ body.room-split-open .world-canvas .wm-secret-star {
   position: relative;
   flex: 0 0 auto;
   aspect-ratio: 16 / 9;
-  max-height: 186px;
   background: #FBF2E0 url('../assets/world/guestbook-bg.png') center center / cover no-repeat;
   display: flex;
   flex-direction: column;
@@ -7577,9 +7578,6 @@ body.room-split-open .world-canvas .wm-secret-star {
 @media (max-width: 420px) {
   .modal-backdrop:has(.guestbook-modal) {
     padding: 10px;
-  }
-  .gb-hero {
-    max-height: 150px;
   }
   .gb-hero-title {
     font-size: 19px;

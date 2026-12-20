@@ -126,6 +126,28 @@ export const FURNITURE_PNG_MAP = {
   prop_crystalball:           './assets/furniture/prop_crystalball.png',
   prop_recipebook:            './assets/furniture/prop_recipebook.png',
   hidden_furn_golden_cauldron: './assets/furniture/hidden_furn_golden_cauldron.png',
+  // 벽지 · 테마 (v63 수채화 PNG 21종)
+  wall_cream:                './assets/furniture/wall_cream.png',
+  wall_peach:                './assets/furniture/wall_peach.png',
+  wall_mint:                 './assets/furniture/wall_mint.png',
+  wall_lavender:             './assets/furniture/wall_lavender.png',
+  wall_strawberry:           './assets/furniture/wall_strawberry.png',
+  wall_lemon:                './assets/furniture/wall_lemon.png',
+  wall_sakura:               './assets/furniture/wall_sakura.png',
+  wall_forest:               './assets/furniture/wall_forest.png',
+  wall_sunset:               './assets/furniture/wall_sunset.png',
+  wall_midnight:             './assets/furniture/wall_midnight.png',
+  wall_vanilla:              './assets/furniture/wall_vanilla.png',
+  wall_milktea:              './assets/furniture/wall_milktea.png',
+  wall_pistachio:            './assets/furniture/wall_pistachio.png',
+  wall_coral:                './assets/furniture/wall_coral.png',
+  wall_snow:                 './assets/furniture/wall_snow.png',
+  wall_rose:                 './assets/furniture/wall_rose.png',
+  wall_wood:                 './assets/furniture/wall_wood.png',
+  wall_castle:               './assets/furniture/wall_castle.png',
+  wall_champagne:            './assets/furniture/wall_champagne.png',
+  wall_aurora:               './assets/furniture/wall_aurora.png',
+  hidden_furn_aurora_wall:    './assets/furniture/hidden_furn_aurora_wall.png',
 };
 
 // 아직 업로드되지 않은 PNG를 기억해 재렌더링 시 깜빡임/404 반복 방지
@@ -207,6 +229,11 @@ export const FLOOR_SPOTS = {
 function renderWallpaperLayer(wallItem, floorId) {
   const id = wallItem?.id || 'wall_cream';
   const base = wallItem?.previewColor || '#FFF3E4';
+
+  // v63: 벽지 수채화 PNG (등록된 벽지 PNG를 벽 레이어에 깔고, 없으면 기존 패턴 SVG 폴백)
+  const wallPng = FURNITURE_PNG_MAP[id];
+  const wallPngMissing = Boolean(wallPng) && getMissingPngSet().has(wallPng);
+  const showWallPng = Boolean(wallPng) && !wallPngMissing;
 
   let patternSvg = '';
   if (id === 'wall_peach' || id === 'wall_sakura' || id === 'wall_rose' || id === 'wall_coral') {
@@ -295,6 +322,19 @@ function renderWallpaperLayer(wallItem, floorId) {
       ? { top: '#DFBA92', bot: '#C5986B', rail: '#A1744B', wainscot: 'rgba(248,236,220,0.58)' }
       : { top: '#E8C79F', bot: '#D2A677', rail: '#B38356', wainscot: 'rgba(255,249,240,0.55)' };
 
+  // PNG 벽지는 그림 색감이 살아 있도록 종이 햇살/하부 화이트 월패널 오버레이를 옅게
+  const paperGlow = showWallPng
+    ? 'radial-gradient(circle at 50% 24%, rgba(255,253,245,0.22) 0%, rgba(255,244,228,0.03) 58%, rgba(120,82,58,0.12) 100%)'
+    : 'radial-gradient(circle at 50% 24%, rgba(255,253,245,0.45) 0%, rgba(255,244,228,0.08) 58%, rgba(120,82,58,0.12) 100%)';
+  const wainscotBg = showWallPng
+    ? floorPalette.wainscot.replace(/rgba\(([^)]+),([\d.]+)\)/, (m, rgb, a) => `rgba(${rgb},${(parseFloat(a) * 0.5).toFixed(2)})`)
+    : floorPalette.wainscot;
+  const wallPngHtml = showWallPng ? `
+        <img src="${wallPng}" alt="${wallItem?.name || ''} 벽지" class="wallpaper-png" draggable="false"
+             style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 42%;display:block;"
+             onerror="window.__nyangMissingFurn&&window.__nyangMissingFurn.add('${wallPng}');this.style.display='none';" />
+  ` : '';
+
   let floorArchDecor = '';
   if (floorId === 'kitchen') {
     floorArchDecor = `
@@ -345,9 +385,10 @@ function renderWallpaperLayer(wallItem, floorId) {
     <div class="custom-room-shell" style="position:absolute;inset:0;pointer-events:none;z-index:1;">
       <div style="position:absolute;left:0;right:0;top:0;height:65%;background-color:${base};">
         <svg width="100%" height="100%" style="display:block;">${patternSvg}</svg>
+        ${wallPngHtml}
         <!-- 수채화 종이 햇살 & 가장자리 번짐 효과 -->
-        <div style="position:absolute;inset:0;background:radial-gradient(circle at 50% 24%, rgba(255,253,245,0.45) 0%, rgba(255,244,228,0.08) 58%, rgba(120,82,58,0.12) 100%);"></div>
-        <div style="position:absolute;left:0;right:0;bottom:0;height:21%;background:${floorPalette.wainscot};border-top:2.2px solid rgba(90,62,48,0.42);box-shadow:inset 0 2px 0 rgba(255,255,255,0.6);"></div>
+        <div style="position:absolute;inset:0;background:${paperGlow};"></div>
+        <div style="position:absolute;left:0;right:0;bottom:0;height:21%;background:${wainscotBg};border-top:2.2px solid rgba(90,62,48,0.42);box-shadow:inset 0 2px 0 rgba(255,255,255,0.6);"></div>
         ${floorArchDecor}
       </div>
 

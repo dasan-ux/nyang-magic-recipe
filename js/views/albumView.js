@@ -52,7 +52,7 @@ export function renderAlbumView(ctx) {
       ${albumSubTab === 'daily' ? renderDailyQuests(state) : ''}
       ${albumSubTab === 'achievements' ? renderAchievements(state) : ''}
       ${albumSubTab === 'stamps' ? renderStamps(state) : ''}
-      ${albumSubTab === 'settings' ? renderSettings(state) : ''}
+      ${albumSubTab === 'settings' ? renderSettings(state, ctx) : ''}
     </section>
   `;
 }
@@ -314,7 +314,7 @@ function renderStamps(state) {
   `;
 }
 
-function renderSettings(state) {
+function renderSettings(state, ctx = {}) {
   const times = [
     { id: 'auto', label: '실시간' },
     { id: 'morning', label: '아침' },
@@ -329,6 +329,8 @@ function renderSettings(state) {
     { id: 'lively', label: '활기찬 느낌' }
   ];
   const curTheme = state.settings.soundTheme || 'cozy';
+  const geoEnabled = ctx.geoEnabled !== false;
+  const geoMessage = ctx.geoSettingMessage || '';
 
   return `
     <div class="card setting-card">
@@ -368,6 +370,19 @@ function renderSettings(state) {
             </button>
           `).join('')}
         </div>
+      </div>
+
+      <div class="setting-col geo-setting-col">
+        <div class="setting-row geo-setting-row">
+          <strong>위치 정보 <small>오늘의 날씨</small></strong>
+          <button type="button" class="toggle-pill geo-toggle ${geoEnabled ? 'on' : ''}" data-action="toggle-geo" aria-pressed="${geoEnabled ? 'true' : 'false'}">
+            ${geoEnabled ? '켜짐' : '꺼짐'}
+          </button>
+        </div>
+        <p class="setting-desc geo-setting-desc">
+          켜면 현재 위치의 오늘 날씨를 보여 드려요. 끄면 기본 위치(경기도 부천시 소사동)로 표시되며, 위치 정보는 날씨 표시 외에 저장·사용되지 않아요.
+        </p>
+        ${geoMessage ? `<p class="setting-desc geo-setting-note" role="status">${geoMessage}</p>` : ''}
       </div>
     </div>
 

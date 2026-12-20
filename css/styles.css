@@ -6928,49 +6928,90 @@ body.is-playing-arcade .acd-step-btn {
 }
 
 /* ==========================================================================
-   v58 · 방꾸미기 상하 분할 (위: 지붕 접힌 방 전체 / 아래: 꾸미기 패널)
-   — 방꾸미기(showDecorPanel)가 열릴 때 body.decor-open 이 붙는다
+   v59 · 방꾸미기 · 간식 챙겨주기 상하 분할 (위: 지붕 접힌 방 전체 / 아래: 패널)
+   — 두 패널 중 하나라도 열리면 body.room-split-open 이 붙는다
+   — 방 카드와 아래 패널은 --room-split-width 하나의 같은 좌우 너비를 쓴다
    ========================================================================== */
 
-/* 분할 중에는 하단 메뉴 독과 날짜·날씨 위젯을 숨겨 꾸미기 패널을 가리지 않게 한다 */
-body.decor-open #bottomNavDock {
+:root {
+  --room-split-top: 46dvh;
+}
+
+/* 분할 중에는 하단 메뉴 독과 날짜·날씨 위젯을 숨겨 아래 패널을 가리지 않게 한다 */
+body.room-split-open #bottomNavDock {
   display: none !important;
 }
 
-/* 하단 꾸미기 패널: 화면 아래 54%를 깔끔하게 차지 (v13 상단 46%) */
-body.decor-open .world-drawer-layer {
+/* 하단 패널: 상단 분할(46dvh) 바로 아래 ~ 화면 아래 여백까지, 위 방 카드와 같은 좌우 너비 */
+body.room-split-open .world-drawer-layer {
   top: auto;
-  bottom: 0;
+  bottom: calc(10px + env(safe-area-inset-bottom));
   left: 50%;
-  width: min(560px, 100%);
-  height: 54dvh;
-  max-height: 54dvh;
+  width: var(--room-split-width, min(520px, calc(100% - 16px)));
+  max-width: calc(100% - 16px);
+  height: calc(100dvh - var(--room-split-top) - 10px - env(safe-area-inset-bottom));
+  max-height: calc(100dvh - var(--room-split-top) - 10px - env(safe-area-inset-bottom));
   transform: translateX(-50%) translateY(0);
+  opacity: 1;
+  pointer-events: auto;
   z-index: 60;
 }
 
-body.decor-open .world-drawer-layer .world-drawer-sheet {
+/* 아래 패널도 위 방 카드와 똑같은 크림색 + 원목 테두리 느낌으로 통일 (v59) */
+body.room-split-open .world-drawer-layer .world-drawer-sheet {
   height: 100%;
   max-height: 100%;
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  border-radius: 24px 24px 0 0;
-  border-bottom: none;
-  padding: 12px 12px calc(14px + env(safe-area-inset-bottom));
-  box-shadow: 0 -10px 30px rgba(68, 44, 28, 0.24);
+  border-radius: 20px 20px 24px 24px;
+  border: 3px solid #6E4728;
+  background: linear-gradient(180deg, #F9EEDB 0%, #F2E1C5 100%);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  padding: 12px 12px 12px;
+  box-shadow:
+    inset 0 0 0 2px rgba(255, 250, 240, 0.55),
+    0 6px 0 #57361D,
+    0 16px 30px rgba(24, 14, 6, 0.38);
 }
 
-body.decor-open .decor-inline-panel .snack-drawer-header {
+/* 패널 제목도 방 지붕 간판(.wm-roof-sign)과 같은 느낌의 크림 알약으로 */
+body.room-split-open .snack-drawer-header {
   flex: 0 0 auto;
 }
 
-body.decor-open .decor-inline-panel .cat-pills-scroll,
-body.decor-open .decor-inline-panel .decor-cat-summary {
+body.room-split-open .snack-drawer-header > span:first-child {
+  min-width: 0;
+  max-width: calc(100% - 34px);
+  padding: 4px 11px;
+  border-radius: 999px;
+  background: #FFEED6;
+  border: 1.5px solid #D9B084;
+  color: #5F4334;
+  box-shadow: 0 2px 0 rgba(145, 102, 68, 0.25);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+body.room-split-open .snack-drawer-header > span:first-child small {
+  color: #8A6A4F;
+}
+
+body.room-split-open .snack-drawer-header .icon-close-btn {
+  flex: 0 0 auto;
+  border-color: #C9A37D;
+  background: #FFF7E8;
+  color: #5F4334;
+}
+
+body.room-split-open .decor-inline-panel .cat-pills-scroll,
+body.room-split-open .decor-inline-panel .decor-cat-summary {
   flex: 0 0 auto;
 }
 
-body.decor-open .decor-inline-panel .decor-grid {
+body.room-split-open .decor-inline-panel .decor-grid {
   flex: 1 1 auto;
   min-height: 0;
   max-height: none;
@@ -6979,13 +7020,22 @@ body.decor-open .decor-inline-panel .decor-grid {
   padding-bottom: 4px;
 }
 
-/* 상단 분할 영역: 상단 HUD 바로 아래 ~ 화면 46% 지점 */
+body.room-split-open .snack-drawer .snack-grid {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: none;
+  overflow-y: auto;
+  align-content: start;
+  padding-bottom: 4px;
+}
+
+/* 상단 분할 영역: 상단 HUD 바로 아래 ~ 화면 상단 46% 지점 */
 .decor-split-top {
   position: absolute;
   left: 0;
   right: 0;
   top: 0;
-  height: 46dvh;
+  height: var(--room-split-top);
   padding: calc(64px + env(safe-area-inset-top)) 8px 6px;
   box-sizing: border-box;
   display: flex;
@@ -7001,7 +7051,7 @@ body.decor-open .decor-inline-panel .decor-grid {
   left: auto !important;
   top: auto !important;
   transform: none;
-  width: 100%;
+  width: var(--room-split-width, 100%);
   max-width: 520px;
   margin: 0 auto;
   padding: 8px 12px 12px;
@@ -7044,7 +7094,7 @@ body.decor-open .decor-inline-panel .decor-grid {
   to   { opacity: 1; transform: translateY(0) scale(1); }
 }
 
-/* 꾸미기 닫힘 → 지붕이 부드럽게 다시 내려앉는 복귀 애니메이션 */
+/* 패널 닫힘 → 지붕이 부드럽게 다시 내려앉는 복귀 애니메이션 */
 .wm-house-landmark.decor-house-restore {
   animation: decorHouseRestore 0.28s cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -7055,9 +7105,15 @@ body.decor-open .decor-inline-panel .decor-grid {
 }
 
 /* 분할 중에는 배경 마을 건물·비밀 반짝이를 숨겨 방과 패널에만 집중 */
-body.decor-open .world-canvas .wm-landmark,
-body.decor-open .world-canvas .wm-secret-star {
+body.room-split-open .world-canvas .wm-landmark,
+body.room-split-open .world-canvas .wm-secret-star {
   display: none;
+}
+
+/* 화면 높이가 낮은 환경(가로 폰·브라우저 확대 등)에서도 방과 패널이 겹치지 않게 상단 비율을 넓힌다 */
+@media (max-height: 600px) {
+  :root { --room-split-top: 50dvh; }
+  .decor-split-top { padding-top: calc(46px + env(safe-area-inset-top)); }
 }
 
 /* 위치 안내 팝업 (v58) — 따뜻한 파스텔 톤 */
@@ -7099,4 +7155,53 @@ body.decor-open .world-canvas .wm-secret-star {
 .geo-skip-btn:active {
   transform: translateY(1px);
   background: #FAF4E8;
+}
+
+/* ==========================================================================
+   v59 · 설정 > 위치 정보(오늘의 날씨) 토글 + 간단 설명
+   ========================================================================== */
+.geo-setting-col {
+  border-top: 1px solid var(--surface-muted);
+}
+
+.geo-setting-row {
+  padding: 0;
+  border-bottom: none;
+}
+
+.geo-setting-row strong small {
+  margin-left: 4px;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--ink-muted);
+}
+
+.toggle-pill.geo-toggle {
+  min-width: 66px;
+}
+
+.setting-desc {
+  margin: 0;
+  font-size: 11.5px;
+  line-height: 1.55;
+  color: var(--ink-sub);
+  word-break: keep-all;
+}
+
+.geo-setting-desc {
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: #FFF6E3;
+  border: 1px solid #EED4A4;
+  color: #6B4F35;
+  font-weight: 600;
+}
+
+.geo-setting-note {
+  padding: 7px 10px;
+  border-radius: 10px;
+  background: #FFF0EC;
+  border: 1px solid #F2C4B8;
+  color: #A3482E;
+  font-weight: 700;
 }

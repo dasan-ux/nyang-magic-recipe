@@ -7586,3 +7586,232 @@ body.room-split-open .world-canvas .wm-secret-star {
     max-height: 210px;
   }
 }
+
+/* ==========================================================================
+   v61 · 상단 헤더 정리
+   — 제목("마법의 레시피")과 오른쪽 발바닥 게이지 사이 여백 축소 (내용 폭에 맞춘 한 줄)
+   — 음량·신문·게시판 버튼을 더 큰 정사각형(1:1)으로 확대
+   — 재화 알약·버튼·로고의 높이와 세로 중심을 한 줄로 맞춤
+   ========================================================================== */
+.app-header.world-header {
+  width: auto;
+  max-width: calc(100% - 16px);
+  justify-content: center;
+  gap: 12px;
+  padding: calc(6px + env(safe-area-inset-top, 0px)) 12px 7px;
+}
+
+.app-header.world-header .brand-title {
+  flex: 0 1 auto;
+  gap: 7px;
+}
+
+.app-header.world-header .brand-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+}
+
+.app-header.world-header .hud-right {
+  gap: 6px;
+  align-items: center;
+}
+
+.app-header.world-header .currency-bar {
+  gap: 5px;
+  align-items: center;
+}
+
+.app-header.world-header .curr-pill {
+  height: 34px;
+  padding: 0 10px;
+  gap: 4px;
+  font-size: 12px;
+  align-items: center;
+}
+
+.app-header.world-header .curr-pill .curr-ico {
+  font-size: 12.5px;
+}
+
+.app-header.world-header .curr-pill .ui-svg {
+  width: 13px;
+  height: 13px;
+}
+
+.app-header.world-header .hud-icon-btn {
+  width: 34px;
+  height: 34px;
+  aspect-ratio: 1 / 1;
+  padding: 0;
+  border-radius: 11px;
+  font-size: 16px;
+  flex: 0 0 auto;
+}
+
+.app-header.world-header .hud-icon-btn .ui-svg {
+  width: 19px;
+  height: 19px;
+}
+
+.app-header.world-header .hud-icon-btn .hud-emoji {
+  font-size: 17px;
+  line-height: 1;
+}
+
+@media (max-width: 520px) {
+  .app-header.world-header {
+    max-width: calc(100% - 12px);
+    gap: 5px;
+    padding: calc(5px + env(safe-area-inset-top, 0px)) 6px 6px;
+  }
+  .app-header.world-header .brand-title {
+    gap: 4px;
+    flex: 0 1 auto;
+  }
+  .app-header.world-header .brand-icon {
+    width: 26px;
+    height: 26px;
+    border-radius: 8px;
+  }
+  .app-header.world-header .brand-text h1 {
+    font-size: 12px;
+  }
+  .app-header.world-header .brand-sub {
+    font-size: 9.5px;
+  }
+  .app-header.world-header .hud-right {
+    gap: 2px;
+  }
+  .app-header.world-header .currency-bar {
+    gap: 2px;
+  }
+  .app-header.world-header .curr-pill {
+    height: 30px;
+    padding: 0 4px;
+    gap: 2px;
+    font-size: 10.5px;
+  }
+  .app-header.world-header .curr-pill .curr-ico {
+    font-size: 10.5px;
+  }
+  .app-header.world-header .curr-pill .ui-svg {
+    width: 11px;
+    height: 11px;
+  }
+  .app-header.world-header .hud-icon-btn {
+    width: 30px;
+    height: 30px;
+    border-radius: 9px;
+    font-size: 14px;
+  }
+  .app-header.world-header .hud-icon-btn .ui-svg {
+    width: 17px;
+    height: 17px;
+  }
+  .app-header.world-header .hud-icon-btn .hud-emoji {
+    font-size: 15px;
+  }
+  .app-header.world-header .hud-quest-badge {
+    top: -3px;
+    right: -3px;
+    min-width: 13px;
+    height: 13px;
+    padding: 0 3px;
+    font-size: 8.5px;
+  }
+}
+
+@media (max-width: 380px) {
+  .app-header.world-header {
+    max-width: calc(100% - 10px);
+    gap: 3px;
+    padding-left: 5px;
+    padding-right: 5px;
+  }
+  .app-header.world-header .brand-title { gap: 3px; }
+  .app-header.world-header .brand-icon { width: 24px; height: 24px; border-radius: 7px; }
+  .app-header.world-header .brand-text h1 { font-size: 11.5px; }
+  .app-header.world-header .brand-sub { font-size: 9px; }
+  .app-header.world-header .hud-right { gap: 2px; }
+  .app-header.world-header .currency-bar { gap: 2px; }
+  .app-header.world-header .curr-pill { height: 28px; padding: 0 4px; font-size: 10px; }
+  .app-header.world-header .curr-pill .curr-ico { font-size: 10px; }
+  .app-header.world-header .hud-icon-btn { width: 28px; height: 28px; border-radius: 8px; font-size: 13px; }
+  .app-header.world-header .hud-icon-btn .ui-svg { width: 16px; height: 16px; }
+  .app-header.world-header .hud-icon-btn .hud-emoji { font-size: 14px; }
+}
+
+@media (max-width: 340px) {
+  .app-header.world-header { gap: 2px; padding-left: 4px; padding-right: 4px; }
+  .app-header.world-header .brand-icon { width: 22px; height: 22px; }
+  .app-header.world-header .brand-text h1 { font-size: 10.5px; }
+  .app-header.world-header .brand-sub { font-size: 8.5px; }
+  .app-header.world-header .curr-pill { height: 26px; padding: 0 3px; font-size: 9.5px; gap: 1px; }
+  .app-header.world-header .curr-pill .curr-ico { font-size: 9.5px; }
+  .app-header.world-header .hud-icon-btn { width: 26px; height: 26px; border-radius: 7px; }
+  .app-header.world-header .hud-icon-btn .hud-emoji { font-size: 13px; }
+}
+
+/* ==========================================================================
+   v61 · 하단 날짜·날씨 위젯 두 줄 정리
+   — 윗줄: 날짜 · 시간 / 아랫줄: 지역(동) · 현재 기상상태 이미지 · 현재 기온
+   ========================================================================== */
+.world-dt-widget {
+  gap: 1px;
+  align-items: flex-end;
+}
+
+.world-dt-widget .dtw-date-row {
+  justify-content: flex-end;
+  gap: 0;
+  width: 100%;
+}
+
+.world-dt-widget .dtw-weather {
+  justify-content: flex-end;
+  align-items: center;
+  gap: 3px;
+  width: 100%;
+}
+
+.world-dt-widget .dtw-loc {
+  display: inline-block;
+  max-width: 64px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.1;
+}
+
+.world-dt-widget .dtw-wicon {
+  font-size: 12px;
+  line-height: 1;
+}
+
+.world-dt-widget .dtw-wtemp {
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 520px) {
+  .world-dt-widget { gap: 1px; padding: 0; margin-left: 0; }
+  .world-dt-widget .dtw-date-row { gap: 0; }
+  .world-dt-widget .dtw-weather { gap: 2px; }
+  .world-dt-widget .dtw-loc { font-size: 9px; max-width: 48px; }
+  .world-dt-widget .dtw-date { font-size: 10px; }
+  .world-dt-widget .dtw-wicon { font-size: 10px; }
+}
+
+/* v61 · 모찌의 오늘의 신문 — 섹션(정치·경제·사회·스포츠·연예) 라벨 */
+.news-sec {
+  display: inline-block;
+  margin-right: 5px;
+  padding: 1px 7px 2px;
+  border-radius: 999px;
+  background: var(--amber-soft);
+  border: 1px solid #E8C77C;
+  color: #9A6310;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1.25;
+}

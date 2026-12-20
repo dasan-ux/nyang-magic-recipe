@@ -137,25 +137,16 @@
         </button>
       </div>
 
-      <!-- 날짜·시간 + 오늘의 날씨(오전/오후) 위젯: 하단 메뉴와 같은 줄·같은 투명 스타일·같은 숨김 동작 (v57) -->
+      <!-- 날짜·시간 + 현재 날씨 위젯: 윗줄 날짜·시간 / 아랫줄 지역(동)·기상상태 이미지·현재 기온 (v61) — 하단 메뉴와 같은 투명 스타일·같은 숨김 동작 -->
       <span class="dock-divider" aria-hidden="true"></span>
-      <div class="world-dt-widget" id="worldDateTimeWidget" aria-label="날짜·시간과 오늘의 날씨">
+      <div class="world-dt-widget" id="worldDateTimeWidget" aria-label="날짜·시간과 현재 날씨">
         <div class="dtw-date-row">
-          <span class="dtw-loc" id="dtwLoc"></span>
           <span class="dtw-date" id="dtwDate">----.--.-- (--) --:--</span>
         </div>
         <div class="dtw-weather" id="dtwWeather">
-          <span class="dtw-witem">
-            <span class="dtw-wlbl">오전</span>
-            <span class="dtw-wicon" id="dtwAmIcon" aria-hidden="true">⛅</span>
-            <span class="dtw-wtemp" id="dtwAmTemp">–°</span>
-          </span>
-          <span class="dtw-wsep" aria-hidden="true">·</span>
-          <span class="dtw-witem">
-            <span class="dtw-wlbl">오후</span>
-            <span class="dtw-wicon" id="dtwPmIcon" aria-hidden="true">⛅</span>
-            <span class="dtw-wtemp" id="dtwPmTemp">–°</span>
-          </span>
+          <span class="dtw-loc" id="dtwLoc"></span>
+          <span class="dtw-wicon" id="dtwIcon" aria-hidden="true">⛅</span>
+          <span class="dtw-wtemp" id="dtwTemp">–°</span>
         </div>
       </div>
     </nav>

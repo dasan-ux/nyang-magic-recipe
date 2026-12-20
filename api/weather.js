@@ -1,10 +1,10 @@
-// Vercel Serverless Function: 하단 메뉴 독 날짜·시간 위젯용 "오늘의 날씨 (오전/오후)"
-// - 1순위: 네이버 날씨 (기상청 KMA 실측·예보) — api/cat-chat.js와 같은 스크래핑 방식
+// Vercel Serverless Function: 하단 메뉴 독 날짜·시간 위젯용 "현재 날씨" (v61 — 현재 기온·현재 기상상태 아이콘 하나만 사용)
+// - 1순위: 네이버 날씨 (기상청 KMA 실측) — api/cat-chat.js와 같은 스크래핑 방식
 //   * ?lat=<lat>&lon=<lon> (GPS) 이 오면 Nominatim 역지오코딩으로 한국 행정구역(시·구·동)을 얻어
 //     resolveNaverRegion(...)으로 그 위치의 네이버 지역코드를 찾아 실제 GPS 위치의 기상청 날씨를 가져온다
 //   * lat/lon이 없거나 GPS 권한이 거부되면 기본 지역: 경기도 부천시 소사동 (02192106)
-// - 오전/오후 하늘은 domesticWeeklyFcastList[오늘]의 amWetrTxt / pmWetrTxt,
-//   오전/오후 기온은 오늘 시간별 예보의 09시 / 15시 tmpr (없으면 최저/최고 기온으로 폴백)
+// - nowFcast의 현재 기온(tmpr)·하늘(wetrTxt/wetrCd → currentIcon)을 그대로 현재 날씨로 내려준다.
+//   (위젯이 오전/오후를 나눠 보여주던 am/pm 필드는 예전 호출부와의 호환을 위해 함께 남겨 둔다)
 // - 2순위(폴백): Open-Meteo (GPS 좌표 그대로, 또는 기본 좌표) — 역지오코딩/네이버 조회 실패·해외 좌표 포함
 // - 20분 메모리 캐시 (15~30분 범위)
 
@@ -340,13 +340,15 @@ async function buildNaverPayload(regionCode, fallbackLocation, fallbackShort) {
   const wd = day.dayString || weekdayKoFromYmd(ymd);
   const dateStr = `${fmtDotYmd(ymd)}${wd ? ` (${wd})` : ''}`;
 
+  const currentSky = String(now.wetrTxt || '').trim();
   return {
     dateKey: kst.dateKey,
     dateStr,
     am: { sky: amSky || '-', icon: weatherIcon(amSky, day.amWetrCd), temp: amTemp, rainProb: amProb },
     pm: { sky: pmSky || '-', icon: weatherIcon(pmSky, day.pmWetrCd), temp: pmTemp, rainProb: pmProb },
     currentTemp: round1(now.tmpr),
-    currentSky: now.wetrTxt || '',
+    currentSky,
+    currentIcon: weatherIcon(currentSky, now.wetrCd),
     lowTemp,
     highTemp,
     location,
@@ -421,6 +423,7 @@ async function buildOpenMeteoPayload(coords) {
     pm: { sky: pmDesc.sky, icon: pmDesc.icon, temp: toInt(pmH && pmH.temp != null ? pmH.temp : dmax), rainProb: null },
     currentTemp: round1(cur.temperature_2m),
     currentSky: curDesc.sky,
+    currentIcon: curDesc.icon,
     lowTemp: toInt(dmin),
     highTemp: toInt(dmax),
     location,
@@ -448,7 +451,8 @@ module.exports = async function handler(req, res) {
 
   const now = Date.now();
   const cached = weatherCache.get(cacheKey);
-  if (cached && cached.payload && (now - cached.at) < CACHE_TTL_MS) {
+  // v61: currentIcon이 없는 이전 캐시는 버리고 새 형식으로 다시 채운다
+  if (cached && cached.payload && cached.payload.currentIcon && (now - cached.at) < CACHE_TTL_MS) {
     res.setHeader('Cache-Control', 'no-store');
     return res.status(200).json(cached.payload);
   }

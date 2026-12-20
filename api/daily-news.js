@@ -1,24 +1,29 @@
-// Vercel Serverless Function: 매일 아침 "모찌의 오늘의 신문" — 오늘의 핫뉴스 5선
-// - 네이버 뉴스 섹션(정치·경제·사회·국제·IT/과학) + 다음 뉴스 홈 최신 헤드라인을 병렬 수집 (4.5초 타임아웃)
+// Vercel Serverless Function: 매일 아침 "모찌의 오늘의 신문" — 섹션별 오늘의 이슈 5선 (네이버 뉴스 전용)
+// - 네이버 뉴스만 사용한다 (다른 언론사 포털·RSS 폴백 없음)
+// - 5개 섹션에서 각각 1건씩 고른다:
+//     정치(100) · 경제(101) · 사회(102)  → news.naver.com/section/{id} (UTF-8 SSR)
+//     스포츠(107) · 연예(106)            → news.naver.com/main/list.naver?mode=LSD&mid=sec&sid1={id} (EUC-KR SSR)
 // - 기사 발행 시각을 KST 기준으로 해석해 "어제 0시(KST) 이후" 기사만 엄격하게 사용 (오래된 기사 금지)
-// - 네이버·다음에서 하나도 못 얻었을 때만 Google News Korea RSS로 폴백 (같은 날짜 필터 적용)
-// - 제목 토큰/Jaccard 유사도 1차 중복 제거 + (GEMINI_API_KEY 있으면) 무료 최신 Flash 모델로
-//   서로 겹치지 않는 주제 5개를 선정하고 1줄 요약을 작성
-// - Gemini가 실패하거나 4초 예산을 넘기면 중복 제거된 상위 5개로 깔끔하게 폴백
+// - 섹션마다 맨 앞(가장 최신·주요) 기사를 1건 고르고, 제목이 겹치는 같은 이슈는 건너뛴다
+// - (GEMINI_API_KEY 있으면) 고른 5건에 한국어 1줄 요약을 붙인다. 실패/시간 초과 시 기사 요약문(lede) 또는 제목을 그대로 사용
 // - KST 날짜 기준 30분 메모리 캐시로 반복 열람은 즉시 응답
 
-const NAVER_SECTION_IDS = ['100', '101', '102', '104', '105'];
+const NEWS_SECTIONS = [
+  { key: 'politics',  label: '정치',   sid: '100', kind: 'section' },
+  { key: 'economy',   label: '경제',   sid: '101', kind: 'section' },
+  { key: 'society',   label: '사회',   sid: '102', kind: 'section' },
+  { key: 'sports',    label: '스포츠', sid: '107', kind: 'list' },
+  { key: 'entertain', label: '연예',   sid: '106', kind: 'list' }
+];
 const NAVER_SECTION_URL = (id) => `https://news.naver.com/section/${id}`;
-const DAUM_HOME_URL = 'https://news.daum.net/';
-const RSS_TOP_URL = 'https://news.google.com/rss?hl=ko&gl=KR&ceid=KR:ko';
+const NAVER_LIST_URL = (sid) => `https://news.naver.com/main/list.naver?mode=LSD&mid=sec&sid1=${sid}`;
 const CACHE_TTL_MS = 30 * 60 * 1000;
 const SOURCE_TIMEOUT_MS = 4500;
-const RSS_TIMEOUT_MS = 4500;
 const GEMINI_TOTAL_BUDGET_MS = 4000;
 const DISCOVERY_TTL_MS = 10 * 60 * 1000;
 const MAX_ITEMS = 5;
-const MAX_GEMINI_CANDIDATES = 16;
 const MAX_FUTURE_SKEW_MS = 20 * 60 * 1000;
+const MAX_SUMMARY_LEN = 105;
 
 let newsCache = { dateKey: '', at: 0, payload: null };
 let cachedDiscoveredModels = null;
@@ -86,7 +91,7 @@ function cleanText(str) {
   return decodeXmlEntities(stripTags(str)).replace(/\s+/g, ' ').trim();
 }
 
-// "55분 전" · "3시간 전" · "1일 전" · "2026.12.19. 23:10" 형태를 KST 절대 시각(ms)으로 변환
+// "55분 전" · "3시간 전" · "1일 전" · "2026.12.19. 23:10" · "2026-12-20 09:05" 형태를 KST 절대 시각(ms)으로 변환
 function parseKstTimeLabel(rawText, nowMs) {
   const text = cleanText(rawText);
   if (!text) return null;
@@ -116,7 +121,7 @@ function extractDateStrFromUrl(chunk) {
   return m2 ? `${m2[1]}-${m2[2]}-${m2[3]}` : '';
 }
 
-// ---------- 네이버 뉴스 섹션 HTML 파서 (UTF-8 SSR 페이지) ----------
+// ---------- 네이버 뉴스 섹션 HTML 파서 (정치·경제·사회 · UTF-8 SSR 페이지) ----------
 // <li class="sa_item ..."> 안의 sa_text_strong(제목)·sa_text_press(언론사)·sa_text_datetime(발행시각)을 읽는다.
 // 섹션 상단 헤드라인 카드(_SECTION_HEADLINE)는 발행 시각이 없어 신선도 검증이 불가능하므로 건너뛴다.
 function parseNaverSection(html, sectionId, nowMs, cutoffMs, cutoffStr) {
@@ -152,85 +157,44 @@ function parseNaverSection(html, sectionId, nowMs, cutoffMs, cutoffStr) {
   return items;
 }
 
-// ---------- 다음 뉴스 홈 HTML 파서 (UTF-8) ----------
-// v.daum.net/v/YYYYMMDDHHMMSSmmm 형식의 기사 ID에서 KST 발행 시각을 정확히 복원한다.
-function parseDaumVId(idStr) {
-  const s = String(idStr || '').replace(/\D/g, '');
-  if (s.length < 12) return null;
-  const y = Number(s.slice(0, 4));
-  const mo = Number(s.slice(4, 6));
-  const d = Number(s.slice(6, 8));
-  const hh = Number(s.slice(8, 10));
-  const mm = Number(s.slice(10, 12));
-  const ss = Number(s.slice(12, 14) || 0);
-  if (mo < 1 || mo > 12 || d < 1 || d > 31 || hh > 23 || mm > 59) return null;
-  return Date.UTC(y, mo - 1, d, hh, mm, ss) - 9 * 3600 * 1000;
-}
-
-function safeDecodeUriComponent(s) {
-  try { return decodeURIComponent(s); } catch { return s; }
-}
-
-function parseDaumHome(html, nowMs, cutoffMs) {
+// ---------- 네이버 뉴스 언론사별 속보 목록 파서 (스포츠 sid1=107 · 연예 sid1=106 · EUC-KR SSR 페이지) ----------
+// <li> 블록 안의 제목 링크(n.news.naver.com/mnews/article/...), <span class="writing">(언론사),
+// <span class="date">(1분전·3시간전 등), <span class="lede">(요약문)을 읽는다.
+// 맨 위 <ul class="type06_headline">(주요 기사 10건) → 아래 <ul class="type06">(최신 10건) 순서 그대로 담는다.
+function parseNaverListPage(html, nowMs, cutoffMs, cutoffStr) {
   const items = [];
-  const anchorRe = /<a\b([^>]*?)\bhref="https:\/\/v\.daum\.net\/v\/(\d{12,17})"([^>]*)>([\s\S]*?)<\/a>/g;
-  let m;
-  while ((m = anchorRe.exec(String(html || ''))) !== null) {
-    const attrs = `${m[1]} ${m[3]}`;
-    const titleAttr = attrs.match(/data-title="([^"]*)"/);
-    if (!titleAttr) continue;
-    const idStr = m[2];
-    const ts = parseDaumVId(idStr);
-    if (ts === null || ts < cutoffMs || ts > nowMs + MAX_FUTURE_SKEW_MS) continue;
-    const title = cleanText(safeDecodeUriComponent(titleAttr[1]));
-    if (!title) continue;
-    const inner = m[4] || '';
-    const infos = [];
-    const infoRe = /<span class="txt_info"[^>]*>([\s\S]*?)<\/span>/g;
-    let im;
-    while ((im = infoRe.exec(inner)) !== null) {
-      const t = cleanText(im[1]);
-      if (t) infos.push(t);
+  const chunks = String(html || '').split(/<li[ >]/i).slice(1);
+  for (const chunk of chunks) {
+    // 사진 기사는 썸네일 링크(텍스트 없음) → 제목 링크 순서라, 글자가 있는 첫 링크를 제목으로 쓴다
+    const anchorRe = /<a\b[^>]*href="(https:\/\/n\.news\.naver\.com\/mnews\/article\/\d+\/\d+[^"]*)"[^>]*>([\s\S]*?)<\/a>/g;
+    let link = '';
+    let title = '';
+    let am;
+    while ((am = anchorRe.exec(chunk)) !== null) {
+      const t = cleanText(am[2]);
+      if (t) { link = am[1]; title = t; break; }
     }
-    const ledeM = inner.match(/<p class="desc_txt">([\s\S]*?)<\/p>/);
+    if (!link || !title) continue;
+    const dtM = chunk.match(/<span class="date[^"]*">([\s\S]*?)<\/span>/);
+    const dtText = dtM ? cleanText(dtM[1]) : '';
+    if (!dtText) continue;
+    const ts = parseKstTimeLabel(dtText, nowMs);
+    if (ts === null) continue;
+    if (/\d+\s*일\s*전/.test(dtText)) {
+      const thumbDate = extractDateStrFromUrl(chunk);
+      if (!thumbDate || thumbDate < cutoffStr) continue;
+    }
+    if (ts < cutoffMs || ts > nowMs + MAX_FUTURE_SKEW_MS) continue;
+    const pressM = chunk.match(/<span class="writing">([\s\S]*?)<\/span>/);
+    const ledeM = chunk.match(/<span class="lede">([\s\S]*?)<\/span>/);
     items.push({
       title,
-      link: `https://v.daum.net/v/${idStr}`,
-      source: infos[0] || '다음 뉴스',
+      link,
+      source: pressM ? cleanText(pressM[1]) : '네이버 뉴스',
       ts,
-      provider: 'daum',
+      provider: 'naver',
       lede: ledeM ? cleanText(ledeM[1]).slice(0, 160) : ''
     });
-  }
-  return items;
-}
-
-function interleaveByRank(lists) {
-  const out = [];
-  const maxLen = lists.reduce((mx, l) => Math.max(mx, l.length), 0);
-  for (let i = 0; i < maxLen; i++) {
-    for (const list of lists) {
-      if (list[i]) out.push(list[i]);
-    }
-  }
-  return out;
-}
-
-function parseGoogleNewsRss(xml, limit = 40) {
-  const items = [];
-  const chunks = String(xml || '').match(/<item>[\s\S]*?<\/item>/g) || [];
-  for (const chunk of chunks) {
-    const grab = (tag) => {
-      const m = chunk.match(new RegExp(`<${tag}[^>]*>([\\s\\S]*?)<\\/${tag}>`, 'i'));
-      return m ? decodeXmlEntities(m[1]) : '';
-    };
-    const title = grab('title');
-    const link = grab('link');
-    const pubDate = grab('pubDate');
-    const source = grab('source');
-    if (!title || !link) continue;
-    items.push({ title, link, pubDate, source });
-    if (items.length >= limit) break;
   }
   return items;
 }
@@ -240,6 +204,14 @@ function cleanNewsTitle(title, source) {
   const suffix = source ? ` - ${source}` : '';
   if (suffix && t.endsWith(suffix)) t = t.slice(0, -suffix.length).trim();
   return t;
+}
+
+function clipSummary(text, maxLen = MAX_SUMMARY_LEN) {
+  const t = cleanText(text).replace(/^[\[【][^\]】]*[\]】]\s*/, '').trim();
+  if (!t) return '';
+  const flat = t.replace(/\s*…+\s*$/, '').trim();
+  if (flat.length <= maxLen) return /…$/.test(t) ? `${flat}…` : flat;
+  return `${flat.slice(0, maxLen).trimEnd()}…`;
 }
 
 function normalizeTitleTokens(title, source) {
@@ -298,7 +270,21 @@ function dedupeByTitle(items) {
   return kept;
 }
 
-async function fetchTextWithTimeout(url, timeoutMs) {
+// EUC-KR 페이지 디코딩 (Node 내장 TextDecoder full-icu 사용)
+function decodeEucKr(buffer) {
+  const bytes = new Uint8Array(buffer);
+  try {
+    return new TextDecoder('euc-kr').decode(bytes);
+  } catch {
+    try {
+      return new TextDecoder('windows-949').decode(bytes);
+    } catch {
+      return new TextDecoder('utf-8').decode(bytes);
+    }
+  }
+}
+
+async function fetchNaverHtml(url, timeoutMs, eucKr = false) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
@@ -307,45 +293,40 @@ async function fetchTextWithTimeout(url, timeoutMs) {
       headers: {
         'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
         'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
-        'Accept-Language': 'ko-KR,ko;q=0.9'
+        'Accept-Language': 'ko-KR,ko;q=0.9',
+        'Referer': 'https://news.naver.com/'
       }
     });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    if (eucKr) return decodeEucKr(await res.arrayBuffer());
     return await res.text();
   } finally {
     clearTimeout(timer);
   }
 }
 
-async function collectFreshCandidates(diag, startedAt, nowMs, cutoffMs, cutoffStr) {
+// 네이버 뉴스 5개 섹션을 병렬로 받아 섹션별 신선한 기사 목록을 만든다
+async function collectFreshBySection(diag, nowMs, cutoffMs, cutoffStr) {
   const log = (msg) => { if (Array.isArray(diag)) diag.push(msg); };
-  const tasks = NAVER_SECTION_IDS.map(id =>
-    fetchTextWithTimeout(NAVER_SECTION_URL(id), SOURCE_TIMEOUT_MS)
-      .then(html => ({ kind: 'naver', id, html }))
-      .catch(err => ({ kind: 'naver', id, error: String((err && err.message) || err).slice(0, 80) }))
-  );
-  tasks.push(
-    fetchTextWithTimeout(DAUM_HOME_URL, SOURCE_TIMEOUT_MS)
-      .then(html => ({ kind: 'daum', html }))
-      .catch(err => ({ kind: 'daum', error: String((err && err.message) || err).slice(0, 80) }))
-  );
+  const tasks = NEWS_SECTIONS.map(sec => {
+    const isList = sec.kind === 'list';
+    const url = isList ? NAVER_LIST_URL(sec.sid) : NAVER_SECTION_URL(sec.sid);
+    return fetchNaverHtml(url, SOURCE_TIMEOUT_MS, isList)
+      .then(html => ({ sec, html }))
+      .catch(err => ({ sec, error: String((err && err.message) || err).slice(0, 80) }));
+  });
   const results = await Promise.all(tasks);
-  const lists = [];
+  const bySection = {};
   for (const r of results) {
-    if (r.kind === 'naver') {
-      if (r.error) { log(`naver_${r.id}_err:${r.error}`); continue; }
-      const items = parseNaverSection(r.html, r.id, nowMs, cutoffMs, cutoffStr);
-      log(`naver_${r.id}:n=${items.length}`);
-      if (items.length) lists.push(items);
-    } else {
-      if (r.error) { log(`daum_err:${r.error}`); continue; }
-      const items = parseDaumHome(r.html, nowMs, cutoffMs);
-      log(`daum:n=${items.length}`);
-      if (items.length) lists.push(items);
-    }
+    const key = r.sec.key;
+    if (r.error) { log(`naver_${key}_err:${r.error}`); continue; }
+    const items = r.sec.kind === 'list'
+      ? parseNaverListPage(r.html, nowMs, cutoffMs, cutoffStr)
+      : parseNaverSection(r.html, r.sec.sid, nowMs, cutoffMs, cutoffStr);
+    log(`naver_${key}:n=${items.length}`);
+    if (items.length) bySection[key] = items;
   }
-  log(`sources_ms:${Date.now() - startedAt}`);
-  return interleaveByRank(lists);
+  return bySection;
 }
 
 function parseModelVersionScore(name) {
@@ -404,7 +385,7 @@ async function discoverFreeModels(apiKey, timeoutMs = 1800) {
   }
 }
 
-function parsePicksJson(text, maxIndex) {
+function parseSummariesJson(text, maxIndex) {
   let cleaned = String(text || '').trim();
   cleaned = cleaned.replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/i, '').trim();
   let parsed = null;
@@ -417,20 +398,21 @@ function parsePicksJson(text, maxIndex) {
   if (!parsed) return [];
   const arr = Array.isArray(parsed)
     ? parsed
-    : (Array.isArray(parsed.picks) ? parsed.picks : (Array.isArray(parsed.items) ? parsed.items : []));
+    : (Array.isArray(parsed.summaries) ? parsed.summaries : (Array.isArray(parsed.picks) ? parsed.picks : (Array.isArray(parsed.items) ? parsed.items : [])));
   const out = [];
   for (const p of arr) {
     if (!p || typeof p !== 'object') continue;
     const idx = Number(p.index ?? p.id ?? p.i);
     const summary = String(p.summary ?? p.oneLine ?? p.line ?? '').replace(/\s+/g, ' ').trim().slice(0, 140);
-    if (Number.isInteger(idx) && idx >= 1 && idx <= maxIndex) {
+    if (Number.isInteger(idx) && idx >= 1 && idx <= maxIndex && summary) {
       out.push({ index: idx - 1, summary });
     }
   }
   return out;
 }
 
-async function summarizeWithGemini(apiKey, candidates, startedAt, preDiscovered, diag) {
+// 고른 5건(섹션별 1건)에 한국어 1줄 요약을 붙인다 — 실패하면 null(호출부에서 lede/제목 폴백)
+async function summarizeWithGemini(apiKey, picks, startedAt, preDiscovered, diag) {
   const remaining = () => GEMINI_TOTAL_BUDGET_MS - (Date.now() - startedAt);
   const log = (msg) => { if (Array.isArray(diag)) diag.push(msg); };
   if (!apiKey || remaining() < 900) { log('gemini_skipped_budget:' + remaining()); return null; }
@@ -442,16 +424,16 @@ async function summarizeWithGemini(apiKey, candidates, startedAt, preDiscovered,
   if (models.length === 0) models.push('gemini-flash-lite-latest');
   log('models:' + models.join(','));
 
-  const listLines = candidates.map((it, i) => {
-    const when = it.ts ? `, ${formatKstShort(it.ts)}` : '';
-    return `${i + 1}. ${cleanNewsTitle(it.title, it.source)} (${it.source || '출처 미상'}${when})`;
+  const listLines = picks.map((p, i) => {
+    const raw = p.raw;
+    const when = raw.ts ? `, ${formatKstShort(raw.ts)}` : '';
+    const lede = raw.lede ? ` — ${clipSummary(raw.lede, 120)}` : '';
+    return `${i + 1}. [${p.section}] ${cleanNewsTitle(raw.title, raw.source)} (${raw.source || '출처 미상'}${when})${lede}`;
   });
   const prompt = [
-    `한국 뉴스 편집자로서 아래 네이버·다음 뉴스 헤드라인(모두 어제 0시 이후 오늘의 최신 기사) 중 오늘의 가장 중요한 '서로 다른 주제' ${MAX_ITEMS}개를 골라라.`,
-    `- 같은 사건·인물·이슈를 다룬 헤드라인은 한 주제로 묶고 그중 대표 하나만 고른다. ${MAX_ITEMS}개는 서로 겹치지 않아야 한다.`,
-    `- 가능하면 정치·경제·사회·국제·IT/과학 등 분야를 고르게 섞어 ${MAX_ITEMS}개를 골라라.`,
-    `- 각 픽마다 한국어 한 문장(35자 내외)의 1줄 요약을 쓴다. 헤드라인에 있는 사실만 쓰고 추측·과장하지 마라.`,
-    `- 출력은 JSON 객체 하나만: {"picks":[{"index":<목록 번호>,"summary":"<1줄 요약>"}]} (정확히 ${MAX_ITEMS}개)`,
+    `한국 뉴스 편집자로서 아래 5건(정치·경제·사회·스포츠·연예 각 1건, 모두 어제 0시 이후 오늘의 최신 기사)의 헤드라인마다 한국어 1줄 요약을 쓴다.`,
+    `- 각 요약은 35자 내외의 한 문장으로, 헤드라인과 요약문에 있는 사실만 쓰고 추측·과장하지 마라.`,
+    `- 출력은 JSON 객체 하나만: {"summaries":[{"index":<목록 번호>,"summary":"<1줄 요약>"}]} (정확히 ${picks.length}개)`,
     '',
     ...listLines
   ].join('\n');
@@ -475,11 +457,9 @@ async function summarizeWithGemini(apiKey, candidates, startedAt, preDiscovered,
         body: JSON.stringify({
           contents: [{ role: 'user', parts: [{ text: prompt }] }],
           generationConfig: {
-            temperature: 0.35,
-            maxOutputTokens: 700,
-            responseMimeType: 'application/json',
-            // 4초 예산 안에 빨리 끝나도록 내부 추론(thinking) 시간을 끕니다 (Flash-Lite 계열은 추론 불필요)
-            thinkingConfig: { thinkingBudget: 0 }
+            temperature: 0.3,
+            maxOutputTokens: 600,
+            responseMimeType: 'application/json'
           }
         })
       });
@@ -496,11 +476,11 @@ async function summarizeWithGemini(apiKey, candidates, startedAt, preDiscovered,
         .map(p => p.text)
         .join('')
         .trim();
-      const picks = parsePicksJson(text, candidates.length);
-      log(`gemini_ok:${model}:${Date.now() - attemptStart}ms:picks=${picks.length}:len=${text.length}`);
-      if (picks.length > 0) {
+      const summaries = parseSummariesJson(text, picks.length);
+      log(`gemini_ok:${model}:${Date.now() - attemptStart}ms:summaries=${summaries.length}:len=${text.length}`);
+      if (summaries.length > 0) {
         cachedWorkingModel = model;
-        return picks;
+        return summaries;
       }
       log('gemini_unparsed:' + text.slice(0, 120));
     } catch (err) {
@@ -514,16 +494,21 @@ async function summarizeWithGemini(apiKey, candidates, startedAt, preDiscovered,
   return null;
 }
 
-function toPublicItem(raw, summary) {
+function toPublicItem(raw, summary, section) {
   const title = cleanNewsTitle(raw.title, raw.source);
   const ts = Number.isFinite(raw.ts) ? raw.ts : 0;
+  const ledeSummary = raw.lede ? clipSummary(raw.lede) : '';
+  const finalSummary = (summary && summary !== title)
+    ? summary
+    : (ledeSummary && ledeSummary !== title ? ledeSummary : title);
   return {
     title,
-    summary: summary && summary !== title ? summary : title,
+    summary: finalSummary,
     source: raw.source || '',
     url: raw.link,
     pubDate: ts ? new Date(ts).toISOString() : '',
-    provider: raw.provider || ''
+    provider: 'naver',
+    section: section || ''
   };
 }
 
@@ -533,7 +518,7 @@ async function enrichExactPublishTimes(items) {
   await Promise.all(items.map(async (it) => {
     if (!it || it.provider !== 'naver' || !it.link) return;
     try {
-      const html = await fetchTextWithTimeout(it.link, 1200);
+      const html = await fetchNaverHtml(it.link, 1200, false);
       const m = String(html || '').match(/data-date-time="(\d{4})-(\d{2})-(\d{2})\s+(\d{2}):(\d{2}):(\d{2})"/);
       if (!m) return;
       const ts = Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]), Number(m[4]), Number(m[5]), Number(m[6])) - 9 * 3600 * 1000;
@@ -558,83 +543,67 @@ async function buildDailyNews(diag) {
     ? discoverFreeModels(apiKey, 1800).then(list => { log(`discovery_ms:${Date.now() - startedAt}:n=${list.length}`); return list; }, () => [])
     : Promise.resolve([]);
 
-  let merged = [];
+  let bySection = {};
   try {
-    merged = await collectFreshCandidates(diag, startedAt, nowMs, cutoffMs, cutoffStr);
+    bySection = await collectFreshBySection(diag, nowMs, cutoffMs, cutoffStr);
   } catch (err) {
     log(`sources_err:${Date.now() - startedAt}:${String((err && err.message) || err).slice(0, 120)}`);
   }
+  log(`sources_ms:${Date.now() - startedAt}`);
 
-  // 같은 기사 링크 중복 제거 후 제목 기준 이슈 클러스터 중복 제거
-  const seenLinks = new Set();
-  merged = merged.filter(it => it.link && !seenLinks.has(it.link) && seenLinks.add(it.link));
-  let deduped = dedupeByTitle(merged);
-  log(`fresh_total:${merged.length}:deduped:${deduped.length}`);
+  // 섹션마다 제목 기준 같은 이슈 중복을 제거하고, 맨 앞(가장 최신·주요) 기사 1건씩 고른다
+  const sectionLists = NEWS_SECTIONS
+    .map(sec => ({ sec, items: dedupeByTitle((bySection[sec.key] || []).filter(it => it && it.link)) }))
+    .filter(x => x.items.length > 0);
+  const totalFresh = sectionLists.reduce((n, x) => n + x.items.length, 0);
+  log(`fresh_total:${totalFresh}`);
 
-  // 네이버·다음에서 하나도 못 얻었을 때만 Google News RSS로 폴백 (동일한 날짜 필터 적용)
-  if (deduped.length === 0) {
-    try {
-      const xml = await fetchTextWithTimeout(RSS_TOP_URL, RSS_TIMEOUT_MS);
-      const rssItems = parseGoogleNewsRss(xml, 40).map(it => {
-        const parsed = Date.parse(it.pubDate);
-        return {
-          title: it.title,
-          link: it.link,
-          source: it.source,
-          ts: Number.isFinite(parsed) ? parsed : null,
-          provider: 'google'
-        };
-      }).filter(it => it.ts !== null && it.ts >= cutoffMs && it.ts <= nowMs + MAX_FUTURE_SKEW_MS);
-      log(`rss_fallback_ms:${Date.now() - startedAt}:n=${rssItems.length}`);
-      const seen = new Set();
-      deduped = dedupeByTitle(rssItems.filter(it => !seen.has(it.link) && seen.add(it.link)));
-    } catch (err) {
-      log(`rss_err:${Date.now() - startedAt}:${String((err && err.message) || err).slice(0, 120)}`);
-      return [];
-    }
+  const picked = [];
+  const usedLinks = new Set();
+  const pickedTokens = [];
+  for (const { sec, items } of sectionLists) {
+    const first = items.find(it => !usedLinks.has(it.link));
+    if (!first) continue;
+    picked.push({ raw: first, section: sec.label });
+    usedLinks.add(first.link);
+    pickedTokens.push(normalizeTitleTokens(first.title, first.source));
   }
-  if (!deduped.length) return [];
-
-  const candidates = deduped.slice(0, MAX_GEMINI_CANDIDATES);
-
-  if (apiKey) {
-    const preDiscovered = await discoveryPromise;
-    const picks = await summarizeWithGemini(apiKey, candidates, startedAt, preDiscovered, diag);
-    if (picks && picks.length > 0) {
-      const pickedRaw = [];
-      const usedIdx = new Set();
-      const usedUrls = new Set();
-      for (const p of picks) {
-        if (usedIdx.has(p.index)) continue;
-        const raw = candidates[p.index];
-        if (!raw) continue;
-        usedIdx.add(p.index);
-        usedUrls.add(raw.link);
-        pickedRaw.push({ raw, summary: p.summary });
-        if (pickedRaw.length >= MAX_ITEMS) break;
-      }
-      // 5개가 덜 찼으면 중복 제거된 목록에서 겹치지 않는 항목으로 채움
-      for (const raw of deduped) {
-        if (pickedRaw.length >= MAX_ITEMS) break;
-        if (usedUrls.has(raw.link)) continue;
-        const tokens = normalizeTitleTokens(raw.title, raw.source);
-        const dup = pickedRaw.some(ex => titleSimilarity(tokens, normalizeTitleTokens(ex.raw.title, ex.raw.source)) > 0);
+  // 일부 섹션이 비었으면 다른 섹션의 다음 기사(겹치지 않는 이슈)로 5건을 채운다
+  if (picked.length < MAX_ITEMS) {
+    for (const { sec, items } of sectionLists) {
+      for (const it of items) {
+        if (picked.length >= MAX_ITEMS) break;
+        if (usedLinks.has(it.link)) continue;
+        const tokens = normalizeTitleTokens(it.title, it.source);
+        const dup = pickedTokens.some(prev => titleSimilarity(tokens, prev) > 0);
         if (dup) continue;
-        usedUrls.add(raw.link);
-        pickedRaw.push({ raw, summary: '' });
-      }
-      if (pickedRaw.length > 0) {
-        await enrichExactPublishTimes(pickedRaw.map(x => x.raw));
-        const freshPicked = pickedRaw.filter(x => Number.isFinite(x.raw.ts) && x.raw.ts >= cutoffMs);
-        if (freshPicked.length > 0) return freshPicked.slice(0, MAX_ITEMS).map(x => toPublicItem(x.raw, x.summary));
+        picked.push({ raw: it, section: sec.label });
+        usedLinks.add(it.link);
+        pickedTokens.push(tokens);
       }
     }
   }
-  const fallbackRaws = deduped.slice(0, MAX_ITEMS);
-  await enrichExactPublishTimes(fallbackRaws);
-  return fallbackRaws
-    .filter(raw => Number.isFinite(raw.ts) && raw.ts >= cutoffMs)
-    .map(raw => toPublicItem(raw, ''));
+  if (picked.length === 0) return [];
+
+  const finalPicks = picked.slice(0, MAX_ITEMS);
+  log(`picked:${finalPicks.map(p => `${p.section}`).join(',')}`);
+
+  await enrichExactPublishTimes(finalPicks.map(p => p.raw));
+
+  let summaryByIndex = new Map();
+  if (apiKey) {
+    try {
+      const preDiscovered = await discoveryPromise;
+      const summaries = await summarizeWithGemini(apiKey, finalPicks, startedAt, preDiscovered, diag);
+      if (Array.isArray(summaries)) {
+        summaryByIndex = new Map(summaries.map(s => [s.index, s.summary]));
+      }
+    } catch {
+      // 요약 실패 시 lede/제목 폴백
+    }
+  }
+
+  return finalPicks.map((p, i) => toPublicItem(p.raw, summaryByIndex.get(i) || '', p.section));
 }
 
 module.exports = async function handler(req, res) {

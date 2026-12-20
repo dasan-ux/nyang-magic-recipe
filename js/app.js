@@ -29,15 +29,16 @@ import { renderMinigameView } from './views/minigameView.js';
 import { renderAlbumView, getReadyMissionCounts } from './views/albumView.js';
 
 // ===== 앱 버전 · 패치 노트 (새 버전 배포 시 APP_VERSION과 sw.js CACHE_NAME을 함께 올려요) =====
-const APP_VERSION = 'v60';
+const APP_VERSION = 'v61';
 const APP_VERSION_STORAGE_KEY = 'nyang_seen_version';
 const NEWS_DATE_STORAGE_KEY = 'nyang_last_news_date';
 const GUESTBOOK_NICK_KEY = 'nyang_guestbook_nick_v1';
 const GUESTBOOK_CAT_KEY = 'nyang_guestbook_cat_v1';
 const PATCH_NOTES = [
-  { icon: '💌', text: '마을 우측 산책로에 공용 방명록이 생겼어요 — 첫 화면의 💌 방명록 아이콘을 눌러 보세요' },
-  { icon: '🐾', text: '방명록에 닉네임·고양이 아이콘과 함께 한 줄(최대 200자)을 남기고 이웃들의 글을 볼 수 있어요' },
-  { icon: '🎨', text: '방명록 아이콘과 배경을 고양이와 스프 느낌의 따뜻한 수채화풍으로 새로 그렸어요' }
+  { icon: '✨', text: '상단 헤더를 정리했어요 — 제목과 발바닥 게이지 사이를 줄이고 음량·신문·게시판 버튼을 더 크고 반듯한 정사각형으로 맞췄어요' },
+  { icon: '🌤️', text: '하단 날씨는 오전·오후 두 개 대신 지금 기온과 현재 기상상태 이미지 하나만 보여줘요' },
+  { icon: '🗓️', text: '하단 날짜·날씨 위젯을 두 줄로 정리했어요 — 윗줄 날짜·시간, 아랫줄 지역(동)·날씨 이미지·현재 기온' },
+  { icon: '📰', text: '모찌의 오늘의 신문은 네이버 뉴스만으로 정치·경제·사회·스포츠·연예 섹션별 이슈 기사를 하나씩 전해요' }
 ];
 
 const { state: initialState, offlineReward: initialOffline } = loadState();
@@ -713,8 +714,8 @@ function initServiceWorkerUpdates() {
   });
 }
 
-// ===== 하단 메뉴 독 안 날짜·시간(KST) + 오늘의 날씨(오전/오후 · GPS 위치 기준) 위젯 =====
-const WEATHER_WIDGET_CACHE_KEY = 'nyang_weather_widget_v3'; // v58: 기본 위치 소사동 변경 → 기존 범박동 캐시를 즉시 새로 받도록 키 갱신
+// ===== 하단 메뉴 독 안 날짜·시간(KST) + 현재 날씨(GPS 위치 기준) 위젯 =====
+const WEATHER_WIDGET_CACHE_KEY = 'nyang_weather_widget_v4'; // v61: 현재 기온·현재 기상상태 아이콘 하나 표시 → 이전(오전/오후) 캐시를 즉시 새로 받도록 키 갱신
 const WEATHER_WIDGET_TTL_MS = 20 * 60 * 1000;
 const WEATHER_WIDGET_RETRY_MS = 2 * 60 * 1000;
 const WEATHER_GEO_TIMEOUT_MS = 6000;
@@ -762,27 +763,29 @@ function formatWeatherWidgetTemp(v) {
   return `${Math.round(v)}°`;
 }
 
+// 현재 기온·현재 기상상태 아이콘 하나만 표시 (v61 — 오전/오후 나눠 표시하던 것 제거)
 function applyWeatherWidgetData(data) {
-  if (!data || !data.am || !data.pm) return;
+  if (!data) return;
   const setText = (id, text) => { const el = document.getElementById(id); if (el) el.textContent = text; };
+  const curTemp = (typeof data.currentTemp === 'number' && Number.isFinite(data.currentTemp))
+    ? data.currentTemp
+    : (data.am && typeof data.am.temp === 'number' ? data.am.temp : null);
+  const curIcon = data.currentIcon || (data.am && data.am.icon) || '⛅';
+  const curSky = typeof data.currentSky === 'string' ? data.currentSky.trim() : '';
   setText('dtwLoc', data.locationShort || data.location || '');
-  setText('dtwAmIcon', data.am.icon || '⛅');
-  setText('dtwAmTemp', formatWeatherWidgetTemp(data.am.temp));
-  setText('dtwPmIcon', data.pm.icon || '⛅');
-  setText('dtwPmTemp', formatWeatherWidgetTemp(data.pm.temp));
+  setText('dtwIcon', curIcon);
+  setText('dtwTemp', formatWeatherWidgetTemp(curTemp));
   const wrap = document.getElementById('dtwWeather');
   if (wrap) {
-    const amSky = data.am.sky && data.am.sky !== '-' ? data.am.sky : '';
-    const pmSky = data.pm.sky && data.pm.sky !== '-' ? data.pm.sky : '';
-    wrap.setAttribute('aria-label', `오늘의 날씨 ${data.location ? `${data.location} ` : ''}오전 ${amSky} ${formatWeatherWidgetTemp(data.am.temp)}, 오후 ${pmSky} ${formatWeatherWidgetTemp(data.pm.temp)}`.replace(/\s+/g, ' ').trim());
+    wrap.setAttribute('aria-label', `현재 날씨 ${data.location ? `${data.location} ` : ''}${curSky ? `${curSky} ` : ''}${formatWeatherWidgetTemp(curTemp)}`.replace(/\s+/g, ' ').trim());
   }
 }
 
 function setWeatherWidgetUnavailable() {
-  const amT = document.getElementById('dtwAmTemp');
-  const pmT = document.getElementById('dtwPmTemp');
-  if (amT) amT.textContent = '–°';
-  if (pmT) pmT.textContent = '–°';
+  const tempEl = document.getElementById('dtwTemp');
+  const iconEl = document.getElementById('dtwIcon');
+  if (tempEl) tempEl.textContent = '–°';
+  if (iconEl) iconEl.textContent = '⛅';
 }
 
 // GPS 좌표 조회 — 권한 거부·미지원·시간 초과면 null(서버 기본 지역으로 폴백)
@@ -927,7 +930,7 @@ async function loadWeatherWidget({ force = false, coordsPromise = null } = {}) {
     const res = await fetch(url, { headers: { Accept: 'application/json' }, cache: 'no-store' });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const data = await res.json();
-    if (!data || !data.am || !data.pm) throw new Error('invalid weather payload');
+    if (!data || typeof data.currentTemp !== 'number' || !Number.isFinite(data.currentTemp)) throw new Error('invalid weather payload');
     applyWeatherWidgetData(data);
     weatherWidgetLoadedAt = Date.now();
     weatherWidgetDayKey = todayKey;
@@ -1913,7 +1916,7 @@ function renderModal() {
             <div class="modal-top-badge">고양이 아침 신문</div>
             <div class="modal-hero">📰</div>
             <h3>모찌의 오늘의 신문</h3>
-            <p class="modal-desc">오늘의 핫뉴스 5선을 배달하는 중이에요… 🐾</p>
+            <p class="modal-desc">정치·경제·사회·스포츠·연예 오늘의 이슈 5선을 배달하는 중이에요… 🐾</p>
           </div>
         </div>
       `;
@@ -1926,13 +1929,14 @@ function renderModal() {
               <div class="modal-top-badge">고양이 아침 신문</div>
               <div class="news-modal-hero">📰</div>
               <h3>모찌의 오늘의 신문</h3>
-              <div class="news-modal-date">${getTodayDisplayLabel()} · 오늘의 핫뉴스 ${items.length}선</div>
+              <div class="news-modal-date">${getTodayDisplayLabel()} · 섹션별 오늘의 이슈 ${items.length}선</div>
             </div>
             <div class="news-list">
               ${items.map((it, idx) => {
                 const title = escapeHtml(it.title || '');
                 const summary = escapeHtml(it.summary || '');
                 const source = escapeHtml(it.source || '');
+                const section = escapeHtml(it.section || '');
                 const rawUrl = String(it.url || '');
                 const safeUrl = /^https?:\/\//i.test(rawUrl) ? escapeHtml(rawUrl) : '#';
                 const when = formatNewsTime(it.pubDate);
@@ -1942,13 +1946,13 @@ function renderModal() {
                     <span class="news-body">
                       <strong class="news-title">${title}</strong>
                       ${summary && summary !== title ? `<span class="news-summary">${summary}</span>` : ''}
-                      <span class="news-meta">${source}${when ? ` · ${when}` : ''}</span>
+                      <span class="news-meta">${section ? `<span class="news-sec">${section}</span>` : ''}${source}${when ? ` · ${when}` : ''}</span>
                     </span>
                     <span class="news-open" aria-hidden="true">↗</span>
                   </a>`;
               }).join('')}
             </div>
-            <div class="news-foot">네이버 뉴스 · 다음 뉴스 최신 헤드라인 기준 · 기사를 누르면 원문이 새 창으로 열려요</div>
+            <div class="news-foot">네이버 뉴스 최신 헤드라인 기준 · 기사를 누르면 원문이 새 창으로 열려요</div>
             <div class="modal-btn-row">
               <button type="button" class="mini-btn outline" data-action="refresh-daily-news">새로고침</button>
               <button type="button" class="modal-primary-btn" data-action="close-modal">확인</button>

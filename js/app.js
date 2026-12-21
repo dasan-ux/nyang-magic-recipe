@@ -14,7 +14,7 @@ import {
 } from './storage.js';
 import { audio } from './audio.js';
 import { renderCatSVG, renderCostumeOverlay, getCostumePoseAnchors } from './art/cats.js';
-import { FLOOR_SPOTS, getTimePeriod } from './art/room.js';
+import { FLOOR_SPOTS, getTimePeriod, clampFurniturePos } from './art/room.js';
 import { getTodayKey, getTodayDisplayLabel } from './art/hiddenStages.js';
 import { icon } from './art/icons.js';
 import { ARCADE_GAMES, getTodayBonusGameIds, calcArcadeRewards } from './games/arcadeCatalog.js';
@@ -29,14 +29,15 @@ import { renderMinigameView } from './views/minigameView.js';
 import { renderAlbumView, getReadyMissionCounts } from './views/albumView.js';
 
 // ===== 앱 버전 · 패치 노트 (새 버전 배포 시 APP_VERSION과 sw.js CACHE_NAME을 함께 올려요) =====
-const APP_VERSION = 'v69';
+const APP_VERSION = 'v70';
 const APP_VERSION_STORAGE_KEY = 'nyang_seen_version';
 const NEWS_DATE_STORAGE_KEY = 'nyang_last_news_date';
 const GUESTBOOK_NICK_KEY = 'nyang_guestbook_nick_v1';
 const GUESTBOOK_CAT_KEY = 'nyang_guestbook_cat_v1';
 const PATCH_NOTES = [
-  { icon: '🕹️', text: '오락실 상단바를 2줄로 더 컴팩트하게 정리했어요 — 한 줄에 「오락실」·게임 제목·LV·SCORE·정산·초기화가 모두 들어가고 그 아래 TIP 한 줄이에요' },
-  { icon: '🎮', text: '모든 오락실 게임에서 하단 조작부(방향키·스와이프 패드·슬라이드 바 등)가 화면 아래로 잘리지 않고 한 화면에 전부 보여요' }
+  { icon: '🛋️', text: '「꾸미기」를 연 채 방 안 가구(창문·러그·캣타워·화분·소품)를 손가락으로 끌어 원하는 자리에 자유롭게 옮길 수 있어요' },
+  { icon: '📍', text: '옮긴 가구 위치는 층별로 저장되어 새로고침해도 그대로이며, 꾸미기 패널 위 「위치 초기화」로 한 번에 기본 배치로 되돌릴 수 있어요' },
+  { icon: '🐾', text: '고양이 새 동작 2종! 앞발로 세수하는 「그루밍」과 앞으로 쭉 늘였다 돌아오는 「기지개·하품」을 방 안에서 자연스럽게 보여줘요' }
 ];
 
 const { state: initialState, offlineReward: initialOffline } = loadState();
@@ -494,6 +495,91 @@ function bindWorldCameraGestures() {
     applyWorldCamera();
     if (app.showDecorPanel || app.showSnacks) fitRoomSplitLayout();
   });
+}
+
+// ===== v70: 꾸미기 모드 방 가구 드래그 배치 =====
+let furnDrag = null;
+
+function getFurniturePlacementsForFloor(floorId = app.activeFloor) {
+  if (!app.state.furniturePlacements || typeof app.state.furniturePlacements !== 'object') {
+    app.state.furniturePlacements = { kitchen: {}, study: {}, terrace: {} };
+  }
+  if (!app.state.furniturePlacements[floorId] || typeof app.state.furniturePlacements[floorId] !== 'object') {
+    app.state.furniturePlacements[floorId] = {};
+  }
+  return app.state.furniturePlacements[floorId];
+}
+
+function bindFurnitureDrag() {
+  if (!worldRoot) return;
+
+  worldRoot.addEventListener('pointerdown', (e) => {
+    if (app.activeTab !== 'room' || !app.showDecorPanel) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    const el = e.target && e.target.closest ? e.target.closest('.room-furn-item.is-draggable') : null;
+    if (!el) return;
+    const stage = el.closest('#roomSvg');
+    if (!stage) return;
+
+    const rect = stage.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
+    const curLeft = parseFloat(el.style.left);
+    const curTop = parseFloat(el.style.top);
+    furnDrag = {
+      el,
+      pointerId: e.pointerId,
+      rect,
+      cat: el.dataset.furnCat || '',
+      boxKey: el.dataset.furnBox || '',
+      startX: e.clientX,
+      startY: e.clientY,
+      origLeft: Number.isFinite(curLeft) ? curLeft : 50,
+      origTop: Number.isFinite(curTop) ? curTop : 50,
+      moved: false
+    };
+    el.classList.add('is-dragging');
+    try { el.setPointerCapture(e.pointerId); } catch (err) { /* 구형 브라우저 무시 */ }
+    e.preventDefault();
+    e.stopPropagation();
+  }, { passive: false });
+
+  window.addEventListener('pointermove', (e) => {
+    if (!furnDrag) return;
+    if (furnDrag.pointerId !== undefined && e.pointerId !== furnDrag.pointerId) return;
+    const dx = e.clientX - furnDrag.startX;
+    const dy = e.clientY - furnDrag.startY;
+    if (!furnDrag.moved && Math.hypot(dx, dy) < 3) return;
+    furnDrag.moved = true;
+    const leftPct = furnDrag.origLeft + (dx / furnDrag.rect.width) * 100;
+    const topPct = furnDrag.origTop + (dy / furnDrag.rect.height) * 100;
+    const next = clampFurniturePos(furnDrag.boxKey, leftPct, topPct);
+    furnDrag.el.style.left = `${next.left}%`;
+    furnDrag.el.style.top = `${next.top}%`;
+  }, { passive: true });
+
+  const finishFurnDrag = (e) => {
+    if (!furnDrag) return;
+    if (e && furnDrag.pointerId !== undefined && e.pointerId !== furnDrag.pointerId) return;
+    const d = furnDrag;
+    furnDrag = null;
+    d.el.classList.remove('is-dragging');
+    try { d.el.releasePointerCapture(d.pointerId); } catch (err) { /* 무시 */ }
+    if (!d.moved) return;
+
+    // 드래그 직후 발생하는 클릭(고양이 부르기 등) 차단
+    worldCam.lastClickBlockedUntil = Date.now() + 260;
+    const left = parseFloat(d.el.style.left);
+    const top = parseFloat(d.el.style.top);
+    if (Number.isFinite(left) && Number.isFinite(top) && d.cat) {
+      const pos = getFurniturePlacementsForFloor(app.activeFloor);
+      pos[d.cat] = { left: Math.round(left * 10) / 10, top: Math.round(top * 10) / 10 };
+      saveState(app.state);
+      d.el.classList.add('just-moved');
+      setTimeout(() => { d.el && d.el.classList.remove('just-moved'); }, 280);
+    }
+  };
+  window.addEventListener('pointerup', finishFurnDrag);
+  window.addEventListener('pointercancel', finishFurnDrag);
 }
 
 function showToast(msg) {
@@ -1385,7 +1471,7 @@ function syncSingleCatDOM(catId, m) {
   el.style.top = `${m.y.toFixed(2)}%`;
   el.style.zIndex = `${Math.round(m.y)}`;
 
-  const states = ['state-idle', 'state-walk', 'state-run', 'state-jump', 'state-wink', 'state-nuzzle', 'state-roll', 'state-sleep'];
+  const states = ['state-idle', 'state-walk', 'state-run', 'state-jump', 'state-wink', 'state-nuzzle', 'state-roll', 'state-sleep', 'state-groom', 'state-stretch'];
   const targetCls = `state-${m.state}`;
   if (!el.classList.contains(targetCls)) {
     el.classList.remove(...states);
@@ -1544,6 +1630,17 @@ function runCatMotionLoop(now) {
         return;
       }
 
+      // v70: 낮잠에서 막 깬 고양이는 한 번 기지개(stretch)를 켜고 일어난다
+      if (m.state === 'sleep' && Math.random() < 0.55) {
+        m.phase = 'free';
+        m.hotspot = null;
+        m.state = 'stretch';
+        m.emote = '🥱';
+        m.until = now + 2500 + Math.random() * 1000;
+        syncSingleCatDOM(cat.id, m);
+        return;
+      }
+
       const r = Math.random();
       if (r < 0.34) {
         const spot = pickAvailableHotspot(app.activeFloor, catsOnFloor, cat.id);
@@ -1563,7 +1660,7 @@ function runCatMotionLoop(now) {
         m.state = 'sleep';
         m.emote = 'zZ';
         m.until = now + 4200 + Math.random() * 3000;
-      } else if (r < 0.66) {
+      } else if (r < 0.62) {
         m.phase = 'free';
         m.hotspot = null;
         m.tx = 15 + Math.random() * 70;
@@ -1572,7 +1669,7 @@ function runCatMotionLoop(now) {
         m.state = 'walk';
         m.emote = '';
         m.until = now + 5200;
-      } else if (r < 0.80) {
+      } else if (r < 0.72) {
         m.phase = 'free';
         m.hotspot = null;
         const farX = m.x < 50 ? (58 + Math.random() * 27) : (15 + Math.random() * 27);
@@ -1582,18 +1679,32 @@ function runCatMotionLoop(now) {
         m.state = 'run';
         m.emote = '💨';
         m.until = now + 3400;
-      } else if (r < 0.90) {
+      } else if (r < 0.79) {
         m.phase = 'free';
         m.hotspot = null;
         m.state = 'wink';
         m.emote = '😉';
         m.until = now + 1800 + Math.random() * 900;
-      } else if (r < 0.96) {
+      } else if (r < 0.85) {
         m.phase = 'free';
         m.hotspot = null;
         m.state = 'nuzzle';
         m.emote = '💕';
         m.until = now + 1700 + Math.random() * 900;
+      } else if (r < 0.91) {
+        // v70: 그루밍 — 몸을 살짝 웅크리고 앞발로 톡톡 세수하기
+        m.phase = 'free';
+        m.hotspot = null;
+        m.state = 'groom';
+        m.emote = '🐾';
+        m.until = now + 2300 + Math.random() * 1100;
+      } else if (r < 0.96) {
+        // v70: 기지개·하품하기 — 앞으로 몸을 길게 늘였다가 돌아오기
+        m.phase = 'free';
+        m.hotspot = null;
+        m.state = 'stretch';
+        m.emote = '🥱';
+        m.until = now + 2500 + Math.random() * 1000;
       } else {
         m.phase = 'free';
         m.hotspot = null;
@@ -4018,6 +4129,19 @@ document.addEventListener('click', (e) => {
         return;
       }
 
+      case 'reset-furn-positions': {
+        audio.pop();
+        const floorId = app.activeFloor;
+        const cur = app.state.furniturePlacements && app.state.furniturePlacements[floorId];
+        const hadCustom = Boolean(cur && Object.keys(cur).length > 0);
+        if (app.state.furniturePlacements) delete app.state.furniturePlacements[floorId];
+        furnDrag = null;
+        saveState(app.state);
+        showToast(hadCustom ? '이 층의 가구를 기본 위치로 되돌렸어요.' : '이미 기본 위치에 있어요.');
+        render();
+        return;
+      }
+
       case 'set-album-tab':
         audio.pop();
         app.albumSubTab = btn.dataset.tab;
@@ -4223,7 +4347,7 @@ document.addEventListener('click', (e) => {
   }
 
   const roomStage = e.target.closest('#roomSvg');
-  if (roomStage && !e.target.closest('button')) {
+  if (roomStage && !e.target.closest('button') && !app.showDecorPanel) {
     const rect = roomStage.getBoundingClientRect();
     const xPct = ((e.clientX - rect.left) / rect.width) * 100;
     const yPct = ((e.clientY - rect.top) / rect.height) * 100;
@@ -4315,6 +4439,7 @@ if (initialOffline) {
 enqueuePatchNoticeIfNeeded();
 
 bindWorldCameraGestures();
+bindFurnitureDrag();
 render();
 initDateTimeWeatherWidget();
 

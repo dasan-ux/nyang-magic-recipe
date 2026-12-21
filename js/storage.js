@@ -194,6 +194,29 @@ function normalizeFloorEquipped(parsed) {
   };
 }
 
+// v70: 꾸미기 모드에서 드래그로 옮긴 방 가구 좌표(층별 · 카테고리별 left/top %)
+const FURN_POS_CATEGORIES = ['window', 'cattower', 'rug', 'plant', 'prop'];
+function sanitizeFurniturePlacements(raw) {
+  const out = { kitchen: {}, study: {}, terrace: {} };
+  if (!raw || typeof raw !== 'object') return out;
+  for (const floorId of VALID_FLOOR_IDS) {
+    const src = raw[floorId];
+    if (!src || typeof src !== 'object') continue;
+    for (const cat of FURN_POS_CATEGORIES) {
+      const p = src[cat];
+      if (!p || typeof p !== 'object') continue;
+      const left = Number(p.left);
+      const top = Number(p.top);
+      if (!Number.isFinite(left) || !Number.isFinite(top)) continue;
+      out[floorId][cat] = {
+        left: Math.max(0, Math.min(100, Math.round(left * 10) / 10)),
+        top: Math.max(0, Math.min(100, Math.round(top * 10) / 10))
+      };
+    }
+  }
+  return out;
+}
+
 function sanitizeLoadedState(parsed) {
   const base = createInitialState();
   const byFloor = normalizeFloorEquipped(parsed);
@@ -291,6 +314,7 @@ function sanitizeLoadedState(parsed) {
     orders,
     equipped: byFloor.kitchen,
     equippedByFloor: byFloor,
+    furniturePlacements: sanitizeFurniturePlacements(parsed.furniturePlacements),
     settings: {
       ...base.settings,
       ...(parsed.settings || {}),
@@ -354,6 +378,7 @@ export function createInitialState() {
       study: createDefaultFloorEquipped('study'),
       terrace: createDefaultFloorEquipped('terrace')
     },
+    furniturePlacements: { kitchen: {}, study: {}, terrace: {} },
     mergeBoard: createInitialBoard(),
     discoveredRecipes: ['soup_1', 'bakery_1', 'tea_1'],
     orders: [],

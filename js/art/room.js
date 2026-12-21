@@ -157,27 +157,82 @@ function getMissingPngSet() {
   return window.__nyangMissingFurn;
 }
 
+// ===== v70: 방 가구 드래그 배치 — 카테고리별 기본 박스(중앙 기준 %)와 이동 가능 영역 =====
+// zone 'wall'  : 벽면(위쪽 0~64%) 안에서만 이동 (창문·천장 가랜드)
+// zone 'floor' : 바닥·방 내부 영역 안에서만 이동 (러그·캣타워·화분·소품)
+export const FURN_BOXES = {
+  window:         { left: 50, top: 30, w: 46, h: 40, zone: 'wall' },
+  plant_garland:  { left: 50, top: 7,  w: 70, h: 10, zone: 'wall' },
+  cattower_box:   { left: 16, top: 60, w: 22, h: 30, zone: 'floor' },
+  cattower_tall:  { left: 16, top: 55, w: 24, h: 44, zone: 'floor' },
+  rug:            { left: 50, top: 81, w: 62, h: 36, zone: 'floor' },
+  plant_lamp:     { left: 86, top: 58, w: 17, h: 30, zone: 'floor' },
+  plant:          { left: 86, top: 58, w: 17, h: 30, zone: 'floor' },
+  prop:           { left: 72, top: 66, w: 18, h: 26, zone: 'floor' }
+};
+
+// 가구 박스가 방 밖으로 사라지지 않도록 중앙 좌표(left, top %)를 안전 범위로 clamp
+export function clampFurniturePos(boxKey, left, top) {
+  const box = FURN_BOXES[boxKey];
+  if (!box) return { left: 50, top: 50 };
+  const halfW = box.w / 2;
+  const halfH = box.h / 2;
+  const xMin = halfW + 1;
+  const xMax = 99 - halfW;
+  let yMin, yMax;
+  if (box.zone === 'wall') {
+    yMin = halfH + 0.5;
+    yMax = 64 - halfH;
+  } else {
+    yMin = Math.max(50, halfH + 1);
+    yMax = 99 - halfH;
+  }
+  const l = (typeof left === 'number' && Number.isFinite(left)) ? left : box.left;
+  const tp = (typeof top === 'number' && Number.isFinite(top)) ? top : box.top;
+  return {
+    left: Math.round(Math.max(xMin, Math.min(xMax, l)) * 10) / 10,
+    top: Math.round(Math.max(yMin, Math.min(yMax, tp)) * 10) / 10
+  };
+}
+
+function resolveFurniturePos(boxKey, placement) {
+  const box = FURN_BOXES[boxKey];
+  if (!placement || typeof placement.left !== 'number' || typeof placement.top !== 'number'
+      || !Number.isFinite(placement.left) || !Number.isFinite(placement.top)) {
+    return { left: box.left, top: box.top };
+  }
+  return clampFurniturePos(boxKey, placement.left, placement.top);
+}
+
 // 공통 가구 레이어 렌더러 (수채화 PNG 우선 -> 미등록/미업로드 시 SVG 자동 Fallback)
-function renderFurnitureLayerWithPng(pngSrc, altText, posStyle, zIndex, fallbackSvgHtml) {
+// v70: 저장된 좌표(placement)로 위치를 옮기고, 꾸미기 모드(editMode)에서는 포인터 드래그 대상이 된다.
+function renderFurnitureLayerWithPng(pngSrc, altText, boxKey, zIndex, fallbackSvgHtml, dragCtx = null) {
   const missing = getMissingPngSet();
   const canTryPng = Boolean(pngSrc && !missing.has(pngSrc));
+  const box = FURN_BOXES[boxKey];
+  const pos = resolveFurniturePos(boxKey, dragCtx?.placement);
+  const editMode = Boolean(dragCtx?.editMode);
+  const cat = dragCtx?.category || '';
 
   // posStyle은 방 무대 기준 % 슬롯 박스(width + height) — 크롭된 PNG의 가로·세로 비율이 달라도
   // 슬롯 안에 비율을 유지한 채(contain) 가운데 정렬되어 벽·바닥 경계를 넘지 않게 함 (v62)
+  const posStyle = `left:${pos.left}%;top:${pos.top}%;transform:translate(-50%,-50%);width:${box.w}%;height:${box.h}%`;
+  const outerAttrs = `class="room-furn-item${editMode ? ' is-draggable' : ''}" data-furn-cat="${cat}" data-furn-box="${boxKey}"${editMode ? ` title="${altText} — 끌어서 이동"` : ''}`;
+
   if (!canTryPng) {
     return `
-      <div style="position:absolute;${posStyle};display:flex;align-items:center;justify-content:center;pointer-events:none;z-index:${zIndex};">
-        <div style="width:100%;max-height:100%;display:flex;align-items:center;justify-content:center;">${fallbackSvgHtml}</div>
+      <div ${outerAttrs} style="position:absolute;${posStyle};display:flex;align-items:center;justify-content:center;z-index:${zIndex};">
+        <div style="width:100%;max-height:100%;display:flex;align-items:center;justify-content:center;pointer-events:none;">${fallbackSvgHtml}</div>
       </div>
     `;
   }
 
   return `
-    <div style="position:absolute;${posStyle};display:flex;align-items:center;justify-content:center;pointer-events:none;z-index:${zIndex};">
+    <div ${outerAttrs} style="position:absolute;${posStyle};display:flex;align-items:center;justify-content:center;z-index:${zIndex};">
       <img src="${pngSrc}" alt="${altText}" class="room-furn-png" draggable="false"
-           style="max-width:100%;max-height:100%;width:auto;height:auto;display:block;filter:${SOFT_SHADOW};"
+           style="max-width:100%;max-height:100%;width:auto;height:auto;display:block;filter:${SOFT_SHADOW};pointer-events:none;"
            onerror="window.__nyangMissingFurn&&window.__nyangMissingFurn.add('${pngSrc}');this.style.display='none';if(this.nextElementSibling)this.nextElementSibling.style.display='flex';" />
-      <div class="room-furn-svg-fallback" style="display:none;max-width:100%;max-height:100%;align-items:center;justify-content:center;">
+      <div class="room-furn-svg-fallback" style="display:none;max-width:100%;max-height:100%;align-items:center;justify-content:center;pointer-events:none;">
         ${fallbackSvgHtml}
       </div>
     </div>
@@ -411,7 +466,7 @@ function renderWallpaperLayer(wallItem, floorId) {
 }
 
 // ===== 2. 창문 · 커튼 (수채화 PNG 우선 + 동화책 SVG Fallback) =====
-function renderWindowSection(winItem, period, floorId) {
+function renderWindowSection(winItem, period, floorId, dragCtx = null) {
   const id = winItem?.id || 'win_basic';
   const c = winItem?.previewColor || '#FFD6E0';
   const v = winItem?.visual || '';
@@ -530,14 +585,15 @@ function renderWindowSection(winItem, period, floorId) {
   return renderFurnitureLayerWithPng(
     FURNITURE_PNG_MAP[id],
     winItem?.name || '창문',
-    'left:50%;top:30%;transform:translate(-50%,-50%);width:46%;height:40%',
+    'window',
     2,
-    fallbackSvg
+    fallbackSvg,
+    dragCtx
   );
 }
 
 // ===== 3. 러그 · 쿠션 (펠트 수채화 질감) =====
-function renderRugDecor(item) {
+function renderRugDecor(item, dragCtx = null) {
   if (!item || item.id === 'rug_none') return '';
   const c = item.previewColor || '#FFE4EC';
   const id = item.id;
@@ -586,14 +642,15 @@ function renderRugDecor(item) {
   return renderFurnitureLayerWithPng(
     FURNITURE_PNG_MAP[id],
     item.name,
-    'left:50%;top:81%;transform:translate(-50%,-50%);width:62%;height:36%',
+    'rug',
     3,
-    fallbackSvg
+    fallbackSvg,
+    dragCtx
   );
 }
 
 // ===== 4. 캣타워 · 숨숨집 (원목·쿠션 수채화 질감) =====
-function renderCatTowerDecor(item) {
+function renderCatTowerDecor(item, dragCtx = null) {
   if (!item) return '';
   const c = item.previewColor || '#E6C29F';
   const id = item.id;
@@ -612,9 +669,10 @@ function renderCatTowerDecor(item) {
     return renderFurnitureLayerWithPng(
       FURNITURE_PNG_MAP[id],
       item.name,
-      'left:16%;top:60%;transform:translate(-50%,-50%);width:22%;height:30%',
+      'cattower_box',
       3,
-      fallbackSvg
+      fallbackSvg,
+      dragCtx
     );
   }
 
@@ -639,9 +697,10 @@ function renderCatTowerDecor(item) {
     return renderFurnitureLayerWithPng(
       FURNITURE_PNG_MAP[id],
       item.name,
-      'left:16%;top:55%;transform:translate(-50%,-50%);width:24%;height:44%',
+      'cattower_tall',
       3,
-      fallbackSvg
+      fallbackSvg,
+      dragCtx
     );
   }
 
@@ -659,14 +718,15 @@ function renderCatTowerDecor(item) {
   return renderFurnitureLayerWithPng(
     FURNITURE_PNG_MAP[id],
     item.name,
-    'left:16%;top:60%;transform:translate(-50%,-50%);width:22%;height:30%',
+    'cattower_box',
     3,
-    fallbackSvg
+    fallbackSvg,
+    dragCtx
   );
 }
 
 // ===== 5. 화분 · 조명 (따뜻한 버터 글로우 & 테라코타 질감) =====
-function renderPlantDecor(item) {
+function renderPlantDecor(item, dragCtx = null) {
   if (!item || item.id === 'plant_none') return '';
   const c = item.previewColor || '#CBE8CE';
   const id = item.id;
@@ -684,15 +744,15 @@ function renderPlantDecor(item) {
         <circle cx="40" cy="52" r="5.5" fill="#FFF2B2" stroke="${STORY_INK}" stroke-width="1.8"/>
       </svg>
     `;
-    const lampBox = id === 'plant_sungarland'
-      ? 'left:50%;top:7%;transform:translate(-50%,-50%);width:70%;height:10%'
-      : 'left:86%;top:58%;transform:translate(-50%,-50%);width:17%;height:30%';
+    // 천장 가랜드(sungarland)는 벽면 위쪽 영역, 나머지 조명은 바닥 쪽 영역에서 이동
+    const lampBoxKey = id === 'plant_sungarland' ? 'plant_garland' : 'plant_lamp';
     return renderFurnitureLayerWithPng(
       FURNITURE_PNG_MAP[id],
       item.name,
-      lampBox,
+      lampBoxKey,
       3,
-      fallbackSvg
+      fallbackSvg,
+      dragCtx
     );
   }
 
@@ -712,14 +772,15 @@ function renderPlantDecor(item) {
   return renderFurnitureLayerWithPng(
     FURNITURE_PNG_MAP[id],
     item.name,
-    'left:86%;top:58%;transform:translate(-50%,-50%);width:17%;height:30%',
+    'plant',
     3,
-    fallbackSvg
+    fallbackSvg,
+    dragCtx
   );
 }
 
 // ===== 6. 원목 협탁 + 작은 소품 (수채화 PNG 우선 + 동화책 SVG Fallback) =====
-function renderSmallPropDecor(item) {
+function renderSmallPropDecor(item, dragCtx = null) {
   if (!item) return '';
   const id = item.id;
   const c = item.previewColor || '#FFE3C2';
@@ -776,9 +837,10 @@ function renderSmallPropDecor(item) {
   return renderFurnitureLayerWithPng(
     FURNITURE_PNG_MAP[id],
     item.name,
-    'left:72%;top:66%;transform:translate(-50%,-50%);width:18%;height:26%',
+    'prop',
     3,
-    fallbackSvg
+    fallbackSvg,
+    dragCtx
   );
 }
 
@@ -883,7 +945,7 @@ export function renderFurniturePixelBadge(item) {
 }
 
 // 해당 층의 배치 가구만 읽어 렌더링
-function renderEquippedDecorProps(equipped = {}, floorId, period) {
+function renderEquippedDecorProps(equipped = {}, floorId, period, options = {}) {
   const wallItem = FURNITURE.find(f => f.id === equipped.wallpaper);
   const winItem = FURNITURE.find(f => f.id === equipped.window);
   const towerItem = FURNITURE.find(f => f.id === equipped.cattower);
@@ -891,13 +953,18 @@ function renderEquippedDecorProps(equipped = {}, floorId, period) {
   const plantItem = FURNITURE.find(f => f.id === equipped.plant);
   const propItem = FURNITURE.find(f => f.id === equipped.prop);
 
+  // v70: 층별 드래그 저장 좌표(placements)와 꾸미기 편집 모드 전달
+  const placements = options.placements || {};
+  const editMode = Boolean(options.editMode);
+  const dragCtxFor = (category) => ({ category, placement: placements[category], editMode });
+
   let html = '';
   html += renderWallpaperLayer(wallItem, floorId);
-  html += renderWindowSection(winItem, period, floorId);
-  html += renderRugDecor(rugItem);
-  html += renderCatTowerDecor(towerItem);
-  html += renderPlantDecor(plantItem);
-  html += renderSmallPropDecor(propItem);
+  html += renderWindowSection(winItem, period, floorId, dragCtxFor('window'));
+  html += renderRugDecor(rugItem, dragCtxFor('rug'));
+  html += renderCatTowerDecor(towerItem, dragCtxFor('cattower'));
+  html += renderPlantDecor(plantItem, dragCtxFor('plant'));
+  html += renderSmallPropDecor(propItem, dragCtxFor('prop'));
 
   // 방(마을) 안쪽 가마솥은 월드맵/하단 가마솥과 중복되므로 렌더하지 않음
 
@@ -939,11 +1006,14 @@ function getCatPoseImgPath(catId, { isHappy = false, isSleep = false, motionStat
   return baseSrc;
 }
 
-export function renderRoomSVG(state, happyCatIds = new Set(), floorId = 'kitchen') {
+export function renderRoomSVG(state, happyCatIds = new Set(), floorId = 'kitchen', options = {}) {
   const period = getTimePeriod(state.settings?.timeOverride);
   const unlockedFloors = state.unlockedFloors || ['kitchen'];
   const floorEquipped = getEquippedForFloor(state, floorId);
   const walkToggle = Math.floor(Date.now() / 260) % 2 === 1;
+  // v70: 꾸미기 모드(editMode)에서 방 안 가구를 드래그로 옮길 수 있고, 층별 저장 좌표를 반영
+  const editMode = Boolean(options.editMode);
+  const placements = (state.furniturePlacements && state.furniturePlacements[floorId]) || {};
 
   const catsToDraw = (state.ownedCats || [])
     .map(id => CATS.find(c => c.id === id))
@@ -997,8 +1067,8 @@ export function renderRoomSVG(state, happyCatIds = new Set(), floorId = 'kitchen
   ` : '';
 
   return `
-    <div class="anime-room-stage period-${period}" id="roomSvg">
-      ${renderEquippedDecorProps(floorEquipped, floorId, period)}
+    <div class="anime-room-stage period-${period}${editMode ? ' room-edit-mode' : ''}" id="roomSvg">
+      ${renderEquippedDecorProps(floorEquipped, floorId, period, { placements, editMode })}
       <div class="room-atmosphere-layer period-${period}"></div>
       <div class="sunmotes-layer">
         <span class="mote m1"></span>

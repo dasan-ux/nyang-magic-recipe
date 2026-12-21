@@ -174,6 +174,7 @@ export function renderWorldDrawer(ctx) {
       <div class="snack-drawer-header">
         <span>${icon('decor')} <strong>${currentFloorObj.shortName}</strong> 인테리어 <small>${state.ownedFurniture.length}/${FURNITURE.length}</small></span>
         <div class="drawer-head-right">
+          <button type="button" class="mini-btn outline reset-pos-btn" data-action="reset-furn-positions" title="이 층의 가구를 기본 위치로 되돌리기">↺ 위치 초기화</button>
           ${previewFurnId ? `<button type="button" class="mini-btn outline" data-action="cancel-preview-furn">미리보기 끄기</button>` : ''}
           <button type="button" class="icon-close-btn" data-action="toggle-decor" aria-label="닫기">${icon('close')}</button>
         </div>
@@ -186,7 +187,7 @@ export function renderWorldDrawer(ctx) {
         `).join('')}
       </div>
       <div class="decor-cat-summary">
-        <span>${currentFloorObj.shortName} 전용 배치 · 보유 ${ownedInCat} / ${catItems.length}종 · 카드 터치 시 미리보기</span>
+        <span>${currentFloorObj.shortName} 전용 배치 · 보유 ${ownedInCat}/${catItems.length}종 · 카드 터치=미리보기 · 방 안 아이템을 끌어서 이동</span>
       </div>
       <div class="decor-grid">
         ${catItems.map(item => {
@@ -326,7 +327,7 @@ export function renderWorldMap(ctx) {
 
           <div class="wm-house-frame">
             <div class="room-canvas-wrap wm-room-wrap" id="roomCanvasWrap">
-              ${renderRoomSVG(roomRenderState, happyCats, activeFloor)}
+              ${renderRoomSVG(roomRenderState, happyCats, activeFloor, { editMode: showDecorPanel && isFloorUnlocked })}
               ${bubbleHtml}
               ${lockedOverlayHtml}
               ${previewFurnObj ? `

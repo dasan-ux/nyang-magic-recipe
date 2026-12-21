@@ -3,7 +3,8 @@
 import {
   CATS, SNACKS, HOUSE_FLOORS, FURNITURE_CATEGORIES, FURNITURE,
   DAILY_QUESTS, getIncomePerSec, getDailyHiddenProgress,
-  getTodayGuest, getCatDisplayName, getEquippedForFloor, formatNum
+  getTodayGuest, getCatDisplayName, getEquippedForFloor, formatNum,
+  canAffordItem, formatPriceLabel, rarityBadgeHtml
 } from '../data.js';
 import { getTodayKey } from '../art/hiddenStages.js';
 import { renderCatSVG } from '../art/cats.js';
@@ -180,6 +181,7 @@ export function renderWorldDrawer(ctx) {
         </div>
       </div>
       <div class="cat-pills-scroll" role="tablist">
+        <button type="button" class="cat-pill ls-entry-pill" data-action="open-limited-shop">✨ 오늘의 한정</button>
         ${FURNITURE_CATEGORIES.map(c => `
           <button type="button" class="cat-pill ${activeDecorCat === c.id ? 'active' : ''}" data-action="select-decor-cat" data-cat="${c.id}">
             ${c.label}
@@ -187,7 +189,7 @@ export function renderWorldDrawer(ctx) {
         `).join('')}
       </div>
       <div class="decor-cat-summary">
-        <span>${currentFloorObj.shortName} 전용 배치 · 보유 ${ownedInCat}/${catItems.length}종 · 방 안 아이템을 한 손가락으로 끌어 이동, 두 손가락으로 크기·회전 조절</span>
+        <span>${currentFloorObj.shortName} 전용 배치 · 보유 ${ownedInCat}/${catItems.length}종 · <strong class="cps-rule">배치 100% · 보관 20%</strong> CPS · 한 손가락 이동, 두 손가락 크기·회전</span>
       </div>
       <div class="decor-grid">
         ${catItems.map(item => {
@@ -195,13 +197,15 @@ export function renderWorldDrawer(ctx) {
           const isEquipped = floorEquipped[item.category] === item.id;
           const isPreviewing = previewFurnId === item.id;
           const isHiddenLocked = item.isHidden && !isOwned;
-          const canBuy = !isHiddenLocked && state.jelly >= item.cost;
+          const canBuy = !isHiddenLocked && canAffordItem(item, state);
+          const priceLabel = formatPriceLabel(item);
+          const hasStars = (item.starCost || 0) > 0;
 
           let btnHtml = '';
           if (isEquipped) btnHtml = `<button type="button" class="decor-btn equipped" disabled>배치중</button>`;
           else if (isOwned) btnHtml = `<button type="button" class="decor-btn equip" data-action="equip-furn" data-furn-id="${item.id}">배치</button>`;
           else if (isHiddenLocked) btnHtml = `<button type="button" class="decor-btn hidden-lock" data-action="hidden-item-hint">히든 전설</button>`;
-          else btnHtml = `<button type="button" class="decor-btn buy ${canBuy ? '' : 'disabled'}" data-action="buy-furn" data-furn-id="${item.id}">${icon('paw')} ${formatNum(item.cost)}</button>`;
+          else btnHtml = `<button type="button" class="decor-btn buy ${canBuy ? '' : 'disabled'} ${hasStars ? 'has-stars' : ''}" data-action="buy-furn" data-furn-id="${item.id}">${priceLabel}</button>`;
 
           // v62~v63: 수채화 PNG가 있는 가구·벽지(21종)는 꾸미기 목록 썸네일도 수채화 그림으로 표시 (잠긴 히든 ???는 기존 이모지 유지)
           const showPngThumb = Boolean(FURNITURE_PNG_MAP[item.id]) && !isHiddenLocked;
@@ -214,7 +218,7 @@ export function renderWorldDrawer(ctx) {
               <button type="button" class="decor-swatch big ${showPngThumb ? 'soup-swatch' : ''}" style="${swatchStyle}"
                       data-action="${isHiddenLocked ? 'hidden-item-hint' : 'preview-furn'}" data-furn-id="${item.id}" title="미리보기">
                 ${showPngThumb ? renderFurniturePixelBadge(item) : `<span class="decor-swatch-icon">${item.icon || '✦'}</span>`}
-                ${item.isHidden ? '<span class="legendary-mini-tag">전설</span>' : ''}
+                ${rarityBadgeHtml(item.rarity)}
                 ${isPreviewing ? '<span class="preview-mini-tag">미리보기</span>' : ''}
               </button>
               <div class="decor-body">
@@ -332,6 +336,7 @@ export function renderWorldMap(ctx) {
               ${lockedOverlayHtml}
               ${previewFurnObj ? `
                 <div class="wm-preview-banner">
+                  ${rarityBadgeHtml(previewFurnObj.rarity)}
                   <span>✨ '${previewFurnObj.name}' 미리보기 중</span>
                   <button type="button" data-action="cancel-preview-furn">취소</button>
                 </div>

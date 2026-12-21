@@ -6,15 +6,20 @@ import {
   getMergeItemMeta, getMaxEnergy, getIncomePerSec, getChefRank,
   getDailyHiddenProgress, getTodayGuest, getCatDisplayName,
   getCostumeInventoryInfo, getOrderComboMult, getCatLevelInfo, getCatCareStatus,
-  getEquippedForFloor, formatNum
+  getEquippedForFloor, formatNum,
+  getItemPrice, canAffordItem, formatPriceLabel, rarityBadgeHtml
 } from './data.js';
 import {
   loadState, saveState, exportSaveCode, importSaveCode, formatDuration,
   generateOrder, ensureDailyState, getEnergyRecoverIntervalSec, computeOfflineProgress
 } from './storage.js';
+import {
+  getDailyLimitedOffers, getKstDateKey, getMsUntilKstMidnight, formatHms,
+  isLimitedBoughtToday, markLimitedBought
+} from './limitedShop.js';
 import { audio } from './audio.js';
-import { renderCatSVG, renderCostumeOverlay, getCostumePoseAnchors } from './art/cats.js';
-import { FLOOR_SPOTS, getTimePeriod, clampFurniturePos, clampFurnitureScale, clampFurnitureRotate } from './art/room.js';
+import { renderCatSVG, renderCostumeOverlay, getCostumePoseAnchors, renderCostumePixelBadge } from './art/cats.js';
+import { FLOOR_SPOTS, getTimePeriod, clampFurniturePos, clampFurnitureScale, clampFurnitureRotate, renderFurniturePixelBadge } from './art/room.js';
 import { getTodayKey, getTodayDisplayLabel } from './art/hiddenStages.js';
 import { icon } from './art/icons.js';
 import { ARCADE_GAMES, getTodayBonusGameIds, calcArcadeRewards } from './games/arcadeCatalog.js';
@@ -29,15 +34,16 @@ import { renderMinigameView } from './views/minigameView.js';
 import { renderAlbumView, getReadyMissionCounts } from './views/albumView.js';
 
 // ===== 앱 버전 · 패치 노트 (새 버전 배포 시 APP_VERSION과 sw.js CACHE_NAME을 함께 올려요) =====
-const APP_VERSION = 'v73';
+const APP_VERSION = 'v74';
 const APP_VERSION_STORAGE_KEY = 'nyang_seen_version';
 const NEWS_DATE_STORAGE_KEY = 'nyang_last_news_date';
 const GUESTBOOK_NICK_KEY = 'nyang_guestbook_nick_v1';
 const GUESTBOOK_CAT_KEY = 'nyang_guestbook_cat_v1';
 const PATCH_NOTES = [
-  { icon: '🖼️', text: '방 꾸미기 수채화 아이템 120종이 새로 추가됐어요! 벽지·창문·캣타워·러그·화분·소품 6개 카테고리마다 20종씩 늘어 총 40종씩 골라 꾸밀 수 있어요' },
-  { icon: '🎀', text: '냥이 의상실에도 수채화 의상 160종이 들어왔어요 — 리본·모자·마법·왕관·화관·안경·목도리·오라 8개 카테고리마다 20종씩 총 32종으로 늘었어요' },
-  { icon: '✨', text: '방 120종 + 의상 160종, 총 280종 수채화 PNG가 한꺼번에 추가되어 꾸미기와 옷장이 훨씬 풍성해졌어요 (안경은 반투명 렌즈, 오라는 고양이 뒤 레이어로 자연스럽게 비쳐요)' }
+  { icon: '💎', text: '아이템에 등급이 생겼어요 — 일반 · 레어 · 에픽 · 전설(히든) 배지가 꾸미기와 옷장 카드에 보여요. 등급이 높을수록 가격이 가파르게 올라가요' },
+  { icon: '⭐', text: '전설 아이템은 발바닥 젤리와 소망 별을 함께 사용해요 (예: 🐾 1.2M + ★ 350). 의상 가격도 등급별로 크게 올랐어요' },
+  { icon: '📉', text: '방에 배치한 가구만 CPS 100%, 보관 중인 가구는 20%만 합산돼요. 쉬는 동안 모으는 보상은 최대 4시간까지만 쌓여요' },
+  { icon: '✨', text: '매일 자정(한국 시간) 새로 바뀌는 「오늘의 한정 상점」이 열렸어요 — 방 가구 2종 + 고양이 의상 2종, -15% 할인 · 오늘 1회 구매' }
 ];
 
 const { state: initialState, offlineReward: initialOffline } = loadState();
@@ -2151,7 +2157,7 @@ function renderModal() {
           <div class="modal-hero">🧺</div>
           <h3>${nickname} 쉬는 동안 모았어요!</h3>
           <p class="modal-desc">
-            <strong>${formatDuration(m.elapsedSec)}</strong> 동안 고양이들이 집을 지키며 발바닥 젤리와 에너지를 채워뒀어요.
+            <strong>${formatDuration(m.elapsedSec)}</strong> 동안 고양이들이 집을 지키며 발바닥 젤리와 에너지를 채워뒀어요. (최대 4시간)
           </p>
           ${renderRewardPills({ jelly: m.jelly, hearts: m.hearts, energy: m.recoveredEnergy || 0 })}
           <button type="button" class="modal-primary-btn" data-action="claim-offline">선물 바구니 받기</button>
@@ -2305,9 +2311,88 @@ function renderModal() {
         </div>
       </div>
     `;
+  } else if (m.type === 'limited-shop') {
+    modalRoot.innerHTML = renderLimitedShopModal();
   } else if (m.type === 'guestbook') {
     modalRoot.innerHTML = renderGuestbookModal(m);
   }
+}
+
+// ===== v74 오늘의 한정 상점 (한국 시간 자정 일일 로테이션 · -15% · 오늘 1회 구매) =====
+function renderLimitedShopModal() {
+  const dateKey = getKstDateKey();
+  const offers = getDailyLimitedOffers(dateKey);
+  const countdown = formatHms(getMsUntilKstMidnight());
+
+  const cardsHtml = offers.map(offer => {
+    const item = offer.item;
+    const isFurniture = offer.kind === 'furniture';
+    const owned = isFurniture
+      ? app.state.ownedFurniture.includes(item.id)
+      : getCostumeInventoryInfo(item.id, app.state).owned > 0;
+    const boughtToday = isLimitedBoughtToday(app.state, item.id, dateKey);
+    const affordable = canAffordItem(offer, app.state);
+    const oldPrice = formatPriceLabel(item);
+    const newPrice = formatPriceLabel(offer);
+    const subText = isFurniture
+      ? (item.jellyPerSec > 0 ? `배치 시 +${(item.jellyPerSec * 0.65).toFixed(1)}/s` : '기본 테마')
+      : (item.bonusPct > 0 ? `수익 보너스 +${item.bonusPct}%` : '기본 모습');
+
+    let stateHtml = '';
+    if (owned) {
+      stateHtml = `<button type="button" class="ls-buy-btn done" disabled>보유 완료</button>`;
+    } else if (boughtToday) {
+      stateHtml = `<button type="button" class="ls-buy-btn done" disabled>오늘 구매 완료</button>`;
+    } else {
+      stateHtml = `<button type="button" class="ls-buy-btn ${affordable ? '' : 'disabled'}"
+              data-action="buy-limited" data-kind="${offer.kind}" data-item-id="${item.id}">${newPrice}</button>`;
+    }
+
+    return `
+      <div class="ls-card ${owned ? 'is-owned' : ''} ${item.isHidden ? 'is-legendary' : ''}" data-kind="${offer.kind}" data-item-id="${item.id}">
+        <div class="ls-thumb-wrap">
+          <div class="ls-thumb">${isFurniture ? renderFurniturePixelBadge(item) : renderCostumePixelBadge(item)}</div>
+          <span class="ls-discount-badge">-${offer.discountPct}%</span>
+          ${rarityBadgeHtml(item.rarity)}
+        </div>
+        <div class="ls-name">${item.name}</div>
+        <div class="ls-sub"><span class="ls-kind">${isFurniture ? '방 가구' : '고양이 의상'}</span> ${subText}</div>
+        <div class="ls-prices">
+          <span class="ls-price-old">${oldPrice}</span>
+          <span class="ls-price-new">${newPrice}</span>
+        </div>
+        <div class="ls-once-tag">오늘 1회 구매</div>
+        ${stateHtml}
+      </div>
+    `;
+  }).join('');
+
+  return `
+    <div class="modal-backdrop" data-modal-backdrop="true">
+      <div class="modal-card modal-pop limited-shop-modal">
+        <div class="ls-head">
+          <div class="modal-top-badge">✨ 오늘의 한정 상점</div>
+          <button type="button" class="icon-close-btn" data-action="close-modal" aria-label="닫기">${icon('close')}</button>
+        </div>
+        <h3>오늘만 이 가격, -15%</h3>
+        <div class="ls-countdown-row">
+          <span>한국 시간 자정에 새로 열려요 · 남은 시간</span>
+          <strong class="ls-countdown" id="limitedCountdown">${countdown}</strong>
+        </div>
+        <div class="ls-grid">${cardsHtml}</div>
+        <div class="ls-foot-note">레어 · 에픽 · 전설 아이템이 매일 4종씩 새로 골라져요 · 오늘 1회 구매</div>
+      </div>
+    </div>
+  `;
+}
+
+function updateLimitedShopCountdown() {
+  if (!app.modal || app.modal.type !== 'limited-shop') return;
+  const el = document.getElementById('limitedCountdown');
+  const msLeft = getMsUntilKstMidnight();
+  if (el) el.textContent = formatHms(msLeft);
+  // 자정을 넘기면 새 날짜의 4종으로 다시 그린다
+  if (msLeft <= 1000) renderModal();
 }
 
 // ===== v60 마을 방명록 (GitHub Issues Comments API) =====
@@ -3670,6 +3755,76 @@ document.addEventListener('click', (e) => {
         return;
       }
 
+      case 'open-limited-shop':
+        audio.pop();
+        app.modal = { type: 'limited-shop' };
+        renderModal();
+        return;
+
+      case 'buy-limited': {
+        const kind = btn.dataset.kind;
+        const itemId = btn.dataset.itemId;
+        const dateKey = getKstDateKey();
+        const offer = getDailyLimitedOffers(dateKey).find(o => o.kind === kind && o.item.id === itemId);
+        if (!offer) {
+          audio.miss();
+          showToast('오늘의 한정 상품이 바뀌었어요. 다시 열어 주세요!');
+          renderModal();
+          return;
+        }
+        const item = offer.item;
+        const isFurniture = kind === 'furniture';
+        const owned = isFurniture
+          ? app.state.ownedFurniture.includes(item.id)
+          : getCostumeInventoryInfo(item.id, app.state).owned > 0;
+        if (owned) {
+          audio.miss();
+          showToast('이미 보유한 아이템이에요!');
+          renderModal();
+          return;
+        }
+        if (isLimitedBoughtToday(app.state, item.id, dateKey)) {
+          audio.miss();
+          showToast('오늘은 이미 구매했어요. 내일 새 한정 상품을 기다려 주세요!');
+          renderModal();
+          return;
+        }
+        const price = getItemPrice(offer);
+        const curJelly = app.state.jelly || 0;
+        const curStars = app.state.stars || 0;
+        if (curJelly < price.jelly || curStars < price.stars) {
+          audio.miss();
+          const lacks = [];
+          if (curJelly < price.jelly) lacks.push(`발바닥 젤리 ${formatNum(price.jelly - curJelly)}개`);
+          if (curStars < price.stars) lacks.push(`소망 별 ${formatNum(price.stars - curStars)}개`);
+          showToast(`${lacks.join(' · ')} 더 필요해요!`);
+          return;
+        }
+        audio.fanfare();
+        app.state.jelly -= price.jelly;
+        app.state.stars -= price.stars;
+        if (isFurniture) {
+          if (!app.state.ownedFurniture.includes(item.id)) app.state.ownedFurniture.push(item.id);
+          if (!app.state.equippedByFloor) app.state.equippedByFloor = { kitchen: { ...app.state.equipped }, study: {}, terrace: {} };
+          if (!app.state.equippedByFloor[app.activeFloor]) app.state.equippedByFloor[app.activeFloor] = {};
+          app.state.equippedByFloor[app.activeFloor][item.category] = item.id;
+          if (app.activeFloor === 'kitchen') app.state.equipped[item.category] = item.id;
+          logUserActivity('decor', `한정 상점에서 '${item.name}'을(를) -${offer.discountPct}%에 구매해 배치했어요!`);
+        } else {
+          if (!app.state.costumeCounts) app.state.costumeCounts = {};
+          app.state.costumeCounts[item.id] = (app.state.costumeCounts[item.id] || 0) + 1;
+          if (!app.state.ownedCostumes.includes(item.id)) app.state.ownedCostumes.push(item.id);
+          logUserActivity('costume', `한정 상점에서 '${item.name}' 의상을 -${offer.discountPct}%에 구매했어요!`);
+        }
+        markLimitedBought(app.state, item.id, dateKey);
+        saveState(app.state);
+        showToast(`'${item.name}' 한정 구매 완료! (-${offer.discountPct}%)`);
+        app.previewCostumeId = null;
+        app.previewFurnId = null;
+        render();
+        return;
+      }
+
       case 'cancel-preview-furn':
         audio.pop();
         app.previewFurnId = null;
@@ -4184,22 +4339,21 @@ document.addEventListener('click', (e) => {
         const co = COSTUMES.find(c => c.id === btn.dataset.costumeId);
         const catId = btn.dataset.catId;
         if (!co || co.isHidden) return;
-        if (co.costType === 'stars') {
-          if (app.state.stars < co.cost) {
-            audio.miss();
-            showToast(`소망 별이 ${co.cost - app.state.stars}개 더 필요해요!`);
-            return;
-          }
-          app.state.stars -= co.cost;
-        } else {
-          if (app.state.jelly < co.cost) {
-            audio.miss();
-            showToast(`발바닥 젤리가 ${formatNum(co.cost - app.state.jelly)}개 더 필요해요!`);
-            return;
-          }
-          app.state.jelly -= co.cost;
+        // v74: 젤리 + 별 동시 소모 — 두 재화가 모두 충분해야 구매
+        const price = getItemPrice(co);
+        const curJelly = app.state.jelly || 0;
+        const curStars = app.state.stars || 0;
+        if (curJelly < price.jelly || curStars < price.stars) {
+          audio.miss();
+          const lacks = [];
+          if (curJelly < price.jelly) lacks.push(`발바닥 젤리 ${formatNum(price.jelly - curJelly)}개`);
+          if (curStars < price.stars) lacks.push(`소망 별 ${formatNum(price.stars - curStars)}개`);
+          showToast(`${lacks.join(' · ')} 더 필요해요!`);
+          return;
         }
         audio.fanfare();
+        app.state.jelly -= price.jelly;
+        app.state.stars -= price.stars;
         if (!app.state.costumeCounts) app.state.costumeCounts = {};
         app.state.costumeCounts[co.id] = (app.state.costumeCounts[co.id] || 0) + 1;
         if (!app.state.ownedCostumes.includes(co.id)) app.state.ownedCostumes.push(co.id);
@@ -4299,13 +4453,21 @@ document.addEventListener('click', (e) => {
       case 'buy-furn': {
         const item = FURNITURE.find(f => f.id === btn.dataset.furnId);
         if (!item || app.state.ownedFurniture.includes(item.id)) return;
-        if (app.state.jelly < item.cost) {
+        // v74: 젤리 + 별 동시 소모 — 두 재화가 모두 충분해야 구매
+        const price = getItemPrice(item);
+        const curJelly = app.state.jelly || 0;
+        const curStars = app.state.stars || 0;
+        if (curJelly < price.jelly || curStars < price.stars) {
           audio.miss();
-          showToast(`발바닥 젤리가 ${formatNum(item.cost - app.state.jelly)}개 더 필요해요.`);
+          const lacks = [];
+          if (curJelly < price.jelly) lacks.push(`발바닥 젤리 ${formatNum(price.jelly - curJelly)}개`);
+          if (curStars < price.stars) lacks.push(`소망 별 ${formatNum(price.stars - curStars)}개`);
+          showToast(`${lacks.join(' · ')} 더 필요해요!`);
           return;
         }
         audio.chime();
-        app.state.jelly -= item.cost;
+        app.state.jelly -= price.jelly;
+        app.state.stars -= price.stars;
         app.state.ownedFurniture.push(item.id);
         if (!app.state.equippedByFloor) app.state.equippedByFloor = { kitchen: { ...app.state.equipped }, study: {}, terrace: {} };
         if (!app.state.equippedByFloor[app.activeFloor]) app.state.equippedByFloor[app.activeFloor] = {};
@@ -4578,6 +4740,7 @@ document.addEventListener('click', (e) => {
 // ===== 방치형 1초 틱 루프 =====
 let tickCount = 0;
 setInterval(() => {
+  updateLimitedShopCountdown();
   const rate = getIncomePerSec(app.state);
   app.state.jelly += rate;
   app.state.stats.totalJellyEarned += rate;

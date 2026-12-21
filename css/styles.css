@@ -8370,3 +8370,164 @@ body.room-split-open .snack-drawer {
   opacity: 0.98;
   transition: none;
 }
+
+/* ==========================================================================
+   v74: 재화 희소성 패치 — 등급 배지 · 이중 재화 · 오늘의 한정 상점
+   ========================================================================== */
+/* 1) 수채화 파스텔 등급 배지 (일반 회베이지 / 레어 하늘 / 에픽 라벤더 / 전설 골드 / 히든 로즈골드) */
+.rarity-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1px 5px;
+  border-radius: 999px;
+  font-size: 8.5px;
+  font-weight: 800;
+  line-height: 1.35;
+  letter-spacing: -0.2px;
+  white-space: nowrap;
+  border: 1px solid transparent;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7);
+}
+.rarity-badge.rarity-common { color: #7C6F5C; background: linear-gradient(180deg, #F4EFE5, #E7DFD0); border-color: #D6CAB7; }
+.rarity-badge.rarity-rare { color: #3F7FA8; background: linear-gradient(180deg, #EAF5FD, #D3E9F8); border-color: #B5D8F0; }
+.rarity-badge.rarity-epic { color: #6E4FB3; background: linear-gradient(180deg, #F3EDFD, #E3D7F8); border-color: #CDB9EE; }
+.rarity-badge.rarity-legendary { color: #9A6A12; background: linear-gradient(180deg, #FFF6D8, #FFE7A6); border-color: #E9C56E; }
+.rarity-badge.rarity-hidden { color: #A5553C; background: linear-gradient(180deg, #FFEDE4, #F9D3C3); border-color: #E9AE97; }
+
+.decor-swatch .rarity-badge { position: absolute; top: 3px; left: 3px; z-index: 2; }
+.co-rarity { position: absolute; top: 4px; right: 4px; display: inline-flex; z-index: 2; }
+.co-rarity .rarity-badge { font-size: 8px; padding: 0 4px; }
+.wp-wearing .rarity-badge { margin-right: 2px; }
+.wm-preview-banner .rarity-badge { flex: 0 0 auto; }
+
+/* 2) 꾸미기·옷장 안내 & 이중 재화 버튼 */
+.cps-rule { color: #2B8A62; font-weight: 800; }
+.ls-entry-pill {
+  background: linear-gradient(180deg, #FFF8E4, #FFE9B5) !important;
+  border-color: #D9AE5B !important;
+  color: #8A5E14 !important;
+  font-weight: 800 !important;
+  flex: 0 0 auto;
+}
+.ls-entry-chip {
+  padding: 4px 9px;
+  border-radius: 999px;
+  border: 1.5px solid #D9AE5B;
+  background: linear-gradient(180deg, #FFF8E4, #FFE9B5);
+  color: #8A5E14;
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.cvh-right { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; justify-content: flex-end; }
+.decor-btn.has-stars { font-size: 8.8px; letter-spacing: -0.25px; }
+.co-state.has-stars { font-size: 8.8px; letter-spacing: -0.25px; }
+.co-add-btn { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.co-add-btn.has-stars { font-size: 8.4px; letter-spacing: -0.25px; }
+.mini-btn.has-stars { font-size: 11px; letter-spacing: -0.2px; }
+
+/* 3) 오늘의 한정 상점 모달 (양피지 bg-parchment 톤 위에 크림–원목 카드) */
+.modal-card.limited-shop-modal {
+  max-width: 360px;
+  padding: 14px 13px 13px;
+  text-align: left;
+  max-height: calc(100dvh - 36px);
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+.ls-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 2px; }
+.ls-head .modal-top-badge { margin-bottom: 0; background: linear-gradient(180deg, #FFF3CE, #FFE2A4); color: #8A5E14; }
+.limited-shop-modal h3 { font-size: 18px; margin: 6px 0; text-align: left; }
+.ls-countdown-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 9px;
+  border-radius: 10px;
+  background: rgba(255, 246, 223, 0.9);
+  border: 1.2px solid #EBD3A2;
+  font-size: 10.5px;
+  color: #7E6A52;
+  font-weight: 700;
+  margin-bottom: 9px;
+}
+.ls-countdown { font-family: var(--font-display); font-size: 16px; color: #B25E22; letter-spacing: 0.5px; }
+.ls-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.ls-card {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 8px 8px 9px;
+  border-radius: 14px;
+  background: #FFFDF8;
+  border: 1.8px solid #B89372;
+  box-shadow: 0 2.5px 0 rgba(95, 67, 52, 0.14);
+}
+.ls-card.is-legendary { border-color: #D8B86A; background: linear-gradient(180deg, #FFFDF8, #FFF7E2); }
+.ls-card.is-owned { opacity: 0.72; }
+.ls-thumb-wrap { position: relative; }
+.ls-thumb {
+  height: 74px;
+  border-radius: 11px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at 50% 35%, #FFFDF8 0%, #F5E8D5 100%);
+  border: 1.5px solid #7C5C47;
+  overflow: hidden;
+}
+.ls-thumb img, .ls-thumb svg { max-width: 86%; max-height: 64px; width: auto; height: auto; object-fit: contain; }
+.ls-thumb .pixepal-furn-svg { width: 64px; height: 52px; }
+.ls-thumb .pixepal-item-svg { width: 54px; height: 54px; }
+.ls-thumb .costume-icon-png { width: 58px; height: 58px; object-fit: contain; }
+.ls-discount-badge {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #F26D5B, #D94A42);
+  color: #FFFFFF;
+  font-size: 10px;
+  font-weight: 800;
+  box-shadow: 0 1px 3px rgba(160, 50, 40, 0.3);
+}
+.ls-thumb-wrap .rarity-badge { position: absolute; top: 4px; left: 4px; }
+.ls-name { font-size: 11.5px; font-weight: 800; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ls-sub { font-size: 9.5px; color: var(--ink-muted); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ls-kind { display: inline-block; padding: 0 4px; border-radius: 4px; background: #F3E9DA; color: #7C634E; font-size: 8.5px; }
+.ls-prices { display: flex; align-items: baseline; gap: 5px; flex-wrap: wrap; line-height: 1.2; }
+.ls-price-old { font-size: 9.5px; color: #A89684; text-decoration: line-through; }
+.ls-price-new { font-size: 11px; font-weight: 800; color: #B0462E; }
+.ls-once-tag {
+  align-self: flex-start;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #F4EFE6;
+  color: #8A7663;
+  font-size: 8.5px;
+  font-weight: 800;
+  border: 1px solid #E2D6C4;
+}
+.ls-buy-btn {
+  margin-top: 3px;
+  width: 100%;
+  height: 30px;
+  padding: 0 4px;
+  border-radius: 9px;
+  border: 1.5px solid #D58A5F;
+  background: linear-gradient(180deg, #F8A66B, #E2773F);
+  color: #FFFFFF;
+  font-size: 10.5px;
+  font-weight: 800;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  box-shadow: 0 2px 0 rgba(160, 80, 40, 0.3);
+}
+.ls-buy-btn.disabled { opacity: 0.45; }
+.ls-buy-btn.done { background: #EFE7DB; border-color: #D6C8B5; color: #8A7663; box-shadow: none; }
+.ls-foot-note { margin-top: 9px; font-size: 9.5px; color: var(--ink-muted); text-align: center; font-weight: 600; }

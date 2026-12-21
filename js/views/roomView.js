@@ -4,7 +4,7 @@ import {
   CATS, SNACKS, HOUSE_FLOORS, FURNITURE_CATEGORIES, FURNITURE,
   DAILY_QUESTS, DAILY_MILESTONES,
   getIncomePerSec, getDailyHiddenProgress, getTodayGuest, getCatDisplayName,
-  getEquippedForFloor, formatNum
+  getEquippedForFloor, formatNum, canAffordItem, formatPriceLabel, rarityBadgeHtml
 } from '../data.js';
 import { getTodayKey } from '../art/hiddenStages.js';
 import { renderCatSVG } from '../art/cats.js';
@@ -115,19 +115,21 @@ export function renderRoomView(ctx) {
   const decorPanelHtml = showDecorPanel ? (() => {
     const catItems = FURNITURE.filter(f => f.category === activeDecorCat);
     const ownedInCat = catItems.filter(f => state.ownedFurniture.includes(f.id)).length;
-    const canBuyPreview = previewFurnObj && !previewFurnObj.isHidden && state.jelly >= previewFurnObj.cost;
+    const canBuyPreview = previewFurnObj && !previewFurnObj.isHidden && canAffordItem(previewFurnObj, state);
+    const previewHasStars = previewFurnObj && (previewFurnObj.starCost || 0) > 0;
 
     const previewBarHtml = previewFurnObj ? `
       <div class="preview-action-bar">
         <div class="pab-info">
           <span class="pab-badge">미리보기</span>
+          ${rarityBadgeHtml(previewFurnObj.rarity)}
           <strong>${previewFurnObj.name}</strong>
           <small>${previewFurnObj.jellyPerSec > 0 ? `+${(previewFurnObj.jellyPerSec * 0.65).toFixed(1)}/s` : '기본 테마'}</small>
         </div>
         <div class="pab-btns">
           <button type="button" class="mini-btn outline" data-action="cancel-preview-furn">취소</button>
-          <button type="button" class="mini-btn adopt ${canBuyPreview ? '' : 'disabled'}" data-action="buy-furn" data-furn-id="${previewFurnObj.id}">
-            ${icon('paw')} ${formatNum(previewFurnObj.cost)} 구매
+          <button type="button" class="mini-btn adopt ${canBuyPreview ? '' : 'disabled'} ${previewHasStars ? 'has-stars' : ''}" data-action="buy-furn" data-furn-id="${previewFurnObj.id}">
+            ${formatPriceLabel(previewFurnObj)} 구매
           </button>
         </div>
       </div>
@@ -140,6 +142,7 @@ export function renderRoomView(ctx) {
           <button type="button" class="icon-close-btn" data-action="toggle-decor" aria-label="닫기">${icon('close')}</button>
         </div>
         <div class="cat-pills-scroll" role="tablist">
+          <button type="button" class="cat-pill ls-entry-pill" data-action="open-limited-shop">✨ 오늘의 한정</button>
           ${FURNITURE_CATEGORIES.map(c => `
             <button type="button" class="cat-pill ${activeDecorCat === c.id ? 'active' : ''}" data-action="select-decor-cat" data-cat="${c.id}">
               ${c.label}
@@ -148,7 +151,7 @@ export function renderRoomView(ctx) {
         </div>
         ${previewBarHtml}
         <div class="decor-cat-summary">
-          <span>${currentFloorObj.shortName} 전용 배치 · 보유 ${ownedInCat} / ${catItems.length}종 (미보유 터치 시 미리보기)</span>
+          <span>${currentFloorObj.shortName} 전용 배치 · 보유 ${ownedInCat} / ${catItems.length}종 · <strong class="cps-rule">배치 100% · 보관 20%</strong> CPS</span>
         </div>
         <div class="decor-grid">
           ${catItems.map(item => {
@@ -162,7 +165,7 @@ export function renderRoomView(ctx) {
             else if (isOwned) btnHtml = `<button type="button" class="decor-btn equip" data-action="equip-furn" data-furn-id="${item.id}">배치</button>`;
             else if (isHiddenLocked) btnHtml = `<button type="button" class="decor-btn hidden-lock" data-action="hidden-item-hint">히든 전설</button>`;
             else if (isPreviewing) btnHtml = `<button type="button" class="decor-btn previewing" data-action="cancel-preview-furn">미리보기중</button>`;
-            else btnHtml = `<button type="button" class="decor-btn preview" data-action="preview-furn" data-furn-id="${item.id}">${icon('paw')} ${formatNum(item.cost)}</button>`;
+            else btnHtml = `<button type="button" class="decor-btn preview ${(item.starCost || 0) > 0 ? 'has-stars' : ''}" data-action="preview-furn" data-furn-id="${item.id}">${formatPriceLabel(item)}</button>`;
 
             const swatchAction = !isOwned && !isHiddenLocked
               ? `data-action="preview-furn" data-furn-id="${item.id}" role="button" tabindex="0" title="방에 미리 대보기"`
@@ -172,7 +175,7 @@ export function renderRoomView(ctx) {
               <div class="decor-card compact soup-decor-card ${isEquipped ? 'is-equipped' : ''} ${isPreviewing ? 'is-previewing' : ''} ${item.isHidden ? 'is-legendary' : ''}">
                 <div class="decor-swatch big pixepal-swatch soup-swatch" ${swatchAction}>
                   ${renderFurniturePixelBadge(item)}
-                  ${item.isHidden ? '<span class="legendary-mini-tag">전설</span>' : ''}
+                  ${rarityBadgeHtml(item.rarity)}
                 </div>
                 <div class="decor-body">
                   <div class="decor-name">${isHiddenLocked ? '???' : item.name}</div>

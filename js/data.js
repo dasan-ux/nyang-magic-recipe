@@ -2,12 +2,14 @@
 
 import {
   COSTUME_CATEGORIES, COSTUMES, FURNITURE_CATEGORIES, FURNITURE,
-  HIDDEN_COSTUMES, HIDDEN_FURNITURE, HIDDEN_REWARD_POOL
+  HIDDEN_COSTUMES, HIDDEN_FURNITURE, HIDDEN_REWARD_POOL,
+  RARITY_INFO, getRarityLabel
 } from './catalog.js';
 
 export {
   COSTUME_CATEGORIES, COSTUMES, FURNITURE_CATEGORIES, FURNITURE,
-  HIDDEN_COSTUMES, HIDDEN_FURNITURE, HIDDEN_REWARD_POOL
+  HIDDEN_COSTUMES, HIDDEN_FURNITURE, HIDDEN_REWARD_POOL,
+  RARITY_INFO, getRarityLabel
 };
 
 export const CATS = [
@@ -644,25 +646,74 @@ export function getEquippedForFloor(state, floorId = 'kitchen') {
   return state?.equippedByFloor?.[floorId] || state?.equipped || {};
 }
 
+// v74: 각 층(1·2·3층)에 배치(장착)된 가구만 100% CPS, 보유 중이지만 미배치된 가구는 20% CPS만 합산
+export const UNPLACED_FURNITURE_CPS_RATIO = 0.2;
+export const FURNITURE_CPS_BASE_MULT = 0.65;
+
+export function getPlacedFurnitureIds(state) {
+  const byFloor = state?.equippedByFloor || { kitchen: state?.equipped || {} };
+  const placed = new Set();
+  for (const floorEq of Object.values(byFloor)) {
+    for (const furnId of Object.values(floorEq || {})) {
+      if (furnId) placed.add(furnId);
+    }
+  }
+  return placed;
+}
+
 export function getIncomePerSec(state) {
   let total = 0;
   for (const catId of state.ownedCats) {
     const cat = CATS.find(c => c.id === catId);
     if (cat) total += getCatEffectiveRate(cat, state);
   }
-  const byFloor = state.equippedByFloor || { kitchen: state.equipped || {} };
-  const countedFurnIds = new Set();
-  for (const floorEq of Object.values(byFloor)) {
-    for (const furnId of Object.values(floorEq || {})) {
-      if (!furnId || countedFurnIds.has(furnId)) continue;
-      countedFurnIds.add(furnId);
-      const f = FURNITURE.find(item => item.id === furnId);
-      if (f) total += f.jellyPerSec * 0.65;
-    }
+  const placedIds = getPlacedFurnitureIds(state);
+  // 1) 배치(장착)된 가구: 100% CPS
+  for (const furnId of placedIds) {
+    const f = FURNITURE.find(item => item.id === furnId);
+    if (f) total += f.jellyPerSec * FURNITURE_CPS_BASE_MULT;
+  }
+  // 2) 보유 중이지만 어느 층에도 배치하지 않은 가구: 20% CPS (v74 인플레이션 브레이크)
+  const ownedFurn = Array.isArray(state.ownedFurniture) ? state.ownedFurniture : [];
+  for (const furnId of new Set(ownedFurn)) {
+    if (placedIds.has(furnId)) continue;
+    const f = FURNITURE.find(item => item.id === furnId);
+    if (f) total += f.jellyPerSec * FURNITURE_CPS_BASE_MULT * UNPLACED_FURNITURE_CPS_RATIO;
   }
   const extraFloors = Math.max(0, (state.unlockedFloors?.length || 1) - 1);
   total += extraFloors * 2.0;
   return Number(total.toFixed(1));
+}
+
+// v74 이중 재화(젤리 + 별): 아이템의 실제 소모량
+export function getItemPrice(item) {
+  if (!item) return { jelly: 0, stars: 0 };
+  const jellyCost = Number.isFinite(item.jellyCost)
+    ? item.jellyCost
+    : (item.costType === 'jelly' ? (item.cost || 0) : 0);
+  const starCost = Number.isFinite(item.starCost)
+    ? item.starCost
+    : (item.costType === 'stars' ? (item.cost || 0) : 0);
+  return { jelly: Math.max(0, jellyCost), stars: Math.max(0, starCost) };
+}
+
+export function canAffordItem(item, state) {
+  const price = getItemPrice(item);
+  return (state?.jelly || 0) >= price.jelly && (state?.stars || 0) >= price.stars;
+}
+
+// '🐾 1.2M + ★ 350' / '🐾 800' / '★ 120' / '무료'
+export function formatPriceLabel(item) {
+  const price = getItemPrice(item);
+  const parts = [];
+  if (price.jelly > 0) parts.push(`🐾 ${formatNum(price.jelly)}`);
+  if (price.stars > 0) parts.push(`★ ${formatNum(price.stars)}`);
+  return parts.length ? parts.join(' + ') : '무료';
+}
+
+export function rarityBadgeHtml(rarity) {
+  const key = RARITY_INFO[rarity] ? rarity : 'common';
+  return `<span class="rarity-badge rarity-${key}">${getRarityLabel(key)}</span>`;
 }
 
 export function formatNum(n) {

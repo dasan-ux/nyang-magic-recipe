@@ -3,7 +3,8 @@
 import {
   CATS, COSTUMES, COSTUME_CATEGORIES, HOUSE_FLOORS,
   getCatLevelInfo, getCatEffectiveRate, getCatDisplayName,
-  getCostumeInventoryInfo, getCatCareStatus, formatNum
+  getCostumeInventoryInfo, getCatCareStatus, formatNum,
+  RARITY_INFO, canAffordItem, formatPriceLabel, rarityBadgeHtml
 } from '../data.js';
 import { renderCatSVG, renderCostumePixelBadge } from '../art/cats.js';
 import { icon } from '../art/icons.js';
@@ -46,14 +47,19 @@ export function renderCatsView(ctx) {
         const bOwn = getCostumeInventoryInfo(b.id, state).owned > 0 ? 1 : 0;
         if (aOwn !== bOwn) return bOwn - aOwn;
         if (!!a.isHidden !== !!b.isHidden) return a.isHidden ? 1 : -1;
-        return (a.cost || 0) - (b.cost || 0);
+        // v74: 등급 순(일반 → 레어 → 에픽 → 전설 → 히든) → 가격 순
+        const aOrder = (RARITY_INFO[a.rarity] || RARITY_INFO.common).order;
+        const bOrder = (RARITY_INFO[b.rarity] || RARITY_INFO.common).order;
+        if (aOrder !== bOrder) return aOrder - bOrder;
+        if ((a.jellyCost || 0) !== (b.jellyCost || 0)) return (a.jellyCost || 0) - (b.jellyCost || 0);
+        return (a.starCost || 0) - (b.starCost || 0);
       });
 
       const previewCo = previewCostumeId ? COSTUMES.find(c => c.id === previewCostumeId) : null;
       const displayCostumeId = previewCo ? previewCo.id : costumeId;
       const displayCostumeObj = previewCo || costumeObj;
-      const canBuyPreviewCo = previewCo && !previewCo.isHidden && (previewCo.costType === 'stars' ? state.stars >= previewCo.cost : state.jelly >= previewCo.cost);
-      const previewPriceLabel = previewCo ? (previewCo.costType === 'stars' ? `★ ${previewCo.cost}` : `${formatNum(previewCo.cost)} 젤리`) : '';
+      const canBuyPreviewCo = previewCo && !previewCo.isHidden && canAffordItem(previewCo, state);
+      const previewPriceLabel = previewCo ? formatPriceLabel(previewCo) : '';
 
       wardrobeHtml = `
         <div class="wardrobe-box soup-wardrobe-box">
@@ -64,13 +70,14 @@ export function renderCatsView(ctx) {
             <div class="wardrobe-preview-meta">
               <div class="wp-wearing">
                 ${previewCo ? '<span class="pab-badge">미리보기</span> ' : ''}
+                ${(previewCo || displayCostumeObj.id !== 'none') ? rarityBadgeHtml(displayCostumeObj.rarity) : ''}
                 <strong>${displayCostumeObj.name}</strong>
               </div>
               <div class="wp-bonus">${displayCostumeObj.bonusPct > 0 ? `수익 보너스 +${displayCostumeObj.bonusPct}%` : '기본 모습'}</div>
               ${previewCo ? `
                 <div class="wp-preview-actions">
                   <button type="button" class="mini-btn outline" data-action="cancel-preview-costume">취소</button>
-                  <button type="button" class="mini-btn adopt ${canBuyPreviewCo ? '' : 'disabled'}"
+                  <button type="button" class="mini-btn adopt ${canBuyPreviewCo ? '' : 'disabled'} ${(previewCo.starCost || 0) > 0 ? 'has-stars' : ''}"
                           data-action="buy-costume" data-cat-id="${cat.id}" data-costume-id="${previewCo.id}">
                     ${previewPriceLabel} 구매
                   </button>
@@ -82,6 +89,7 @@ export function renderCatsView(ctx) {
           </div>
 
           <div class="wardrobe-cat-tabs" role="tablist">
+            <button type="button" class="w-cat-tab ls-entry-pill" data-action="open-limited-shop">✨ 오늘의 한정</button>
             ${COSTUME_CATEGORIES.map(cc => `
               <button type="button"
                       class="w-cat-tab ${activeWardrobeCat === cc.id ? 'active' : ''}"
@@ -103,8 +111,9 @@ export function renderCatsView(ctx) {
               const wornByOtherIds = inv.wornBy.filter(cid => cid !== cat.id);
               const busyByOther = !isNone && !isWearing && isOwned && inv.free <= 0 && wornByOtherIds.length > 0;
               const firstWearerName = wornByOtherIds.length > 0 ? getCatDisplayName(wornByOtherIds[0], state) : '';
-              const canBuy = !co.isHidden && (co.costType === 'stars' ? state.stars >= co.cost : state.jelly >= co.cost);
-              const priceLabel = co.costType === 'stars' ? `★ ${co.cost}` : `${formatNum(co.cost)} 젤리`;
+              const canBuy = !co.isHidden && canAffordItem(co, state);
+              const priceLabel = formatPriceLabel(co);
+              const hasStars = (co.starCost || 0) > 0;
 
               let actionAttr = 'equip-costume';
               let stateText = '착용하기';
@@ -128,9 +137,9 @@ export function renderCatsView(ctx) {
 
               if (!isNone && !co.isHidden && isOwned && (busyByOther || isWearing)) {
                 extraBuyBtn = `
-                  <button type="button" class="co-add-btn ${canBuy ? '' : 'dim'}"
+                  <button type="button" class="co-add-btn ${canBuy ? '' : 'dim'} ${hasStars ? 'has-stars' : ''}"
                           data-action="buy-costume-extra" data-cat-id="${cat.id}" data-costume-id="${co.id}">
-                    +1 추가 (${priceLabel})
+                    +1 · ${priceLabel}
                   </button>
                 `;
               }
@@ -144,10 +153,11 @@ export function renderCatsView(ctx) {
                           data-costume-id="${co.id}"
                           data-from-cat="${wornByOtherIds[0] || ''}">
                     ${!isNone && inv.owned > 0 ? `<span class="co-qty-badge">×${inv.owned}</span>` : ''}
+                    ${co.id !== 'none' ? `<span class="co-rarity">${rarityBadgeHtml(co.rarity)}</span>` : ''}
                     <span class="co-swatch pixepal-co-swatch">${renderCostumePixelBadge(co)}</span>
                     <span class="co-name">${isHiddenLocked ? '???' : co.name}</span>
                     ${co.bonusPct > 0 ? `<span class="co-bonus ${co.isHidden ? 'leg' : ''}">+${co.bonusPct}%</span>` : ''}
-                    <span class="co-state">${stateText}</span>
+                    <span class="co-state ${hasStars ? 'has-stars' : ''}">${stateText}</span>
                   </button>
                   ${extraBuyBtn}
                 </div>
@@ -335,7 +345,10 @@ export function renderCatsView(ctx) {
     <section class="view-cats">
       <div class="compact-view-head">
         <h2>함께 사는 고양이 <span>${ownedList.length}/${CATS.length}</span></h2>
-        <span class="cvh-pill">의상 수집 ${ownedTypesCount}/${totalCostumes}</span>
+        <div class="cvh-right">
+          <button type="button" class="ls-entry-chip" data-action="open-limited-shop">✨ 한정 상점</button>
+          <span class="cvh-pill">의상 수집 ${ownedTypesCount}/${totalCostumes}</span>
+        </div>
       </div>
 
       <div class="cat-list">

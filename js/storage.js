@@ -4,7 +4,7 @@ import { CATS, MERGE_CHAINS, getMergeItemMeta, getIncomePerSec, getMaxEnergy } f
 import { getTodayKey } from './art/hiddenStages.js';
 
 const SAVE_KEY = 'nyang_attic_save_v1';
-export const MAX_OFFLINE_SEC = 6 * 3600;
+export const MAX_OFFLINE_SEC = 4 * 3600; // v74: 오프라인 보상 최대 누적 4시간(14,400초)
 export const BOARD_SIZE = 25;
 
 const VALID_CAT_IDS = new Set(CATS.map(c => c.id));
@@ -333,6 +333,13 @@ function sanitizeLoadedState(parsed) {
     equipped: byFloor.kitchen,
     equippedByFloor: byFloor,
     furniturePlacements: sanitizeFurniturePlacements(parsed.furniturePlacements),
+    // v74 오늘의 한정 상점 구매 기록 (날짜별 1회)
+    limitedShop: {
+      dateKey: (parsed.limitedShop && typeof parsed.limitedShop.dateKey === 'string') ? parsed.limitedShop.dateKey : '',
+      bought: (parsed.limitedShop && Array.isArray(parsed.limitedShop.bought))
+        ? parsed.limitedShop.bought.filter(x => typeof x === 'string')
+        : []
+    },
     settings: {
       ...base.settings,
       ...(parsed.settings || {}),
@@ -397,6 +404,7 @@ export function createInitialState() {
       terrace: createDefaultFloorEquipped('terrace')
     },
     furniturePlacements: { kitchen: {}, study: {}, terrace: {} },
+    limitedShop: { dateKey: '', bought: [] },
     mergeBoard: createInitialBoard(),
     discoveredRecipes: ['soup_1', 'bakery_1', 'tea_1'],
     orders: [],

@@ -1,4 +1,11 @@
 // 냥이네 마법의 레시피 - 고양이 코스튬 262종 & 하우스 가구 246종 대규모 카탈로그 + 전설 히든 아이템
+// v74 재화 희소성 패치: 4등급(Rarity Tier) · 지수 가격 커브 · 별·젤리 동시 소모(jellyCost / starCost)
+//   - 등급 컷(카테고리 내 순서): 가구 1~12 일반 / 13~24 레어 / 25~33 에픽 / 34~40 전설(40종×6=240종)
+//                              의상 1~8 일반 / 9~18 레어 / 19~26 에픽 / 27~32 전설(32종×8=256종)
+//   - 히든 6+6종은 rarity 'hidden' 유지(기존처럼 무료 해금 보상, 가격 0)
+//   - v74 가격 합계: 방 가구 49,606,500 젤리 + 10,050 별 (최고 1,500,000 젤리 + 500 별)
+//                    의상     18,791,560 젤리 + 53,957 별 (최고 450,000 젤리 + 1,200 별)
+//   - v73 이전: 방 가구 3,521,410 젤리(최고 48,500) · 젤리 의상 304,220 젤리(최고 6,600) · 별 의상 17,326 별(최고 480)
 
 export const COSTUME_CATEGORIES = [
   { id: 'all', label: '전체', icon: '✨' },
@@ -13,7 +20,8 @@ export const COSTUME_CATEGORIES = [
   { id: 'hidden', label: '히든', icon: '💎' }
 ];
 
-// [id, category, shape, name, icon, primary, secondary, accent, costType, cost, bonusPct, desc]
+// [id, category, shape, name, icon, primary, secondary, accent, costType, cost(원본 기준), bonusPct, desc]
+//   v74: costType(jelly/stars) 방향만 쓰고, 실제 가격은 등급·순서 기반 지수 커브로 priceCostume()에서 jellyCost/starCost를 산출한다.
 const RAW_COSTUMES = [
   // 1. 리본 · 머리핀 (32종)
   ['ribbon', 'ribbon', 'bow', '핑크 리본', '🎀', '#FFC2D1', '#FF8DA5', '#FFE6EE', 'jelly', 320, 5, '귀 옆에 살포시 얹는 파스텔 리본'],
@@ -336,6 +344,110 @@ export const HIDDEN_COSTUMES = [
   }
 ];
 
+// ===== v74: 등급(Rarity Tier) · 지수 가격 커브 =====
+export const RARITY_INFO = {
+  common:    { label: '일반', order: 1 },
+  rare:      { label: '레어', order: 2 },
+  epic:      { label: '에픽', order: 3 },
+  legendary: { label: '전설', order: 4 },
+  hidden:    { label: '히든', order: 5 }
+};
+
+export function getRarityLabel(rarity) {
+  return (RARITY_INFO[rarity] || RARITY_INFO.common).label;
+}
+
+// 카테고리 안에서의 순서(1부터)로 등급 결정
+export function getFurnitureRarityByRank(rank) {
+  if (rank <= 12) return 'common';
+  if (rank <= 24) return 'rare';
+  if (rank <= 33) return 'epic';
+  return 'legendary';
+}
+export function getCostumeRarityByRank(rank) {
+  if (rank <= 8) return 'common';
+  if (rank <= 18) return 'rare';
+  if (rank <= 26) return 'epic';
+  return 'legendary';
+}
+
+// 등급 구간 안에서 rank가 올라갈수록 가격이 지수적으로 뛰는 커브: min * (max/min)^t
+function rarityCurve(min, max, t) {
+  const k = Math.max(0, Math.min(1, t));
+  return min * Math.pow(max / min, k);
+}
+
+// 한눈에 읽히는 단위로 반올림
+function roundJellyPrice(v) {
+  if (v >= 100000) return Math.round(v / 10000) * 10000;
+  if (v >= 10000) return Math.round(v / 1000) * 1000;
+  if (v >= 1000) return Math.round(v / 100) * 100;
+  if (v >= 100) return Math.round(v / 10) * 10;
+  return Math.round(v);
+}
+function roundStarPrice(v) {
+  if (v >= 1000) return Math.round(v / 10) * 10;
+  if (v >= 100) return Math.round(v / 5) * 5;
+  return Math.round(v);
+}
+
+// 등급별 가격 구간 [min, max]
+const FURNITURE_JELLY_RANGE = {
+  common: [300, 5000],
+  rare: [8000, 45000],
+  epic: [70000, 320000],
+  legendary: [500000, 1500000]
+};
+const FURNITURE_STAR_RANGE = { legendary: [80, 500] };
+const COSTUME_JELLY_RANGE = {
+  common: [300, 3500],
+  rare: [6000, 28000],
+  epic: [45000, 140000],
+  legendary: [200000, 450000]
+};
+const COSTUME_STAR_RANGE = {
+  common: [25, 60],
+  rare: [80, 200],
+  epic: [260, 650],
+  legendary: [400, 1200]
+};
+
+// 의상: 기존 costType(jelly/stars) 방향은 유지하되 전설은 젤리 + 별 동시 소모
+function priceCostume(costType, rarity, rank) {
+  let t = 0;
+  if (rarity === 'common') t = (rank - 1) / 7;
+  else if (rarity === 'rare') t = (rank - 9) / 9;
+  else if (rarity === 'epic') t = (rank - 19) / 7;
+  else t = (rank - 27) / 5;
+  if (rarity === 'legendary') {
+    const jellyCost = roundJellyPrice(rarityCurve(COSTUME_JELLY_RANGE.legendary[0], COSTUME_JELLY_RANGE.legendary[1], t));
+    const starCost = roundStarPrice(rarityCurve(COSTUME_STAR_RANGE.legendary[0], COSTUME_STAR_RANGE.legendary[1], t));
+    return { jellyCost, starCost };
+  }
+  if (costType === 'stars') {
+    const [mn, mx] = COSTUME_STAR_RANGE[rarity];
+    return { jellyCost: 0, starCost: roundStarPrice(rarityCurve(mn, mx, t)) };
+  }
+  const [mn, mx] = COSTUME_JELLY_RANGE[rarity];
+  return { jellyCost: roundJellyPrice(rarityCurve(mn, mx, t)), starCost: 0 };
+}
+
+// 방 가구: 무료 기본 아이템(cost === 0)은 0 유지, 전설은 젤리 + 별 동시 소모
+function priceFurniture(baseCost, rarity, rank) {
+  if (baseCost === 0) return { jellyCost: 0, starCost: 0 };
+  let t = 0;
+  if (rarity === 'common') t = (rank - 2) / 10;
+  else if (rarity === 'rare') t = (rank - 13) / 11;
+  else if (rarity === 'epic') t = (rank - 25) / 8;
+  else t = (rank - 34) / 6;
+  const [jmn, jmx] = FURNITURE_JELLY_RANGE[rarity];
+  const jellyCost = roundJellyPrice(rarityCurve(jmn, jmx, t));
+  const starCost = rarity === 'legendary'
+    ? roundStarPrice(rarityCurve(FURNITURE_STAR_RANGE.legendary[0], FURNITURE_STAR_RANGE.legendary[1], t))
+    : 0;
+  return { jellyCost, starCost };
+}
+
 function categoryToSlot(cat) {
   if (cat === 'ribbon') return 'ribbon';
   if (cat === 'flower') return 'flower';
@@ -345,16 +457,24 @@ function categoryToSlot(cat) {
   return 'hat';
 }
 
+const costumeRanks = {};
 export const COSTUMES = [
   {
     id: 'none', category: 'all', slot: 'none', shape: 'none',
     name: '기본 모습', icon: '🐱', primary: '#FFF', secondary: '#EEE', accent: '#DDD',
-    costType: 'jelly', cost: 0, bonusPct: 0, desc: '자연스러운 그대로의 모습'
+    costType: 'jelly', cost: 0, rarity: 'common', jellyCost: 0, starCost: 0, bonusPct: 0, desc: '자연스러운 그대로의 모습'
   },
-  ...RAW_COSTUMES.map(([id, category, shape, name, icon, primary, secondary, accent, costType, cost, bonusPct, desc]) => ({
-    id, category, slot: categoryToSlot(category), shape, name, icon, primary, secondary, accent, costType, cost, bonusPct, desc
-  })),
-  ...HIDDEN_COSTUMES
+  ...RAW_COSTUMES.map(([id, category, shape, name, icon, primary, secondary, accent, costType, cost, bonusPct, desc]) => {
+    costumeRanks[category] = (costumeRanks[category] || 0) + 1;
+    const rank = costumeRanks[category];
+    const rarity = getCostumeRarityByRank(rank);
+    const { jellyCost, starCost } = priceCostume(costType, rarity, rank);
+    return {
+      id, category, slot: categoryToSlot(category), shape, name, icon, primary, secondary, accent,
+      costType, cost: jellyCost || starCost, rarity, jellyCost, starCost, bonusPct, desc
+    };
+  }),
+  ...HIDDEN_COSTUMES.map(c => ({ ...c, rarity: 'hidden', jellyCost: 0, starCost: 0 }))
 ];
 
 // ===== 하우스 가구 · 인테리어 246종 (6 카테고리 × 40종 + 히든 전설 6종!) =====
@@ -367,7 +487,8 @@ export const FURNITURE_CATEGORIES = [
   { id: 'prop', label: '작은 소품', icon: '☕' }
 ];
 
-// [id, category, name, icon, previewColor, cost, jellyPerSec, desc, visual]
+// [id, category, name, icon, previewColor, cost(원본 기준 · 0이면 무료 유지), jellyPerSec, desc, visual]
+//   v74: 실제 가격은 등급·순서 기반 지수 커브로 priceFurniture()에서 jellyCost/starCost를 산출한다.
 const RAW_FURNITURE = [
   // 1. 벽지 · 테마 (40종)
   ['wall_cream', 'wallpaper', '크림 버터 다락방', '🧈', '#FFF3E4', 0, 0, '포근하고 아늑한 기본 크림 톤 벽지', ''],
@@ -668,11 +789,16 @@ export const HIDDEN_FURNITURE = [
   }
 ];
 
+const furnitureRanks = {};
 export const FURNITURE = [
-  ...RAW_FURNITURE.map(([id, category, name, icon, previewColor, cost, jellyPerSec, desc, visual]) => ({
-    id, category, name, icon, previewColor, cost, jellyPerSec, desc, visual
-  })),
-  ...HIDDEN_FURNITURE
+  ...RAW_FURNITURE.map(([id, category, name, icon, previewColor, cost, jellyPerSec, desc, visual]) => {
+    furnitureRanks[category] = (furnitureRanks[category] || 0) + 1;
+    const rank = furnitureRanks[category];
+    const rarity = getFurnitureRarityByRank(rank);
+    const { jellyCost, starCost } = priceFurniture(cost, rarity, rank);
+    return { id, category, name, icon, previewColor, cost: jellyCost, jellyCost, starCost, rarity, jellyPerSec, desc, visual };
+  }),
+  ...HIDDEN_FURNITURE.map(f => ({ ...f, rarity: 'hidden', jellyCost: 0, starCost: 0 }))
 ];
 
 // ===== 오늘의 완벽한 하루(그림찾기 6/6 + 일일미션 6/6) 히든 보상 풀 (12종 교차 지급!) =====

@@ -28,7 +28,7 @@ export function renderMinigameView(ctx) {
             <span>오락실</span>
           </button>
 
-          <div class="arc-play-title">
+          <div class="arc-play-title" title="${playerCatName} · 최고 ${formatNum(best)}">
             <div class="arc-title-main">
               <strong>${game.title}</strong>
               ${isBonus ? '<span class="arc-2x-tag">2×</span>' : ''}

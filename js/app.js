@@ -29,14 +29,14 @@ import { renderMinigameView } from './views/minigameView.js';
 import { renderAlbumView, getReadyMissionCounts } from './views/albumView.js';
 
 // ===== 앱 버전 · 패치 노트 (새 버전 배포 시 APP_VERSION과 sw.js CACHE_NAME을 함께 올려요) =====
-const APP_VERSION = 'v68';
+const APP_VERSION = 'v69';
 const APP_VERSION_STORAGE_KEY = 'nyang_seen_version';
 const NEWS_DATE_STORAGE_KEY = 'nyang_last_news_date';
 const GUESTBOOK_NICK_KEY = 'nyang_guestbook_nick_v1';
 const GUESTBOOK_CAT_KEY = 'nyang_guestbook_cat_v1';
 const PATCH_NOTES = [
-  { icon: '🕹️', text: '오락실 게임 화면을 정리했어요 — 「오락실」 뒤로가기 버튼이 한 줄로 유지되고, 게임 제목과 TIP 설명이 잘리지 않고 온전히 보여요' },
-  { icon: '🏡', text: '냥이네 셰어하우스 벽의 좌우 가장자리까지 마을 배경에 부드럽게 스며들도록 다듬었어요' }
+  { icon: '🕹️', text: '오락실 상단바를 2줄로 더 컴팩트하게 정리했어요 — 한 줄에 「오락실」·게임 제목·LV·SCORE·정산·초기화가 모두 들어가고 그 아래 TIP 한 줄이에요' },
+  { icon: '🎮', text: '모든 오락실 게임에서 하단 조작부(방향키·스와이프 패드·슬라이드 바 등)가 화면 아래로 잘리지 않고 한 화면에 전부 보여요' }
 ];
 
 const { state: initialState, offlineReward: initialOffline } = loadState();

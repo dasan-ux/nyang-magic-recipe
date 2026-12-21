@@ -2707,34 +2707,34 @@ button {
   gap: 7px;
 }
 
-/* v68: 1줄(뒤로가기 + 게임 제목/부제) · 2줄(LV·SCORE·정산·초기화) 2행 그리드
-   — 390px 모바일에서도 뒤로가기 글자가 꺾이거나 제목이 말줄임되지 않게 한다 */
+/* v69: 상단바를 TIP 포함 총 2줄로 축소 — 1줄에 [< 오락실] [게임 제목(+2×)] [LV] [SCORE] [정산] [↺]
+   390px·360px 모바일에서도 뒤로가기·제목이 잘리지 않고 한 줄에 온전히 들어간다 */
 .arcade-play-bar {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  grid-template-areas:
-    "back title"
-    "right right";
+  display: flex;
   align-items: center;
-  column-gap: 8px;
-  row-gap: 6px;
+  gap: 4px;
+  min-width: 0;
 }
 
 .arc-nav-btn {
-  grid-area: back;
-  height: 34px;
-  padding: 0 10px;
-  border-radius: 10px;
+  height: 30px;
+  padding: 0 6px;
+  border-radius: 9px;
   border: 1.5px solid var(--border-strong);
   background: var(--surface);
-  font-size: 12px;
+  font-size: 10.5px;
   font-weight: 800;
   color: var(--ink-sub);
   display: inline-flex;
   align-items: center;
-  gap: 3px;
+  gap: 1px;
   flex-shrink: 0;
   white-space: nowrap;
+}
+
+.arc-nav-btn .ui-svg {
+  width: 11px;
+  height: 11px;
 }
 
 .arc-nav-btn span {
@@ -2742,70 +2742,69 @@ button {
 }
 
 .arc-play-title {
-  grid-area: title;
+  flex: 1 1 auto;
   display: flex;
-  flex-direction: column;
-  justify-content: center;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 3px;
   min-width: 0;
-  line-height: 1.2;
+  line-height: 1.15;
 }
 
 .arc-title-main {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 3px 5px;
+  flex-wrap: nowrap;
+  gap: 2px;
   min-width: 0;
 }
 
 .arc-play-title strong {
   font-family: var(--font-display);
-  font-size: 15px;
+  font-size: 12px;
   font-weight: 400;
-  white-space: normal;
+  white-space: nowrap;
   word-break: keep-all;
-  overflow-wrap: anywhere;
   overflow: visible;
   text-overflow: clip;
-  line-height: 1.2;
+  line-height: 1.15;
+  flex-shrink: 0;
 }
 
+/* v69: 부제(고양이 · 최고 점수)는 좁은 화면에서 툴팁(title)으로 두고, 넓은 화면에서만 제목 옆에 표시 */
 .arc-title-sub {
-  font-size: 10px;
+  display: none;
+  font-size: 9.5px;
   font-weight: 700;
   color: var(--ink-muted);
-  white-space: normal;
-  word-break: keep-all;
-  overflow: visible;
-  text-overflow: clip;
-  line-height: 1.3;
+  white-space: nowrap;
+  line-height: 1.25;
 }
 
 .arc-play-right {
-  grid-area: right;
   display: flex;
   align-items: center;
-  gap: 4px;
-  width: 100%;
+  gap: 2px;
+  width: auto;
   min-width: 0;
   flex-shrink: 0;
 }
 
 .arc-play-right .arc-score-pill {
-  flex: 1 1 auto;
+  flex: 0 0 auto;
   justify-content: center;
-  min-width: 0;
 }
 
 .arc-lv-pill {
-  height: 33px;
-  padding: 0 7px;
-  border-radius: 9px;
+  height: 28px;
+  padding: 0 5px;
+  border-radius: 8px;
   background: var(--ink);
-  border: 1.5px solid #EBD494;
+  border: 1px solid #EBD494;
   color: #FFF5C2;
   font-family: var(--font-display);
-  font-size: 12px;
+  font-size: 9.5px;
   font-weight: 700;
   display: inline-flex;
   align-items: center;
@@ -2814,38 +2813,38 @@ button {
 }
 
 .arc-score-pill {
-  height: 33px;
-  padding: 0 9px;
-  border-radius: 9px;
+  height: 28px;
+  padding: 0 5px;
+  border-radius: 8px;
   background: var(--ink);
   color: #FFFFFF;
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 2px;
   font-variant-numeric: tabular-nums;
 }
 
 .arc-score-pill small {
-  font-size: 9px;
+  font-size: 7.5px;
   font-weight: 700;
   opacity: 0.7;
 }
 
 .arc-score-pill strong {
-  font-size: 13.5px;
+  font-size: 11.5px;
   font-weight: 800;
 }
 
 .arc-finish-btn {
-  height: 33px;
-  padding: 0 9px;
-  border-radius: 9px;
+  height: 28px;
+  padding: 0 5px;
+  border-radius: 8px;
   border: 1.5px solid var(--ink);
   background: #FFE499;
-  box-shadow: 0 2px 0 #C78512;
+  box-shadow: 0 1.5px 0 #C78512;
   color: var(--ink);
   font-family: var(--font-display);
-  font-size: 12.5px;
+  font-size: 11px;
   font-weight: 400;
   white-space: nowrap;
   display: inline-flex;
@@ -2859,45 +2858,71 @@ button {
 }
 
 .arc-icon-only {
-  width: 33px;
-  height: 33px;
+  width: 27px;
+  height: 28px;
   padding: 0;
-  border-radius: 9px;
+  border-radius: 8px;
   border: 1.5px solid var(--border-strong);
   background: var(--surface);
   color: var(--ink-sub);
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-size: 15px;
+  font-size: 13px;
+}
+
+.arc-icon-only .ui-svg {
+  width: 13px;
+  height: 13px;
+}
+
+/* 360px급(갤럭시 S25 등)에서도 제목·버튼이 한 줄에 들어가도록 미세 조정 */
+@media (max-width: 380px) {
+  .arcade-play-bar { gap: 3px; }
+  .arc-play-title strong { font-size: 11.5px; }
+  .arc-score-pill { padding: 0 4px; }
+  .arc-score-pill strong { font-size: 11px; }
+}
+
+/* 넓은 화면(태블릿·데스크톱)에서는 부제와 여유 있는 크기 복원 */
+@media (min-width: 480px) {
+  .arcade-play-bar { gap: 7px; }
+  .arc-nav-btn { height: 32px; padding: 0 8px; font-size: 11.5px; }
+  .arc-play-title strong { font-size: 13px; }
+  .arc-title-sub { display: inline; }
+  .arc-play-right { gap: 4px; }
+  .arc-lv-pill,
+  .arc-score-pill,
+  .arc-finish-btn { height: 30px; }
+  .arc-icon-only { width: 30px; height: 30px; }
 }
 
 .arc-guide-strip {
   display: flex;
   align-items: flex-start;
-  gap: 6px;
-  padding: 6px 9px;
-  border-radius: 10px;
+  gap: 5px;
+  padding: 4px 8px;
+  border-radius: 9px;
   background: rgba(255, 250, 240, 0.92);
   border: 1.5px solid #D9C4AA;
   color: var(--ink-sub);
-  font-size: 11px;
-  line-height: 1.3;
+  font-size: 9.5px;
+  line-height: 1.35;
   box-shadow: 0 1.5px 0 rgba(95, 67, 52, 0.08);
 }
 .arc-guide-badge {
   flex-shrink: 0;
-  margin-top: 1px;
-  padding: 1px 5px;
-  border-radius: 5px;
+  margin-top: 0;
+  padding: 0 4px;
+  border-radius: 4px;
   background: #FFE499;
   border: 1px solid #C9963A;
   color: var(--ink);
-  font-size: 9.5px;
+  font-size: 8.5px;
   font-weight: 800;
-  line-height: 1.35;
+  line-height: 1.5;
 }
-/* v68: TIP 설명을 한 줄 말줄임 대신 줄바꿈해 전체 문장이 읽히도록 */
+/* v69: v68의 줄바꿈 전체 표시를 유지하면서 TIP 줄 높이만 컴팩트하게 */
 .arc-guide-text {
   flex: 1 1 auto;
   min-width: 0;
@@ -2906,7 +2931,8 @@ button {
   white-space: normal;
   word-break: keep-all;
   overflow-wrap: anywhere;
-  line-height: 1.45;
+  font-size: 9.5px;
+  line-height: 1.35;
   font-weight: 600;
 }
 .arc-guide-text b {
@@ -6201,20 +6227,46 @@ body.is-playing-arcade .overlay-sheet-head {
   min-height: 40px !important;
 }
 
-/* 2. 게임 화면(캔버스) 크기를 오버레이 내부 높이에 맞춰 비율 유지 축소 */
-body.is-playing-arcade .view-arcade {
-  gap: 6px !important;
+/* 2. v69: 상단바·TIP은 고정 높이, 게임 스테이지는 남는 세로 공간에 맞춰 유연하게 줄어들고
+      하단 조작부(flex-shrink:0)는 어떤 게임에서도 잘리지 않고 한 화면 안에 전부 보인다 */
+body.is-playing-arcade .overlay-sheet-body {
+  overflow: hidden !important;
+  display: flex;
+  flex-direction: column;
+  padding: 6px 8px 8px !important;
+}
+
+body.is-playing-arcade .view-arcade-play {
+  flex: 1 1 auto;
+  min-height: 0;
+  height: auto;
+  gap: 5px;
+}
+
+body.is-playing-arcade .arcade-play-bar,
+body.is-playing-arcade .arc-guide-strip {
+  flex: 0 0 auto;
 }
 
 body.is-playing-arcade .arcade-canvas-card {
+  flex: 1 1 0;
+  min-height: 0;
   padding: 4px !important;
+  overflow: hidden;
 }
 
 body.is-playing-arcade #arcadeCanvas {
-  max-width: min(340px, calc((100dvh - 305px) * 0.85)) !important;
-  max-height: calc(100dvh - 305px) !important;
   width: auto !important;
   height: auto !important;
+  max-width: 100% !important;
+  max-height: 100% !important;
+  min-width: 0;
+  min-height: 0;
+  aspect-ratio: 340 / 400;
+}
+
+body.is-playing-arcade .arcade-control-deck {
+  flex: 0 0 auto;
 }
 
 /* 3. 하단 조작부 터치감은 유지하면서 상하 여백만 컴팩트하게 다이어트 */

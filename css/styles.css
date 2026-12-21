@@ -8123,6 +8123,11 @@ body.room-split-open .world-canvas .wm-secret-star {
 
 .anime-room-stage.room-edit-mode {
   cursor: default;
+  /* v72: 꾸미기 모드에서는 두 손가락 핀치/회전 제스처가 브라우저 확대·스크롤로 새지 않게 */
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
 }
 
 .anime-room-stage.room-edit-mode .room-furn-item.is-draggable {
@@ -8349,109 +8354,19 @@ body.room-split-open .snack-drawer {
   overflow-x: hidden;
 }
 
-/* 3) 꾸미기 아이템 선택 & 크기 조절 바 */
+/* 3) 꾸미기 아이템 선택 · 두 손가락 크기·회전 제스처 (v72) */
 .anime-room-stage.room-edit-mode .room-furn-item.is-draggable.is-selected {
   outline: 2px solid #D9774F;
   outline-offset: -2px;
   filter: drop-shadow(0 0 7px rgba(255, 194, 120, 0.95));
 }
 
-.furn-size-slot {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 6px;
-  z-index: 26;
-  display: flex;
-  justify-content: center;
-  padding: 0 6px;
-  pointer-events: none;
-}
-
-.furn-size-bar {
-  pointer-events: auto;
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  max-width: 100%;
-  padding: 4px 7px;
-  border-radius: 999px;
-  background: rgba(255, 250, 240, 0.95);
-  border: 1.6px solid #B5855C;
-  box-shadow: 0 4px 10px rgba(60, 40, 24, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.8);
-}
-
-.fsf-name {
-  min-width: 0;
-  max-width: 76px;
-  font-size: 10.5px;
-  font-weight: 800;
-  color: #5F4334;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.fsf-step {
-  flex: 0 0 auto;
-  width: 23px;
-  height: 23px;
-  padding: 0;
-  border-radius: 50%;
-  border: 1.5px solid #B5855C;
-  background: #FFF3DC;
-  color: #5F4334;
-  font-size: 13px;
-  font-weight: 900;
-  line-height: 1;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  touch-action: manipulation;
-}
-
-.fsf-step:active {
-  transform: translateY(1px);
-  background: #FFE3B8;
-}
-
-.fsf-val {
-  flex: 0 0 auto;
-  min-width: 36px;
-  text-align: center;
-  font-size: 10.5px;
-  font-weight: 800;
-  color: #8A4F2D;
-  font-variant-numeric: tabular-nums;
-}
-
-.fsf-presets {
-  display: flex;
-  gap: 2px;
-  flex: 0 0 auto;
-}
-
-.fsf-preset {
-  height: 22px;
-  padding: 0 6px;
-  border-radius: 999px;
-  border: 1px solid #D2B08A;
-  background: #FFF8EC;
-  color: #6B4A35;
-  font-size: 9.5px;
-  font-weight: 800;
-  white-space: nowrap;
-  touch-action: manipulation;
-}
-
-.fsf-preset.active {
-  background: #D9774F;
-  border-color: #B85A34;
-  color: #FFFDF8;
-}
-
-@media (max-width: 360px) {
-  .fsf-name { max-width: 54px; font-size: 10px; }
-  .fsf-preset { padding: 0 4px; font-size: 9px; }
-  .furn-size-bar { gap: 3px; padding: 4px 5px; }
+.anime-room-stage.room-edit-mode .room-furn-item.is-draggable.is-pinching {
+  cursor: grabbing;
+  outline: 2.5px dashed #D9774F;
+  outline-offset: -2px;
+  filter: drop-shadow(0 6px 10px rgba(90, 62, 48, 0.35));
+  z-index: 9 !important;
+  opacity: 0.98;
+  transition: none;
 }

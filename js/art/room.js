@@ -180,6 +180,17 @@ export function clampFurnitureScale(v) {
   return Math.round(Math.max(FURN_SCALE_MIN, Math.min(FURN_SCALE_MAX, n)) * 100) / 100;
 }
 
+// v72: 꾸미기 아이템 회전 조절 범위 (-180° ~ 180°) · 0 근처 ±4°는 수평으로 스냅
+export const FURN_ROTATE_MAX = 180;
+export function clampFurnitureRotate(v) {
+  const n = Number(v);
+  if (!Number.isFinite(n)) return 0;
+  let a = ((n + 180) % 360 + 360) % 360 - 180;
+  if (a <= -180) a = 180;
+  if (Math.abs(a) < 4) a = 0;
+  return Math.round(a * 10) / 10;
+}
+
 // 가구 박스가 방 밖으로 사라지지 않도록 중앙 좌표(left, top %)를 안전 범위로 clamp
 export function clampFurniturePos(boxKey, left, top, scale = 1) {
   const box = FURN_BOXES[boxKey];
@@ -208,12 +219,13 @@ export function clampFurniturePos(boxKey, left, top, scale = 1) {
 function resolveFurniturePos(boxKey, placement) {
   const box = FURN_BOXES[boxKey];
   const scale = clampFurnitureScale(placement?.scale);
+  const rotate = clampFurnitureRotate(placement?.rotate);
   if (!placement || typeof placement.left !== 'number' || typeof placement.top !== 'number'
       || !Number.isFinite(placement.left) || !Number.isFinite(placement.top)) {
-    return { left: box.left, top: box.top, scale };
+    return { left: box.left, top: box.top, scale, rotate };
   }
   const p = clampFurniturePos(boxKey, placement.left, placement.top, scale);
-  return { left: p.left, top: p.top, scale };
+  return { left: p.left, top: p.top, scale, rotate };
 }
 
 // 공통 가구 레이어 렌더러 (수채화 PNG 우선 -> 미등록/미업로드 시 SVG 자동 Fallback)
@@ -227,12 +239,14 @@ function renderFurnitureLayerWithPng(pngSrc, altText, boxKey, zIndex, fallbackSv
   const cat = dragCtx?.category || '';
   const selected = Boolean(editMode && dragCtx?.selected);
   const scale = clampFurnitureScale(pos.scale);
+  const rotate = clampFurnitureRotate(pos.rotate);
 
   // posStyle은 방 무대 기준 % 슬롯 박스(width + height) — 크롭된 PNG의 가로·세로 비율이 달라도
   // 슬롯 안에 비율을 유지한 채(contain) 가운데 정렬되어 벽·바닥 경계를 넘지 않게 함 (v62)
   // v71: 저장된 크기(scale 0.65~1.45)를 중앙 기준으로 함께 적용
-  const posStyle = `left:${pos.left}%;top:${pos.top}%;transform:translate(-50%,-50%) scale(${scale});width:${box.w}%;height:${box.h}%`;
-  const outerAttrs = `class="room-furn-item${editMode ? ' is-draggable' : ''}${selected ? ' is-selected' : ''}" data-furn-cat="${cat}" data-furn-box="${boxKey}" data-furn-scale="${scale}"${editMode ? ` title="${altText} — 끌어서 이동 · 톡 선택해 크기 조절"` : ''}`;
+  // v72: 저장된 회전(rotate -180°~180°)도 중앙 기준으로 함께 적용
+  const posStyle = `left:${pos.left}%;top:${pos.top}%;transform:translate(-50%,-50%) scale(${scale}) rotate(${rotate}deg);width:${box.w}%;height:${box.h}%`;
+  const outerAttrs = `class="room-furn-item${editMode ? ' is-draggable' : ''}${selected ? ' is-selected' : ''}" data-furn-cat="${cat}" data-furn-box="${boxKey}" data-furn-scale="${scale}" data-furn-rotate="${rotate}"${editMode ? ` title="${altText} — 한 손가락 이동 · 두 손가락 크기·회전"` : ''}`;
 
   if (!canTryPng) {
     return `

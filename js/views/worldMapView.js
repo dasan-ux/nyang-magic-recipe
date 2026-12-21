@@ -7,7 +7,7 @@ import {
 } from '../data.js';
 import { getTodayKey } from '../art/hiddenStages.js';
 import { renderCatSVG } from '../art/cats.js';
-import { renderRoomSVG, renderFurniturePixelBadge, FURNITURE_PNG_MAP, getTimePeriod, getTimeLabel, clampFurnitureScale } from '../art/room.js';
+import { renderRoomSVG, renderFurniturePixelBadge, FURNITURE_PNG_MAP, getTimePeriod, getTimeLabel } from '../art/room.js';
 import { icon } from '../art/icons.js';
 import { canFulfillOrder } from './mergeView.js';
 import { getReadyMissionCounts } from './albumView.js';
@@ -131,29 +131,6 @@ function renderWorldTerrainSVG(period) {
   `;
 }
 
-// v71: 꾸미기 모드에서 선택한 방 아이템의 크기를 조절하는 플로팅 바 (방 카드 하단에 겹쳐 표시)
-export function renderFurnSizeBar(ctx) {
-  const { state, activeFloor, selectedFurnCat } = ctx || {};
-  if (!selectedFurnCat || !state) return '';
-  const eq = getEquippedForFloor(state, activeFloor);
-  const itemId = eq[selectedFurnCat];
-  if (!itemId || /none/.test(itemId)) return '';
-  const item = FURNITURE.find(f => f.id === itemId);
-  if (!item) return '';
-  const p = state.furniturePlacements?.[activeFloor]?.[selectedFurnCat];
-  const scale = clampFurnitureScale(p?.scale);
-  const preset = (v, label) => `<button type="button" class="fsf-preset ${Math.abs(scale - v) < 0.02 ? 'active' : ''}" data-action="furn-scale-preset" data-scale="${v}">${label}</button>`;
-  return `
-    <div class="furn-size-bar" role="group" aria-label="${item.name} 크기 조절">
-      <span class="fsf-name" title="${item.name}">${item.name}</span>
-      <button type="button" class="fsf-step" data-action="furn-scale-step" data-step="-0.1" aria-label="작게">−</button>
-      <span class="fsf-val" id="furnScaleVal">${scale.toFixed(2)}×</span>
-      <button type="button" class="fsf-step" data-action="furn-scale-step" data-step="0.1" aria-label="크게">＋</button>
-      <span class="fsf-presets">${preset(0.75, '작게')}${preset(1, '보통')}${preset(1.3, '크게')}</span>
-    </div>
-  `;
-}
-
 // 하우스 꾸미기 · 간식 반투명 하프 드로어 (월드맵 하단에 겹쳐 떠서 방 미리보기가 실시간으로 보임!)
 export function renderWorldDrawer(ctx) {
   const {
@@ -197,7 +174,7 @@ export function renderWorldDrawer(ctx) {
       <div class="snack-drawer-header">
         <span>${icon('decor')} <strong>${currentFloorObj.shortName}</strong> 인테리어 <small>${state.ownedFurniture.length}/${FURNITURE.length}</small></span>
         <div class="drawer-head-right">
-          <button type="button" class="mini-btn outline reset-pos-btn" data-action="reset-furn-positions" title="이 층의 가구를 기본 위치로 되돌리기">↺ 위치 초기화</button>
+          <button type="button" class="mini-btn outline reset-pos-btn" data-action="reset-furn-positions" title="이 층의 가구 위치·크기·회전을 기본값으로 되돌리기">↺ 위치 초기화</button>
           ${previewFurnId ? `<button type="button" class="mini-btn outline" data-action="cancel-preview-furn">미리보기 끄기</button>` : ''}
           <button type="button" class="icon-close-btn" data-action="toggle-decor" aria-label="닫기">${icon('close')}</button>
         </div>
@@ -210,7 +187,7 @@ export function renderWorldDrawer(ctx) {
         `).join('')}
       </div>
       <div class="decor-cat-summary">
-        <span>${currentFloorObj.shortName} 전용 배치 · 보유 ${ownedInCat}/${catItems.length}종 · 방 안 아이템을 끌거나 톡 선택 → 이동·크기 조절</span>
+        <span>${currentFloorObj.shortName} 전용 배치 · 보유 ${ownedInCat}/${catItems.length}종 · 방 안 아이템을 한 손가락으로 끌어 이동, 두 손가락으로 크기·회전 조절</span>
       </div>
       <div class="decor-grid">
         ${catItems.map(item => {
@@ -361,7 +338,6 @@ export function renderWorldMap(ctx) {
               ` : ''}
               <div class="particle-layer" id="particleLayer"></div>
             </div>
-            <div class="furn-size-slot" id="furnSizeSlot">${showDecorPanel && isFloorUnlocked ? renderFurnSizeBar({ state: roomRenderState, activeFloor, selectedFurnCat }) : ''}</div>
           </div>
 
           ${splitPanel ? '' : `

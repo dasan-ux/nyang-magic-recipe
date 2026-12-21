@@ -14,13 +14,13 @@ import {
 } from './storage.js';
 import { audio } from './audio.js';
 import { renderCatSVG, renderCostumeOverlay, getCostumePoseAnchors } from './art/cats.js';
-import { FLOOR_SPOTS, getTimePeriod, clampFurniturePos, clampFurnitureScale } from './art/room.js';
+import { FLOOR_SPOTS, getTimePeriod, clampFurniturePos, clampFurnitureScale, clampFurnitureRotate } from './art/room.js';
 import { getTodayKey, getTodayDisplayLabel } from './art/hiddenStages.js';
 import { icon } from './art/icons.js';
 import { ARCADE_GAMES, getTodayBonusGameIds, calcArcadeRewards } from './games/arcadeCatalog.js';
 import { startArcadeGame, stopArcadeGame, finishArcadeGame } from './games/arcadeEngine.js';
 import {
-  renderWorldMap, renderWorldDrawer, renderFurnSizeBar,
+  renderWorldMap, renderWorldDrawer,
   WORLD_WIDTH, WORLD_HEIGHT, WORLD_LANDMARKS
 } from './views/worldMapView.js';
 import { renderMergeView, canFulfillOrder } from './views/mergeView.js';
@@ -29,16 +29,15 @@ import { renderMinigameView } from './views/minigameView.js';
 import { renderAlbumView, getReadyMissionCounts } from './views/albumView.js';
 
 // ===== 앱 버전 · 패치 노트 (새 버전 배포 시 APP_VERSION과 sw.js CACHE_NAME을 함께 올려요) =====
-const APP_VERSION = 'v71';
+const APP_VERSION = 'v72';
 const APP_VERSION_STORAGE_KEY = 'nyang_seen_version';
 const NEWS_DATE_STORAGE_KEY = 'nyang_last_news_date';
 const GUESTBOOK_NICK_KEY = 'nyang_guestbook_nick_v1';
 const GUESTBOOK_CAT_KEY = 'nyang_guestbook_cat_v1';
 const PATCH_NOTES = [
-  { icon: '🌿', text: '「꾸미기」와 「간식 챙겨주기」를 열면 첫 화면 마을 배경 위에 은은한 블러와 부드러운 크림빛 톤이 어우러져 한결 포근한 배경이 돼요' },
-  { icon: '📐', text: '꾸미기 목록의 3열 카드가 작은 소품 탭에서도 좌우 잘림·가로 스크롤 없이 화면 안에 딱 맞게 들어가요' },
-  { icon: '🔍', text: '방 안 가구를 톡 선택하면 「− · ＋ · 작게·보통·크게」로 크기를 0.65×~1.45× 조절! 위치와 크기가 함께 저장되고 「위치 초기화」로 함께 복원돼요' },
-  { icon: '🕵️', text: '오락실에 신작 「냥이 틀린그림찾기」 추가! 마법의 부엌·별빛 테라스·숲속 광장·디저트 카페·서재·벚꽃 소풍 6가지 그림에서 하·중·상 난이도와 힌트로 다른 곳을 찾아봐요' }
+  { icon: '🤏', text: '방 안 아이템을 두 손가락으로 벌리거나 오므리면 크기(0.65×~1.45×)가, 비틀어 돌리면 각도(-180°~180°)가 실시간으로 조절돼요' },
+  { icon: '👆', text: '한 손가락으로는 이전처럼 아이템을 끌어 원하는 자리로 옮길 수 있고, 조절한 크기·회전은 자동 저장되어 새로고침해도 그대로 예요' },
+  { icon: '↺', text: '「위치 초기화」를 누르면 위치·크기·회전이 모두 기본값(1.00×, 0°)으로 되돌아가며, 번거롭던 크기 조절 바는 없앴어요' }
 ];
 
 const { state: initialState, offlineReward: initialOffline } = loadState();
@@ -81,7 +80,7 @@ const app = {
   decorSplitEnter: false,    // 방꾸미기 분할 열림 직후 1회 입장 애니메이션 플래그
   houseRestoreAnim: false,   // 방꾸미기 닫힘 직후 1회 지붕 복귀 애니메이션 플래그
   activeWardrobeCat: 'all',
-  selectedFurnCat: null,     // v71: 꾸미기 모드에서 선택한 방 아이템(카테고리)
+  selectedFurnCat: null,     // v71~v72: 꾸미기 모드에서 선택(터치)한 방 아이템(카테고리)
   previewFurnId: null,
   previewCostumeId: null,
   chatCatId: 'mochi',
@@ -517,6 +516,8 @@ function bindFurnitureDrag() {
 
   worldRoot.addEventListener('pointerdown', (e) => {
     if (app.activeTab !== 'room' || !app.showDecorPanel) return;
+    // v72: 터치(한 손가락 이동 · 두 손가락 크기/회전)는 touch 이벤트 핸들러에서 처리
+    if (e.pointerType === 'touch') return;
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     const el = e.target && e.target.closest ? e.target.closest('.room-furn-item.is-draggable') : null;
     if (!el) return;
@@ -540,7 +541,6 @@ function bindFurnitureDrag() {
       origTop: Number.isFinite(curTop) ? curTop : 50,
       moved: false
     };
-    // v71: 톡 눌러도 선택되어 크기 조절 바가 뜬다 (드래그하면 이동+선택)
     selectFurnitureItem(furnDrag.cat);
     el.classList.add('is-dragging');
     try { el.setPointerCapture(e.pointerId); } catch (err) { /* 구형 브라우저 무시 */ }
@@ -570,38 +570,55 @@ function bindFurnitureDrag() {
     d.el.classList.remove('is-dragging');
     try { d.el.releasePointerCapture(d.pointerId); } catch (err) { /* 무시 */ }
     if (!d.moved) return;
-
-    // 드래그 직후 발생하는 클릭(고양이 부르기 등) 차단
-    worldCam.lastClickBlockedUntil = Date.now() + 260;
-    const left = parseFloat(d.el.style.left);
-    const top = parseFloat(d.el.style.top);
-    if (Number.isFinite(left) && Number.isFinite(top) && d.cat) {
-      const pos = getFurniturePlacementsForFloor(app.activeFloor);
-      pos[d.cat] = {
-        left: Math.round(left * 10) / 10,
-        top: Math.round(top * 10) / 10,
-        scale: clampFurnitureScale(d.scale)
-      };
-      saveState(app.state);
-      d.el.classList.add('just-moved');
-      setTimeout(() => { d.el && d.el.classList.remove('just-moved'); }, 280);
-      refreshFurnSizeBar();
-    }
+    saveFurniturePlacement(d.el);
   };
   window.addEventListener('pointerup', finishFurnDrag);
   window.addEventListener('pointercancel', finishFurnDrag);
 }
 
-// ===== v71: 꾸미기 아이템 선택 & 크기 조절 =====
-function getCurrentFurnScale(cat = app.selectedFurnCat) {
-  if (!cat) return 1;
-  const p = app.state.furniturePlacements?.[app.activeFloor]?.[cat];
-  return clampFurnitureScale(p?.scale);
+// ===== v71~v72: 꾸미기 아이템 선택 & 두 손가락 크기·회전 조절 =====
+let furnTouch = null;
+
+function readFurnitureTransform(el) {
+  const left = parseFloat(el.style.left);
+  const top = parseFloat(el.style.top);
+  return {
+    left: Number.isFinite(left) ? left : 50,
+    top: Number.isFinite(top) ? top : 50,
+    scale: clampFurnitureScale(el.dataset.furnScale),
+    rotate: clampFurnitureRotate(el.dataset.furnRotate)
+  };
 }
 
-function refreshFurnSizeBar() {
-  const slot = document.getElementById('furnSizeSlot');
-  if (slot) slot.innerHTML = renderFurnSizeBar(app);
+function applyFurnitureTransform(el, scale, rotate) {
+  const boxKey = el.dataset.furnBox || '';
+  const cur = readFurnitureTransform(el);
+  const nextScale = clampFurnitureScale(scale);
+  const nextRotate = clampFurnitureRotate(rotate);
+  const p = clampFurniturePos(boxKey, cur.left, cur.top, nextScale);
+  el.style.left = `${p.left}%`;
+  el.style.top = `${p.top}%`;
+  el.style.transform = `translate(-50%,-50%) scale(${nextScale}) rotate(${nextRotate}deg)`;
+  el.dataset.furnScale = String(nextScale);
+  el.dataset.furnRotate = String(nextRotate);
+  return { left: p.left, top: p.top, scale: nextScale, rotate: nextRotate };
+}
+
+function saveFurniturePlacement(el) {
+  const cat = el?.dataset.furnCat || '';
+  if (!cat) return;
+  const cur = readFurnitureTransform(el);
+  const pos = getFurniturePlacementsForFloor(app.activeFloor);
+  pos[cat] = {
+    left: Math.round(cur.left * 10) / 10,
+    top: Math.round(cur.top * 10) / 10,
+    scale: clampFurnitureScale(cur.scale),
+    rotate: clampFurnitureRotate(cur.rotate)
+  };
+  saveState(app.state);
+  worldCam.lastClickBlockedUntil = Date.now() + 260;
+  el.classList.add('just-moved');
+  setTimeout(() => { el && el.classList.remove('just-moved'); }, 280);
 }
 
 function selectFurnitureItem(cat) {
@@ -613,47 +630,161 @@ function selectFurnitureItem(cat) {
       el.classList.toggle('is-selected', Boolean(next) && el.dataset.furnCat === next);
     });
   }
-  refreshFurnSizeBar();
 }
 
-function setFurnitureScale(cat, value) {
-  if (!app.showDecorPanel || !cat) return;
-  const floorId = app.activeFloor;
-  const pos = getFurniturePlacementsForFloor(floorId);
-  const el = worldRoot ? worldRoot.querySelector(`.room-furn-item[data-furn-cat="${cat}"]`) : null;
-  const boxKey = el?.dataset.furnBox || '';
-  const cur = pos[cat] || {};
-  const rawLeft = el && Number.isFinite(parseFloat(el.style.left)) ? parseFloat(el.style.left) : cur.left;
-  const rawTop = el && Number.isFinite(parseFloat(el.style.top)) ? parseFloat(el.style.top) : cur.top;
-  const nextScale = clampFurnitureScale(value);
-  let left = Number.isFinite(rawLeft) ? rawLeft : null;
-  let top = Number.isFinite(rawTop) ? rawTop : null;
-  if (boxKey && left !== null && top !== null) {
-    const clamped = clampFurniturePos(boxKey, left, top, nextScale);
-    left = clamped.left;
-    top = clamped.top;
-  }
-  if (left === null || top === null) {
-    // 아직 기본 위치(저장 좌표 없음)면 방 렌더 기준 기본 박스 좌표를 유지
-    const curPlacement = cur;
-    left = Number.isFinite(curPlacement.left) ? curPlacement.left : 50;
-    top = Number.isFinite(curPlacement.top) ? curPlacement.top : 50;
-  }
-  pos[cat] = {
-    left: Math.round(left * 10) / 10,
-    top: Math.round(top * 10) / 10,
-    scale: nextScale
+function getPinchGeometry(touches) {
+  const t1 = touches[0];
+  const t2 = touches[1];
+  const dx = t2.clientX - t1.clientX;
+  const dy = t2.clientY - t1.clientY;
+  return {
+    dist: Math.hypot(dx, dy) || 1,
+    angle: Math.atan2(dy, dx) * 180 / Math.PI,
+    midX: (t1.clientX + t2.clientX) / 2,
+    midY: (t1.clientY + t2.clientY) / 2
   };
-  saveState(app.state);
-  if (el) {
-    el.style.left = `${pos[cat].left}%`;
-    el.style.top = `${pos[cat].top}%`;
-    el.style.transform = `translate(-50%,-50%) scale(${nextScale})`;
-    el.dataset.furnScale = String(nextScale);
-    el.classList.add('just-moved');
-    setTimeout(() => { el && el.classList.remove('just-moved'); }, 280);
+}
+
+function normalizeAngleDelta(deg) {
+  let a = ((deg + 180) % 360 + 360) % 360 - 180;
+  if (a <= -180) a = 180;
+  return a;
+}
+
+function findPinchTargetEl(touches, stage, geo, preferredEl) {
+  if (preferredEl && preferredEl.isConnected) return preferredEl;
+  for (const t of touches) {
+    const hit = t.target && t.target.closest ? t.target.closest('.room-furn-item.is-draggable') : null;
+    if (hit && stage.contains(hit)) return hit;
   }
-  refreshFurnSizeBar();
+  const items = Array.from(stage.querySelectorAll('.room-furn-item.is-draggable'));
+  if (!items.length) return null;
+  const selected = items.find(el => el.dataset.furnCat === app.selectedFurnCat);
+  if (selected) return selected;
+  let best = null;
+  let bestDist = Infinity;
+  for (const el of items) {
+    const r = el.getBoundingClientRect();
+    const d = Math.hypot((r.left + r.right) / 2 - geo.midX, (r.top + r.bottom) / 2 - geo.midY);
+    if (d < bestDist) { bestDist = d; best = el; }
+  }
+  return best;
+}
+
+function finishFurnitureTouch() {
+  const d = furnTouch;
+  furnTouch = null;
+  if (!d || !d.el) return;
+  d.el.classList.remove('is-dragging', 'is-pinching');
+  if (d.mode === 'drag' && !d.moved) return;
+  saveFurniturePlacement(d.el);
+}
+
+function bindFurnitureTouchGestures() {
+  if (!worldRoot) return;
+
+  worldRoot.addEventListener('touchstart', (e) => {
+    if (app.activeTab !== 'room' || !app.showDecorPanel) return;
+    const stage = e.target && e.target.closest ? e.target.closest('#roomSvg') : null;
+    if (!stage) return;
+
+    // 두 손가락: 핀치(크기) + 비틀기(회전)
+    if (e.touches.length >= 2) {
+      const touches = [e.touches[0], e.touches[1]];
+      const geo = getPinchGeometry(touches);
+      // 한 손가락 드래그 중이었다면 그 아이템을 이어서 두 손가락으로 조절
+      const preferred = furnTouch && furnTouch.el ? furnTouch.el : null;
+      const targetEl = findPinchTargetEl(touches, stage, geo, preferred);
+      if (!targetEl) return;
+      const rect = stage.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return;
+      if (furnTouch && furnTouch.el) furnTouch.el.classList.remove('is-dragging');
+      const cur = readFurnitureTransform(targetEl);
+      furnTouch = {
+        mode: 'pinch',
+        el: targetEl,
+        cat: targetEl.dataset.furnCat || '',
+        lastDist: geo.dist || 1,
+        lastAngle: geo.angle,
+        scale: cur.scale,
+        rotate: cur.rotate
+      };
+      selectFurnitureItem(furnTouch.cat);
+      targetEl.classList.add('is-pinching');
+      if (e.cancelable) e.preventDefault();
+      return;
+    }
+
+    // 한 손가락: 기존과 같은 드래그 이동
+    if (e.touches.length === 1 && !furnTouch) {
+      const t = e.touches[0];
+      const el = t.target && t.target.closest ? t.target.closest('.room-furn-item.is-draggable') : null;
+      if (!el || !stage.contains(el)) return;
+      const rect = stage.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return;
+      const cur = readFurnitureTransform(el);
+      furnTouch = {
+        mode: 'drag',
+        el,
+        touchId: t.identifier,
+        cat: el.dataset.furnCat || '',
+        boxKey: el.dataset.furnBox || '',
+        rect,
+        startX: t.clientX,
+        startY: t.clientY,
+        origLeft: cur.left,
+        origTop: cur.top,
+        scale: cur.scale,
+        moved: false
+      };
+      selectFurnitureItem(furnTouch.cat);
+      el.classList.add('is-dragging');
+      if (e.cancelable) e.preventDefault();
+    }
+  }, { passive: false });
+
+  worldRoot.addEventListener('touchmove', (e) => {
+    if (!furnTouch) return;
+    if (app.activeTab !== 'room' || !app.showDecorPanel) { finishFurnitureTouch(); return; }
+
+    if (furnTouch.mode === 'pinch') {
+      if (e.touches.length < 2) return;
+      if (e.cancelable) e.preventDefault();
+      const geo = getPinchGeometry([e.touches[0], e.touches[1]]);
+      const distRatio = geo.dist / (furnTouch.lastDist || geo.dist || 1);
+      const angleDelta = normalizeAngleDelta(geo.angle - furnTouch.lastAngle);
+      furnTouch.lastDist = geo.dist || 1;
+      furnTouch.lastAngle = geo.angle;
+      // 두 손가락 거리 비율만큼 크기, 비튼 각도만큼 회전 (실시간 반영)
+      const applied = applyFurnitureTransform(
+        furnTouch.el,
+        furnTouch.scale * distRatio,
+        furnTouch.rotate + angleDelta
+      );
+      furnTouch.scale = applied.scale;
+      furnTouch.rotate = applied.rotate;
+      return;
+    }
+
+    if (e.touches.length !== 1) return;
+    let t = e.touches[0];
+    for (let i = 0; i < e.touches.length; i++) {
+      if (e.touches[i].identifier === furnTouch.touchId) { t = e.touches[i]; break; }
+    }
+    const dx = t.clientX - furnTouch.startX;
+    const dy = t.clientY - furnTouch.startY;
+    if (!furnTouch.moved && Math.hypot(dx, dy) < 3) return;
+    furnTouch.moved = true;
+    if (e.cancelable) e.preventDefault();
+    const leftPct = furnTouch.origLeft + (dx / furnTouch.rect.width) * 100;
+    const topPct = furnTouch.origTop + (dy / furnTouch.rect.height) * 100;
+    const next = clampFurniturePos(furnTouch.boxKey, leftPct, topPct, furnTouch.scale);
+    furnTouch.el.style.left = `${next.left}%`;
+    furnTouch.el.style.top = `${next.top}%`;
+  }, { passive: false });
+
+  worldRoot.addEventListener('touchend', () => { finishFurnitureTouch(); }, { passive: true });
+  worldRoot.addEventListener('touchcancel', () => { finishFurnitureTouch(); }, { passive: true });
 }
 
 function showToast(msg) {
@@ -4206,21 +4337,6 @@ document.addEventListener('click', (e) => {
         return;
       }
 
-      case 'furn-scale-step': {
-        if (!app.selectedFurnCat) return;
-        audio.pop();
-        const step = Number(btn.dataset.step) || 0.1;
-        setFurnitureScale(app.selectedFurnCat, getCurrentFurnScale() + step);
-        return;
-      }
-
-      case 'furn-scale-preset': {
-        if (!app.selectedFurnCat) return;
-        audio.pop();
-        setFurnitureScale(app.selectedFurnCat, Number(btn.dataset.scale) || 1);
-        return;
-      }
-
       case 'reset-furn-positions': {
         audio.pop();
         const floorId = app.activeFloor;
@@ -4228,8 +4344,10 @@ document.addEventListener('click', (e) => {
         const hadCustom = Boolean(cur && Object.keys(cur).length > 0);
         if (app.state.furniturePlacements) delete app.state.furniturePlacements[floorId];
         furnDrag = null;
+        furnTouch = null;
+        app.selectedFurnCat = null;
         saveState(app.state);
-        showToast(hadCustom ? '이 층의 가구 위치와 크기를 기본값으로 되돌렸어요.' : '이미 기본 위치에 있어요.');
+        showToast(hadCustom ? '이 층의 가구 위치·크기·회전을 기본값으로 되돌렸어요.' : '이미 기본 위치에 있어요.');
         render();
         return;
       }
@@ -4532,6 +4650,7 @@ enqueuePatchNoticeIfNeeded();
 
 bindWorldCameraGestures();
 bindFurnitureDrag();
+bindFurnitureTouchGestures();
 render();
 initDateTimeWeatherWidget();
 

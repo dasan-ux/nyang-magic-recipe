@@ -29,15 +29,15 @@ import { renderMinigameView } from './views/minigameView.js';
 import { renderAlbumView, getReadyMissionCounts } from './views/albumView.js';
 
 // ===== 앱 버전 · 패치 노트 (새 버전 배포 시 APP_VERSION과 sw.js CACHE_NAME을 함께 올려요) =====
-const APP_VERSION = 'v72';
+const APP_VERSION = 'v73';
 const APP_VERSION_STORAGE_KEY = 'nyang_seen_version';
 const NEWS_DATE_STORAGE_KEY = 'nyang_last_news_date';
 const GUESTBOOK_NICK_KEY = 'nyang_guestbook_nick_v1';
 const GUESTBOOK_CAT_KEY = 'nyang_guestbook_cat_v1';
 const PATCH_NOTES = [
-  { icon: '🤏', text: '방 안 아이템을 두 손가락으로 벌리거나 오므리면 크기(0.65×~1.45×)가, 비틀어 돌리면 각도(-180°~180°)가 실시간으로 조절돼요' },
-  { icon: '👆', text: '한 손가락으로는 이전처럼 아이템을 끌어 원하는 자리로 옮길 수 있고, 조절한 크기·회전은 자동 저장되어 새로고침해도 그대로 예요' },
-  { icon: '↺', text: '「위치 초기화」를 누르면 위치·크기·회전이 모두 기본값(1.00×, 0°)으로 되돌아가며, 번거롭던 크기 조절 바는 없앴어요' }
+  { icon: '🖼️', text: '방 꾸미기 수채화 아이템 120종이 새로 추가됐어요! 벽지·창문·캣타워·러그·화분·소품 6개 카테고리마다 20종씩 늘어 총 40종씩 골라 꾸밀 수 있어요' },
+  { icon: '🎀', text: '냥이 의상실에도 수채화 의상 160종이 들어왔어요 — 리본·모자·마법·왕관·화관·안경·목도리·오라 8개 카테고리마다 20종씩 총 32종으로 늘었어요' },
+  { icon: '✨', text: '방 120종 + 의상 160종, 총 280종 수채화 PNG가 한꺼번에 추가되어 꾸미기와 옷장이 훨씬 풍성해졌어요 (안경은 반투명 렌즈, 오라는 고양이 뒤 레이어로 자연스럽게 비쳐요)' }
 ];
 
 const { state: initialState, offlineReward: initialOffline } = loadState();

@@ -171,12 +171,22 @@ export const FURN_BOXES = {
   prop:           { left: 72, top: 66, w: 18, h: 26, zone: 'floor' }
 };
 
+// v71: 꾸미기 아이템 크기 조절 범위 (0.65x ~ 1.45x)
+export const FURN_SCALE_MIN = 0.65;
+export const FURN_SCALE_MAX = 1.45;
+export function clampFurnitureScale(v) {
+  const n = Number(v);
+  if (!Number.isFinite(n)) return 1;
+  return Math.round(Math.max(FURN_SCALE_MIN, Math.min(FURN_SCALE_MAX, n)) * 100) / 100;
+}
+
 // 가구 박스가 방 밖으로 사라지지 않도록 중앙 좌표(left, top %)를 안전 범위로 clamp
-export function clampFurniturePos(boxKey, left, top) {
+export function clampFurniturePos(boxKey, left, top, scale = 1) {
   const box = FURN_BOXES[boxKey];
   if (!box) return { left: 50, top: 50 };
-  const halfW = box.w / 2;
-  const halfH = box.h / 2;
+  const sc = clampFurnitureScale(scale);
+  const halfW = (box.w * sc) / 2;
+  const halfH = (box.h * sc) / 2;
   const xMin = halfW + 1;
   const xMax = 99 - halfW;
   let yMin, yMax;
@@ -197,11 +207,13 @@ export function clampFurniturePos(boxKey, left, top) {
 
 function resolveFurniturePos(boxKey, placement) {
   const box = FURN_BOXES[boxKey];
+  const scale = clampFurnitureScale(placement?.scale);
   if (!placement || typeof placement.left !== 'number' || typeof placement.top !== 'number'
       || !Number.isFinite(placement.left) || !Number.isFinite(placement.top)) {
-    return { left: box.left, top: box.top };
+    return { left: box.left, top: box.top, scale };
   }
-  return clampFurniturePos(boxKey, placement.left, placement.top);
+  const p = clampFurniturePos(boxKey, placement.left, placement.top, scale);
+  return { left: p.left, top: p.top, scale };
 }
 
 // 공통 가구 레이어 렌더러 (수채화 PNG 우선 -> 미등록/미업로드 시 SVG 자동 Fallback)
@@ -213,11 +225,14 @@ function renderFurnitureLayerWithPng(pngSrc, altText, boxKey, zIndex, fallbackSv
   const pos = resolveFurniturePos(boxKey, dragCtx?.placement);
   const editMode = Boolean(dragCtx?.editMode);
   const cat = dragCtx?.category || '';
+  const selected = Boolean(editMode && dragCtx?.selected);
+  const scale = clampFurnitureScale(pos.scale);
 
   // posStyle은 방 무대 기준 % 슬롯 박스(width + height) — 크롭된 PNG의 가로·세로 비율이 달라도
   // 슬롯 안에 비율을 유지한 채(contain) 가운데 정렬되어 벽·바닥 경계를 넘지 않게 함 (v62)
-  const posStyle = `left:${pos.left}%;top:${pos.top}%;transform:translate(-50%,-50%);width:${box.w}%;height:${box.h}%`;
-  const outerAttrs = `class="room-furn-item${editMode ? ' is-draggable' : ''}" data-furn-cat="${cat}" data-furn-box="${boxKey}"${editMode ? ` title="${altText} — 끌어서 이동"` : ''}`;
+  // v71: 저장된 크기(scale 0.65~1.45)를 중앙 기준으로 함께 적용
+  const posStyle = `left:${pos.left}%;top:${pos.top}%;transform:translate(-50%,-50%) scale(${scale});width:${box.w}%;height:${box.h}%`;
+  const outerAttrs = `class="room-furn-item${editMode ? ' is-draggable' : ''}${selected ? ' is-selected' : ''}" data-furn-cat="${cat}" data-furn-box="${boxKey}" data-furn-scale="${scale}"${editMode ? ` title="${altText} — 끌어서 이동 · 톡 선택해 크기 조절"` : ''}`;
 
   if (!canTryPng) {
     return `
@@ -954,9 +969,11 @@ function renderEquippedDecorProps(equipped = {}, floorId, period, options = {}) 
   const propItem = FURNITURE.find(f => f.id === equipped.prop);
 
   // v70: 층별 드래그 저장 좌표(placements)와 꾸미기 편집 모드 전달
+  // v71: 선택된 아이템(selectedCat)에 하이라이트 표시
   const placements = options.placements || {};
   const editMode = Boolean(options.editMode);
-  const dragCtxFor = (category) => ({ category, placement: placements[category], editMode });
+  const selectedCat = options.selectedCat || null;
+  const dragCtxFor = (category) => ({ category, placement: placements[category], editMode, selected: category === selectedCat });
 
   let html = '';
   html += renderWallpaperLayer(wallItem, floorId);
@@ -1068,7 +1085,7 @@ export function renderRoomSVG(state, happyCatIds = new Set(), floorId = 'kitchen
 
   return `
     <div class="anime-room-stage period-${period}${editMode ? ' room-edit-mode' : ''}" id="roomSvg">
-      ${renderEquippedDecorProps(floorEquipped, floorId, period, { placements, editMode })}
+      ${renderEquippedDecorProps(floorEquipped, floorId, period, { placements, editMode, selectedCat: options.selectedCat || null })}
       <div class="room-atmosphere-layer period-${period}"></div>
       <div class="sunmotes-layer">
         <span class="mote m1"></span>

@@ -195,7 +195,10 @@ function normalizeFloorEquipped(parsed) {
 }
 
 // v70: 꾸미기 모드에서 드래그로 옮긴 방 가구 좌표(층별 · 카테고리별 left/top %)
+// v71: 아이템 크기 조절(scale 0.65~1.45)도 함께 저장·복원
 const FURN_POS_CATEGORIES = ['window', 'cattower', 'rug', 'plant', 'prop'];
+const FURN_SCALE_MIN = 0.65;
+const FURN_SCALE_MAX = 1.45;
 function sanitizeFurniturePlacements(raw) {
   const out = { kitchen: {}, study: {}, terrace: {} };
   if (!raw || typeof raw !== 'object') return out;
@@ -208,9 +211,14 @@ function sanitizeFurniturePlacements(raw) {
       const left = Number(p.left);
       const top = Number(p.top);
       if (!Number.isFinite(left) || !Number.isFinite(top)) continue;
+      const rawScale = Number(p.scale);
+      const scale = Number.isFinite(rawScale)
+        ? Math.round(Math.max(FURN_SCALE_MIN, Math.min(FURN_SCALE_MAX, rawScale)) * 100) / 100
+        : 1;
       out[floorId][cat] = {
         left: Math.max(0, Math.min(100, Math.round(left * 10) / 10)),
-        top: Math.max(0, Math.min(100, Math.round(top * 10) / 10))
+        top: Math.max(0, Math.min(100, Math.round(top * 10) / 10)),
+        scale
       };
     }
   }

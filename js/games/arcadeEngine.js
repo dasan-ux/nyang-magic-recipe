@@ -1,8 +1,9 @@
-// 냥이네 마법의 레시피 - 60fps HiDPI 아케이드 엔진 & 20종 게임별 전용 하단 컨트롤 덱 시스템
+// 냥이네 마법의 레시피 - 60fps HiDPI 아케이드 엔진 & 21종 게임별 전용 하단 컨트롤 덱 시스템
 
 import { audio } from '../audio.js';
 import { createActionGame } from './gamesAction.js';
 import { createPuzzleGame } from './gamesPuzzle.js';
+import { createSpotDiffGame } from './gamesSpotDiff.js';
 
 export const CW = 340;
 export const CH = 400;
@@ -736,7 +737,9 @@ export function startArcadeGame({ canvas, controlEl, gameId, catId, onScore, onG
     }
   };
 
-  const game = createActionGame(gameId, env) || createPuzzleGame(gameId, env);
+  const game = createActionGame(gameId, env)
+    || createPuzzleGame(gameId, env)
+    || (gameId === 'spot_diff' ? createSpotDiffGame(env) : null);
   if (!game) return;
   if (onScore) onScore(0);
 

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'nyang-magic-recipe-v70';
+const CACHE_NAME = 'nyang-magic-recipe-v71';
 const ASSETS = [
   './',
   './index.html',
@@ -20,6 +20,7 @@ const ASSETS = [
   './js/games/arcadeEngine.js',
   './js/games/gamesAction.js',
   './js/games/gamesPuzzle.js',
+  './js/games/gamesSpotDiff.js',
   './js/views/roomView.js',
   './js/views/worldMapView.js',
   './js/views/mergeView.js',

@@ -14,13 +14,13 @@ import {
 } from './storage.js';
 import { audio } from './audio.js';
 import { renderCatSVG, renderCostumeOverlay, getCostumePoseAnchors } from './art/cats.js';
-import { FLOOR_SPOTS, getTimePeriod, clampFurniturePos } from './art/room.js';
+import { FLOOR_SPOTS, getTimePeriod, clampFurniturePos, clampFurnitureScale } from './art/room.js';
 import { getTodayKey, getTodayDisplayLabel } from './art/hiddenStages.js';
 import { icon } from './art/icons.js';
 import { ARCADE_GAMES, getTodayBonusGameIds, calcArcadeRewards } from './games/arcadeCatalog.js';
 import { startArcadeGame, stopArcadeGame, finishArcadeGame } from './games/arcadeEngine.js';
 import {
-  renderWorldMap, renderWorldDrawer,
+  renderWorldMap, renderWorldDrawer, renderFurnSizeBar,
   WORLD_WIDTH, WORLD_HEIGHT, WORLD_LANDMARKS
 } from './views/worldMapView.js';
 import { renderMergeView, canFulfillOrder } from './views/mergeView.js';
@@ -29,15 +29,16 @@ import { renderMinigameView } from './views/minigameView.js';
 import { renderAlbumView, getReadyMissionCounts } from './views/albumView.js';
 
 // ===== 앱 버전 · 패치 노트 (새 버전 배포 시 APP_VERSION과 sw.js CACHE_NAME을 함께 올려요) =====
-const APP_VERSION = 'v70';
+const APP_VERSION = 'v71';
 const APP_VERSION_STORAGE_KEY = 'nyang_seen_version';
 const NEWS_DATE_STORAGE_KEY = 'nyang_last_news_date';
 const GUESTBOOK_NICK_KEY = 'nyang_guestbook_nick_v1';
 const GUESTBOOK_CAT_KEY = 'nyang_guestbook_cat_v1';
 const PATCH_NOTES = [
-  { icon: '🛋️', text: '「꾸미기」를 연 채 방 안 가구(창문·러그·캣타워·화분·소품)를 손가락으로 끌어 원하는 자리에 자유롭게 옮길 수 있어요' },
-  { icon: '📍', text: '옮긴 가구 위치는 층별로 저장되어 새로고침해도 그대로이며, 꾸미기 패널 위 「위치 초기화」로 한 번에 기본 배치로 되돌릴 수 있어요' },
-  { icon: '🐾', text: '고양이 새 동작 2종! 앞발로 세수하는 「그루밍」과 앞으로 쭉 늘였다 돌아오는 「기지개·하품」을 방 안에서 자연스럽게 보여줘요' }
+  { icon: '🌿', text: '「꾸미기」와 「간식 챙겨주기」를 열면 첫 화면 마을 배경 위에 은은한 블러와 부드러운 크림빛 톤이 어우러져 한결 포근한 배경이 돼요' },
+  { icon: '📐', text: '꾸미기 목록의 3열 카드가 작은 소품 탭에서도 좌우 잘림·가로 스크롤 없이 화면 안에 딱 맞게 들어가요' },
+  { icon: '🔍', text: '방 안 가구를 톡 선택하면 「− · ＋ · 작게·보통·크게」로 크기를 0.65×~1.45× 조절! 위치와 크기가 함께 저장되고 「위치 초기화」로 함께 복원돼요' },
+  { icon: '🕵️', text: '오락실에 신작 「냥이 틀린그림찾기」 추가! 마법의 부엌·별빛 테라스·숲속 광장·디저트 카페·서재·벚꽃 소풍 6가지 그림에서 하·중·상 난이도와 힌트로 다른 곳을 찾아봐요' }
 ];
 
 const { state: initialState, offlineReward: initialOffline } = loadState();
@@ -80,6 +81,7 @@ const app = {
   decorSplitEnter: false,    // 방꾸미기 분할 열림 직후 1회 입장 애니메이션 플래그
   houseRestoreAnim: false,   // 방꾸미기 닫힘 직후 1회 지붕 복귀 애니메이션 플래그
   activeWardrobeCat: 'all',
+  selectedFurnCat: null,     // v71: 꾸미기 모드에서 선택한 방 아이템(카테고리)
   previewFurnId: null,
   previewCostumeId: null,
   chatCatId: 'mochi',
@@ -531,12 +533,15 @@ function bindFurnitureDrag() {
       rect,
       cat: el.dataset.furnCat || '',
       boxKey: el.dataset.furnBox || '',
+      scale: clampFurnitureScale(el.dataset.furnScale),
       startX: e.clientX,
       startY: e.clientY,
       origLeft: Number.isFinite(curLeft) ? curLeft : 50,
       origTop: Number.isFinite(curTop) ? curTop : 50,
       moved: false
     };
+    // v71: 톡 눌러도 선택되어 크기 조절 바가 뜬다 (드래그하면 이동+선택)
+    selectFurnitureItem(furnDrag.cat);
     el.classList.add('is-dragging');
     try { el.setPointerCapture(e.pointerId); } catch (err) { /* 구형 브라우저 무시 */ }
     e.preventDefault();
@@ -552,7 +557,7 @@ function bindFurnitureDrag() {
     furnDrag.moved = true;
     const leftPct = furnDrag.origLeft + (dx / furnDrag.rect.width) * 100;
     const topPct = furnDrag.origTop + (dy / furnDrag.rect.height) * 100;
-    const next = clampFurniturePos(furnDrag.boxKey, leftPct, topPct);
+    const next = clampFurniturePos(furnDrag.boxKey, leftPct, topPct, furnDrag.scale);
     furnDrag.el.style.left = `${next.left}%`;
     furnDrag.el.style.top = `${next.top}%`;
   }, { passive: true });
@@ -572,14 +577,83 @@ function bindFurnitureDrag() {
     const top = parseFloat(d.el.style.top);
     if (Number.isFinite(left) && Number.isFinite(top) && d.cat) {
       const pos = getFurniturePlacementsForFloor(app.activeFloor);
-      pos[d.cat] = { left: Math.round(left * 10) / 10, top: Math.round(top * 10) / 10 };
+      pos[d.cat] = {
+        left: Math.round(left * 10) / 10,
+        top: Math.round(top * 10) / 10,
+        scale: clampFurnitureScale(d.scale)
+      };
       saveState(app.state);
       d.el.classList.add('just-moved');
       setTimeout(() => { d.el && d.el.classList.remove('just-moved'); }, 280);
+      refreshFurnSizeBar();
     }
   };
   window.addEventListener('pointerup', finishFurnDrag);
   window.addEventListener('pointercancel', finishFurnDrag);
+}
+
+// ===== v71: 꾸미기 아이템 선택 & 크기 조절 =====
+function getCurrentFurnScale(cat = app.selectedFurnCat) {
+  if (!cat) return 1;
+  const p = app.state.furniturePlacements?.[app.activeFloor]?.[cat];
+  return clampFurnitureScale(p?.scale);
+}
+
+function refreshFurnSizeBar() {
+  const slot = document.getElementById('furnSizeSlot');
+  if (slot) slot.innerHTML = renderFurnSizeBar(app);
+}
+
+function selectFurnitureItem(cat) {
+  const next = cat || null;
+  if (app.selectedFurnCat === next) return;
+  app.selectedFurnCat = next;
+  if (worldRoot) {
+    worldRoot.querySelectorAll('.room-furn-item').forEach(el => {
+      el.classList.toggle('is-selected', Boolean(next) && el.dataset.furnCat === next);
+    });
+  }
+  refreshFurnSizeBar();
+}
+
+function setFurnitureScale(cat, value) {
+  if (!app.showDecorPanel || !cat) return;
+  const floorId = app.activeFloor;
+  const pos = getFurniturePlacementsForFloor(floorId);
+  const el = worldRoot ? worldRoot.querySelector(`.room-furn-item[data-furn-cat="${cat}"]`) : null;
+  const boxKey = el?.dataset.furnBox || '';
+  const cur = pos[cat] || {};
+  const rawLeft = el && Number.isFinite(parseFloat(el.style.left)) ? parseFloat(el.style.left) : cur.left;
+  const rawTop = el && Number.isFinite(parseFloat(el.style.top)) ? parseFloat(el.style.top) : cur.top;
+  const nextScale = clampFurnitureScale(value);
+  let left = Number.isFinite(rawLeft) ? rawLeft : null;
+  let top = Number.isFinite(rawTop) ? rawTop : null;
+  if (boxKey && left !== null && top !== null) {
+    const clamped = clampFurniturePos(boxKey, left, top, nextScale);
+    left = clamped.left;
+    top = clamped.top;
+  }
+  if (left === null || top === null) {
+    // 아직 기본 위치(저장 좌표 없음)면 방 렌더 기준 기본 박스 좌표를 유지
+    const curPlacement = cur;
+    left = Number.isFinite(curPlacement.left) ? curPlacement.left : 50;
+    top = Number.isFinite(curPlacement.top) ? curPlacement.top : 50;
+  }
+  pos[cat] = {
+    left: Math.round(left * 10) / 10,
+    top: Math.round(top * 10) / 10,
+    scale: nextScale
+  };
+  saveState(app.state);
+  if (el) {
+    el.style.left = `${pos[cat].left}%`;
+    el.style.top = `${pos[cat].top}%`;
+    el.style.transform = `translate(-50%,-50%) scale(${nextScale})`;
+    el.dataset.furnScale = String(nextScale);
+    el.classList.add('just-moved');
+    setTimeout(() => { el && el.classList.remove('just-moved'); }, 280);
+  }
+  refreshFurnSizeBar();
 }
 
 function showToast(msg) {
@@ -3629,6 +3703,7 @@ document.addEventListener('click', (e) => {
         app.showSnacks = !app.showSnacks;
         if (app.showSnacks) {
           app.showDecorPanel = false;
+          app.selectedFurnCat = null;
           app.decorSplitEnter = true;
         } else {
           app.houseRestoreAnim = true;
@@ -3641,9 +3716,11 @@ document.addEventListener('click', (e) => {
         app.showDecorPanel = !app.showDecorPanel;
         if (app.showDecorPanel) {
           app.showSnacks = false;
+          app.selectedFurnCat = null;
           app.decorSplitEnter = true;
         } else {
           app.previewFurnId = null;
+          app.selectedFurnCat = null;
           app.houseRestoreAnim = true;
         }
         render();
@@ -4129,6 +4206,21 @@ document.addEventListener('click', (e) => {
         return;
       }
 
+      case 'furn-scale-step': {
+        if (!app.selectedFurnCat) return;
+        audio.pop();
+        const step = Number(btn.dataset.step) || 0.1;
+        setFurnitureScale(app.selectedFurnCat, getCurrentFurnScale() + step);
+        return;
+      }
+
+      case 'furn-scale-preset': {
+        if (!app.selectedFurnCat) return;
+        audio.pop();
+        setFurnitureScale(app.selectedFurnCat, Number(btn.dataset.scale) || 1);
+        return;
+      }
+
       case 'reset-furn-positions': {
         audio.pop();
         const floorId = app.activeFloor;
@@ -4137,7 +4229,7 @@ document.addEventListener('click', (e) => {
         if (app.state.furniturePlacements) delete app.state.furniturePlacements[floorId];
         furnDrag = null;
         saveState(app.state);
-        showToast(hadCustom ? '이 층의 가구를 기본 위치로 되돌렸어요.' : '이미 기본 위치에 있어요.');
+        showToast(hadCustom ? '이 층의 가구 위치와 크기를 기본값으로 되돌렸어요.' : '이미 기본 위치에 있어요.');
         render();
         return;
       }

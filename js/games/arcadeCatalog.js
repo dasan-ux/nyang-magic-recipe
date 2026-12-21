@@ -1,7 +1,7 @@
-// 냥이네 마법의 레시피 - 미니게임 카탈로그 (절벽 질주 → 냥이 꾹꾹이 리듬 교체 · 300/600/900 밸런스 반영)
+// 냥이네 마법의 레시피 - 미니게임 카탈로그 (21종 · 냥이 틀린그림찾기 spot_diff 포함)
 
 export const ARCADE_CATEGORIES = [
-  { id: 'all', label: '전체 20' },
+  { id: 'all', label: '전체 21' },
   { id: 'jump', label: '점프·런' },
   { id: 'action', label: '액션' },
   { id: 'puzzle', label: '퍼즐' },
@@ -235,6 +235,17 @@ export const ARCADE_GAMES = [
     accent: '#4B9960',
     svg: `<ellipse cx="18" cy="26" rx="11" ry="4" fill="#523624"/><circle cx="13" cy="14" r="3.2" fill="#8C9BA8" stroke="#586673" stroke-width="1"/><circle cx="23" cy="14" r="3.2" fill="#8C9BA8" stroke="#586673" stroke-width="1"/><ellipse cx="18" cy="20" rx="6.8" ry="6.5" fill="#8C9BA8" stroke="#586673" stroke-width="1.1"/><circle cx="18" cy="20.5" r="1.5" fill="#F0657A"/><path d="M7 26a11 4 0 0 0 22 0" stroke="#72BF6A" stroke-width="2.2" fill="none"/>`,
     scoreScale: 40
+  },
+  {
+    id: 'spot_diff',
+    cat: 'brain',
+    title: '냥이 틀린그림찾기',
+    sub: '6가지 그림 속 다른 곳을 하·중·상 난이도로 찾아요!',
+    control: '두 그림 터치 · 하단 난이도/힌트',
+    bg: '#EAF7F1',
+    accent: '#3E9E7E',
+    svg: `<rect x="5" y="8" width="11" height="15" rx="2.6" fill="#FFF7E8" stroke="#7D5E47" stroke-width="1.2"/><rect x="19" y="8" width="11" height="15" rx="2.6" fill="#E4F6FF" stroke="#7D5E47" stroke-width="1.2"/><circle cx="10.5" cy="15.5" r="2.8" fill="#FF9EB5" stroke="#7D5E47" stroke-width="0.8"/><circle cx="24.5" cy="15.5" r="2.8" fill="#56C794" stroke="#7D5E47" stroke-width="0.8"/><path d="M6.8 11.5h7.4M20.8 11.5h7.4" stroke="#C9A37D" stroke-width="1.1" stroke-linecap="round"/><circle cx="21.5" cy="22.5" r="4.2" fill="#CDEBFF" stroke="#7D5E47" stroke-width="1.4"/><path d="M24.6 25.6l5.4 5.4" stroke="#7D5E47" stroke-width="2.8" stroke-linecap="round"/><path d="M15.5 24l1.2 2.4 2.5 1.1-2.5 1.1-1.2 2.4-1.2-2.4-2.5-1.1 2.5-1.1z" fill="#FFD166"/>`,
+    scoreScale: 35
   }
 ];
 

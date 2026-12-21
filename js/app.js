@@ -29,15 +29,14 @@ import { renderMinigameView } from './views/minigameView.js';
 import { renderAlbumView, getReadyMissionCounts } from './views/albumView.js';
 
 // ===== 앱 버전 · 패치 노트 (새 버전 배포 시 APP_VERSION과 sw.js CACHE_NAME을 함께 올려요) =====
-const APP_VERSION = 'v67';
+const APP_VERSION = 'v68';
 const APP_VERSION_STORAGE_KEY = 'nyang_seen_version';
 const NEWS_DATE_STORAGE_KEY = 'nyang_last_news_date';
 const GUESTBOOK_NICK_KEY = 'nyang_guestbook_nick_v1';
 const GUESTBOOK_CAT_KEY = 'nyang_guestbook_cat_v1';
 const PATCH_NOTES = [
-  { icon: '🏡', text: '냥이네 셰어하우스의 두꺼운 카드 테두리를 없앴어요 — 지붕 처마 아래로 수채화 벽이 자연스럽게 이어지고, 아래쪽은 마을 잔디로 부드럽게 스며들어요' },
-  { icon: '🌤', text: '하단 날짜·날씨 위젯의 아랫줄(소사동 · 날씨 · 기온)이 윗줄과 같은 너비로 가지런히 정렬돼요' },
-  { icon: '🐾', text: '오락실의 "절벽 질주"가 사라지고, 입양한 고양이와 꾹꾹이 리듬을 타며 하트를 모으는 「냥이 꾹꾹이 리듬」이 새로 열렸어요!' }
+  { icon: '🕹️', text: '오락실 게임 화면을 정리했어요 — 「오락실」 뒤로가기 버튼이 한 줄로 유지되고, 게임 제목과 TIP 설명이 잘리지 않고 온전히 보여요' },
+  { icon: '🏡', text: '냥이네 셰어하우스 벽의 좌우 가장자리까지 마을 배경에 부드럽게 스며들도록 다듬었어요' }
 ];
 
 const { state: initialState, offlineReward: initialOffline } = loadState();

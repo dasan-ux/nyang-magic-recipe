@@ -2707,14 +2707,21 @@ button {
   gap: 7px;
 }
 
+/* v68: 1줄(뒤로가기 + 게임 제목/부제) · 2줄(LV·SCORE·정산·초기화) 2행 그리드
+   — 390px 모바일에서도 뒤로가기 글자가 꺾이거나 제목이 말줄임되지 않게 한다 */
 .arcade-play-bar {
-  display: flex;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas:
+    "back title"
+    "right right";
   align-items: center;
-  justify-content: space-between;
-  gap: 6px;
+  column-gap: 8px;
+  row-gap: 6px;
 }
 
 .arc-nav-btn {
+  grid-area: back;
   height: 34px;
   padding: 0 10px;
   border-radius: 10px;
@@ -2726,20 +2733,28 @@ button {
   display: inline-flex;
   align-items: center;
   gap: 3px;
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.arc-nav-btn span {
+  white-space: nowrap;
 }
 
 .arc-play-title {
+  grid-area: title;
   display: flex;
   flex-direction: column;
   justify-content: center;
   min-width: 0;
-  line-height: 1.15;
+  line-height: 1.2;
 }
 
 .arc-title-main {
   display: flex;
   align-items: center;
-  gap: 5px;
+  flex-wrap: wrap;
+  gap: 3px 5px;
   min-width: 0;
 }
 
@@ -2747,25 +2762,39 @@ button {
   font-family: var(--font-display);
   font-size: 15px;
   font-weight: 400;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: normal;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  overflow: visible;
+  text-overflow: clip;
+  line-height: 1.2;
 }
 
 .arc-title-sub {
   font-size: 10px;
   font-weight: 700;
   color: var(--ink-muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  white-space: normal;
+  word-break: keep-all;
+  overflow: visible;
+  text-overflow: clip;
+  line-height: 1.3;
 }
 
 .arc-play-right {
+  grid-area: right;
   display: flex;
   align-items: center;
   gap: 4px;
+  width: 100%;
+  min-width: 0;
   flex-shrink: 0;
+}
+
+.arc-play-right .arc-score-pill {
+  flex: 1 1 auto;
+  justify-content: center;
+  min-width: 0;
 }
 
 .arc-lv-pill {
@@ -2845,9 +2874,9 @@ button {
 
 .arc-guide-strip {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 6px;
-  padding: 5px 9px;
+  padding: 6px 9px;
   border-radius: 10px;
   background: rgba(255, 250, 240, 0.92);
   border: 1.5px solid #D9C4AA;
@@ -2858,6 +2887,7 @@ button {
 }
 .arc-guide-badge {
   flex-shrink: 0;
+  margin-top: 1px;
   padding: 1px 5px;
   border-radius: 5px;
   background: #FFE499;
@@ -2865,12 +2895,18 @@ button {
   color: var(--ink);
   font-size: 9.5px;
   font-weight: 800;
+  line-height: 1.35;
 }
+/* v68: TIP 설명을 한 줄 말줄임 대신 줄바꿈해 전체 문장이 읽히도록 */
 .arc-guide-text {
+  flex: 1 1 auto;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow: visible;
+  text-overflow: clip;
+  white-space: normal;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  line-height: 1.45;
   font-weight: 600;
 }
 .arc-guide-text b {
@@ -7935,12 +7971,22 @@ body.room-split-open .world-canvas .wm-secret-star {
 .wm-house-landmark::after {
   content: '';
   position: absolute;
-  inset: 0;
+  /* v68: 벽을 좌우로 20px 넓혀 프레임 바깥쪽에서 페이드가 끝나게 해 내부 카드는 선명하게 유지 */
+  inset: 0 -20px;
   z-index: -1;
   background: #FFFBF5 url('../assets/world/bg-sharehouse.png') center top / cover no-repeat;
-  border-radius: 12px 12px 8px 8px;
-  -webkit-mask-image: linear-gradient(to bottom, #000 0, #000 calc(100% - 118px), rgba(0, 0, 0, 0.72) calc(100% - 74px), rgba(0, 0, 0, 0.34) calc(100% - 34px), transparent 100%);
-  mask-image: linear-gradient(to bottom, #000 0, #000 calc(100% - 118px), rgba(0, 0, 0, 0.72) calc(100% - 74px), rgba(0, 0, 0, 0.34) calc(100% - 34px), transparent 100%);
+  border-radius: 0;
+  /* 세로: 하단이 마을 잔디로 부드럽게 스며듦 / 가로: 좌우 가장자리가 마을 숲으로 스며듦 */
+  -webkit-mask-image:
+    linear-gradient(to bottom, #000 0, #000 calc(100% - 150px), rgba(0, 0, 0, 0.84) calc(100% - 104px), rgba(0, 0, 0, 0.5) calc(100% - 58px), rgba(0, 0, 0, 0.16) calc(100% - 22px), transparent 100%),
+    linear-gradient(to right, transparent 0, rgba(0, 0, 0, 0.18) 7px, rgba(0, 0, 0, 0.5) 15px, rgba(0, 0, 0, 0.82) 25px, #000 34px, #000 calc(100% - 34px), rgba(0, 0, 0, 0.82) calc(100% - 25px), rgba(0, 0, 0, 0.5) calc(100% - 15px), rgba(0, 0, 0, 0.18) calc(100% - 7px), transparent 100%);
+  mask-image:
+    linear-gradient(to bottom, #000 0, #000 calc(100% - 150px), rgba(0, 0, 0, 0.84) calc(100% - 104px), rgba(0, 0, 0, 0.5) calc(100% - 58px), rgba(0, 0, 0, 0.16) calc(100% - 22px), transparent 100%),
+    linear-gradient(to right, transparent 0, rgba(0, 0, 0, 0.18) 7px, rgba(0, 0, 0, 0.5) 15px, rgba(0, 0, 0, 0.82) 25px, #000 34px, #000 calc(100% - 34px), rgba(0, 0, 0, 0.82) calc(100% - 25px), rgba(0, 0, 0, 0.5) calc(100% - 15px), rgba(0, 0, 0, 0.18) calc(100% - 7px), transparent 100%);
+  -webkit-mask-composite: source-in;
+  mask-composite: intersect;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
   pointer-events: none;
 }
 

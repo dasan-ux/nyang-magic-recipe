@@ -46,7 +46,7 @@ import { initWeatherSkyFx, setWeatherSnapshot, cycleWeatherPreview, syncWeatherF
 import { mountWorldCats, syncWorldCatsPaused, stepWorldCats, reactWorldCat } from './worldCats.js';
 
 // ===== 앱 버전 · 패치 노트 (새 버전 배포 시 APP_VERSION과 sw.js CACHE_NAME을 함께 올려요) =====
-const APP_VERSION = 'v81';
+const APP_VERSION = 'v82';
 const APP_VERSION_STORAGE_KEY = 'nyang_seen_version';
 const NEWS_DATE_STORAGE_KEY = 'nyang_last_news_date';
 const GUESTBOOK_NICK_KEY = 'nyang_guestbook_nick_v1';
@@ -54,9 +54,9 @@ const GUESTBOOK_CAT_KEY = 'nyang_guestbook_cat_v1';
 const PHOTO_FRAME_KEY = 'nyang_photo_frame_v1';
 const PHOTO_MEMO_KEY = 'nyang_photo_memo_v1';
 const PATCH_NOTES = [
-  { icon: '🐾', text: '쉐어하우스 방 안 고양이들도 이름표 없이 더 깔끔해졌어요' },
-  { icon: '🍣', text: '간식 챙겨주기가 6종으로 늘어났어요 (참치 타르트 · 연어 스테이크 · 황금 마법 츄르 플래터 추가)' },
-  { icon: '🏠', text: '어느 화면에서든 왼쪽 위 "마법의 레시피" 로고를 누르면 마을 초기 화면으로 돌아와요' }
+  { icon: '📸', text: '포토카드에서도 고양이 이름표가 사라지고, 함께 있는 냥이는 마릿수로만 보여요' },
+  { icon: '📋', text: '마을 게시판 일일 미션 탭이 요약 바·7일 출석 스트립·통합 행으로 한눈에 깔끔하게 정리됐어요' },
+  { icon: '🪟', text: '"원목 햇살 블라인드" 창문이 반듯한 정면 수채화로 새로 그려졌어요' }
 ];
 
 const { state: initialState, offlineReward: initialOffline } = loadState();

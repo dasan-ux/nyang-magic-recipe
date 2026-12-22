@@ -747,7 +747,7 @@ async function drawRoomScene(ctx, state, floorId, snap) {
     ctx.fillStyle = og; ctx.fillRect(0, 0, W, H);
   }
 
-  // 6) 해당 층 고양이 + 착용 의상 + 이름표
+  // 6) 해당 층 고양이 + 착용 의상 (v82: 이름표 제거)
   const spots = FLOOR_SPOTS[floorId] || FLOOR_SPOTS.kitchen;
   const catsWithAnimations = snap.cats.map((cat, idx) => ({
     cat,
@@ -760,11 +760,10 @@ async function drawRoomScene(ctx, state, floorId, snap) {
     const S = ((spot.size * scaleBaby) / 100) * W;
     const ax = (spot.left / 100) * W;
     const ay = (spot.top / 100) * H;
-    const tagH = S * 0.2;
-    const totalH = S + tagH;
+    // v82: 이름표 알약 제거 — 방 안 고양이(.room-cat-actor: translate(-50%, -74%), 높이 = S)와 동일한 앵커
+    const totalH = S;
     const left = ax - S / 2;
     const top = ay - totalH * 0.74;
-    const dispName = getCatDisplayName(cat, state);
     const costumeId = (state.catCostumes && state.catCostumes[cat.id]) || 'none';
     const co = COSTUMES.find(c => c.id === costumeId);
     const hasCostume = Boolean(co && co.shape !== 'none' && COSTUME_PNG_MAP[co.id]);
@@ -815,27 +814,6 @@ async function drawRoomScene(ctx, state, floorId, snap) {
       ctx.restore();
     }
     if (!isBehind) drawCostumeLayer();
-
-    // 귀여운 이름표 알약
-    const fontPx = Math.max(22, S * 0.135);
-    ctx.font = `800 ${fontPx}px ${FONT_BODY}`;
-    const tw = ctx.measureText(dispName).width;
-    const padX = fontPx * 0.62;
-    const tagW = Math.min(S * 1.5, tw + padX * 2);
-    const tagX = ax - tagW / 2;
-    const tagY = top + S + S * 0.012;
-    roundRectPath(ctx, tagX, tagY, tagW, tagH, tagH / 2);
-    ctx.fillStyle = 'rgba(255,253,248,0.95)';
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(115,86,62,0.3)';
-    ctx.lineWidth = Math.max(2.5, fontPx * 0.07);
-    ctx.stroke();
-    ctx.fillStyle = '#5A3E30';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(dispName, ax, tagY + tagH / 2 + fontPx * 0.02, tagW - padX);
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'alphabetic';
   }
 
   // 7) 아기자기한 가장자리 비네트
@@ -848,7 +826,7 @@ async function drawRoomScene(ctx, state, floorId, snap) {
   ctx.fillRect(0, 0, W, H);
 }
 
-// ===== 캡션 (층 이름 · 고양이 이름 · 날짜 · 메모 · 수집 도장) =====
+// ===== 캡션 (층 이름 · 함께 있는 냥이 마릿수 · 날짜 · 메모 · 수집 도장) =====
 function drawCaption(ctx, theme, info) {
   const W = PHOTO_CARD_WIDTH;
   const leftX = 96;
@@ -887,10 +865,11 @@ function drawCaption(ctx, theme, info) {
   ctx.fillStyle = theme.inkSub;
   ctx.fillText(catLabel, leftX, 916);
   const labelW = ctx.measureText(catLabel).width;
-  const catNames = info.catNames.length ? info.catNames.join('  ·  ') : '오늘은 조용히 쉬는 방';
-  fitFontSize(ctx, 800, FONT_BODY, catNames, 29, rightX - (leftX + labelW + 18), 18);
+  // v82: 포토카드에도 고양이 이름이 나오지 않게 — 이름 목록 대신 마릿수만 표시
+  const catLine = info.catNames.length ? `${info.catNames.length}마리` : '오늘은 조용히 쉬는 방';
+  fitFontSize(ctx, 800, FONT_BODY, catLine, 29, rightX - (leftX + labelW + 18), 18);
   ctx.fillStyle = theme.ink;
-  ctx.fillText(catNames, leftX + labelW + 18, 917);
+  ctx.fillText(catLine, leftX + labelW + 18, 917);
 
   // 한 줄 메모
   const memoY = 944;

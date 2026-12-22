@@ -242,27 +242,6 @@ export function renderZoneStrips(state) {
     .join('');
 }
 
-// 존 바로가기 미니 탭 (뷰포트 고정)
-export function renderZoneTabs(state) {
-  const next = getNextLockedZone(state);
-  const dirArrow = { east: '→', west: '←', north: '↑', south: '↓' };
-  return `
-    <nav class="zone-tabs" aria-label="존 바로가기">
-      ${ZONES.filter(z => z.id !== 'village').map(zone => {
-        const unlocked = isZoneUnlocked(state, zone.id);
-        const isNext = next && zone.id === next.id;
-        const reachable = unlocked || isNext;
-        return `
-          <button type="button" class="zone-tab ${unlocked ? 'is-unlocked' : (isNext ? 'is-next' : 'is-far-locked')}"
-                  data-action="focus-zone" data-zone="${zone.id}" ${reachable ? '' : 'disabled'}
-                  aria-label="${zone.name}${unlocked ? '으로 이동' : (isNext ? ' 미리보기' : ' 잠김')}">
-            <span class="zone-tab-ico">${zoneIconHtml(zone.tabIcon, zone.icon, 'zone-tab-img')}${unlocked ? '' : '<span class="zone-tab-lock">🔒</span>'}</span>
-            <span class="zone-tab-lbl">${dirArrow[zone.dir] || ''} ${zone.shortName}</span>
-          </button>`;
-      }).join('')}
-    </nav>`;
-}
-
 // 존 관리 패널 (모달): 시설 구매/교체 · 꾸미기 · 고양이 배치
 export function renderZonePanelModal(state, zoneId) {
   const zone = getZoneById(zoneId);
@@ -752,7 +731,6 @@ export function renderWorldMap(ctx) {
         </div>
         <div class="world-cats-mount" id="worldCatsMount"></div>
       </div>
-      ${splitPanel ? '' : renderZoneTabs(state)}
       ${renderWorldWeatherFx()}
       ${splitPanel ? `<div class="split-ladder-layer" id="splitLadderLayer" aria-hidden="true">${renderSplitLadderSvg('left')}${renderSplitLadderSvg('right')}</div>` : ''}
       ${splitPanel ? `<div class="decor-split-top" id="decorSplitTop">${houseLandmarkHtml}</div>` : ''}

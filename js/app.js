@@ -50,7 +50,7 @@ import { initWeatherSkyFx, setWeatherSnapshot, cycleWeatherPreview, syncWeatherF
 import { mountWorldCats, syncWorldCatsPaused, stepWorldCats, reactWorldCat } from './worldCats.js';
 
 // ===== 앱 버전 · 패치 노트 (새 버전 배포 시 APP_VERSION과 sw.js CACHE_NAME을 함께 올려요) =====
-const APP_VERSION = 'v87';
+const APP_VERSION = 'v88';
 const APP_VERSION_STORAGE_KEY = 'nyang_seen_version';
 const NEWS_DATE_STORAGE_KEY = 'nyang_last_news_date';
 const GUESTBOOK_NICK_KEY = 'nyang_guestbook_nick_v1';
@@ -58,7 +58,8 @@ const GUESTBOOK_CAT_KEY = 'nyang_guestbook_cat_v1';
 const PHOTO_FRAME_KEY = 'nyang_photo_frame_v1';
 const PHOTO_MEMO_KEY = 'nyang_photo_memo_v1';
 const PATCH_NOTES = [
-  { icon: '🗺️', text: '마을 동쪽에 새 존이 열려요! 실험실·캠핑장·노래방·게임존을 순서대로 확장해 보세요' },
+  { icon: '🗺️', text: '하단 탭 하나로 마을·실험실·캠핑장·노래방·게임존을 오갈 수 있어요' },
+  { icon: '🍲', text: '가마솥·의상실·오락실·게시판은 마을 랜드마크를 눌러 들어가요' },
   { icon: '🏗️', text: '존마다 시설 3곳과 꾸미기 2곳을 지으면 초당 젤리가 늘어나요' },
   { icon: '🐾', text: '고양이를 원하는 존에 배치하면 그 존에서 산책하고, 존 마스코트도 만나요' }
 ];
@@ -2230,27 +2231,28 @@ function updateHeaderOnly() {
   }
 
   const missionCounts = getReadyMissionCounts(app.state);
-  const albumBadge = document.getElementById('albumNavBadge');
-  if (albumBadge) {
-    albumBadge.textContent = missionCounts.totalReady;
-    albumBadge.style.display = missionCounts.totalReady > 0 ? 'inline-flex' : 'none';
-  }
   if (headerQuestBadge) {
     headerQuestBadge.textContent = missionCounts.totalReady;
     headerQuestBadge.style.display = missionCounts.totalReady > 0 ? 'inline-flex' : 'none';
   }
 
-  const readyOrders = app.state.orders.filter(o => canFulfillOrder(app.state.mergeBoard, o)).length;
-  const mergeBadge = document.getElementById('mergeNavBadge');
-  if (mergeBadge) {
-    mergeBadge.textContent = readyOrders;
-    mergeBadge.style.display = readyOrders > 0 ? 'inline-flex' : 'none';
-  }
+  // 가마솥/게시판 알림 배지는 마을 랜드마크의 has-alert 알약이 대신 표시한다 (v88)
 }
 
 function renderNav() {
-  document.querySelectorAll('.nav-btn').forEach(btn => {
-    btn.classList.toggle('active', btn.dataset.tab === app.activeTab);
+  // v88: 하단 탭바는 마을+4개 존 하나의 그룹. 잠금/다음 존/활성 상태를 동기화한다.
+  const next = getNextLockedZone(app.state);
+  const focused = app.focusedZoneId || 'village';
+  document.querySelectorAll('#bottomNavDock .zone-dock-btn').forEach(btn => {
+    const zoneId = btn.dataset.zone;
+    const unlocked = isZoneUnlocked(app.state, zoneId);
+    const isNext = !!(next && next.id === zoneId);
+    btn.classList.toggle('active', app.activeTab === 'room' && focused === zoneId);
+    btn.classList.toggle('is-next', isNext);
+    btn.classList.toggle('is-far-locked', !unlocked && !isNext);
+    btn.disabled = !unlocked && !isNext;
+    const lock = btn.querySelector('.zone-tab-lock');
+    if (lock) lock.hidden = unlocked;
   });
 }
 
@@ -3277,6 +3279,7 @@ function goHomeScreen() {
   if (app.autoCooking) stopAutoCooking();
 
   app.activeTab = 'room';
+  app.focusedZoneId = 'village';
   app.showSnacks = false;
   app.showDecorPanel = false;
   app.decorSplitEnter = false;
@@ -3440,17 +3443,7 @@ function render() {
   // 설정 탭의 위치 정보 토글 표시용 상태
   app.geoEnabled = isGeoEnabled();
 
-  // 날짜·시간·날씨 위젯은 마을 화면에서만 보이게 (건물 오버레이·모달 위를 가리지 않음)
-  const dtWidget = document.getElementById('worldDateTimeWidget');
-  if (dtWidget) {
-    const hideDtWidget = app.activeTab !== 'room';
-    dtWidget.classList.toggle('is-hidden', hideDtWidget);
-    // 위젯 앞의 구분선도 함께 숨겨 빈 구분선이 남지 않게
-    const dtDivider = dtWidget.previousElementSibling;
-    if (dtDivider && dtDivider.classList.contains('dock-divider')) {
-      dtDivider.style.display = hideDtWidget ? 'none' : '';
-    }
-  }
+  // 날짜·시간·날씨 위젯은 상단 게시판 버튼 옆에 상시 표시 (v88)
 
   // 월드맵은 항상 배경에 살아있게 유지 (마을 화면이거나 최초 마운트 시 갱신)
   if (app.activeTab === 'room' || !worldRoot?.firstElementChild) {
@@ -4615,12 +4608,14 @@ document.addEventListener('click', (e) => {
           return;
         }
         audio.pop();
+        app.focusedZoneId = zone.id;
         if (app.modal && app.modal.type === 'zone-panel') {
           app.modal = null;
           renderModal();
         }
         if (app.activeTab !== 'room') switchTab('room');
         focusZone(zone.id);
+        renderNav();
         return;
       }
 
@@ -4655,6 +4650,7 @@ document.addEventListener('click', (e) => {
           desc: `${zone.desc} 마스코트 ${zone.mascot ? zone.mascot.name : ''}가 기다리고 있어요. 시설을 지어 수익을 늘려 보세요!`,
           btnText: '새 존 둘러보기'
         });
+        app.focusedZoneId = zone.id;
         render();
         focusZone(zone.id);
         return;

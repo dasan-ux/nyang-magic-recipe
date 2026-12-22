@@ -9225,3 +9225,237 @@ body.room-split-open .wm-photo-btn {
     grid-template-columns: 1fr 1fr;
   }
 }
+
+/* ==========================================================================
+   v78: 실시간 날씨 · KST 시간대 감성 연출 (방 창문 & 마을 배경)
+   - 모든 레이어 pointer-events: none → 가구·고양이 클릭/드래그/핸들 조작 방해 0
+   - 기본 'auto' = 실시간 소사동 날씨 + 지금 KST 시각 (방 위쪽 시간 배지 누르면 미리보기 순환)
+   ========================================================================== */
+.weather-fx {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+  isolation: isolate;
+}
+.weather-fx * { pointer-events: none !important; }
+.weather-fx-layer { z-index: 5; }   /* 방: 가구·분위기 레이어(1~4) 위, 고양이(9~10) 아래 → 고양이 가독성 유지 */
+.world-weather-fx { z-index: 3; }   /* 마을: 지형 캔버스 위, 건물·쉐어하우스 카드(12~15) 아래 */
+
+.weather-fx .wfx-light,
+.weather-fx .wfx-veil {
+  position: absolute;
+  inset: 0;
+  display: block;
+  transition: opacity 0.45s ease;
+}
+.weather-fx.fx-off .wfx-light,
+.weather-fx.fx-off .wfx-veil { opacity: 0; }
+
+.weather-fx .wfx-rays,
+.weather-fx .wfx-motes,
+.weather-fx .wfx-stars,
+.weather-fx .wfx-clouds,
+.weather-fx .wfx-rain,
+.weather-fx .wfx-snow {
+  position: absolute;
+  inset: 0;
+  display: none;
+}
+
+/* --- 시간대 조명 & 하늘 무드 --- */
+.weather-fx.mood-morning .wfx-light {
+  background:
+    radial-gradient(72% 56% at 24% 4%, rgba(255, 190, 128, 0.34) 0%, rgba(255, 212, 160, 0.14) 42%, rgba(255, 236, 210, 0) 72%),
+    linear-gradient(180deg, rgba(255, 206, 156, 0.14) 0%, rgba(255, 232, 204, 0.04) 58%, rgba(255, 255, 255, 0) 100%);
+}
+.weather-fx.mood-day .wfx-light {
+  background:
+    radial-gradient(74% 58% at 42% 2%, rgba(255, 248, 218, 0.36) 0%, rgba(255, 248, 226, 0.15) 46%, rgba(255, 250, 235, 0) 75%),
+    linear-gradient(180deg, rgba(255, 247, 226, 0.10) 0%, rgba(255, 252, 240, 0.02) 60%, rgba(255, 255, 255, 0) 100%);
+}
+.weather-fx.mood-sunset .wfx-light {
+  background:
+    radial-gradient(70% 56% at 66% 4%, rgba(255, 176, 110, 0.38) 0%, rgba(255, 198, 142, 0.17) 44%, rgba(255, 220, 180, 0) 74%),
+    linear-gradient(180deg, rgba(255, 150, 102, 0.24) 0%, rgba(255, 188, 136, 0.12) 40%, rgba(170, 96, 128, 0.06) 78%, rgba(140, 80, 120, 0.02) 100%);
+}
+.weather-fx.mood-night .wfx-light {
+  background:
+    radial-gradient(58% 52% at 72% 6%, rgba(198, 218, 255, 0.26) 0%, rgba(170, 196, 250, 0.11) 42%, rgba(150, 180, 240, 0) 72%),
+    linear-gradient(180deg, rgba(30, 40, 88, 0.32) 0%, rgba(36, 46, 94, 0.16) 46%, rgba(24, 30, 62, 0.05) 100%);
+}
+
+/* --- 날씨 안개·색조 베일 --- */
+.weather-fx.cond-cloudy .wfx-veil { background: linear-gradient(180deg, rgba(232, 234, 242, 0.34) 0%, rgba(238, 237, 234, 0.18) 55%, rgba(240, 238, 235, 0.04) 100%); }
+.weather-fx.cond-rain .wfx-veil { background: linear-gradient(180deg, rgba(128, 156, 190, 0.22) 0%, rgba(140, 164, 192, 0.09) 58%, rgba(140, 164, 192, 0) 100%); }
+.weather-fx.cond-snow .wfx-veil { background: linear-gradient(180deg, rgba(226, 238, 252, 0.26) 0%, rgba(232, 241, 252, 0.11) 58%, rgba(232, 241, 252, 0) 100%); }
+
+/* --- 표시 조건 (fx-off 이면 전부 숨김) --- */
+.weather-fx:not(.fx-off).cond-clear:not(.mood-night) .wfx-rays,
+.weather-fx:not(.fx-off).cond-clear:not(.mood-night) .wfx-motes { display: block; }
+.weather-fx:not(.fx-off).mood-night.cond-clear .wfx-stars { display: block; }
+.weather-fx:not(.fx-off).cond-cloudy .wfx-clouds { display: block; }
+.weather-fx:not(.fx-off).cond-rain .wfx-rain { display: block; }
+.weather-fx:not(.fx-off).cond-snow .wfx-snow { display: block; }
+
+/* --- 맑음: 은은한 빛줄기 + 햇살 먼지 --- */
+.wfx-ray {
+  position: absolute;
+  top: -14%;
+  height: 128%;
+  transform-origin: 50% 0;
+  filter: blur(6px);
+  border-radius: 50%;
+  animation: wfxRaySway 8.5s ease-in-out infinite;
+}
+.wfx-ray.r1 { left: 31%; width: 25%; background: linear-gradient(180deg, rgba(255, 250, 224, 0.48) 0%, rgba(255, 248, 220, 0.12) 55%, rgba(255, 248, 220, 0) 82%); transform: rotate(16deg); }
+.wfx-ray.r2 { left: 44%; width: 19%; background: linear-gradient(180deg, rgba(255, 250, 228, 0.38) 0%, rgba(255, 248, 220, 0.10) 52%, rgba(255, 248, 220, 0) 80%); transform: rotate(-9deg); animation-delay: -3s; }
+.wfx-ray.r3 { left: 55%; width: 23%; background: linear-gradient(180deg, rgba(255, 250, 224, 0.40) 0%, rgba(255, 248, 220, 0.10) 55%, rgba(255, 248, 220, 0) 82%); transform: rotate(23deg); animation-delay: -5.5s; }
+@keyframes wfxRaySway {
+  0%, 100% { opacity: 0.55; }
+  50% { opacity: 0.92; }
+}
+.wfx-mote {
+  position: absolute;
+  width: var(--s, 4px);
+  height: var(--s, 4px);
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 250, 224, 0.95) 0%, rgba(255, 240, 190, 0.45) 55%, rgba(255, 240, 190, 0) 100%);
+  animation: wfxMoteFloat var(--t, 10s) ease-in-out var(--d, 0s) infinite;
+  opacity: 0;
+}
+@keyframes wfxMoteFloat {
+  0% { transform: translate3d(0, 0, 0) scale(0.8); opacity: 0; }
+  28% { opacity: var(--op, 0.7); }
+  62% { opacity: var(--op, 0.7); }
+  100% { transform: translate3d(var(--dx, 16px), var(--dy, -26px), 0) scale(1.12); opacity: 0; }
+}
+
+/* --- 밤: 창문 주변 작은 별 반짝임 (낮은 투명도) --- */
+.wfx-star {
+  position: absolute;
+  width: var(--s, 3px);
+  height: var(--s, 3px);
+  border-radius: 50%;
+  background: #FFF9E0;
+  box-shadow: 0 0 7px 2.5px rgba(255, 236, 168, 0.8);
+  opacity: 0.2;
+  animation: wfxTwinkleStar var(--t, 3.4s) ease-in-out var(--d, 0s) infinite;
+}
+@keyframes wfxTwinkleStar {
+  0%, 100% { opacity: 0.14; transform: scale(0.72); }
+  50% { opacity: var(--op, 0.85); transform: scale(1.14); }
+}
+.wfx-star-glyph {
+  position: absolute;
+  font-size: 11px;
+  line-height: 1;
+  color: #FFF4C4;
+  text-shadow: 0 0 6px rgba(255, 234, 160, 0.85);
+  opacity: 0.25;
+  animation: wfxTwinkleGlyph var(--t, 3.6s) ease-in-out var(--d, 0s) infinite;
+}
+@keyframes wfxTwinkleGlyph {
+  0%, 100% { opacity: 0.2; transform: scale(0.8) rotate(0deg); }
+  50% { opacity: 0.85; transform: scale(1.1) rotate(12deg); }
+}
+
+/* --- 흐림: 파스텔 안개 구름 --- */
+.wfx-clouds span {
+  position: absolute;
+  width: 52%;
+  height: 30%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(252, 252, 255, 0.72) 0%, rgba(246, 247, 253, 0.34) 55%, rgba(246, 247, 253, 0) 100%);
+  animation: wfxCloudDrift var(--t, 26s) ease-in-out var(--d, 0s) infinite alternate;
+  opacity: 0.6;
+}
+.wfx-clouds span:nth-child(1) { left: 2%; top: 0%; --t: 24s; --d: -6s; }
+.wfx-clouds span:nth-child(2) { left: 34%; top: 6%; width: 44%; height: 26%; --t: 31s; --d: -14s; }
+.wfx-clouds span:nth-child(3) { left: 58%; top: -2%; width: 40%; height: 22%; --t: 27s; --d: -3s; }
+@keyframes wfxCloudDrift {
+  0% { transform: translate3d(-5%, 0, 0); opacity: 0.48; }
+  100% { transform: translate3d(7%, 2%, 0); opacity: 0.78; }
+}
+
+/* --- 비: 사선으로 떨어지는 섬세한 수채화 빗줄기 --- */
+.weather-fx-layer { --fall: 420px; }
+.world-weather-fx { --fall: 70vh; }
+.weather-fx-layer .wfx-rain,
+.weather-fx-layer .wfx-snow {
+  -webkit-mask-image: radial-gradient(ellipse 90% 82% at 50% 30%, rgba(0, 0, 0, 1) 30%, rgba(0, 0, 0, 0.62) 66%, rgba(0, 0, 0, 0) 100%);
+  mask-image: radial-gradient(ellipse 90% 82% at 50% 30%, rgba(0, 0, 0, 1) 30%, rgba(0, 0, 0, 0.62) 66%, rgba(0, 0, 0, 0) 100%);
+}
+.world-weather-fx .wfx-rain,
+.world-weather-fx .wfx-snow {
+  -webkit-mask-image: linear-gradient(180deg, rgba(0, 0, 0, 1) 0%, rgba(0, 0, 0, 0.92) 18%, rgba(0, 0, 0, 0.58) 42%, rgba(0, 0, 0, 0) 68%);
+  mask-image: linear-gradient(180deg, rgba(0, 0, 0, 1) 0%, rgba(0, 0, 0, 0.92) 18%, rgba(0, 0, 0, 0.58) 42%, rgba(0, 0, 0, 0) 68%);
+}
+.wfx-drop {
+  position: absolute;
+  top: -20%;
+  left: var(--x, 50%);
+  width: 2.6px;
+  height: var(--len, 22px);
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(232, 244, 255, 0) 0%, rgba(208, 230, 255, var(--op, 0.8)) 50%, rgba(232, 244, 255, 0) 100%);
+  opacity: 0;
+  animation: wfxRainFall var(--dur, 1s) linear var(--delay, 0s) infinite;
+}
+@keyframes wfxRainFall {
+  0% { transform: translate3d(0, 0, 0) rotate(9deg); opacity: 0; }
+  10% { opacity: 1; }
+  100% { transform: translate3d(calc(var(--drift, 34px) * -1), var(--fall, 560px), 0) rotate(9deg); opacity: 0.9; }
+}
+
+/* --- 눈: 천천히 흩날리는 동그란 눈송이 --- */
+.wfx-flake {
+  position: absolute;
+  top: -18px;
+  left: var(--x, 50%);
+  width: var(--size, 6px);
+  height: var(--size, 6px);
+  border-radius: 50%;
+  background: radial-gradient(circle at 36% 32%, #FFFFFF 0%, rgba(236, 245, 255, 0.92) 60%, rgba(214, 232, 252, 0.6) 100%);
+  box-shadow: 0 0 5px 1px rgba(226, 240, 255, 0.65);
+  opacity: 0;
+  animation: wfxSnowFall var(--dur, 9s) linear var(--delay, 0s) infinite;
+}
+@keyframes wfxSnowFall {
+  0% { transform: translate3d(0, 0, 0); opacity: 0; }
+  10% { opacity: var(--op, 0.85); }
+  80% { opacity: var(--op, 0.85); }
+  100% { transform: translate3d(var(--drift, 16px), var(--fall, 560px), 0); opacity: 0; }
+}
+
+/* --- 방 위쪽 시간 배지 = 날씨 효과 미리보기 순환 버튼 --- */
+.pill-badge.weather-cycle-btn {
+  font-family: inherit;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.12s ease, background 0.2s ease, border-color 0.2s ease;
+}
+.pill-badge.weather-cycle-btn:active { transform: translateY(1px) scale(0.97); }
+.pill-badge.weather-cycle-btn:focus-visible { outline: 2px solid #D98A52; outline-offset: 2px; }
+.pill-badge.weather-cycle-btn[data-fx-mode="auto"] { background: rgba(255, 252, 245, 0.94); }
+.pill-badge.weather-cycle-btn[data-fx-mode]:not([data-fx-mode="auto"]) {
+  background: rgba(255, 244, 214, 0.96);
+  border-color: #D9A05B;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .weather-fx .wfx-ray,
+  .weather-fx .wfx-mote,
+  .weather-fx .wfx-star,
+  .weather-fx .wfx-star-glyph,
+  .weather-fx .wfx-clouds span { animation: none; }
+  .weather-fx .wfx-ray { opacity: 0.6; }
+  .weather-fx .wfx-mote { opacity: 0.5; }
+  .weather-fx .wfx-star { opacity: 0.7; }
+  .weather-fx .wfx-rain,
+  .weather-fx .wfx-snow { display: none !important; }
+}

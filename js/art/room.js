@@ -2,6 +2,7 @@
 
 import { CATS, FURNITURE, getCatDisplayName, getCatCareStatus, getEquippedForFloor } from '../data.js';
 import { renderCostumeOverlay, getCostumePoseAnchors } from './cats.js';
+import { renderRoomWeatherFx } from '../weatherSky.js';
 
 // 고양이와 스프 수채화 손그림 톤 공통 상수
 const STORY_INK = '#5A3E30';
@@ -396,10 +397,11 @@ function renderFurnitureLayerWithPng(pngSrc, altText, boxKey, zIndex, fallbackSv
 
 export function getTimePeriod(override = 'auto') {
   if (override && override !== 'auto') return override;
-  const h = new Date().getHours();
-  if (h >= 6 && h < 11) return 'morning';
-  if (h >= 11 && h < 17) return 'afternoon';
-  if (h >= 17 && h < 20) return 'sunset';
+  // v78: KST(UTC+9) 기준 — 아침 06~10 / 낮 10~17 / 노을 17~19 / 밤 19~06
+  const h = (new Date().getUTCHours() + 9) % 24;
+  if (h >= 6 && h < 10) return 'morning';
+  if (h >= 10 && h < 17) return 'afternoon';
+  if (h >= 17 && h < 19) return 'sunset';
   return 'night';
 }
 
@@ -1233,6 +1235,7 @@ export function renderRoomSVG(state, happyCatIds = new Set(), floorId = 'kitchen
         <span class="mote m3"></span>
         <span class="mote m4"></span>
       </div>
+      ${renderRoomWeatherFx()}
       ${secretEggHtml}
       <div class="room-cats-layer">
         ${catsHtml}

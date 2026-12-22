@@ -12,6 +12,7 @@ import { renderRoomSVG, renderFurniturePixelBadge, FURNITURE_PNG_MAP, getTimePer
 import { icon } from '../art/icons.js';
 import { canFulfillOrder } from './mergeView.js';
 import { getReadyMissionCounts } from './albumView.js';
+import { renderWorldWeatherFx, getWeatherBadgeLabel, getWeatherBadgeTitle } from '../weatherSky.js';
 
 export const WORLD_WIDTH = 1800;
 export const WORLD_HEIGHT = 1260;
@@ -309,7 +310,9 @@ export function renderWorldMap(ctx) {
           <div class="wm-house-roof">
             <div class="wm-roof-sign">🏡 냥이네 셰어하우스</div>
             <div class="wm-house-status-row">
-              <span class="pill-badge time-badge">${getTimeLabel(period)}</span>
+              <button type="button" class="pill-badge time-badge weather-cycle-btn" id="houseWeatherBadge"
+                      data-action="cycle-weather-fx" data-time-label="${getTimeLabel(period)}"
+                      title="${getWeatherBadgeTitle()}" aria-label="${getWeatherBadgeTitle()}">${getWeatherBadgeLabel(getTimeLabel(period))}</button>
               <span class="pill-badge rate-badge">${icon('paw')} +${income}/s</span>
               <span class="pill-badge heart-badge">${icon('heart')} ${formatNum(state.hearts || 0)}</span>
             </div>
@@ -481,6 +484,7 @@ export function renderWorldMap(ctx) {
           <span>✦</span>
         </button>
       </div>
+      ${renderWorldWeatherFx()}
       ${splitPanel ? `<div class="decor-split-top" id="decorSplitTop">${houseLandmarkHtml}</div>` : ''}
     </div>
   `;

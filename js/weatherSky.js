@@ -1,0 +1,277 @@
+// ===== v78: 실시간 날씨 · KST 시간대 감성 연출 (방 창문 & 마을 배경) =====
+// - api/weather.js 로 받아 캐시해 둔 현재 하늘 상태(currentSky/currentIcon)와 KST 시각만 사용한다.
+// - 모든 연출 레이어는 pointer-events: none — 가구·고양이 클릭/드래그/핸들 조작을 방해하지 않는다.
+// - 기본값은 항상 'auto'(실시간 소사동 날씨 + 지금 KST 시각). 미리보기 상태는 저장하지 않는다.
+
+export const WEATHER_FX_WEATHER_CACHE_KEY = 'nyang_weather_widget_v4';
+export const WEATHER_FX_MODES = ['auto', 'clear', 'cloudy', 'rain', 'snow', 'sunset', 'night', 'off'];
+
+const MODE_META = {
+  auto:   { glyph: '🌦️', name: '자동', toast: '날씨 효과: 자동 — 실시간 소사동 날씨와 지금 시각을 따라가요.' },
+  clear:  { glyph: '☀️', name: '맑음', toast: '날씨 효과 미리보기 · ☀️ 맑음 (한 번 더 누르면 다음)' },
+  cloudy: { glyph: '☁️', name: '흐림', toast: '날씨 효과 미리보기 · ☁️ 흐림 (한 번 더 누르면 다음)' },
+  rain:   { glyph: '🌧️', name: '비',   toast: '날씨 효과 미리보기 · 🌧️ 비 (한 번 더 누르면 다음)' },
+  snow:   { glyph: '❄️', name: '눈',   toast: '날씨 효과 미리보기 · ❄️ 눈 (한 번 더 누르면 다음)' },
+  sunset: { glyph: '🌇', name: '노을', toast: '날씨 효과 미리보기 · 🌇 노을 (한 번 더 누르면 다음)' },
+  night:  { glyph: '🌙', name: '밤',   toast: '날씨 효과 미리보기 · 🌙 밤하늘 (한 번 더 누르면 다음)' },
+  off:    { glyph: '🚫', name: '끔',   toast: '날씨 효과를 껐어요. 한 번 더 누르면 자동으로 돌아와요.' }
+};
+
+const COND_GLYPH = { clear: '☀️', cloudy: '☁️', rain: '🌧️', snow: '❄️' };
+
+let previewMode = 'auto'; // 'auto' | 'clear' | 'cloudy' | 'rain' | 'snow' | 'sunset' | 'night' | 'off'
+let snapshot = null;     // { sky, icon, temp } — 실시간 날씨 캐시의 현재 하늘 상태
+
+function safeGet(key) {
+  try { return localStorage.getItem(key); } catch { return null; }
+}
+
+// KST(UTC+9) 기준 현재 시각 — 기기 시간대와 무관하게 소사동 시각으로 연출
+export function getKstHour(now = new Date()) {
+  return (now.getUTCHours() + 9) % 24;
+}
+
+// 시간대 무드: 아침 06~10 / 낮 10~17 / 노을 17~19 / 밤 19~06
+export function getKstMood(now = new Date()) {
+  const h = getKstHour(now);
+  if (h >= 6 && h < 10) return 'morning';
+  if (h >= 10 && h < 17) return 'day';
+  if (h >= 17 && h < 19) return 'sunset';
+  return 'night';
+}
+
+// 하늘 상태 문자열(예: 맑음·구름많음·흐림·비·소나기·눈·진눈깨비) → clear | cloudy | rain | snow
+export function classifyWeather(skyText, iconText) {
+  const t = `${skyText || ''} ${iconText || ''}`;
+  if (/진눈깨비|눈|❄|🌨/.test(t)) return 'snow';
+  if (/비|소나기|뇌우|이슬비|우박|🌧|⛈|🌦/.test(t)) return 'rain';
+  if (/흐림|구름|안개|먼지|연무|박무|☁|⛅|🌫/.test(t)) return 'cloudy';
+  return 'clear';
+}
+
+// 실시간 날씨 페이로드(app.js applyWeatherWidgetData)에서 현재 하늘 상태만 기억한다
+export function setWeatherSnapshot(data) {
+  if (!data || typeof data !== 'object') return;
+  const sky = typeof data.currentSky === 'string' ? data.currentSky : '';
+  const icon = typeof data.currentIcon === 'string' ? data.currentIcon : '';
+  if (!sky && !icon) return;
+  snapshot = { sky, icon, temp: (typeof data.currentTemp === 'number' && Number.isFinite(data.currentTemp)) ? data.currentTemp : null };
+  syncWeatherFxDom();
+}
+
+// 첫 렌더 전에 캐시된 날씨가 있으면 바로 반영 (없으면 날씨 응답이 올 때 sync)
+export function initWeatherSkyFx() {
+  previewMode = 'auto';
+  snapshot = null;
+  try {
+    const raw = safeGet(WEATHER_FX_WEATHER_CACHE_KEY);
+    if (!raw) return;
+    const parsed = JSON.parse(raw);
+    const d = parsed && parsed.data;
+    if (!d) return;
+    snapshot = {
+      sky: typeof d.currentSky === 'string' ? d.currentSky : '',
+      icon: typeof d.currentIcon === 'string' ? d.currentIcon : '',
+      temp: (typeof d.currentTemp === 'number' && Number.isFinite(d.currentTemp)) ? d.currentTemp : null
+    };
+  } catch { /* 캐시가 깨졌으면 날씨 응답을 기다린다 */ }
+}
+
+// 지금 적용할 연출 상태 (미리보기 > 자동)
+export function getWeatherFxState(now = new Date()) {
+  const liveMood = getKstMood(now);
+  const liveCond = snapshot ? classifyWeather(snapshot.sky, snapshot.icon) : 'clear';
+  let mood = liveMood;
+  let cond = liveCond;
+  let active = true;
+  if (previewMode === 'off') {
+    active = false;
+  } else if (previewMode === 'sunset') {
+    mood = 'sunset';
+    cond = 'clear';
+  } else if (previewMode === 'night') {
+    mood = 'night';
+    cond = 'clear';
+  } else if (previewMode !== 'auto') {
+    cond = previewMode;
+  }
+  return { mode: previewMode, mood, cond, active, liveMood, liveCond, hasSnapshot: !!snapshot };
+}
+
+function fxClassNames(st) {
+  return `weather-fx mood-${st.mood} cond-${st.cond}${st.active ? '' : ' fx-off'}`;
+}
+
+// 방 상단 시간 배지 글자 — 자동이면 (날씨 아이콘 + 시간대 문구), 미리보기면 (아이콘 + 모드 이름)
+export function getWeatherBadgeLabel(timeLabel = '') {
+  const st = getWeatherFxState();
+  if (st.mode === 'auto') {
+    const glyph = snapshot ? (COND_GLYPH[st.cond] || '🌦️') : '🌦️';
+    return `${glyph} ${timeLabel || ''}`.trim();
+  }
+  const meta = MODE_META[st.mode] || MODE_META.auto;
+  return `${meta.glyph} ${meta.name}`;
+}
+
+export function getWeatherBadgeTitle() {
+  const st = getWeatherFxState();
+  const cur = st.mode === 'auto'
+    ? `자동 (실시간 소사동 날씨 · 지금 시각)`
+    : `${MODE_META[st.mode].name} 미리보기`;
+  return `날씨 효과: ${cur} — 눌러서 순환 (자동·맑음·흐림·비·눈·노을·밤·끔)`;
+}
+
+// 배지 클릭: 자동 → 맑음 → 흐림 → 비 → 눈 → 노을 → 밤 → 끔 → 자동 ...
+export function cycleWeatherPreview() {
+  const i = WEATHER_FX_MODES.indexOf(previewMode);
+  previewMode = WEATHER_FX_MODES[(i + 1) % WEATHER_FX_MODES.length];
+  syncWeatherFxDom();
+  const meta = MODE_META[previewMode] || MODE_META.auto;
+  return { mode: previewMode, glyph: meta.glyph, name: meta.name, toast: meta.toast, state: getWeatherFxState() };
+}
+
+// 전체 재렌더 없이 이미 그려진 연출 레이어·배지의 클래스/글자만 맞춘다 (날씨 응답·30초 시계·미리보기 클릭 공용)
+export function syncWeatherFxDom() {
+  const st = getWeatherFxState();
+  const cls = fxClassNames(st);
+  document.querySelectorAll('.weather-fx').forEach((el) => {
+    const base = el.dataset.fxBase || (el.classList.contains('world-weather-fx') ? 'world-weather-fx' : 'weather-fx-layer');
+    el.className = `${base} ${cls}`;
+    el.dataset.fxMode = st.mode;
+    el.dataset.fxMood = st.mood;
+    el.dataset.fxCond = st.cond;
+    el.dataset.fxActive = st.active ? '1' : '0';
+  });
+  const badge = document.getElementById('houseWeatherBadge');
+  if (badge) {
+    const timeLabel = badge.dataset.timeLabel || '';
+    const title = getWeatherBadgeTitle();
+    badge.textContent = getWeatherBadgeLabel(timeLabel);
+    badge.title = title;
+    badge.setAttribute('aria-label', title);
+    badge.dataset.fxMode = st.mode;
+    badge.dataset.fxMood = st.mood;
+    badge.dataset.fxCond = st.cond;
+  }
+}
+
+// ===== 경량 파티클 (순수 CSS transform 애니메이션 · 고정 시드라 매 렌더 같은 모양) =====
+function makeRand(seed) {
+  let a = seed >>> 0;
+  return function () {
+    a = (a + 0x6D2B79F5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function rnd(r, min, max) {
+  return Math.round((min + r() * (max - min)) * 100) / 100;
+}
+
+function renderStars({ count, seed, xMin, xMax, yMin, yMax, sMin, sMax }) {
+  const r = makeRand(seed);
+  let out = '';
+  for (let i = 0; i < count; i++) {
+    const x = rnd(r, xMin, xMax);
+    const y = rnd(r, yMin, yMax);
+    const s = rnd(r, sMin, sMax);
+    const dur = rnd(r, 2.6, 4.8);
+    const delay = rnd(r, -4, 0);
+    const op = rnd(r, 0.55, 0.95);
+    out += `<span class="wfx-star" style="left:${x}%;top:${y}%;--s:${s}px;--t:${dur}s;--d:${delay}s;--op:${op}"></span>`;
+  }
+  return out;
+}
+
+// 밤하늘 창문 주변의 작은 반짝이 별(✦) — 점 별들 사이에 몇 개만 은은하게
+function renderStarGlyphs(spots) {
+  const glyph = ['✦', '✧'];
+  return spots.map(([x, y], i) => `<span class="wfx-star-glyph" style="left:${x}%;top:${y}%;--t:${(3.2 + i * 0.7).toFixed(1)}s;--d:${(-i * 1.3).toFixed(1)}s">${glyph[i % glyph.length]}</span>`).join('');
+}
+
+function renderMotes({ count, seed, xMin, xMax, yMin, yMax }) {
+  const r = makeRand(seed);
+  let out = '';
+  for (let i = 0; i < count; i++) {
+    const x = rnd(r, xMin, xMax);
+    const y = rnd(r, yMin, yMax);
+    const s = rnd(r, 3, 5);
+    const dur = rnd(r, 8, 14);
+    const delay = rnd(r, -14, 0);
+    const op = rnd(r, 0.45, 0.78);
+    const dx = rnd(r, -14, 22);
+    const dy = rnd(r, -34, -14);
+    out += `<span class="wfx-mote" style="left:${x}%;top:${y}%;--s:${s}px;--t:${dur}s;--d:${delay}s;--op:${op};--dx:${dx}px;--dy:${dy}px"></span>`;
+  }
+  return out;
+}
+
+function renderDrops({ count, seed, lenMin, lenMax, durMin, durMax, driftMin, driftMax }) {
+  const r = makeRand(seed);
+  let out = '';
+  for (let i = 0; i < count; i++) {
+    const x = rnd(r, 2, 98);
+    const len = rnd(r, lenMin, lenMax);
+    const dur = rnd(r, durMin, durMax);
+    const delay = rnd(r, -durMax, 0);
+    const op = rnd(r, 0.62, 0.95);
+    const drift = rnd(r, driftMin, driftMax);
+    out += `<span class="wfx-drop" style="left:${x}%;--len:${len}px;--dur:${dur}s;--delay:${delay}s;--op:${op};--drift:${drift}px"></span>`;
+  }
+  return out;
+}
+
+function renderFlakes({ count, seed, sizeMin, sizeMax, durMin, durMax }) {
+  const r = makeRand(seed);
+  let out = '';
+  for (let i = 0; i < count; i++) {
+    const x = rnd(r, 2, 98);
+    const size = rnd(r, sizeMin, sizeMax);
+    const dur = rnd(r, durMin, durMax);
+    const delay = rnd(r, -durMax, 0);
+    const drift = rnd(r, -22, 22);
+    const op = rnd(r, 0.62, 0.92);
+    out += `<span class="wfx-flake" style="left:${x}%;--size:${size}px;--dur:${dur}s;--delay:${delay}s;--drift:${drift}px;--op:${op}"></span>`;
+  }
+  return out;
+}
+
+function weatherFxInnerHtml(scope) {
+  const isRoom = scope === 'room';
+  const stars = isRoom
+    ? renderStars({ count: 16, seed: 7801, xMin: 23, xMax: 79, yMin: 6, yMax: 46, sMin: 2.6, sMax: 4.4 }) + renderStarGlyphs([[29, 14], [69, 12], [61, 41], [37, 36]])
+    : renderStars({ count: 18, seed: 7802, xMin: 3, xMax: 97, yMin: 2, yMax: 20, sMin: 2.4, sMax: 4.2 });
+  const motes = isRoom
+    ? renderMotes({ count: 10, seed: 7803, xMin: 24, xMax: 78, yMin: 14, yMax: 56 })
+    : renderMotes({ count: 10, seed: 7804, xMin: 4, xMax: 96, yMin: 4, yMax: 40 });
+  const drops = isRoom
+    ? renderDrops({ count: 30, seed: 7805, lenMin: 17, lenMax: 34, durMin: 0.75, durMax: 1.25, driftMin: 26, driftMax: 46 })
+    : renderDrops({ count: 40, seed: 7806, lenMin: 22, lenMax: 44, durMin: 0.85, durMax: 1.4, driftMin: 34, driftMax: 58 });
+  const flakes = isRoom
+    ? renderFlakes({ count: 30, seed: 7807, sizeMin: 4.5, sizeMax: 10, durMin: 7, durMax: 12 })
+    : renderFlakes({ count: 30, seed: 7808, sizeMin: 4.5, sizeMax: 10.5, durMin: 8.5, durMax: 14 });
+  return `
+    <div class="wfx-light"></div>
+    <div class="wfx-veil"></div>
+    <div class="wfx-rays"><span class="wfx-ray r1"></span><span class="wfx-ray r2"></span><span class="wfx-ray r3"></span></div>
+    <div class="wfx-motes">${motes}</div>
+    <div class="wfx-stars">${stars}</div>
+    <div class="wfx-clouds"><span></span><span></span><span></span></div>
+    <div class="wfx-rain">${drops}</div>
+    <div class="wfx-snow">${flakes}</div>
+  `;
+}
+
+// 방(쉐어하우스) 창문 주변 연출 레이어 — renderRoomSVG 안에 들어간다
+export function renderRoomWeatherFx() {
+  const st = getWeatherFxState();
+  return `<div class="weather-fx-layer ${fxClassNames(st)}" id="roomWeatherFx" data-fx-base="weather-fx-layer" data-fx-mode="${st.mode}" data-fx-mood="${st.mood}" data-fx-cond="${st.cond}" data-fx-active="${st.active ? '1' : '0'}" aria-hidden="true">${weatherFxInnerHtml('room')}</div>`;
+}
+
+// 마을 배경 상단 연출 레이어 — world-viewport 안(지형 캔버스 위 · 건물/방 카드 아래)에 들어간다
+export function renderWorldWeatherFx() {
+  const st = getWeatherFxState();
+  return `<div class="world-weather-fx ${fxClassNames(st)}" id="worldWeatherFx" data-fx-base="world-weather-fx" data-fx-mode="${st.mode}" data-fx-mood="${st.mood}" data-fx-cond="${st.cond}" data-fx-active="${st.active ? '1' : '0'}" aria-hidden="true">${weatherFxInnerHtml('world')}</div>`;
+}

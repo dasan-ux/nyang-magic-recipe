@@ -43,9 +43,10 @@ import {
   PHOTO_CARD_FRAMES, PHOTO_CARD_MEMO_MAX,
   renderRoomPhotoCard, renderPhotoCardModal, isPhotoShareSupported, getPhotoCardFileName
 } from './photoCard.js';
+import { initWeatherSkyFx, setWeatherSnapshot, cycleWeatherPreview, syncWeatherFxDom } from './weatherSky.js';
 
 // ===== 앱 버전 · 패치 노트 (새 버전 배포 시 APP_VERSION과 sw.js CACHE_NAME을 함께 올려요) =====
-const APP_VERSION = 'v77';
+const APP_VERSION = 'v78';
 const APP_VERSION_STORAGE_KEY = 'nyang_seen_version';
 const NEWS_DATE_STORAGE_KEY = 'nyang_last_news_date';
 const GUESTBOOK_NICK_KEY = 'nyang_guestbook_nick_v1';
@@ -53,9 +54,9 @@ const GUESTBOOK_CAT_KEY = 'nyang_guestbook_cat_v1';
 const PHOTO_FRAME_KEY = 'nyang_photo_frame_v1';
 const PHOTO_MEMO_KEY = 'nyang_photo_memo_v1';
 const PATCH_NOTES = [
-  { icon: '📸', text: '방 화면 오른쪽 위 📸 버튼을 누르면 지금 꾸민 방을 수채화 엽서 포토카드로 찍어줘요' },
-  { icon: '🖼️', text: '벽지·가구 위치·크기·회전·고양이 의상까지 실제 방 그대로! 프레임 3종(양피지 클래식·벚꽃 편지지·밤하늘 별빛)과 한 줄 메모를 넣어요' },
-  { icon: '💾', text: '1080×1350 고해상도 PNG로 저장하거나 공유하기로 바로 보내요 — 층 이름·냥이 이름·날짜·수집 도장이 함께 찍혀요' }
+  { icon: '🌦️', text: '소사동 실시간 날씨와 지금 시각(KST)에 맞춰 방 창문 주변과 마을 배경에 은은한 날씨 연출이 흘러요' },
+  { icon: '☀️', text: '아침 연살구 햇살 · 낮 크림 햇살 · 노을 복숭아빛 · 밤 남색 달빛과 작은 별 반짝임 / 맑음은 빛줄기·먼지, 흐림은 파스텔 안개, 비는 사선 빗줄기, 눈은 동그란 눈송이' },
+  { icon: '☝️', text: '방 위쪽 시간 배지(예: ☀️ 포근한 오후)를 누르면 자동 → 맑음 → 흐림 → 비 → 눈 → 노을 → 밤 → 끔 순서로 미리보기할 수 있어요' }
 ];
 
 const { state: initialState, offlineReward: initialOffline } = loadState();
@@ -1320,6 +1321,8 @@ function applyWeatherWidgetData(data) {
   if (wrap) {
     wrap.setAttribute('aria-label', `현재 날씨 ${data.location ? `${data.location} ` : ''}${curSky ? `${curSky} ` : ''}${formatWeatherWidgetTemp(curTemp)}`.replace(/\s+/g, ' ').trim());
   }
+  // v78: 실시간 하늘 상태를 방·마을 날씨 연출(weatherSky.js)에도 바로 반영
+  setWeatherSnapshot(data);
 }
 
 function setWeatherWidgetUnavailable() {
@@ -1511,6 +1514,7 @@ function initDateTimeWeatherWidget() {
   // 30초마다 KST 시계 갱신 + 캐시가 오래됐거나 날짜가 바뀌면 날씨 다시 조회
   setInterval(() => {
     renderDateTimeWidgetClock();
+    syncWeatherFxDom(); // v78: KST 시간대가 바뀌면(아침·낮·노을·밤) 방·마을 연출도 따라 전환
     const todayKey = getKstNowParts().dateKey;
     const dayChanged = weatherWidgetDayKey && weatherWidgetDayKey !== todayKey;
     if (dayChanged || (Date.now() - weatherWidgetLoadedAt) >= WEATHER_WIDGET_TTL_MS) {
@@ -4244,6 +4248,14 @@ document.addEventListener('click', (e) => {
         refreshPhotoCard();
         return;
 
+      case 'cycle-weather-fx': {
+        // v78: 시간 배지 클릭 → 날씨 연출 미리보기 순환 (자동·맑음·흐림·비·눈·노을·밤·끔)
+        audio.pop();
+        const next = cycleWeatherPreview();
+        showToast(next.toast);
+        return;
+      }
+
       case 'select-photo-frame': {
         const frameId = btn.dataset.frame || '';
         if (!PHOTO_CARD_FRAMES.some(f => f.id === frameId)) return;
@@ -5452,6 +5464,7 @@ bindWorldCameraGestures();
 bindFurnitureDrag();
 bindFurnitureTouchGestures();
 bindFurniturePcControls();
+initWeatherSkyFx(); // v78: 캐시된 실시간 날씨로 첫 렌더부터 연출 적용
 render();
 initDateTimeWeatherWidget();
 

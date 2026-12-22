@@ -121,6 +121,17 @@ export function getWeatherBadgeTitle() {
   return `날씨 효과: ${cur} — 눌러서 순환 (자동·맑음·흐림·비·눈·노을·밤·끔)`;
 }
 
+function escapeAttr(v) {
+  return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+// 방 위쪽 시간 배지 버튼 HTML — 렌더 직후에도 상태 속성이 바로 맞도록 여기서 통째로 만든다
+export function renderWeatherBadge(timeLabel = '') {
+  const st = getWeatherFxState();
+  const title = getWeatherBadgeTitle();
+  return `<button type="button" class="pill-badge time-badge weather-cycle-btn" id="houseWeatherBadge" data-action="cycle-weather-fx" data-time-label="${escapeAttr(timeLabel)}" data-fx-mode="${st.mode}" data-fx-mood="${st.mood}" data-fx-cond="${st.cond}" title="${escapeAttr(title)}" aria-label="${escapeAttr(title)}">${escapeAttr(getWeatherBadgeLabel(timeLabel))}</button>`;
+}
+
 // 배지 클릭: 자동 → 맑음 → 흐림 → 비 → 눈 → 노을 → 밤 → 끔 → 자동 ...
 export function cycleWeatherPreview() {
   const i = WEATHER_FX_MODES.indexOf(previewMode);

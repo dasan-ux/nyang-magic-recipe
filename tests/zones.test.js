@@ -1,0 +1,272 @@
+// 맵 확장 존 시스템 1단계 단위 테스트 (node --test tests/zones.test.js)
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+
+import {
+  ZONES, TOTAL_WORLD_WIDTH, TOTAL_WORLD_HEIGHT, ZONE_PREVIEW_WIDTH,
+  VILLAGE_X, VILLAGE_Y,
+  getZoneById, isZoneUnlocked, getNextLockedZone, canUnlockZone,
+  getCameraBounds, getZonePreviewRect, getZoneIncomePerSec,
+  getCatZoneId, sanitizeZoneState, createDefaultZoneState
+} from '../js/zones.js';
+import { getIncomePerSec } from '../js/data.js';
+import { createInitialState, sanitizeLoadedState, importSaveCode, exportSaveCode } from '../js/storage.js';
+
+const VALID_CATS = new Set(['mochi', 'oreo', 'kong', 'cloud', 'latte', 'snow', 'bori', 'peach']);
+
+test('존 구성: 마을 중앙 + 실험실 동/캠핑장 서/노래방 북/게임존 남, 전체 4200x3780', () => {
+  assert.deepEqual(ZONES.map(z => z.id), ['village', 'lab', 'tent', 'karaoke', 'arcade']);
+  assert.deepEqual(ZONES.map(z => z.dir), ['center', 'east', 'west', 'north', 'south']);
+  assert.equal(TOTAL_WORLD_WIDTH, 4200);
+  assert.equal(TOTAL_WORLD_HEIGHT, 3780);
+  const v = getZoneById('village');
+  assert.deepEqual([v.x, v.y, v.width, v.height], [VILLAGE_X, VILLAGE_Y, 1800, 1260]);
+  for (const zone of ZONES.slice(1)) {
+    assert.equal(zone.width, 1200, zone.id);
+    assert.equal(zone.height, 1260, zone.id);
+    assert.ok(zone.tabIcon?.endsWith('.svg'), `${zone.id} 탭 아이콘`);
+    assert.ok(zone.mascot.img?.endsWith('.svg'), `${zone.id} 마스코트 이미지`);
+  }
+  // 각 존이 마을과 해당 방향으로 맞닿는다
+  assert.equal(getZoneById('lab').x, v.x + v.width);
+  assert.equal(getZoneById('tent').x + getZoneById('tent').width, v.x);
+  assert.equal(getZoneById('karaoke').y + getZoneById('karaoke').height, v.y);
+  assert.equal(getZoneById('arcade').y, v.y + v.height);
+});
+
+test('존 카탈로그: 신규 존마다 시설 3슬롯×2종, 꾸미기 2슬롯×2종, 마스코트, 고유 id', () => {
+  const ids = new Set();
+  for (const zone of ZONES.slice(1)) {
+    assert.equal(zone.facilities.length, 3, zone.id);
+    assert.equal(zone.decor.length, 2, zone.id);
+    assert.ok(zone.mascot?.name, `${zone.id} 마스코트`);
+    for (const slot of [...zone.facilities, ...zone.decor]) {
+      assert.equal(slot.options.length, 2, `${zone.id}/${slot.id}`);
+      for (const opt of slot.options) {
+        assert.ok(!ids.has(opt.id), `중복 id ${opt.id}`);
+        ids.add(opt.id);
+        assert.ok(opt.jellyPerSec > 0);
+        assert.ok(opt.img?.startsWith('assets/zones/icons/'), `${opt.id} 아이콘 이미지`);
+        assert.ok((opt.costJelly || 0) + (opt.costStars || 0) > 0);
+      }
+      // 고급 옵션이 기본보다 비싸고 수익도 크다
+      assert.ok(slot.options[1].jellyPerSec > slot.options[0].jellyPerSec);
+    }
+  }
+});
+
+test('해금 비용 곡선: 단계마다 젤리·별 모두 증가', () => {
+  const costs = ZONES.slice(1).map(z => z.unlockCost);
+  assert.deepEqual(costs, [
+    { jelly: 2000, stars: 12 },
+    { jelly: 8000, stars: 30 },
+    { jelly: 25000, stars: 70 },
+    { jelly: 70000, stars: 140 }
+  ]);
+});
+
+test('canUnlockZone: 순서 강제, 비용 부족분 계산, 이미 열림/알 수 없음', () => {
+  const rich = { jelly: 999999, stars: 999, unlockedZones: ['village'] };
+  assert.equal(canUnlockZone(rich, 'lab').ok, true);
+  // 돈이 많아도 순서를 건너뛸 수 없다
+  const skip = canUnlockZone(rich, 'tent');
+  assert.equal(skip.ok, false);
+  assert.equal(skip.reason, 'order');
+  assert.equal(skip.prevZoneId, 'lab');
+  // 비용 부족
+  const poor = canUnlockZone({ jelly: 1000, stars: 10, unlockedZones: ['village'] }, 'lab');
+  assert.equal(poor.reason, 'cost');
+  assert.equal(poor.missingJelly, 1000);
+  assert.equal(poor.missingStars, 2);
+  // 이미 열림 / 없는 존
+  assert.equal(canUnlockZone(rich, 'village').reason, 'already');
+  assert.equal(canUnlockZone({ ...rich, unlockedZones: ['village', 'lab'] }, 'lab').reason, 'already');
+  assert.equal(canUnlockZone(rich, 'nope').reason, 'unknown');
+});
+
+test('카메라 경계: 오픈 존 + 다음 존 방향별 미리보기 560', () => {
+  // 마을만: 동쪽 실험실 미리보기만큼만 동쪽으로 확장
+  assert.deepEqual(getCameraBounds({ unlockedZones: ['village'] }),
+    { minX: VILLAGE_X, minY: VILLAGE_Y, maxX: VILLAGE_X + 1800 + ZONE_PREVIEW_WIDTH, maxY: VILLAGE_Y + 1260 });
+  // 실험실 오픈: 서쪽 캠핑장 미리보기까지 서쪽 확장
+  const b2 = getCameraBounds({ unlockedZones: ['village', 'lab'] });
+  assert.equal(b2.minX, VILLAGE_X - ZONE_PREVIEW_WIDTH);
+  assert.equal(b2.maxX, 4200);
+  // 캠핑장까지 오픈: 북쪽 노래방 미리보기
+  const b3 = getCameraBounds({ unlockedZones: ['village', 'lab', 'tent'] });
+  assert.equal(b3.minX, 0);
+  assert.equal(b3.minY, VILLAGE_Y - ZONE_PREVIEW_WIDTH);
+  // 노래방까지 오픈: 남쪽 게임존 미리보기
+  const b4 = getCameraBounds({ unlockedZones: ['village', 'lab', 'tent', 'karaoke'] });
+  assert.equal(b4.minY, 0);
+  assert.equal(b4.maxY, VILLAGE_Y + 1260 + ZONE_PREVIEW_WIDTH);
+  const all = { unlockedZones: ['village', 'lab', 'tent', 'karaoke', 'arcade'] };
+  assert.deepEqual(getCameraBounds(all), { minX: 0, minY: 0, maxX: 4200, maxY: 3780 });
+  assert.equal(getNextLockedZone(all), null);
+  assert.equal(getNextLockedZone({ unlockedZones: ['village', 'lab'] }).id, 'tent');
+  // 미리보기 영역은 마을 맞닿은 쪽 560px
+  assert.equal(getZonePreviewRect(getZoneById('tent')).maxX, VILLAGE_X);
+  assert.equal(getZonePreviewRect(getZoneById('karaoke')).maxY, VILLAGE_Y);
+  // 존 필드가 없는 구세이브 객체도 마을 기준으로 동작
+  assert.equal(getCameraBounds({}).maxX, VILLAGE_X + 1800 + ZONE_PREVIEW_WIDTH);
+  assert.equal(isZoneUnlocked({}, 'village'), true);
+  assert.equal(isZoneUnlocked({}, 'lab'), false);
+});
+
+test('존 수익 합산: 열린 존 장착 시설·꾸미기만, 잠긴 존/미장착은 0', () => {
+  const state = {
+    unlockedZones: ['village', 'lab'],
+    zoneItems: { lab: { flask: 'lab_flask_pro', herb: 'lab_herb_basic' }, tent: { tent: 'tent_tent_pro' } },
+    zoneDecor: { lab: { wall: 'lab_wall_basic' } }
+  };
+  // 4.6 + 2.2 + 0.3 = 7.1 (tent는 잠겨 있어 제외)
+  assert.equal(getZoneIncomePerSec(state), 7.1);
+  assert.equal(getZoneIncomePerSec({}), 0);
+  assert.equal(getZoneIncomePerSec(createDefaultZoneState()), 0);
+});
+
+test('getIncomePerSec 회귀: 존 없는 기존 세이브는 존 보너스 0, 시설 장착 시 정확히 가산', () => {
+  const now = Date.now();
+  const base = {
+    ownedCats: ['mochi'],
+    catExp: { mochi: 0 },
+    catCostumes: { mochi: 'none' },
+    catCare: { mochi: { lastFedAt: now, lastPetAt: now } },
+    ownedFurniture: [],
+    equippedByFloor: { kitchen: {}, study: {}, terrace: {} },
+    unlockedFloors: ['kitchen']
+  };
+  const before = getIncomePerSec(base);
+  assert.equal(getIncomePerSec({ ...base, ...createDefaultZoneState() }), before);
+  const withZone = {
+    ...base,
+    unlockedZones: ['village', 'lab'],
+    zoneItems: { lab: { flask: 'lab_flask_basic' } },
+    zoneDecor: {}
+  };
+  assert.equal(getIncomePerSec(withZone), Number((before + 1.6).toFixed(1)));
+});
+
+test('sanitizeZoneState: 오염 데이터 정제 (순서 끊김·무효 아이템·무효 고양이 배치)', () => {
+  const dirty = {
+    unlockedZones: ['village', 'karaoke', 'lab', 'tent', 'hack-zone'],
+    zoneItems: {
+      lab: { flask: 'lab_flask_pro', herb: 'tent_tent_pro', bogus: 'lab_herb_basic' },
+      arcade: { cabinet: 'arcade_cabinet_pro' },
+      village: { flask: 'lab_flask_basic' }
+    },
+    zoneDecor: { lab: { wall: 'lab_wall_pro', floor: 'nope' } },
+    zoneOwnedItems: { lab: ['lab_flask_basic', 'evil_item'] },
+    zoneOwnedDecor: 'not-an-object',
+    catZones: { mochi: 'lab', oreo: 'arcade', kong: 'village', ghost: 'lab', cloud: 42 }
+  };
+  const clean = sanitizeZoneState(dirty, VALID_CATS);
+  // lab, tent까지 연속이라 karaoke도 유지되지만 arcade는 없음
+  assert.deepEqual(clean.unlockedZones, ['village', 'lab', 'tent', 'karaoke']);
+  assert.deepEqual(clean.zoneItems, { lab: { flask: 'lab_flask_pro' } });
+  assert.deepEqual(clean.zoneDecor, { lab: { wall: 'lab_wall_pro' } });
+  // 보유 목록: 유효 아이템 + 장착 아이템 자동 포함, 무효 제거
+  assert.deepEqual(new Set(clean.zoneOwnedItems.lab), new Set(['lab_flask_basic', 'lab_flask_pro']));
+  assert.deepEqual(clean.zoneOwnedDecor, { lab: ['lab_wall_pro'] });
+  // 고양이 배치: 열린 존 + 유효 고양이만 (arcade 잠김, village 기본값, ghost 무효)
+  assert.deepEqual(clean.catZones, { mochi: 'lab' });
+});
+
+test('sanitizeZoneState: 순서가 끊기면 뒤 존과 그 아이템·배치를 버린다', () => {
+  const clean = sanitizeZoneState({
+    unlockedZones: ['tent', 'karaoke'],
+    zoneItems: { tent: { tent: 'tent_tent_basic' } },
+    catZones: { mochi: 'tent' }
+  }, VALID_CATS);
+  assert.deepEqual(clean.unlockedZones, ['village']);
+  assert.deepEqual(clean.zoneItems, {});
+  assert.deepEqual(clean.catZones, {});
+  assert.deepEqual(sanitizeZoneState(null), createDefaultZoneState());
+  assert.deepEqual(sanitizeZoneState('junk'), createDefaultZoneState());
+  assert.deepEqual(sanitizeZoneState({}), createDefaultZoneState());
+});
+
+test('getCatZoneId: 배치 존이 잠겨 있으면 마을로 폴백', () => {
+  assert.equal(getCatZoneId({ unlockedZones: ['village', 'lab'], catZones: { mochi: 'lab' } }, 'mochi'), 'lab');
+  assert.equal(getCatZoneId({ unlockedZones: ['village'], catZones: { mochi: 'lab' } }, 'mochi'), 'village');
+  assert.equal(getCatZoneId({}, 'mochi'), 'village');
+});
+
+test('스토리지 마이그레이션: 구세이브(version 5)에 존 기본값 병합 + 기존 값 보존', () => {
+  const oldSave = {
+    version: 5,
+    jelly: 12345,
+    stars: 77,
+    hearts: 9,
+    energy: 33,
+    ownedCats: ['mochi', 'oreo'],
+    unlockedFloors: ['kitchen', 'study'],
+    settings: { sound: false, nickname: '테스터' }
+  };
+  const state = sanitizeLoadedState(oldSave);
+  assert.equal(state.version, 6);
+  assert.equal(state.jelly, 12345);
+  assert.equal(state.stars, 77);
+  assert.deepEqual(state.ownedCats, ['mochi', 'oreo']);
+  assert.deepEqual(state.unlockedFloors, ['kitchen', 'study']);
+  assert.deepEqual(state.unlockedZones, ['village']);
+  assert.deepEqual(state.zoneItems, {});
+  assert.deepEqual(state.zoneDecor, {});
+  assert.deepEqual(state.catZones, {});
+});
+
+test('스토리지 마이그레이션: 유효한 존 진행도는 보존, 오염분만 정제', () => {
+  const state = sanitizeLoadedState({
+    version: 6,
+    jelly: 500,
+    stars: 5,
+    ownedCats: ['mochi', 'kong'],
+    unlockedZones: ['village', 'lab', 'arcade'],
+    zoneItems: { lab: { machine: 'lab_machine_pro' }, arcade: { claw: 'arcade_claw_pro' } },
+    catZones: { kong: 'lab', mochi: 'arcade' }
+  });
+  assert.deepEqual(state.unlockedZones, ['village', 'lab']);
+  assert.deepEqual(state.zoneItems, { lab: { machine: 'lab_machine_pro' } });
+  assert.deepEqual(state.catZones, { kong: 'lab' });
+  assert.ok(state.zoneOwnedItems.lab.includes('lab_machine_pro'));
+});
+
+test('신규 게임 초기 상태: version 6 + 존 기본값', () => {
+  const state = createInitialState();
+  assert.equal(state.version, 6);
+  assert.deepEqual(state.unlockedZones, ['village']);
+  assert.deepEqual(state.zoneItems, {});
+  assert.deepEqual(state.catZones, {});
+});
+
+test('백업 코드 호환: 구버전 코드 가져오기 시 존 기본값, 새 코드 왕복 시 존 진행도 유지', () => {
+  const store = new Map();
+  globalThis.localStorage = {
+    getItem: k => (store.has(k) ? store.get(k) : null),
+    setItem: (k, v) => store.set(k, String(v)),
+    removeItem: k => store.delete(k)
+  };
+  try {
+    const oldCode = exportSaveCode({ version: 5, jelly: 999, stars: 3, ownedCats: ['mochi'] });
+    const importedOld = importSaveCode(oldCode);
+    assert.equal(importedOld.jelly, 999);
+    assert.deepEqual(importedOld.unlockedZones, ['village']);
+
+    const progressed = createInitialState();
+    progressed.unlockedZones = ['village', 'lab'];
+    progressed.zoneItems = { lab: { flask: 'lab_flask_basic' } };
+    progressed.catZones = { mochi: 'lab' };
+    const importedNew = importSaveCode(exportSaveCode(progressed));
+    assert.deepEqual(importedNew.unlockedZones, ['village', 'lab']);
+    assert.deepEqual(importedNew.zoneItems, { lab: { flask: 'lab_flask_basic' } });
+    assert.deepEqual(importedNew.catZones, { mochi: 'lab' });
+  } finally {
+    delete globalThis.localStorage;
+  }
+});
+
+test('존 좌표 헬퍼: getZoneById', () => {
+  assert.equal(getZoneById('lab').x, VILLAGE_X + 1800);
+  assert.equal(getZoneById('arcade').y + getZoneById('arcade').height, TOTAL_WORLD_HEIGHT);
+  assert.equal(getZoneById('nope'), null);
+});

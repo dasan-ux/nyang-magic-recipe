@@ -31,9 +31,13 @@ import { icon } from './art/icons.js';
 import { ARCADE_GAMES, getTodayBonusGameIds, calcArcadeRewards } from './games/arcadeCatalog.js';
 import { startArcadeGame, stopArcadeGame, finishArcadeGame } from './games/arcadeEngine.js';
 import {
-  renderWorldMap, renderWorldDrawer,
+  renderWorldMap, renderWorldDrawer, renderZonePanelModal,
   WORLD_WIDTH, WORLD_HEIGHT, WORLD_LANDMARKS
 } from './views/worldMapView.js';
+import {
+  getZoneById, isZoneUnlocked, getNextLockedZone, canUnlockZone,
+  getCameraBounds, VILLAGE_X, VILLAGE_Y, findZoneFacilityOption, findZoneDecorOption
+} from './zones.js';
 import { renderMergeView, canFulfillOrder } from './views/mergeView.js';
 import { renderCatsView } from './views/catsView.js';
 import { renderMinigameView } from './views/minigameView.js';
@@ -46,7 +50,7 @@ import { initWeatherSkyFx, setWeatherSnapshot, cycleWeatherPreview, syncWeatherF
 import { mountWorldCats, syncWorldCatsPaused, stepWorldCats, reactWorldCat } from './worldCats.js';
 
 // ===== 앱 버전 · 패치 노트 (새 버전 배포 시 APP_VERSION과 sw.js CACHE_NAME을 함께 올려요) =====
-const APP_VERSION = 'v82';
+const APP_VERSION = 'v91';
 const APP_VERSION_STORAGE_KEY = 'nyang_seen_version';
 const NEWS_DATE_STORAGE_KEY = 'nyang_last_news_date';
 const GUESTBOOK_NICK_KEY = 'nyang_guestbook_nick_v1';
@@ -54,9 +58,10 @@ const GUESTBOOK_CAT_KEY = 'nyang_guestbook_cat_v1';
 const PHOTO_FRAME_KEY = 'nyang_photo_frame_v1';
 const PHOTO_MEMO_KEY = 'nyang_photo_memo_v1';
 const PATCH_NOTES = [
-  { icon: '📸', text: '포토카드에서도 고양이 이름표가 사라지고, 함께 있는 냥이는 마릿수로만 보여요' },
-  { icon: '📋', text: '마을 게시판 일일 미션 탭이 요약 바·7일 출석 스트립·통합 행으로 한눈에 깔끔하게 정리됐어요' },
-  { icon: '🪟', text: '"원목 햇살 블라인드" 창문이 반듯한 정면 수채화로 새로 그려졌어요' }
+  { icon: '🗺️', text: '하단 탭 하나로 마을·실험실·캠핑장·노래방·게임존을 오갈 수 있어요' },
+  { icon: '🍲', text: '가마솥·의상실·오락실·게시판은 마을 랜드마크를 눌러 들어가요' },
+  { icon: '🏗️', text: '존마다 시설 3곳과 꾸미기 2곳을 지으면 초당 젤리가 늘어나요' },
+  { icon: '🐾', text: '고양이를 원하는 존에 배치하면 그 존에서 산책하고, 존 마스코트도 만나요' }
 ];
 
 const { state: initialState, offlineReward: initialOffline } = loadState();
@@ -187,8 +192,8 @@ const toastEl = document.getElementById('toastBox');
 
 // ===== 2D 자유 탐색 월드맵 카메라 엔진 (드래그 · 관성 · 핀치 줌 · 마우스 휠) =====
 const worldCam = {
-  x: WORLD_LANDMARKS.room.x,
-  y: WORLD_LANDMARKS.room.y,
+  x: VILLAGE_X + WORLD_LANDMARKS.room.x,
+  y: VILLAGE_Y + WORLD_LANDMARKS.room.y,
   scale: 0.82,
   minScale: 0.44,
   maxScale: 1.50,
@@ -215,33 +220,37 @@ function getDefaultCamScale() {
 }
 
 // 마을 중앙 기본 시야 Y: 16:9 데스크톱에서 하단 랜드마크 설명 라벨이 화면 아래로 잘리지 않게 맞춘다
-const ROOM_BOTTOM_LABEL_Y = 1060;
+const ROOM_BOTTOM_LABEL_Y = VILLAGE_Y + 1060;
 function getRoomHomeY() {
   const { vh } = getViewportSize();
   const scale = getDefaultCamScale();
   const halfH = vh / (2 * scale);
-  return Math.max(WORLD_LANDMARKS.room.y, ROOM_BOTTOM_LABEL_Y + 18 / scale - halfH);
+  return Math.max(VILLAGE_Y + WORLD_LANDMARKS.room.y, ROOM_BOTTOM_LABEL_Y + 18 / scale - halfH);
 }
 
 function clampWorldCamera() {
   const { vw, vh } = getViewportSize();
-  const minFitScale = Math.max(vw / WORLD_WIDTH, vh / WORLD_HEIGHT, 0.42);
+  // v87: 마을 중앙 + 4방향 존. 카메라 영역은 오픈 존 + 다음 잠긴 존 미리보기의 합집합 경계
+  const b = getCameraBounds(app.state);
+  const boundsW = b.maxX - b.minX;
+  const boundsH = b.maxY - b.minY;
+  const minFitScale = Math.max(vw / boundsW, vh / boundsH, 0.42);
   const effMin = Math.min(0.85, Math.max(worldCam.minScale, minFitScale));
   worldCam.scale = Math.max(effMin, Math.min(worldCam.maxScale, worldCam.scale));
 
   const halfW = vw / (2 * worldCam.scale);
   const halfH = vh / (2 * worldCam.scale);
 
-  if (halfW * 2 >= WORLD_WIDTH) {
-    worldCam.x = WORLD_WIDTH / 2;
+  if (halfW * 2 >= boundsW) {
+    worldCam.x = (b.minX + b.maxX) / 2;
   } else {
-    worldCam.x = Math.max(halfW, Math.min(WORLD_WIDTH - halfW, worldCam.x));
+    worldCam.x = Math.max(b.minX + halfW, Math.min(b.maxX - halfW, worldCam.x));
   }
 
-  if (halfH * 2 >= WORLD_HEIGHT) {
-    worldCam.y = WORLD_HEIGHT / 2;
+  if (halfH * 2 >= boundsH) {
+    worldCam.y = (b.minY + b.maxY) / 2;
   } else {
-    worldCam.y = Math.max(halfH, Math.min(WORLD_HEIGHT - halfH, worldCam.y));
+    worldCam.y = Math.max(b.minY + halfH, Math.min(b.maxY - halfH, worldCam.y));
   }
 }
 
@@ -250,7 +259,7 @@ function applyWorldCamera() {
   if (!canvasEl) return;
   if (!worldCam.initialized) {
     worldCam.scale = getDefaultCamScale();
-    worldCam.x = WORLD_LANDMARKS.room.x;
+    worldCam.x = VILLAGE_X + WORLD_LANDMARKS.room.x;
     worldCam.y = getRoomHomeY();
     worldCam.initialized = true;
   }
@@ -267,9 +276,35 @@ function focusWorldLandmark(key, customOffsetY = 0) {
   const isRoom = !WORLD_LANDMARKS[key] || key === 'room';
   worldCam.vx = 0;
   worldCam.vy = 0;
-  worldCam.targetX = lm.x;
-  worldCam.targetY = (isRoom ? getRoomHomeY() : lm.y) + customOffsetY;
+  worldCam.targetX = VILLAGE_X + lm.x;
+  worldCam.targetY = (isRoom ? getRoomHomeY() : VILLAGE_Y + lm.y) + customOffsetY;
   worldCam.targetScale = key === 'room' ? getDefaultCamScale() : Math.min(1.06, Math.max(getDefaultCamScale(), lm.scale));
+}
+
+// v84: 존 바로가기 — 해당 존 중앙으로 카메라 이동 (잠긴 다음 존은 미리보기 위치까지)
+function focusZone(zoneId) {
+  const zone = getZoneById(zoneId);
+  if (!zone) return;
+  if (zoneId === 'village') {
+    focusWorldLandmark('room');
+    return;
+  }
+  worldCam.vx = 0;
+  worldCam.vy = 0;
+  const unlocked = isZoneUnlocked(app.state, zoneId);
+  if (unlocked) {
+    worldCam.targetX = zone.x + zone.width / 2;
+    worldCam.targetY = zone.y + zone.height / 2 + 30;
+  } else {
+    // 잠긴 존은 마을과 맞닿은 쪽 해금 카드가 보이는 미리보기 지점을 비춘다
+    const cx = zone.x + zone.width / 2;
+    const cy = zone.y + zone.height / 2;
+    if (zone.dir === 'east') { worldCam.targetX = zone.x + 280; worldCam.targetY = cy; }
+    else if (zone.dir === 'west') { worldCam.targetX = zone.x + zone.width - 280; worldCam.targetY = cy; }
+    else if (zone.dir === 'north') { worldCam.targetX = cx; worldCam.targetY = zone.y + zone.height - 280; }
+    else { worldCam.targetX = cx; worldCam.targetY = zone.y + 280; }
+  }
+  worldCam.targetScale = Math.min(0.92, Math.max(getDefaultCamScale(), 0.66));
 }
 
 function zoomWorldBy(factor, anchorClientX = null, anchorClientY = null) {
@@ -2196,27 +2231,28 @@ function updateHeaderOnly() {
   }
 
   const missionCounts = getReadyMissionCounts(app.state);
-  const albumBadge = document.getElementById('albumNavBadge');
-  if (albumBadge) {
-    albumBadge.textContent = missionCounts.totalReady;
-    albumBadge.style.display = missionCounts.totalReady > 0 ? 'inline-flex' : 'none';
-  }
   if (headerQuestBadge) {
     headerQuestBadge.textContent = missionCounts.totalReady;
     headerQuestBadge.style.display = missionCounts.totalReady > 0 ? 'inline-flex' : 'none';
   }
 
-  const readyOrders = app.state.orders.filter(o => canFulfillOrder(app.state.mergeBoard, o)).length;
-  const mergeBadge = document.getElementById('mergeNavBadge');
-  if (mergeBadge) {
-    mergeBadge.textContent = readyOrders;
-    mergeBadge.style.display = readyOrders > 0 ? 'inline-flex' : 'none';
-  }
+  // 가마솥/게시판 알림 배지는 마을 랜드마크의 has-alert 알약이 대신 표시한다 (v88)
 }
 
 function renderNav() {
-  document.querySelectorAll('.nav-btn').forEach(btn => {
-    btn.classList.toggle('active', btn.dataset.tab === app.activeTab);
+  // v88: 하단 탭바는 마을+4개 존 하나의 그룹. 잠금/다음 존/활성 상태를 동기화한다.
+  const next = getNextLockedZone(app.state);
+  const focused = app.focusedZoneId || 'village';
+  document.querySelectorAll('#bottomNavDock .zone-dock-btn').forEach(btn => {
+    const zoneId = btn.dataset.zone;
+    const unlocked = isZoneUnlocked(app.state, zoneId);
+    const isNext = !!(next && next.id === zoneId);
+    btn.classList.toggle('active', app.activeTab === 'room' && focused === zoneId);
+    btn.classList.toggle('is-next', isNext);
+    btn.classList.toggle('is-far-locked', !unlocked && !isNext);
+    btn.disabled = !unlocked && !isNext;
+    const lock = btn.querySelector('.zone-tab-lock');
+    if (lock) lock.hidden = unlocked;
   });
 }
 
@@ -2569,6 +2605,8 @@ function renderModal() {
     modalRoot.innerHTML = renderDailyBoardModal();
   } else if (m.type === 'guestbook') {
     modalRoot.innerHTML = renderGuestbookModal(m);
+  } else if (m.type === 'zone-panel') {
+    modalRoot.innerHTML = renderZonePanelModal(app.state, m.zoneId);
   } else if (m.type === 'photo-card') {
     modalRoot.innerHTML = renderPhotoCardModal({
       frame: app.photoCard.frame,
@@ -3134,7 +3172,7 @@ function mountArcadeIfNeeded() {
     return;
   }
   document.body.classList.add('is-playing-arcade'); // ← 추가 2: 게임 중 집중 모드 ON
-  document.getElementById('bottomNavDock')?.classList.remove('is-visible'); // ← 추가 3: 떠 있던 하단 메뉴 즉시 숨김
+  document.getElementById('bottomNavDock')?.classList.remove('is-visible'); document.body.classList.remove('dock-visible'); // ← 추가 3: 떠 있던 하단 메뉴 즉시 숨김
   if (app.modal && app.modal.type === 'arcade-result') {
     return;
   }
@@ -3241,6 +3279,7 @@ function goHomeScreen() {
   if (app.autoCooking) stopAutoCooking();
 
   app.activeTab = 'room';
+  app.focusedZoneId = 'village';
   app.showSnacks = false;
   app.showDecorPanel = false;
   app.decorSplitEnter = false;
@@ -3261,7 +3300,7 @@ function goHomeScreen() {
   worldCam.targetY = null;
   worldCam.targetScale = null;
   worldCam.isDragging = false;
-  worldCam.x = WORLD_LANDMARKS.room.x;
+  worldCam.x = VILLAGE_X + WORLD_LANDMARKS.room.x;
   worldCam.y = getRoomHomeY();
   worldCam.scale = getDefaultCamScale();
   worldCam.initialized = true;
@@ -3285,7 +3324,10 @@ function fitRoomSplitLayout() {
   const EXTRA = 6 + 18 + 35;
   const byHeight = 26 + Math.max(0, availH - EXTRA) * (16 / 11);
   const maxWidth = Math.min(520, availW);
-  const width = Math.max(120, Math.min(maxWidth, byHeight));
+  // v91 모바일: 방 카드를 아래 패널과 같은 화면 너비로 맞춘다(높이 기준 축소로
+  // 좁은 기둥이 되고 층 탭이 잘리던 문제). 방 비율은 CSS에서 16:10으로 넓혀 높이를 흡수.
+  const isMobile = window.innerWidth <= 520;
+  const width = isMobile ? maxWidth : Math.max(120, Math.min(maxWidth, byHeight));
   const w = Math.floor(width);
   document.body.style.setProperty('--room-split-width', `${w}px`);
   card.style.width = `${w}px`;
@@ -3404,17 +3446,7 @@ function render() {
   // 설정 탭의 위치 정보 토글 표시용 상태
   app.geoEnabled = isGeoEnabled();
 
-  // 날짜·시간·날씨 위젯은 마을 화면에서만 보이게 (건물 오버레이·모달 위를 가리지 않음)
-  const dtWidget = document.getElementById('worldDateTimeWidget');
-  if (dtWidget) {
-    const hideDtWidget = app.activeTab !== 'room';
-    dtWidget.classList.toggle('is-hidden', hideDtWidget);
-    // 위젯 앞의 구분선도 함께 숨겨 빈 구분선이 남지 않게
-    const dtDivider = dtWidget.previousElementSibling;
-    if (dtDivider && dtDivider.classList.contains('dock-divider')) {
-      dtDivider.style.display = hideDtWidget ? 'none' : '';
-    }
-  }
+  // 날짜·시간·날씨 위젯은 상단 게시판 버튼 옆에 상시 표시 (v88)
 
   // 월드맵은 항상 배경에 살아있게 유지 (마을 화면이거나 최초 마운트 시 갱신)
   if (app.activeTab === 'room' || !worldRoot?.firstElementChild) {
@@ -4569,6 +4601,143 @@ document.addEventListener('click', (e) => {
         render();
         return;
 
+      case 'focus-zone': {
+        const zone = getZoneById(btn.dataset.zone);
+        if (!zone) return;
+        const next = getNextLockedZone(app.state);
+        if (!isZoneUnlocked(app.state, zone.id) && (!next || next.id !== zone.id)) {
+          audio.miss();
+          showToast('앞 존을 먼저 열어야 해요!');
+          return;
+        }
+        audio.pop();
+        app.focusedZoneId = zone.id;
+        if (app.modal && app.modal.type === 'zone-panel') {
+          app.modal = null;
+          renderModal();
+        }
+        if (app.activeTab !== 'room') switchTab('room');
+        focusZone(zone.id);
+        renderNav();
+        return;
+      }
+
+      case 'unlock-zone': {
+        const zone = getZoneById(btn.dataset.zone);
+        if (!zone) return;
+        const check = canUnlockZone(app.state, zone.id);
+        if (!check.ok) {
+          audio.miss();
+          if (check.reason === 'order') {
+            const prev = getZoneById(check.prevZoneId);
+            showToast(`'${prev ? prev.name : ''}'을(를) 먼저 열어야 해요!`);
+          } else if (check.reason === 'cost') {
+            const lacks = [];
+            if (check.missingJelly > 0) lacks.push(`발바닥 젤리 ${formatNum(check.missingJelly)}개`);
+            if (check.missingStars > 0) lacks.push(`소망 별 ${formatNum(check.missingStars)}개`);
+            showToast(`${lacks.join(' · ')} 더 필요해요!`);
+          }
+          return;
+        }
+        audio.fanfare();
+        app.state.jelly -= zone.unlockCost.jelly;
+        app.state.stars -= zone.unlockCost.stars;
+        if (!Array.isArray(app.state.unlockedZones)) app.state.unlockedZones = ['village'];
+        app.state.unlockedZones.push(zone.id);
+        logUserActivity('zone', `새 존 '${zone.name}' 확장 오픈!`);
+        saveState(app.state);
+        openRewardModal({
+          hero: zone.icon,
+          badge: '맵 확장 완료',
+          title: `${zone.name} 오픈!`,
+          desc: `${zone.desc} 마스코트 ${zone.mascot ? zone.mascot.name : ''}가 기다리고 있어요. 시설을 지어 수익을 늘려 보세요!`,
+          btnText: '새 존 둘러보기'
+        });
+        app.focusedZoneId = zone.id;
+        render();
+        focusZone(zone.id);
+        return;
+      }
+
+      case 'open-zone-panel': {
+        const zone = getZoneById(btn.dataset.zone);
+        if (!zone || zone.id === 'village') return;
+        if (!isZoneUnlocked(app.state, zone.id)) {
+          audio.miss();
+          showToast('먼저 이 존을 열어야 해요!');
+          focusZone(zone.id);
+          return;
+        }
+        audio.pop();
+        app.modal = { type: 'zone-panel', zoneId: zone.id };
+        renderModal();
+        return;
+      }
+
+      case 'buy-zone-item':
+      case 'buy-zone-decor': {
+        const isFacility = action === 'buy-zone-item';
+        const zone = getZoneById(btn.dataset.zone);
+        const slotId = btn.dataset.slot;
+        const itemId = btn.dataset.item;
+        if (!zone || !isZoneUnlocked(app.state, zone.id)) return;
+        const opt = isFacility
+          ? findZoneFacilityOption(zone.id, slotId, itemId)
+          : findZoneDecorOption(zone.id, slotId, itemId);
+        if (!opt) return;
+        const equippedMap = isFacility ? 'zoneItems' : 'zoneDecor';
+        const ownedMap = isFacility ? 'zoneOwnedItems' : 'zoneOwnedDecor';
+        if (!app.state[equippedMap] || typeof app.state[equippedMap] !== 'object') app.state[equippedMap] = {};
+        if (!app.state[ownedMap] || typeof app.state[ownedMap] !== 'object') app.state[ownedMap] = {};
+        if (!app.state[equippedMap][zone.id]) app.state[equippedMap][zone.id] = {};
+        if (!Array.isArray(app.state[ownedMap][zone.id])) app.state[ownedMap][zone.id] = [];
+        if (app.state[equippedMap][zone.id][slotId] === itemId) return;
+        const alreadyOwned = app.state[ownedMap][zone.id].includes(itemId);
+        if (!alreadyOwned) {
+          const costJelly = opt.costJelly || 0;
+          const costStars = opt.costStars || 0;
+          if ((app.state.jelly || 0) < costJelly || (app.state.stars || 0) < costStars) {
+            audio.miss();
+            const lacks = [];
+            if ((app.state.jelly || 0) < costJelly) lacks.push(`발바닥 젤리 ${formatNum(costJelly - app.state.jelly)}개`);
+            if ((app.state.stars || 0) < costStars) lacks.push(`소망 별 ${formatNum(costStars - app.state.stars)}개`);
+            showToast(`${lacks.join(' · ')} 더 필요해요!`);
+            return;
+          }
+          app.state.jelly -= costJelly;
+          app.state.stars -= costStars;
+          app.state[ownedMap][zone.id].push(itemId);
+        }
+        audio.chime();
+        app.state[equippedMap][zone.id][slotId] = itemId;
+        logUserActivity('zone', `'${zone.name}'에 '${opt.name}' ${alreadyOwned ? '배치' : '구매·배치'} 완료!`);
+        saveState(app.state);
+        showToast(`'${opt.name}' 배치 완료! (+${opt.jellyPerSec}/s)`);
+        render();
+        return;
+      }
+
+      case 'assign-cat-zone': {
+        const catId = btn.dataset.catId;
+        const zoneId = btn.dataset.zone;
+        if (!app.state.ownedCats.includes(catId)) return;
+        if (zoneId !== 'village' && !isZoneUnlocked(app.state, zoneId)) {
+          audio.miss();
+          showToast('열린 존에만 배치할 수 있어요!');
+          return;
+        }
+        audio.pop();
+        if (!app.state.catZones || typeof app.state.catZones !== 'object') app.state.catZones = {};
+        if (zoneId === 'village') delete app.state.catZones[catId];
+        else app.state.catZones[catId] = zoneId;
+        const cat = CATS.find(c => c.id === catId);
+        const zone = getZoneById(zoneId);
+        saveState(app.state);
+        showToast(`${cat ? getCatDisplayName(cat, app.state) : '고양이'} 산책 존: ${zone ? zone.name : '냥이 마을'}`);
+        render();
+        return;
+      }
+
       case 'unlock-floor': {
         const floor = HOUSE_FLOORS.find(f => f.id === btn.dataset.floor);
         if (!floor || (app.state.unlockedFloors || []).includes(floor.id)) return;
@@ -5523,10 +5692,12 @@ document.addEventListener('keydown', (e) => {
   function revealDock(durationMs = 2400) {
     if (document.body.classList.contains('is-playing-arcade')) return; // ← 이 1줄만 추가!
     dockEl.classList.add('is-visible');
+    document.body.classList.add('dock-visible');
     clearTimeout(hideTimer);
     hideTimer = setTimeout(() => {
       if (app.modal || app.showDecorPanel || app.showSnacks) return;
       dockEl.classList.remove('is-visible');
+      document.body.classList.remove('dock-visible');
     }, durationMs);
   }
 

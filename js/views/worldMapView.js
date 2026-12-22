@@ -13,6 +13,16 @@ import { icon } from '../art/icons.js';
 import { canFulfillOrder } from './mergeView.js';
 import { getReadyMissionCounts } from './albumView.js';
 import { renderWorldWeatherFx, renderWeatherBadge } from '../weatherSky.js';
+import {
+  ZONES, VILLAGE_X, VILLAGE_Y, TOTAL_WORLD_WIDTH, TOTAL_WORLD_HEIGHT,
+  getZoneById, isZoneUnlocked, getNextLockedZone, canUnlockZone,
+  getZoneIncomePerSec, getCatZoneId
+} from '../zones.js';
+
+// 수채화 아이콘 이미지 (없으면 이모지 폴백)
+function zoneIconHtml(img, emoji, cls = 'zone-ico-img') {
+  return img ? `<img class="${cls}" src="./${img}" alt="" draggable="false" loading="lazy" />` : `<span>${emoji}</span>`;
+}
 
 export const WORLD_WIDTH = 1800;
 export const WORLD_HEIGHT = 1260;
@@ -131,6 +141,190 @@ function renderWorldTerrainSVG(period) {
       ${treesMarkup}
     </svg>
   `;
+}
+
+
+// ===== v84: 맵 확장 존 스트립 렌더 =====
+// 존 배경은 CSS 그라데이션 + 인라인 SVG 오리지널 테마 아트만 사용한다 (외부 이미지 없음).
+const ZONE_SLOT_POS = [
+  { x: 215, y: 790 }, { x: 600, y: 850 }, { x: 985, y: 790 }
+];
+
+// 존 배경: 마을과 같은 동화 수채화 톤의 전용 이미지 (assets/zones/*.webp, 1200x1200)
+// 스트립(1200x1260)에 cover로 깔고 지면·길이 마을과 이어지도록 아래쪽을 맞춘다.
+function renderZoneBg(zone) {
+  if (!zone.bg) return '';
+  return `<img class="zone-bg-img" src="./${zone.bg}" alt="" draggable="false" loading="lazy" />`;
+}
+
+// 존 전용 마스코트 고양이: 털 무늬·귀·꼬리·얼굴·존 액세서리까지 그린 오리지널 SVG.
+// CSS 애니메이션으로 존 안을 오간다 (방향 전환 시 이름표는 반대 플립으로 유지).
+function renderZoneMascotSvg(zone) {
+  const m = zone.mascot;
+  if (!m) return '';
+  return `
+    <div class="zone-mascot" aria-hidden="true">
+      <img class="zone-mascot-img" src="./${m.img}" alt="" draggable="false" loading="lazy" />
+      <span class="zone-mascot-name">${m.mark} ${m.name}</span>
+    </div>`;
+}
+
+function renderZoneStrip(state, zone) {
+  const unlocked = isZoneUnlocked(state, zone.id);
+  const items = state.zoneItems?.[zone.id] || {};
+  const decor = state.zoneDecor?.[zone.id] || {};
+
+  const facilityHtml = zone.facilities.map((slot, i) => {
+    const pos = ZONE_SLOT_POS[i];
+    const equipped = slot.options.find(o => o.id === items[slot.id]);
+    return `
+      <button type="button" class="zone-slot ${equipped ? 'is-filled' : 'is-empty'}"
+              style="left:${pos.x}px; top:${pos.y}px;"
+              data-action="open-zone-panel" data-zone="${zone.id}"
+              aria-label="${zone.name} ${slot.name} ${equipped ? equipped.name : '비어 있음'}">
+        <span class="zone-slot-ico">${equipped ? zoneIconHtml(equipped.img, equipped.icon) : zoneIconHtml(slot.img, '＋', 'zone-ico-img is-ghost')}</span>
+        <span class="zone-slot-text">
+          <span class="zone-slot-label">${equipped ? equipped.name : slot.name}</span>
+          ${equipped ? `<span class="zone-slot-rate">+${equipped.jellyPerSec}/s</span>` : '<span class="zone-slot-rate muted">시설 짓기</span>'}
+        </span>
+      </button>`;
+  }).join('');
+
+  const decorHtml = zone.decor.map(slot => {
+    const equipped = slot.options.find(o => o.id === decor[slot.id]);
+    if (!equipped) return '';
+    return `<div class="zone-decor zone-decor-${slot.kind}" title="${equipped.name}">${zoneIconHtml(equipped.img, equipped.icon, 'zone-decor-img')}<small>${equipped.name}</small></div>`;
+  }).join('');
+
+  let lockHtml = '';
+  if (!unlocked) {
+    const check = canUnlockZone(state, zone.id);
+    const afford = check.ok;
+    lockHtml = `
+      <div class="zone-lock-overlay">
+        <div class="zone-lock-card dir-${zone.dir}">
+          <div class="zone-lock-ico">${icon('lock')}</div>
+          <h3>${zoneIconHtml(zone.tabIcon, zone.icon, 'zone-title-ico')} ${zone.name}</h3>
+          <p>${zone.desc}</p>
+          <p class="zone-lock-cost">🐾 ${formatNum(zone.unlockCost.jelly)} · ★ ${formatNum(zone.unlockCost.stars)}</p>
+          <button type="button" class="modal-primary-btn zone-unlock-btn ${afford ? '' : 'disabled'}"
+                  data-action="unlock-zone" data-zone="${zone.id}">
+            ${afford ? '존 열기' : `🐾 ${formatNum(check.missingJelly)} · ★ ${formatNum(check.missingStars)} 더 필요`}
+          </button>
+        </div>
+      </div>`;
+  }
+
+  return `
+    <section class="zone-strip zone-${zone.id} dir-${zone.dir} ${unlocked ? 'is-unlocked' : 'is-locked'}"
+             style="left:${zone.x}px; top:${zone.y}px; width:${zone.width}px; height:${zone.height}px;"
+             aria-label="${zone.name}">
+      ${renderZoneBg(zone)}
+      ${unlocked ? `
+        <button type="button" class="zone-sign" data-action="open-zone-panel" data-zone="${zone.id}"
+                aria-label="${zone.name} 관리 열기">
+          <strong>${zoneIconHtml(zone.tabIcon, zone.icon, 'zone-title-ico')} ${zone.name}</strong>
+          <small>시설·꾸미기·고양이 배치 · +${getZoneIncomePerSec({ ...state, unlockedZones: [zone.id] })}/s</small>
+        </button>
+        ${decorHtml}
+        ${facilityHtml}
+        ${renderZoneMascotSvg(zone)}
+      ` : lockHtml}
+    </section>`;
+}
+
+// 오픈된 존 + 다음 잠긴 존(미리보기)까지만 렌더한다
+export function renderZoneStrips(state) {
+  const next = getNextLockedZone(state);
+  return ZONES
+    .filter(z => z.id !== 'village' && (isZoneUnlocked(state, z.id) || (next && z.id === next.id)))
+    .map(z => renderZoneStrip(state, z))
+    .join('');
+}
+
+// 존 관리 패널 (모달): 시설 구매/교체 · 꾸미기 · 고양이 배치
+export function renderZonePanelModal(state, zoneId) {
+  const zone = getZoneById(zoneId);
+  if (!zone || zone.id === 'village' || !isZoneUnlocked(state, zone.id)) return '';
+  const items = state.zoneItems?.[zone.id] || {};
+  const decor = state.zoneDecor?.[zone.id] || {};
+  const ownedItems = state.zoneOwnedItems?.[zone.id] || [];
+  const ownedDecor = state.zoneOwnedDecor?.[zone.id] || [];
+
+  const optionCard = (kind, slot, opt, equippedId, ownedIds) => {
+    const isEquipped = equippedId === opt.id;
+    const isOwned = ownedIds.includes(opt.id);
+    const costJelly = opt.costJelly || 0;
+    const costStars = opt.costStars || 0;
+    const afford = (state.jelly || 0) >= costJelly && (state.stars || 0) >= costStars;
+    const price = [
+      costJelly ? `🐾 ${formatNum(costJelly)}` : '',
+      costStars ? `★ ${formatNum(costStars)}` : ''
+    ].filter(Boolean).join(' · ');
+    const action = kind === 'facility' ? 'buy-zone-item' : 'buy-zone-decor';
+    let btn;
+    if (isEquipped) btn = '<button type="button" class="decor-btn equipped" disabled>배치중</button>';
+    else if (isOwned) btn = `<button type="button" class="decor-btn equip" data-action="${action}" data-zone="${zone.id}" data-slot="${slot.id}" data-item="${opt.id}">배치</button>`;
+    else btn = `<button type="button" class="decor-btn buy ${afford ? '' : 'disabled'}" data-action="${action}" data-zone="${zone.id}" data-slot="${slot.id}" data-item="${opt.id}">${price}</button>`;
+    return `
+      <div class="zone-opt-card ${isEquipped ? 'is-equipped' : ''}">
+        <div class="zone-opt-ico">${zoneIconHtml(opt.img, opt.icon, 'zone-opt-img')}</div>
+        <div class="zone-opt-body">
+          <div class="zone-opt-name">${opt.name}</div>
+          <div class="zone-opt-desc">${opt.desc || ''} <strong>+${opt.jellyPerSec}/s</strong></div>
+        </div>
+        ${btn}
+      </div>`;
+  };
+
+  const ownedCats = (state.ownedCats || []).map(id => CATS.find(c => c.id === id)).filter(Boolean);
+
+  return `
+    <div class="modal-backdrop" data-modal-backdrop="true">
+      <div class="modal-card modal-pop zone-panel-modal">
+        <div class="zone-panel-head">
+          <div>
+            <h3>${zoneIconHtml(zone.tabIcon, zone.icon, 'zone-title-ico')} ${zone.name}</h3>
+            <p>${zone.desc} · 마스코트 ${zone.mascot ? `${zone.mascot.mark} ${zone.mascot.name}` : ''}</p>
+          </div>
+          <button type="button" class="icon-close-btn" data-action="close-modal" aria-label="닫기">${icon('close')}</button>
+        </div>
+        <div class="zone-panel-body">
+          <h4>🏗️ 시설 (슬롯마다 2종 중 택1 · 보유한 시설은 무료로 교체)</h4>
+          ${zone.facilities.map(slot => `
+            <div class="zone-slot-group">
+              <div class="zone-slot-group-name">${zoneIconHtml(slot.img, slot.icon, 'zone-group-ico')} ${slot.name}</div>
+              ${slot.options.map(opt => optionCard('facility', slot, opt, items[slot.id], ownedItems)).join('')}
+            </div>`).join('')}
+          <h4>🎨 꾸미기 (벽·바닥 장식)</h4>
+          ${zone.decor.map(slot => `
+            <div class="zone-slot-group">
+              <div class="zone-slot-group-name">${zoneIconHtml(slot.img, slot.icon, 'zone-group-ico')} ${slot.name}</div>
+              ${slot.options.map(opt => optionCard('decor', slot, opt, decor[slot.id], ownedDecor)).join('')}
+            </div>`).join('')}
+          <h4>🐾 고양이 배치 (이 존에서 산책해요)</h4>
+          <div class="zone-cat-list">
+            ${ownedCats.map(cat => {
+              const curZoneId = getCatZoneId(state, cat.id);
+              const here = curZoneId === zone.id;
+              const curZone = getZoneById(curZoneId);
+              return `
+                <div class="zone-cat-row">
+                  <span class="zone-cat-name">${getCatDisplayName(cat, state)}</span>
+                  <span class="zone-cat-where">${curZone ? curZone.shortName : '마을'}에서 산책 중</span>
+                  ${here
+                    ? `<button type="button" class="mini-btn outline" data-action="assign-cat-zone" data-cat-id="${cat.id}" data-zone="village">마을로</button>`
+                    : `<button type="button" class="mini-btn adopt" data-action="assign-cat-zone" data-cat-id="${cat.id}" data-zone="${zone.id}">여기로 배치</button>`}
+                </div>`;
+            }).join('')}
+          </div>
+        </div>
+        <div class="modal-btn-row">
+          <button type="button" class="mini-btn outline" data-action="focus-zone" data-zone="${zone.id}">존으로 이동</button>
+          <button type="button" class="modal-primary-btn" data-action="close-modal">닫기</button>
+        </div>
+      </div>
+    </div>`;
 }
 
 // 하우스 꾸미기 · 간식 반투명 하프 드로어 (월드맵 하단에 겹쳐 떠서 방 미리보기가 실시간으로 보임!)
@@ -423,11 +617,10 @@ export function renderWorldMap(ctx) {
 
   return `
     <div class="world-viewport period-${period}" id="worldViewport">
-      <div class="world-canvas" id="worldCanvas" style="width:${WORLD_WIDTH}px; height:${WORLD_HEIGHT}px;">
+      <div class="world-canvas" id="worldCanvas" style="width:${TOTAL_WORLD_WIDTH}px; height:${TOTAL_WORLD_HEIGHT}px;">
+        ${renderZoneStrips(state)}
+        <div class="village-layer" style="left:${VILLAGE_X}px; top:${VILLAGE_Y}px; width:${WORLD_WIDTH}px; height:${WORLD_HEIGHT}px;">
         ${renderWorldTerrainSVG(period)}
-
-        <!-- v79: 마을 전체 배경을 자유롭게 산책하는 수집 고양이들 레이어 (renderWorld에서 영속 레이어를 이 자리에 붙임) -->
-        <div class="world-cats-mount" id="worldCatsMount"></div>
 
         <!-- 1) 중앙 구역: 3층 냥이 셰어하우스 (살아 움직이는 메인 무대) -->
         ${splitPanel ? '' : houseLandmarkHtml}
@@ -535,6 +728,8 @@ export function renderWorldMap(ctx) {
                 data-action="trigger-secret-cat" title="숲속에 반짝이는 무언가가 있어요!" aria-label="숲속 비밀 반짝이">
           <span>✦</span>
         </button>
+        </div>
+        <div class="world-cats-mount" id="worldCatsMount"></div>
       </div>
       ${renderWorldWeatherFx()}
       ${splitPanel ? `<div class="split-ladder-layer" id="splitLadderLayer" aria-hidden="true">${renderSplitLadderSvg('left')}${renderSplitLadderSvg('right')}</div>` : ''}

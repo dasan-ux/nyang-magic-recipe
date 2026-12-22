@@ -44,9 +44,10 @@ import {
   renderRoomPhotoCard, renderPhotoCardModal, isPhotoShareSupported, getPhotoCardFileName
 } from './photoCard.js';
 import { initWeatherSkyFx, setWeatherSnapshot, cycleWeatherPreview, syncWeatherFxDom } from './weatherSky.js';
+import { mountWorldCats, syncWorldCatsPaused, stepWorldCats, reactWorldCat } from './worldCats.js';
 
 // ===== 앱 버전 · 패치 노트 (새 버전 배포 시 APP_VERSION과 sw.js CACHE_NAME을 함께 올려요) =====
-const APP_VERSION = 'v78';
+const APP_VERSION = 'v79';
 const APP_VERSION_STORAGE_KEY = 'nyang_seen_version';
 const NEWS_DATE_STORAGE_KEY = 'nyang_last_news_date';
 const GUESTBOOK_NICK_KEY = 'nyang_guestbook_nick_v1';
@@ -54,9 +55,9 @@ const GUESTBOOK_CAT_KEY = 'nyang_guestbook_cat_v1';
 const PHOTO_FRAME_KEY = 'nyang_photo_frame_v1';
 const PHOTO_MEMO_KEY = 'nyang_photo_memo_v1';
 const PATCH_NOTES = [
-  { icon: '🌦️', text: '소사동 실시간 날씨와 지금 시각(KST)에 맞춰 방 창문 주변과 마을 배경에 은은한 날씨 연출이 흘러요' },
-  { icon: '☀️', text: '아침 연살구 햇살 · 낮 크림 햇살 · 노을 복숭아빛 · 밤 남색 달빛과 작은 별 반짝임 / 맑음은 빛줄기·먼지, 흐림은 파스텔 안개, 비는 사선 빗줄기, 눈은 동그란 눈송이' },
-  { icon: '☝️', text: '방 위쪽 시간 배지(예: ☀️ 포근한 오후)를 누르면 자동 → 맑음 → 흐림 → 비 → 눈 → 노을 → 밤 → 끔 순서로 미리보기할 수 있어요' }
+  { icon: '🐾', text: '셰어하우스 안뿐 아니라 마을 전체 배경(잔디·연못가·산책로·가마솥 광장·우체통 주변)에 수집한 고양이들이 자유롭게 산책해요' },
+  { icon: '🌙', text: '걷기·신나게 달리기·주변 구경·그루밍·기지개·낮잠까지 고양이마다 자기 리듬으로 움직이고, 먼 쪽은 작게 가까운 쪽은 크게 보여요' },
+  { icon: '💕', text: '마을에서 고양이를 톡 누르면 쓰다듬기 반응(하트·짧은 한마디·윙크)과 함께 pet_cat 퀘스트 카운트·하트·발바닥 젤리 +1을 받아요' }
 ];
 
 const { state: initialState, offlineReward: initialOffline } = loadState();
@@ -1926,7 +1927,7 @@ function resolveCatActionPoseSrc(catId, m, isHappy) {
 }
 
 function syncSingleCatDOM(catId, m) {
-  const el = document.querySelector(`.room-cat-actor[data-cat-id="${catId}"]`);
+  const el = document.querySelector(`#roomSvg .room-cat-actor[data-cat-id="${catId}"]`);
   if (!el) return;
   el.style.left = `${m.x.toFixed(2)}%`;
   el.style.top = `${m.y.toFixed(2)}%`;
@@ -2005,6 +2006,7 @@ function runCatMotionLoop(now) {
   stepWorldCamera(dt);
 
   const period = getTimePeriod(app.state.settings.timeOverride);
+  stepWorldCats(dt, now, app, period);
   const unlockedFloors = app.state.unlockedFloors || ['kitchen'];
   const catsOnFloor = app.state.ownedCats
     .map(id => CATS.find(c => c.id === id))
@@ -3337,6 +3339,7 @@ function renderWorld() {
   const sameCat = lastRenderedDecorCat === app.activeDecorCat;
 
   worldRoot.innerHTML = renderWorldMap(app);
+  mountWorldCats(worldRoot, app);
   if (worldDrawerRoot) {
     worldDrawerRoot.innerHTML = renderWorldDrawer(app);
     worldDrawerRoot.classList.toggle('open', !!(app.showSnacks || app.showDecorPanel));
@@ -3452,6 +3455,7 @@ function render() {
   renderOverlay();
   renderModal();
   mountArcadeIfNeeded();
+  syncWorldCatsPaused(app);
 }
 
 function spawnParticle(text, xPct, yPct) {
@@ -3977,7 +3981,7 @@ function sellMergeCell(cellIdx, opts = {}) {
 }
 
 // ===== 고양이 쓰다듬기 & 간식 =====
-function petCat(catId, fromRoom = true, posPct = null) {
+function petCat(catId, fromRoom = true, posPct = null, opts = {}) {
   const cat = CATS.find(c => c.id === catId);
   if (!cat) return;
 
@@ -4034,7 +4038,7 @@ function petCat(catId, fromRoom = true, posPct = null) {
       yPct - 10
     );
   } else {
-    if (expRes.energyGain === 0) {
+    if (expRes.energyGain === 0 && !opts.silent) {
       const quote = cat.quotes[Math.floor(Math.random() * cat.quotes.length)];
       showToast(`${dispName}: "${quote}"`);
     }
@@ -4220,6 +4224,24 @@ document.addEventListener('click', (e) => {
         audio.pop();
         switchTab(btn.dataset.panel || 'merge');
         return;
+
+      case 'pet-world-cat': {
+        // v79: 마을 배경을 산책하는 고양이를 톡 누르면 기존 쓰다듬기 규칙(6초 쿨다운) 그대로 반응
+        const worldCatId = btn.dataset.worldCat;
+        const worldCat = CATS.find(c => c.id === worldCatId);
+        if (!worldCat || !app.state.ownedCats.includes(worldCatId)) return;
+        const petNow = Date.now();
+        const petReady = !app.catPetCooldowns[worldCatId] || petNow >= app.catPetCooldowns[worldCatId];
+        const jellyBonus = petReady ? 1 : 0;
+        if (jellyBonus) app.state.jelly += jellyBonus;
+        petCat(worldCatId, false, null, { silent: true });
+        const worldQuote = worldCat.quotes[Math.floor(Math.random() * worldCat.quotes.length)];
+        reactWorldCat(worldCatId, worldQuote, {
+          name: getCatDisplayName(worldCat, app.state),
+          jellyBonus
+        });
+        return;
+      }
 
       case 'close-overlay':
         audio.pop();

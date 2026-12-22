@@ -375,6 +375,9 @@ export function renderWorldMap(ctx) {
       <div class="world-canvas" id="worldCanvas" style="width:${WORLD_WIDTH}px; height:${WORLD_HEIGHT}px;">
         ${renderWorldTerrainSVG(period)}
 
+        <!-- v79: 마을 전체 배경을 자유롭게 산책하는 수집 고양이들 레이어 (renderWorld에서 영속 레이어를 이 자리에 붙임) -->
+        <div class="world-cats-mount" id="worldCatsMount"></div>
+
         <!-- 1) 중앙 구역: 3층 냥이 셰어하우스 (살아 움직이는 메인 무대) -->
         ${splitPanel ? '' : houseLandmarkHtml}
 

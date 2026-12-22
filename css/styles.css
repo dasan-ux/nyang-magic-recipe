@@ -9459,3 +9459,136 @@ body.room-split-open .wm-photo-btn {
   .weather-fx .wfx-rain,
   .weather-fx .wfx-snow { display: none !important; }
 }
+
+
+/* ==========================================================================
+   v79: 마을 전체 배경 자유 산책 고양이들 (worldCats.js)
+   - 기존 room-cat-actor 포즈·의상·상태 애니메이션 CSS를 그대로 재사용
+   - 지형 위(z-index 10), 셰어하우스(12)·랜드마크(15) 아래
+   ========================================================================== */
+.world-cats-mount {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.world-cats-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  overflow: visible;
+  pointer-events: none;
+}
+.world-cats-layer.is-paused {
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none !important;
+}
+.world-cat-actor {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 104px;
+  transform-origin: 50% 74%;
+  will-change: transform;
+  pointer-events: auto;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.world-cat-actor .room-cat-body { perspective: none; }
+.world-cat-actor .cat-emote-pop {
+  top: 1%;
+  right: 1%;
+  font-size: 16px;
+}
+.world-cat-actor .room-cat-nametag {
+  margin-top: -4px;
+  padding: 0 8px;
+  font-size: 12px;
+  line-height: 1.4;
+  background: rgba(255, 253, 248, 0.68);
+  border: 1.5px solid rgba(115, 86, 62, 0.22);
+  box-shadow: none;
+  color: #4A3426;
+  opacity: 0.92;
+  pointer-events: none;
+}
+.world-cat-actor .room-cat-shadow {
+  bottom: 12%;
+  width: 64%;
+  height: 12%;
+  background: radial-gradient(ellipse at center, rgba(40, 32, 18, 0.30) 0%, rgba(40, 32, 18, 0) 72%);
+}
+.world-cat-actor.state-sleep .room-cat-nametag { opacity: 0.78; }
+.world-cat-actor:hover .room-cat-nametag {
+  opacity: 1;
+  background: rgba(255, 253, 248, 0.94);
+}
+.world-cat-actor:active { filter: brightness(1.04); }
+.world-cat-bubble {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  z-index: 6000;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  max-width: 220px;
+  padding: 7px 12px;
+  border-radius: 14px;
+  background: rgba(255, 253, 248, 0.97);
+  border: 1.5px solid #C69B72;
+  box-shadow: 0 3px 0 rgba(95, 67, 52, 0.14), 0 6px 16px rgba(59, 40, 30, 0.18);
+  font-size: 13px;
+  font-weight: 700;
+  color: #5F4334;
+  line-height: 1.35;
+  text-align: center;
+  pointer-events: none;
+  animation: worldCatBubblePop 0.22s ease-out;
+}
+.world-cat-bubble::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -7px;
+  width: 12px;
+  height: 12px;
+  background: rgba(255, 253, 248, 0.97);
+  border-right: 1.5px solid #C69B72;
+  border-bottom: 1.5px solid #C69B72;
+  transform: translateX(-50%) rotate(45deg);
+}
+.world-cat-bubble .wcb-name {
+  font-size: 11px;
+  font-weight: 800;
+  color: #C2577A;
+}
+.world-cat-bubble .wcb-text { font-weight: 700; }
+.world-cat-bubble .wcb-bonus {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #B0772A;
+}
+@keyframes worldCatBubblePop {
+  0% { opacity: 0; transform: translate(-50%, -92%) scale(0.86); }
+  100% { opacity: 1; transform: translate(-50%, -100%) scale(1); }
+}
+.world-cat-heart {
+  position: absolute;
+  z-index: 6001;
+  font-size: 20px;
+  font-weight: 900;
+  color: #FF6F91;
+  pointer-events: none;
+  text-shadow: 0 1px 2px rgba(255, 255, 255, 0.8);
+  animation: worldCatHeartUp 1.15s ease-out forwards;
+}
+@keyframes worldCatHeartUp {
+  0% { opacity: 0; transform: translate(-50%, 0) scale(0.6); }
+  20% { opacity: 1; }
+  100% { opacity: 0; transform: translate(calc(-50% + var(--hx, 0px)), -64px) scale(1.15); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .world-cat-heart { animation-duration: 0.6s; }
+  .world-cat-bubble { animation: none; }
+}

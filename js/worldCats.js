@@ -1,0 +1,464 @@
+// 냥이네 마법의 레시피 - v79: 마을 전체 배경 자유 산책 고양이들
+// 입양(수집)한 고양이 전원이 셰어하우스 밖 마을 전체(잔디·연못가·오솔길·가마솥 광장·우체통·정원)를
+// 걷고 달리고 낮잠 자며 살아 움직이는 레이어. 기존 room-cat-actor 포즈/의상 CSS를 그대로 재사용한다.
+import { CATS, getCatDisplayName } from './data.js';
+import { render3DCatActorInner } from './art/cats.js';
+
+const WORLD_W = 1800;
+const WORLD_H = 1260;
+const BASE_CAT_W = 104;      // 마을 캔버스 기준 고양이 프레임 폭(px)
+const WALK_SPEED = 42;       // px/s (세계 좌표)
+const RUN_SPEED = 126;
+const PET_HOLD_MS = 1700;
+
+// 산책 가능 영역: 하늘·나무숲 가장자리·건물/랜드마크/연못을 피한 열린 잔디·길
+const WALK_BOUNDS = { x1: 95, x2: 1715, y1: 402, y2: 1105 };
+
+// 랜드마크·쉐어하우스·연못 등 고양이가 걸어 들어가면 안 되는 영역(세계 좌표)
+const OBSTACLE_RECTS = [
+  { x1: 600,  y1: 235, x2: 1200, y2: 800 },   // 냥이네 셰어하우스 카드 + 지붕
+  { x1: 228,  y1: 514, x2: 502,  y2: 776 },   // 냥이 의상실
+  { x1: 1300, y1: 515, x2: 1570, y2: 775 },   // 냥이 오락실
+  { x1: 760,  y1: 810, x2: 1040, y2: 1062 },  // 마법의 가마솥
+  { x1: 345,  y1: 840, x2: 595,  y2: 1068 },  // 미션 게시판 · 우체통
+  { x1: 1208, y1: 832, x2: 1452, y2: 1072 },  // 오늘의 손님 벤치
+  { x1: 1018, y1: 865, x2: 1218, y2: 1058 },  // 마을 방명록
+  { x1: 1530, y1: 310, x2: 1594, y2: 372 }    // 숲속 비밀 반짝이
+];
+
+const OBSTACLE_CIRCLES = [
+  { x: 300,  y: 405, r: 118 }, // 힐링 연못 (타원 대신 여유 있게 원형 회피)
+  { x: 115,  y: 630, r: 48 },
+  { x: 165,  y: 890, r: 48 },
+  { x: 235,  y: 1100, r: 48 },
+  { x: 1680, y: 620, r: 48 },
+  { x: 1645, y: 900, r: 48 },
+  { x: 1565, y: 1110, r: 48 }
+];
+
+// 여러 마리 수집 시 마을 곳곳에 흩어져 시작하도록 정해 둔 자리 (왼쪽 정원·연못가·중앙 길·오른쪽 잔디·앞마당)
+const SPAWN_POINTS = [
+  [700, 825],   // 0: 중앙 산책로 왼쪽 (가마솥 왼편) — 모바일 첫 화면 안
+  [1150, 822],  // 1: 중앙 산책로 오른쪽 (방명록 위) — 모바일 첫 화면 안
+  [445, 468],   // 2: 연못가 잔디
+  [1495, 470],  // 3: 오른쪽 숲가 잔디
+  [640, 1085],  // 4: 아래쪽 앞마당 왼편 — 모바일 첫 화면 안
+  [1535, 845],  // 5: 오른쪽 꽃길
+  [1120, 1085], // 6: 아래쪽 앞마당 오른편 — 모바일 첫 화면 안
+  [262, 830]    // 7: 왼쪽 꽃정원
+];
+
+const STATE_CLASSES = [
+  'state-idle', 'state-walk', 'state-run', 'state-wink',
+  'state-sleep', 'state-groom', 'state-stretch'
+];
+
+let layerEl = null;
+const actors = new Map(); // catId -> { el, st, costume, name }
+let layerPaused = false;
+
+function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+function escapeHtml(v) {
+  return String(v == null ? '' : v)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
+export function isWorldCatWalkable(x, y) {
+  if (x < WALK_BOUNDS.x1 || x > WALK_BOUNDS.x2 || y < WALK_BOUNDS.y1 || y > WALK_BOUNDS.y2) return false;
+  for (let i = 0; i < OBSTACLE_RECTS.length; i++) {
+    const r = OBSTACLE_RECTS[i];
+    if (x >= r.x1 && x <= r.x2 && y >= r.y1 && y <= r.y2) return false;
+  }
+  for (let i = 0; i < OBSTACLE_CIRCLES.length; i++) {
+    const c = OBSTACLE_CIRCLES[i];
+    const dx = x - c.x;
+    const dy = y - c.y;
+    if (dx * dx + dy * dy < c.r * c.r) return false;
+  }
+  return true;
+}
+
+function depthScale(y) {
+  const t = clamp((y - WALK_BOUNDS.y1) / (WALK_BOUNDS.y2 - WALK_BOUNDS.y1), 0, 1);
+  return 0.74 + t * 0.30; // 위(먼 쪽)는 작게, 아래(가까운 쪽)는 크게
+}
+
+function ensureLayer() {
+  if (layerEl) return layerEl;
+  layerEl = document.createElement('div');
+  layerEl.id = 'worldCatsLayer';
+  layerEl.className = 'world-cats-layer';
+  layerEl.setAttribute('aria-label', '마을을 산책하는 수집 고양이들');
+  return layerEl;
+}
+
+function isLive(app) {
+  return !!(app && app.activeTab === 'room' && !app.showDecorPanel && !app.showSnacks);
+}
+
+// ─────────────────────────────────────────────────────────────
+// 상태 머신
+// ─────────────────────────────────────────────────────────────
+function pickTarget(fromX, fromY, minD, maxD) {
+  for (let tries = 0; tries < 16; tries++) {
+    const ang = Math.random() * Math.PI * 2;
+    const dist = minD + Math.random() * (maxD - minD);
+    const tx = fromX + Math.cos(ang) * dist;
+    const ty = fromY + Math.sin(ang) * dist * 0.72; // 세로 이동은 살짝 덜 크게(마을 가로 폭이 넓어서)
+    if (!isWorldCatWalkable(tx, ty)) continue;
+    // 중간 지점도 대략 확인해 건물을 가로지르는 목표를 줄인다
+    const mx = (fromX + tx) / 2;
+    const my = (fromY + ty) / 2;
+    if (!isWorldCatWalkable(mx, my)) continue;
+    return { tx, ty };
+  }
+  return null;
+}
+
+function setPose(a, state, emote, until) {
+  const st = a.st;
+  st.state = state;
+  st.emote = emote || '';
+  st.until = until;
+  const cls = `state-${state}`;
+  if (a.poseClass !== cls) {
+    a.el.classList.remove(...STATE_CLASSES);
+    a.el.classList.add(cls);
+    a.poseClass = cls;
+  }
+  const emoteEl = a.emoteEl;
+  if (emoteEl && emoteEl.textContent !== st.emote) {
+    emoteEl.textContent = st.emote;
+  }
+}
+
+function startWalk(a, now, minD, maxD, isRun) {
+  const st = a.st;
+  const t = pickTarget(st.x, st.y, minD, maxD);
+  if (!t) {
+    setPose(a, 'idle', '', now + 700 + Math.random() * 700);
+    return;
+  }
+  const dist = Math.hypot(t.tx - st.x, t.ty - st.y);
+  st.tx = t.tx;
+  st.ty = t.ty;
+  if (Math.abs(t.tx - st.x) > 0.5) st.facing = t.tx >= st.x ? 1 : -1;
+  if (isRun) {
+    setPose(a, 'run', '💨', now + Math.max(1400, (dist / RUN_SPEED) * 1000 + 600));
+  } else {
+    setPose(a, 'walk', '', now + Math.max(2200, (dist / WALK_SPEED) * 1000 + 1200));
+  }
+}
+
+function decideNext(a, now, period) {
+  const r = Math.random();
+  const isNight = period === 'night';
+  const isSunset = period === 'sunset';
+  const weights = isNight
+    ? { walk: 0.34, run: 0.08, idle: 0.06, wink: 0.06, groom: 0.05, stretch: 0.05, sleep: 0.36 }
+    : { walk: 0.44, run: 0.12, idle: 0.08, wink: 0.10, groom: 0.07, stretch: 0.05, sleep: isSunset ? 0.14 : 0.10 };
+
+  let acc = 0;
+  const pick = (key) => { acc += weights[key]; return r < acc; };
+
+  if (pick('walk')) {
+    startWalk(a, now, 110, 330, false);
+  } else if (pick('run')) {
+    startWalk(a, now, 180, 430, true);
+  } else if (pick('idle')) {
+    setPose(a, 'idle', '', now + 900 + Math.random() * 1300);
+  } else if (pick('wink')) {
+    setPose(a, 'wink', Math.random() < 0.5 ? '😉' : '💕', now + 1500 + Math.random() * 1000);
+  } else if (pick('groom')) {
+    setPose(a, 'groom', '🐾', now + 2300 + Math.random() * 1100);
+  } else if (pick('stretch')) {
+    setPose(a, 'stretch', '🥱', now + 2500 + Math.random() * 1000);
+  } else {
+    setPose(a, 'sleep', 'zZ', now + 5200 + Math.random() * 3600);
+  }
+}
+
+function stepActor(a, dt, now, period) {
+  const st = a.st;
+
+  // 쓰다듬기 반응 중에는 제자리에서 윙크
+  if (st.petUntil) {
+    if (now < st.petUntil) {
+      if (st.state !== 'wink') setPose(a, 'wink', '😉💕', st.petUntil);
+      return;
+    }
+    st.petUntil = 0;
+    st.until = now;
+  }
+
+  if (st.state === 'walk' || st.state === 'run') {
+    const dx = st.tx - st.x;
+    const dy = st.ty - st.y;
+    const dist = Math.hypot(dx, dy);
+    const speed = st.state === 'run' ? RUN_SPEED : WALK_SPEED;
+    const stepLen = speed * dt;
+
+    if (dist <= 1.5 || now >= st.until) {
+      if (dist <= stepLen + 1) { st.x = st.tx; st.y = st.ty; }
+      setPose(a, 'idle', '', now + 220 + Math.random() * 420);
+      return;
+    }
+    if (dist <= stepLen) {
+      st.x = st.tx;
+      st.y = st.ty;
+      setPose(a, 'idle', '', now + 220 + Math.random() * 420);
+      return;
+    }
+    const nx = st.x + (dx / dist) * stepLen;
+    const ny = st.y + (dy / dist) * stepLen;
+    if (!isWorldCatWalkable(nx, ny)) {
+      // 장애물에 막히면 현재 자리에서 새 목표로 방향을 튼다
+      const wasRun = st.state === 'run';
+      startWalk(a, now, 90, wasRun ? 300 : 230, wasRun);
+      return;
+    }
+    st.x = nx;
+    st.y = ny;
+    if (Math.abs(dx) > 0.4) st.facing = dx >= 0 ? 1 : -1;
+    return;
+  }
+
+  if (now >= st.until) {
+    if (st.state === 'sleep' && Math.random() < 0.55) {
+      setPose(a, 'stretch', '🥱', now + 2200 + Math.random() * 900);
+    } else {
+      decideNext(a, now, period);
+    }
+  }
+}
+
+// ─────────────────────────────────────────────────────────────
+// DOM
+// ─────────────────────────────────────────────────────────────
+function buildActorInner(catId, dispName, costume) {
+  return `
+    <div class="room-cat-shadow"></div>
+    <div class="room-cat-body">
+      <div class="room-cat-flip">
+        ${render3DCatActorInner(catId, dispName, costume || 'none')}
+      </div>
+    </div>
+    <div class="cat-emote-pop"></div>
+    <span class="room-cat-nametag">${escapeHtml(dispName)}</span>
+  `;
+}
+
+function applyActorTransform(a) {
+  const st = a.st;
+  const sc = depthScale(st.y);
+  a.el.style.transform = `translate3d(${st.x.toFixed(1)}px, ${st.y.toFixed(1)}px, 0) translate(-50%, -74%) scale(${sc.toFixed(3)})`;
+  const zi = Math.round(st.y);
+  if (a.zi !== zi) {
+    a.el.style.zIndex = String(zi);
+    a.zi = zi;
+  }
+  const flipEl = a.flipEl;
+  if (flipEl) {
+    const left = st.facing < 0;
+    if (a.faceLeft !== left) {
+      flipEl.classList.toggle('face-left', left);
+      a.faceLeft = left;
+    }
+  }
+}
+
+function createActor(catId, cat, costume, dispName, idx, now) {
+  const el = document.createElement('div');
+  el.className = 'room-cat-actor world-cat-actor state-idle';
+  el.dataset.worldCatId = catId;
+  el.dataset.worldCat = catId;
+  el.dataset.costume = costume || 'none';
+  el.dataset.action = 'pet-world-cat';
+  el.setAttribute('role', 'button');
+  el.setAttribute('aria-label', `${dispName} 쓰다듬기`);
+  el.title = `${dispName} 쓰다듬기`;
+  el.style.width = `${BASE_CAT_W}px`;
+  el.innerHTML = buildActorInner(catId, dispName, costume);
+
+  const spawn = SPAWN_POINTS[idx % SPAWN_POINTS.length];
+  let sx = clamp(spawn[0] + (Math.random() - 0.5) * 28, WALK_BOUNDS.x1 + 10, WALK_BOUNDS.x2 - 10);
+  let sy = clamp(spawn[1] + (Math.random() - 0.5) * 22, WALK_BOUNDS.y1 + 10, WALK_BOUNDS.y2 - 10);
+  if (!isWorldCatWalkable(sx, sy)) { sx = spawn[0]; sy = spawn[1]; }
+
+  const a = {
+    el,
+    st: {
+      x: sx, y: sy, tx: sx, ty: sy,
+      facing: idx % 2 === 0 ? 1 : -1,
+      state: 'idle', emote: '', until: now, petUntil: 0
+    },
+    costume: costume || 'none',
+    name: dispName,
+    poseClass: '',
+    zi: -1,
+    faceLeft: null,
+    flipEl: el.querySelector('.room-cat-flip'),
+    emoteEl: el.querySelector('.cat-emote-pop')
+  };
+  setPose(a, 'idle', '', now + 200 + idx * 180);
+  applyActorTransform(a);
+
+  // 처음부터 살아 움직이도록 바로 산책/달리기 목표를 하나 잡아 준다
+  if (Math.random() < 0.3) startWalk(a, now, 120, 320, true);
+  else startWalk(a, now, 110, 320, false);
+  applyActorTransform(a);
+  return a;
+}
+
+function rebuildActor(a, cat, costume, dispName) {
+  a.el.dataset.costume = costume || 'none';
+  a.el.setAttribute('aria-label', `${dispName} 쓰다듬기`);
+  a.el.title = `${dispName} 쓰다듬기`;
+  a.el.innerHTML = buildActorInner(a.el.dataset.worldCatId, dispName, costume);
+  a.costume = costume || 'none';
+  a.name = dispName;
+  a.flipEl = a.el.querySelector('.room-cat-flip');
+  a.emoteEl = a.el.querySelector('.cat-emote-pop');
+  a.poseClass = '';
+  a.faceLeft = null;
+  a.zi = -1;
+  // 현재 포즈 상태를 새 DOM에 다시 적용
+  const prevState = a.st.state;
+  const prevEmote = a.st.emote;
+  a.st.state = '';
+  setPose(a, prevState, prevEmote, a.st.until);
+  applyActorTransform(a);
+}
+
+function syncActors(app) {
+  const now = performance.now();
+  const owned = (app.state?.ownedCats || []).filter(id => CATS.some(c => c.id === id));
+  const costumes = app.state?.catCostumes || {};
+
+  // 더 이상 보유하지 않은 고양이 제거
+  for (const [catId, a] of actors) {
+    if (!owned.includes(catId)) {
+      a.el.remove();
+      actors.delete(catId);
+    }
+  }
+
+  owned.forEach((catId, idx) => {
+    const cat = CATS.find(c => c.id === catId);
+    if (!cat) return;
+    const costume = costumes[catId] || 'none';
+    const dispName = getCatDisplayName(cat, app.state);
+    let a = actors.get(catId);
+    if (!a) {
+      a = createActor(catId, cat, costume, dispName, idx, now);
+      actors.set(catId, a);
+      layerEl.appendChild(a.el);
+    } else if (a.costume !== costume || a.name !== dispName) {
+      rebuildActor(a, cat, costume, dispName);
+    } else if (!a.el.isConnected) {
+      layerEl.appendChild(a.el);
+    }
+    applyActorTransform(a);
+  });
+}
+
+// ─────────────────────────────────────────────────────────────
+// 공개 API
+// ─────────────────────────────────────────────────────────────
+
+// renderWorld()가 worldRoot.innerHTML을 갈아끼운 뒤 호출: 영속 레이어를 새 마운트 자리에 다시 붙인다
+export function mountWorldCats(rootEl, app) {
+  if (!rootEl) return;
+  ensureLayer();
+  const mount = rootEl.querySelector('#worldCatsMount');
+  if (mount) {
+    if (layerEl.parentNode !== mount) mount.replaceWith(layerEl);
+  } else if (!layerEl.isConnected) {
+    const canvas = rootEl.querySelector('.world-canvas') || rootEl;
+    canvas.appendChild(layerEl);
+  }
+  layerPaused = !isLive(app);
+  layerEl.classList.toggle('is-paused', layerPaused);
+  syncActors(app);
+}
+
+// render()에서 activeTab·분할 패널 변화에 맞춰 레이어 표시 상태 동기화
+export function syncWorldCatsPaused(app) {
+  if (!layerEl) return;
+  layerPaused = !isLive(app);
+  layerEl.classList.toggle('is-paused', layerPaused);
+}
+
+// runCatMotionLoop에서 매 프레임 호출
+export function stepWorldCats(dt, now, app, period) {
+  if (!layerEl) return;
+  if (!isLive(app)) {
+    if (!layerPaused) {
+      layerPaused = true;
+      layerEl.classList.add('is-paused');
+    }
+    return;
+  }
+  if (layerPaused) {
+    layerPaused = false;
+    layerEl.classList.remove('is-paused');
+  }
+  for (const a of actors.values()) {
+    stepActor(a, dt, now, period);
+    applyActorTransform(a);
+  }
+}
+
+// 쓰다듬기 반응: 하트 버스트 + 짧은 한마디 말풍선 + 윙크(이미 petCat이 하트/퀘스트 담당)
+export function reactWorldCat(catId, quote = '', opts = {}) {
+  ensureLayer();
+  const a = actors.get(catId);
+  if (!a) return;
+  const now = performance.now();
+  a.st.petUntil = now + PET_HOLD_MS;
+  setPose(a, 'wink', '😉💕', a.st.petUntil);
+  applyActorTransform(a);
+
+  const st = a.st;
+  // 이전 말풍선이 남아 있으면 정리
+  layerEl.querySelectorAll(`.world-cat-bubble[data-cat-id="${catId}"]`).forEach(el => el.remove());
+
+  const bubble = document.createElement('div');
+  bubble.className = 'world-cat-bubble';
+  bubble.dataset.catId = catId;
+  bubble.style.left = `${st.x.toFixed(0)}px`;
+  bubble.style.top = `${(st.y - 74).toFixed(0)}px`;
+  const name = opts.name || a.name || '';
+  const bonus = opts.jellyBonus ? `<span class="wcb-bonus">🐾 +${escapeHtml(opts.jellyBonus)}</span>` : '';
+  bubble.innerHTML = `<span class="wcb-name">${escapeHtml(name)}</span><span class="wcb-text">${escapeHtml(quote)}</span>${bonus}`;
+  layerEl.appendChild(bubble);
+  setTimeout(() => bubble.remove(), 2800);
+
+  // 하트 버스트
+  for (let i = 0; i < 4; i++) {
+    const h = document.createElement('span');
+    h.className = 'world-cat-heart';
+    h.textContent = i === 0 ? '💖' : (i === 1 ? '💕' : '♥');
+    h.style.left = `${(st.x + (Math.random() - 0.5) * 54).toFixed(0)}px`;
+    h.style.top = `${(st.y - 54 - Math.random() * 18).toFixed(0)}px`;
+    h.style.setProperty('--hx', `${((Math.random() - 0.5) * 46).toFixed(0)}px`);
+    h.style.animationDelay = `${(i * 90).toFixed(0)}ms`;
+    layerEl.appendChild(h);
+    setTimeout(() => h.remove(), 1300 + i * 90);
+  }
+}
+
+export function getWorldCatDebug() {
+  const out = {};
+  for (const [id, a] of actors) {
+    out[id] = {
+      x: +a.st.x.toFixed(1), y: +a.st.y.toFixed(1),
+      state: a.st.state, emote: a.st.emote,
+      facing: a.st.facing
+    };
+  }
+  return out;
+}
+
+export const WORLD_CATS_META = { WORLD_W, WORLD_H, BASE_CAT_W };

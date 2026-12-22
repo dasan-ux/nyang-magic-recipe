@@ -2,6 +2,8 @@
 
 import { CATS, MERGE_CHAINS, getMergeItemMeta, getIncomePerSec, getMaxEnergy } from './data.js';
 import { getTodayKey } from './art/hiddenStages.js';
+// v76: 일일 퀘스트 & 7일 출석 보드 전용 state.dailyBoard 기본값·sanitize (기존 세이브 필드는 그대로 보존)
+import { createDailyBoardState, sanitizeDailyBoard, ensureDailyBoardState } from './dailyBoard.js';
 
 const SAVE_KEY = 'nyang_attic_save_v1';
 export const MAX_OFFLINE_SEC = 4 * 3600; // v74: 오프라인 보상 최대 누적 4시간(14,400초)
@@ -359,11 +361,14 @@ function sanitizeLoadedState(parsed) {
     unlockedCoupons: Array.isArray(parsed.unlockedCoupons) ? parsed.unlockedCoupons : [],
     claimedAchievements: Array.isArray(parsed.claimedAchievements) ? parsed.claimedAchievements : [],
     daily: parsed.daily || createDailyState(),
+    // v76: 일일 퀘스트 & 7일 출석 보드 — 새 필드만 추가하고 기존 필드는 건드리지 않는다
+    dailyBoard: sanitizeDailyBoard(parsed.dailyBoard),
     lastSavedAt: safeNum(parsed.lastSavedAt, Date.now())
   };
 
   normalizeCostumeInventory(state);
   ensureDailyState(state);
+  ensureDailyBoardState(state);
   return state;
 }
 
@@ -411,6 +416,7 @@ export function createInitialState() {
     arcadeHighScores: {},
     arcadeSelectedCat: 'mochi',
     daily: createDailyState(),
+    dailyBoard: createDailyBoardState(),
     unlockedHiddenItems: [],
     unlockedCoupons: [],
     claimedAchievements: [],

@@ -8621,3 +8621,322 @@ body.room-split-open .snack-drawer {
 .ls-buy-btn.disabled { opacity: 0.45; }
 .ls-buy-btn.done { background: #EFE7DB; border-color: #D6C8B5; color: #8A7663; box-shadow: none; }
 .ls-foot-note { margin-top: 9px; font-size: 9.5px; color: var(--ink-muted); text-align: center; font-weight: 600; }
+
+
+/* ==========================================================================
+   v76 · 일일 퀘스트 & 7일 출석 보드
+   — 첫 화면 왼쪽 아래 출석·퀘스트 칩 + 양피지 톤 출석 스탬프 / 퀘스트 보드 모달
+   ========================================================================== */
+
+/* 1) 첫 화면(마을) 진입 칩 */
+.daily-board-chip {
+  position: absolute;
+  left: 12px;
+  bottom: calc(88px + env(safe-area-inset-bottom, 0px));
+  z-index: 43;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 36px;
+  padding: 0 12px 0 9px;
+  border-radius: 999px;
+  border: 1.5px solid #D9AE5B;
+  background: linear-gradient(180deg, #FFFBF0 0%, #FFEFCB 100%);
+  color: #7A4A12;
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 400;
+  letter-spacing: -0.01em;
+  box-shadow: 0 4px 12px rgba(64, 42, 26, 0.22), 0 2px 0 rgba(160, 110, 50, 0.2);
+  cursor: pointer;
+  transition: transform 0.12s ease;
+  white-space: nowrap;
+}
+.daily-board-chip:active { transform: scale(0.96); }
+.daily-board-chip .dbc-ico { font-size: 16px; line-height: 1; }
+.daily-board-chip .dbc-label { line-height: 1; padding-top: 1px; }
+.daily-board-chip .dbc-badge {
+  position: absolute;
+  top: -6px;
+  right: -5px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #E2573C;
+  color: #FFFFFF;
+  font-family: var(--font-sans);
+  font-size: 10.5px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1.8px solid #FFFDF8;
+  box-shadow: 0 2px 5px rgba(160, 50, 30, 0.35);
+}
+.daily-board-chip.has-reward { animation: dbChipPulse 2.4s ease-in-out infinite; }
+.daily-board-chip[hidden] { display: none !important; }
+@keyframes dbChipPulse {
+  0%, 100% { box-shadow: 0 4px 12px rgba(64, 42, 26, 0.22), 0 2px 0 rgba(160, 110, 50, 0.2), 0 0 0 0 rgba(226, 154, 85, 0.45); }
+  50% { box-shadow: 0 4px 12px rgba(64, 42, 26, 0.22), 0 2px 0 rgba(160, 110, 50, 0.2), 0 0 0 6px rgba(226, 154, 85, 0); }
+}
+
+/* 2) 출석·퀘스트 보드 모달 (양피지 bg-parchment 위 크림–원목 카드) */
+.modal-card.daily-board-modal {
+  max-width: 372px;
+  padding: 13px 13px 12px;
+  text-align: left;
+  max-height: calc(100dvh - 28px);
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+}
+.db-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+.db-head .modal-top-badge {
+  margin-bottom: 0;
+  background: linear-gradient(180deg, #FFF3CE, #FFE2A4);
+  color: #8A5E14;
+}
+.db-countdown-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 9px;
+  border-radius: 10px;
+  background: rgba(255, 246, 223, 0.92);
+  border: 1.2px solid #EBD3A2;
+  font-size: 10.5px;
+  color: #7E6A52;
+  font-weight: 700;
+  margin-bottom: 8px;
+}
+.db-countdown { font-family: var(--font-display); font-size: 16px; color: #B25E22; letter-spacing: 0.5px; }
+.db-section-title {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 9px 1px 6px;
+  font-family: var(--font-display);
+  font-size: 15px;
+  color: var(--ink);
+}
+.db-section-title small {
+  font-family: var(--font-sans);
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--ink-muted);
+  white-space: nowrap;
+}
+
+/* 7일 출석 스탬프 그리드 (4열: 1~4일차 / 5·6·7일차, 7일차는 2칸 강조) */
+.db-stamp-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.db-stamp {
+  position: relative;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 3px 6px;
+  border-radius: 13px;
+  background: #FFFDF8;
+  border: 1.5px solid #E4CDAA;
+  box-shadow: 0 2px 0 rgba(95, 67, 52, 0.08);
+}
+.db-stamp .db-day { font-size: 10px; font-weight: 800; color: #8A6A4F; line-height: 1.2; }
+.db-stamp .db-stamp-mark {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 17px;
+  line-height: 1;
+  background: #F6ECDC;
+  border: 1.5px dashed #D7BE9B;
+  color: #C7AE8E;
+}
+.db-stamp .db-reward { display: flex; flex-direction: column; align-items: center; line-height: 1.25; font-size: 9px; font-weight: 800; color: #7A5A3A; white-space: nowrap; }
+.db-stamp .db-r-star { color: #B87A1E; }
+.db-stamp .db-r-jelly { color: #A05A3C; }
+.db-stamp.is-stamped {
+  background: linear-gradient(180deg, #FFF9EC, #FFEFD3);
+  border-color: #D9A76E;
+}
+.db-stamp.is-stamped .db-stamp-mark {
+  background: radial-gradient(circle at 50% 40%, #FFD9B0, #F2A65A);
+  border: 1.5px solid #D58A5F;
+  color: #FFFDF8;
+  transform: rotate(-12deg);
+  box-shadow: 0 2px 4px rgba(160, 90, 40, 0.25);
+  animation: dbStampSettle 0.28s ease-out both;
+}
+.db-stamp.is-next {
+  border-color: #E29A55;
+  box-shadow: 0 0 0 2.5px rgba(226, 154, 85, 0.28), 0 2px 0 rgba(95, 67, 52, 0.08);
+  background: linear-gradient(180deg, #FFFDF8, #FFF6E6);
+}
+.db-stamp.is-next .db-stamp-mark {
+  border-style: solid;
+  border-color: #E29A55;
+  color: #C77D3A;
+  background: #FFF4E2;
+  animation: dbNextFloat 1.8s ease-in-out infinite;
+}
+.db-stamp.is-day7 { grid-column: span 2; flex-direction: row; justify-content: center; gap: 7px; padding: 6px 6px; }
+.db-stamp.is-day7 .db-day { font-size: 10.5px; }
+.db-stamp.is-day7 .db-stamp-mark { width: 36px; height: 36px; font-size: 19px; }
+.db-stamp.is-day7 .db-reward { align-items: flex-start; font-size: 9.5px; }
+.db-stamp.is-day7.is-stamped {
+  border-color: #D8B86A;
+  background: linear-gradient(180deg, #FFFCF0, #FFF2CC);
+}
+.db-stamp.just-stamped .db-stamp-mark { animation: dbStampPop 0.62s cubic-bezier(0.22, 1.4, 0.36, 1) both; }
+.db-stamp.just-stamped { border-color: #E29A55; }
+@keyframes dbStampPop {
+  0% { transform: scale(0.2) rotate(-50deg); opacity: 0; }
+  55% { transform: scale(1.32) rotate(-6deg); opacity: 1; }
+  100% { transform: scale(1) rotate(-12deg); opacity: 1; }
+}
+@keyframes dbStampSettle {
+  from { transform: scale(0.85) rotate(-18deg); opacity: 0.6; }
+  to { transform: scale(1) rotate(-12deg); opacity: 1; }
+}
+@keyframes dbNextFloat {
+  0%, 100% { transform: translateY(0); box-shadow: 0 0 0 0 rgba(226, 154, 85, 0.35); }
+  50% { transform: translateY(-2px); box-shadow: 0 0 0 4px rgba(226, 154, 85, 0.12); }
+}
+
+.db-attend-row { margin-top: 8px; display: flex; }
+.db-attend-btn {
+  flex: 1 1 auto;
+  height: 40px;
+  padding: 0 10px;
+  border-radius: 12px;
+  border: 1.5px solid #D58A5F;
+  background: linear-gradient(180deg, #F8A66B, #E2773F);
+  color: #FFFFFF;
+  font-size: 12.5px;
+  font-weight: 800;
+  box-shadow: 0 2.5px 0 rgba(160, 80, 40, 0.3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.db-attend-btn:active { transform: translateY(1px); }
+.db-attend-btn.done { background: #EFE7DB; border-color: #D6C8B5; color: #8A7663; box-shadow: none; }
+.db-attend-note { margin-top: 5px; font-size: 10px; font-weight: 700; color: var(--ink-muted); text-align: center; line-height: 1.35; }
+
+/* 일일 퀘스트 4종 */
+.db-quest-list { display: flex; flex-direction: column; gap: 6px; }
+.db-quest {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 8px;
+  border-radius: 14px;
+  background: #FFFDF8;
+  border: 1.5px solid #E4CDAA;
+  box-shadow: 0 2px 0 rgba(95, 67, 52, 0.08);
+}
+.db-quest.is-ready {
+  border-color: #E29A55;
+  background: linear-gradient(180deg, #FFFDF8, #FFF4E1);
+  box-shadow: 0 0 0 2px rgba(226, 154, 85, 0.18), 0 2px 0 rgba(95, 67, 52, 0.08);
+}
+.db-quest.is-claimed { opacity: 0.78; background: #F7F1E7; }
+.db-quest-ico {
+  width: 34px;
+  height: 34px;
+  flex: 0 0 34px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  background: #FFF3DE;
+  border: 1.5px solid #EDD3AA;
+}
+.db-quest-body { flex: 1 1 auto; min-width: 0; }
+.db-quest-title { font-size: 11.5px; font-weight: 800; color: var(--ink); line-height: 1.3; word-break: keep-all; }
+.db-quest-meta { display: flex; align-items: center; gap: 5px; margin-top: 2px; font-size: 9.5px; font-weight: 800; color: #9A6310; line-height: 1.2; }
+.db-quest-rew { display: inline-flex; gap: 4px; white-space: nowrap; }
+.db-quest-meta .db-r-star { color: #B87A1E; }
+.db-quest-meta .db-r-jelly { color: #A05A3C; }
+.db-quest-prog { margin-left: auto; color: #8A6A4F; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.db-quest-bar {
+  position: relative;
+  height: 7px;
+  border-radius: 999px;
+  background: #F1E4D0;
+  margin-top: 4px;
+  overflow: hidden;
+  border: 1px solid #E7D4B8;
+}
+.db-quest-fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #F6B26B, #E9824A);
+  transition: width 0.25s ease;
+}
+.db-quest.is-complete .db-quest-fill { background: linear-gradient(90deg, #8FD3A8, #48AD7E); }
+.db-quest-btn {
+  flex: 0 0 auto;
+  min-width: 50px;
+  height: 30px;
+  padding: 0 8px;
+  border-radius: 9px;
+  border: 1.5px solid #D58A5F;
+  background: linear-gradient(180deg, #F8A66B, #E2773F);
+  color: #FFFFFF;
+  font-size: 10.5px;
+  font-weight: 800;
+  box-shadow: 0 2px 0 rgba(160, 80, 40, 0.3);
+  white-space: nowrap;
+}
+.db-quest-btn:active { transform: translateY(1px); }
+.db-quest-btn.wait { background: #F4EDE2; border-color: #DFD0BC; color: #9C8874; box-shadow: none; }
+.db-quest-btn.done { background: #EAF5EE; border-color: #B7DCC5; color: #3E8A65; box-shadow: none; }
+.db-quest-btn.ac { background: linear-gradient(180deg, #F7C35B, #E29A2E); border-color: #C9811F; box-shadow: 0 2px 0 rgba(150, 90, 20, 0.3); }
+
+/* 올클리어 보너스 바 */
+.db-allclear {
+  margin-top: 8px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 9px;
+  border-radius: 15px;
+  background: linear-gradient(135deg, #FFF7E3, #FFE9C4);
+  border: 1.6px solid #E4BF7E;
+  box-shadow: 0 2px 0 rgba(154, 114, 82, 0.12);
+}
+.db-allclear.is-ready {
+  border-color: #E29A55;
+  box-shadow: 0 0 0 2.5px rgba(226, 154, 85, 0.22), 0 2px 0 rgba(154, 114, 82, 0.12);
+}
+.db-allclear.is-claimed { opacity: 0.82; }
+.db-allclear-ico { font-size: 22px; line-height: 1; flex-shrink: 0; }
+.db-allclear-body { flex: 1 1 auto; min-width: 0; }
+.db-allclear-title { font-family: var(--font-display); font-size: 13px; color: #7A4A12; line-height: 1.25; }
+.db-allclear-title span { color: #B0541F; font-family: var(--font-sans); font-size: 10px; font-weight: 800; margin-left: 3px; white-space: nowrap; }
+.db-allclear-sub { font-size: 9.5px; font-weight: 700; color: #9A6310; line-height: 1.3; margin-top: 1px; word-break: keep-all; }
+.db-foot-note { margin-top: 8px; font-size: 9.5px; color: var(--ink-muted); text-align: center; font-weight: 700; }
+
+@media (max-width: 380px) {
+  .daily-board-chip { height: 33px; padding: 0 10px 0 8px; font-size: 12px; left: 10px; }
+  .modal-card.daily-board-modal { padding: 11px 10px 10px; }
+  .db-stamp-grid { gap: 5px; }
+  .db-stamp { padding: 5px 2px 5px; border-radius: 11px; }
+  .db-stamp .db-stamp-mark { width: 28px; height: 28px; font-size: 15px; }
+  .db-stamp.is-day7 .db-stamp-mark { width: 32px; height: 32px; font-size: 17px; }
+  .db-quest { gap: 6px; padding: 6px 6px; }
+  .db-quest-title { font-size: 11px; }
+  .db-quest-ico { width: 30px; height: 30px; flex-basis: 30px; font-size: 16px; }
+}

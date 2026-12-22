@@ -320,9 +320,16 @@ async function handlePost(req, res) {
   }
 }
 
+const { createRateLimiter, rejectIfRateLimited } = require('./_ratelimit');
+const guestbookPostRateLimit = createRateLimiter({ limit: 5, windowMs: 60 * 1000 }); // IP당 분당 5회 (방명록 스팸 방지)
+
 module.exports = async function handler(req, res) {
   if (req.method === 'GET' || req.method === 'HEAD') return handleGet(req, res);
-  if (req.method === 'POST') return handlePost(req, res);
+  if (req.method === 'POST') {
+    const retryBody = { ok: false, code: 'rate_limited', message: '방명록을 너무 자주 남기고 있어요. 잠시 후 다시 시도해 주세요.' };
+    if (rejectIfRateLimited(guestbookPostRateLimit, req, res, retryBody)) return;
+    return handlePost(req, res);
+  }
   res.setHeader('Allow', 'GET, POST');
   return res.status(405).json({ ok: false, code: 'method_not_allowed', message: 'Method not allowed' });
 };

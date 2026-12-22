@@ -9,6 +9,11 @@ import {
 import { renderCatSVG, renderCostumePixelBadge } from '../art/cats.js';
 import { icon } from '../art/icons.js';
 
+function escapeHtml(str) {
+  return String(str ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
 export function renderCatsView(ctx) {
   const { state, selectedDiaryCatId, selectedWardrobeCatId, activeWardrobeCat = 'all', previewCostumeId } = ctx;
   const nickname = state.settings.nickname || '주인님';
@@ -216,9 +221,9 @@ export function renderCatsView(ctx) {
             ${aiDiaries.map(entry => `
               <article class="diary-entry unlocked ai-entry">
                 <div class="diary-entry-head ai-entry-head">
-                  <span class="ai-diary-mood">${entry.mood || '🐾'}</span>
-                  <span class="diary-title">${entry.title}</span>
-                  <span class="ai-diary-date">${entry.timeLabel || entry.dateKey || ''}</span>
+                  <span class="ai-diary-mood">${escapeHtml(entry.mood || '🐾')}</span>
+                  <span class="diary-title">${escapeHtml(entry.title)}</span>
+                  <span class="ai-diary-date">${escapeHtml(entry.timeLabel || entry.dateKey || '')}</span>
                   <button type="button"
                           class="ai-diary-del-btn"
                           data-action="delete-cat-diary"
@@ -227,10 +232,10 @@ export function renderCatsView(ctx) {
                           title="이 일기 지우기"
                           aria-label="일기 삭제">×</button>
                 </div>
-                <p class="diary-text">${entry.text}</p>
+                <p class="diary-text">${escapeHtml(entry.text)}</p>
                 ${Array.isArray(entry.tags) && entry.tags.length ? `
                   <div class="ai-diary-tags">
-                    ${entry.tags.map(t => `<span class="ai-d-tag">${t}</span>`).join('')}
+                    ${entry.tags.map(t => `<span class="ai-d-tag">${escapeHtml(t)}</span>`).join('')}
                   </div>
                 ` : ''}
               </article>

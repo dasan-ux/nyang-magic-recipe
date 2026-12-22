@@ -606,11 +606,15 @@ async function buildDailyNews(diag) {
   return finalPicks.map((p, i) => toPublicItem(p.raw, summaryByIndex.get(i) || '', p.section));
 }
 
+const { createRateLimiter, rejectIfRateLimited } = require('./_ratelimit');
+const newsRateLimit = createRateLimiter({ limit: 60, windowMs: 60 * 1000 }); // IP당 분당 60회 (읽기 전용·캐시됨)
+
 module.exports = async function handler(req, res) {
   if (req.method && req.method !== 'GET' && req.method !== 'HEAD') {
     res.setHeader('Allow', 'GET');
     return res.status(405).json({ error: 'Method not allowed' });
   }
+  if (rejectIfRateLimited(newsRateLimit, req, res)) return;
 
   const dateKey = getKstDateKey();
   const wantDebug = !!(req.query && req.query.debug);

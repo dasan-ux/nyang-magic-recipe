@@ -48,10 +48,10 @@ test('존 카탈로그: 신규 존마다 시설 3슬롯×2종, 꾸미기 2슬롯
 test('해금 비용 곡선: 단계마다 젤리·별 모두 증가', () => {
   const costs = ZONES.slice(1).map(z => z.unlockCost);
   assert.deepEqual(costs, [
+    { jelly: 2000, stars: 12 },
     { jelly: 8000, stars: 30 },
-    { jelly: 25000, stars: 60 },
-    { jelly: 70000, stars: 120 },
-    { jelly: 180000, stars: 220 }
+    { jelly: 25000, stars: 70 },
+    { jelly: 70000, stars: 140 }
   ]);
 });
 
@@ -64,10 +64,10 @@ test('canUnlockZone: 순서 강제, 비용 부족분 계산, 이미 열림/알 �
   assert.equal(skip.reason, 'order');
   assert.equal(skip.prevZoneId, 'lab');
   // 비용 부족
-  const poor = canUnlockZone({ jelly: 3000, stars: 10, unlockedZones: ['village'] }, 'lab');
+  const poor = canUnlockZone({ jelly: 1000, stars: 10, unlockedZones: ['village'] }, 'lab');
   assert.equal(poor.reason, 'cost');
-  assert.equal(poor.missingJelly, 5000);
-  assert.equal(poor.missingStars, 20);
+  assert.equal(poor.missingJelly, 1000);
+  assert.equal(poor.missingStars, 2);
   // 이미 열림 / 없는 존
   assert.equal(canUnlockZone(rich, 'village').reason, 'already');
   assert.equal(canUnlockZone({ ...rich, unlockedZones: ['village', 'lab'] }, 'lab').reason, 'already');

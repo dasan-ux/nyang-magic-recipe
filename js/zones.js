@@ -35,7 +35,7 @@ export const ZONES = [
     desc: '보글보글 실험으로 새 레시피 힌트를 찾는 연구 존',
     x: 1800,
     width: ZONE_WIDTH,
-    unlockCost: { jelly: 8000, stars: 30 },
+    unlockCost: { jelly: 2000, stars: 12 },
     theme: { sky: '#D9F2EE', ground: '#BFE3D8', deep: '#3E8E7E', accent: '#2BB3A3' },
     mascot: { name: '비커', body: '#EAF6F3', accent: '#2BB3A3', mark: '🧪' },
     facilities: [
@@ -86,7 +86,7 @@ export const ZONES = [
     desc: '텐트와 모닥불 곁에서 쉬어 가는 힐링 존',
     x: 3000,
     width: ZONE_WIDTH,
-    unlockCost: { jelly: 25000, stars: 60 },
+    unlockCost: { jelly: 8000, stars: 30 },
     theme: { sky: '#FDEBD2', ground: '#A9C98A', deep: '#6B8F4E', accent: '#E8833A' },
     mascot: { name: '모닥이', body: '#FBE3C8', accent: '#E8833A', mark: '🔥' },
     facilities: [
@@ -137,7 +137,7 @@ export const ZONES = [
     desc: '마이크 잡고 신나게 노래하는 무대 존',
     x: 4200,
     width: ZONE_WIDTH,
-    unlockCost: { jelly: 70000, stars: 120 },
+    unlockCost: { jelly: 25000, stars: 70 },
     theme: { sky: '#F3E2F7', ground: '#D9B8E6', deep: '#8E5EA8', accent: '#E05A9C' },
     mascot: { name: '에코', body: '#FBE7F3', accent: '#E05A9C', mark: '🎤' },
     facilities: [
@@ -188,7 +188,7 @@ export const ZONES = [
     desc: '반짝이는 게임기가 줄지어 선 오락 존',
     x: 5400,
     width: ZONE_WIDTH,
-    unlockCost: { jelly: 180000, stars: 220 },
+    unlockCost: { jelly: 70000, stars: 140 },
     theme: { sky: '#DCE9FB', ground: '#A9BEE0', deep: '#4A5E9E', accent: '#F2B134' },
     mascot: { name: '픽셀', body: '#E4ECFB', accent: '#4A5E9E', mark: '🕹️' },
     facilities: [

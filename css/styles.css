@@ -9886,11 +9886,12 @@ body.room-split-open .decor-split-top .wm-house-landmark.is-split .wm-house-fram
   position: absolute;
   inset: 0;
   pointer-events: none;
+  /* 옅은 안개: 존 테마 아트(플라스크·텐트 등)가 티저처럼 비쳐 보이게 */
   background:
-    radial-gradient(circle at 18% 30%, rgba(240, 244, 248, 0.55) 0, rgba(240, 244, 248, 0) 34%),
-    radial-gradient(circle at 55% 62%, rgba(226, 233, 240, 0.5) 0, rgba(226, 233, 240, 0) 40%),
-    radial-gradient(circle at 85% 26%, rgba(240, 244, 248, 0.45) 0, rgba(240, 244, 248, 0) 32%),
-    linear-gradient(180deg, rgba(52, 60, 84, 0.42) 0%, rgba(52, 60, 84, 0.55) 100%);
+    radial-gradient(circle at 18% 30%, rgba(240, 244, 248, 0.28) 0, rgba(240, 244, 248, 0) 34%),
+    radial-gradient(circle at 55% 62%, rgba(226, 233, 240, 0.24) 0, rgba(226, 233, 240, 0) 40%),
+    radial-gradient(circle at 85% 26%, rgba(240, 244, 248, 0.22) 0, rgba(240, 244, 248, 0) 32%),
+    linear-gradient(180deg, rgba(52, 60, 84, 0.14) 0%, rgba(52, 60, 84, 0.26) 100%);
 }
 .zone-lock-card {
   position: absolute;
@@ -9916,45 +9917,46 @@ body.room-split-open .decor-split-top .wm-house-landmark.is-split .wm-house-fram
 .zone-unlock-btn { width: 100%; font-size: 19px; padding: 13px 16px; }
 .zone-unlock-btn.disabled { opacity: 0.55; }
 
+/* 존 바로가기: 하단 독(.bottom-nav.world-dock)과 같은 어두운 반투명 스타일의
+   슬림한 한 줄. 독 바로 위에 붙어 화면을 최소한만 가리고, 5개 탭이
+   ~380px 모바일 폭에도 잘리지 않게 균등 분할한다. */
 .zone-tabs {
   position: absolute;
   left: 50%;
-  bottom: calc(92px + env(safe-area-inset-bottom, 0px));
+  bottom: calc(78px + env(safe-area-inset-bottom, 0px));
   transform: translateX(-50%);
   z-index: 40;
   display: flex;
-  gap: 6px;
-  max-width: 97vw;
-  overflow-x: auto;
-  padding: 6px;
-  border-radius: 999px;
-  background: rgba(255, 249, 240, 0.82);
-  border: 1.5px solid rgba(138, 93, 56, 0.35);
-  box-shadow: 0 8px 20px rgba(58, 40, 24, 0.22);
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
-  scrollbar-width: none;
+  align-items: stretch;
+  width: min(460px, calc(100% - 20px));
+  padding: 3px 4px;
+  border-radius: 14px;
+  background: rgba(34, 24, 16, 0.42);
+  border: 1px solid rgba(255, 244, 220, 0.35);
 }
-.zone-tabs::-webkit-scrollbar { display: none; }
 .zone-tab {
-  flex: 0 0 auto;
+  flex: 1 1 0;
+  min-width: 0;
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 7px 13px;
-  border-radius: 999px;
-  border: 1.5px solid rgba(138, 93, 56, 0.3);
-  background: rgba(255, 253, 248, 0.92);
-  color: #4A3524;
+  justify-content: center;
+  gap: 3px;
+  padding: 4px 2px;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: #FFFDF8;
   font-family: inherit;
-  font-size: 13px;
+  font-size: 11px;
   font-weight: 700;
+  line-height: 1.2;
+  text-shadow: 0 1px 3px rgba(16, 10, 6, 0.85);
   cursor: pointer;
   white-space: nowrap;
 }
-.zone-tab.is-next { border-style: dashed; }
+.zone-tab.is-next { background: rgba(255, 244, 220, 0.16); }
 .zone-tab.is-far-locked { opacity: 0.45; cursor: default; }
-.zone-tab-lock { font-size: 11px; }
+.zone-tab-lock { font-size: 9px; opacity: 0.85; }
 
 /* 존 관리 패널 모달 */
 .modal-card.zone-panel-modal {

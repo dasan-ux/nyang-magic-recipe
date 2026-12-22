@@ -50,7 +50,7 @@ import { initWeatherSkyFx, setWeatherSnapshot, cycleWeatherPreview, syncWeatherF
 import { mountWorldCats, syncWorldCatsPaused, stepWorldCats, reactWorldCat } from './worldCats.js';
 
 // ===== 앱 버전 · 패치 노트 (새 버전 배포 시 APP_VERSION과 sw.js CACHE_NAME을 함께 올려요) =====
-const APP_VERSION = 'v90';
+const APP_VERSION = 'v91';
 const APP_VERSION_STORAGE_KEY = 'nyang_seen_version';
 const NEWS_DATE_STORAGE_KEY = 'nyang_last_news_date';
 const GUESTBOOK_NICK_KEY = 'nyang_guestbook_nick_v1';
@@ -3324,7 +3324,10 @@ function fitRoomSplitLayout() {
   const EXTRA = 6 + 18 + 35;
   const byHeight = 26 + Math.max(0, availH - EXTRA) * (16 / 11);
   const maxWidth = Math.min(520, availW);
-  const width = Math.max(120, Math.min(maxWidth, byHeight));
+  // v91 모바일: 방 카드를 아래 패널과 같은 화면 너비로 맞춘다(높이 기준 축소로
+  // 좁은 기둥이 되고 층 탭이 잘리던 문제). 방 비율은 CSS에서 16:10으로 넓혀 높이를 흡수.
+  const isMobile = window.innerWidth <= 520;
+  const width = isMobile ? maxWidth : Math.max(120, Math.min(maxWidth, byHeight));
   const w = Math.floor(width);
   document.body.style.setProperty('--room-split-width', `${w}px`);
   card.style.width = `${w}px`;

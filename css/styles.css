@@ -10333,3 +10333,59 @@ body.room-split-open .decor-grid > .decor-card .decor-btn {
   body.room-split-open .world-drawer-layer { width: calc(100vw - 12px); max-width: calc(100vw - 12px); }
   body.room-split-open .decor-name { font-size: 10.5px; }
 }
+
+/* ==========================================================================
+   v91: 꾸미기 방 미리보기 카드 모바일 폭 수정
+   방 카드가 높이 기준 --room-split-width로 좁아져 층 탭(2층/3층)이 잘렸다.
+   모바일에서는 카드=패널 같은 화면 너비, 방 비율 16:10, 상단 영역 46dvh.
+   ========================================================================== */
+@media (max-width: 520px) {
+  :root { --room-split-top: 46dvh; }
+  body.room-split-open .decor-split-top {
+    padding: calc(58px + env(safe-area-inset-top)) 8px 18px;
+  }
+  body.room-split-open .decor-split-top .wm-house-landmark.is-split {
+    width: min(520px, calc(100vw - 16px)) !important;
+    max-width: calc(100vw - 16px);
+    box-sizing: border-box;
+    padding: 8px 10px 10px;
+  }
+  body.room-split-open .decor-split-top .wm-house-landmark.is-split .wm-room-wrap {
+    aspect-ratio: 16 / 10;
+  }
+  /* 층 탭 3개 균등, 전체 라벨+잠금 비용 표시 */
+  body.room-split-open .decor-split-top .wm-floor-tabs {
+    display: flex;
+    gap: 6px;
+    margin: 0 0 0;
+    padding: 0;
+  }
+  body.room-split-open .decor-split-top .wm-floor-tabs .floor-tab {
+    flex: 1 1 0;
+    min-width: 0;
+    height: 34px;
+    padding: 4px 2px;
+    font-size: 13px;
+    white-space: nowrap;
+    overflow: visible;
+    text-overflow: clip;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+  }
+  body.room-split-open .decor-split-top .wm-floor-tabs .ft-label {
+    white-space: nowrap;
+  }
+  body.room-split-open .decor-split-top .wm-floor-tabs .floor-lock-star {
+    font-size: 11px;
+    white-space: nowrap;
+  }
+}
+@media (max-width: 380px) {
+  body.room-split-open .decor-split-top .wm-house-landmark.is-split {
+    width: calc(100vw - 12px) !important;
+    max-width: calc(100vw - 12px);
+  }
+  body.room-split-open .decor-split-top .wm-floor-tabs .floor-tab { font-size: 12px; }
+}

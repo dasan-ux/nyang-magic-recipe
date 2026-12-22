@@ -14,9 +14,15 @@ import { canFulfillOrder } from './mergeView.js';
 import { getReadyMissionCounts } from './albumView.js';
 import { renderWorldWeatherFx, renderWeatherBadge } from '../weatherSky.js';
 import {
-  ZONES, getZoneById, isZoneUnlocked, getNextLockedZone, canUnlockZone,
-  getCameraWorldWidth, getZoneIncomePerSec, getCatZoneId
+  ZONES, VILLAGE_X, VILLAGE_Y, TOTAL_WORLD_WIDTH, TOTAL_WORLD_HEIGHT,
+  getZoneById, isZoneUnlocked, getNextLockedZone, canUnlockZone,
+  getZoneIncomePerSec, getCatZoneId
 } from '../zones.js';
+
+// 수채화 아이콘 이미지 (없으면 이모지 폴백)
+function zoneIconHtml(img, emoji, cls = 'zone-ico-img') {
+  return img ? `<img class="${cls}" src="./${img}" alt="" draggable="false" loading="lazy" />` : `<span>${emoji}</span>`;
+}
 
 export const WORLD_WIDTH = 1800;
 export const WORLD_HEIGHT = 1260;
@@ -156,94 +162,9 @@ function renderZoneBg(zone) {
 function renderZoneMascotSvg(zone) {
   const m = zone.mascot;
   if (!m) return '';
-  const uid = zone.id;
-  const accessory = {
-    lab: `
-      <g>
-        <circle cx="43" cy="41" r="11" fill="rgba(190,240,230,0.45)" stroke="#2E7D6B" stroke-width="3"/>
-        <circle cx="68" cy="41" r="11" fill="rgba(190,240,230,0.45)" stroke="#2E7D6B" stroke-width="3"/>
-        <path d="M54 39 Q55.5 36 57 39" fill="none" stroke="#2E7D6B" stroke-width="3" stroke-linecap="round"/>
-        <path d="M32 38 L22 34 M79 38 L90 33" stroke="#2E7D6B" stroke-width="3" stroke-linecap="round"/>
-        <g transform="translate(88,72)">
-          <path d="M-4 -14 L4 -14 L4 -4 L12 12 Q13 17 7 17 L-7 17 Q-13 17 -12 12 L-4 -4Z" fill="rgba(230,250,246,0.85)" stroke="#2E7D6B" stroke-width="2.4"/>
-          <path d="M-8 6 L8 6 L12 12 Q13 17 7 17 L-7 17 Q-13 17 -12 12Z" fill="#2BB3A3" opacity="0.8"/>
-          <circle cx="-3" cy="11" r="2.2" fill="#EFFFFB"/><circle cx="4" cy="13" r="1.7" fill="#EFFFFB"/>
-        </g>
-      </g>`,
-    tent: `
-      <g>
-        <path d="M34 62 Q55 74 78 62 L80 72 Q56 84 32 72Z" fill="#C65D2E"/>
-        <path d="M38 65 Q56 75 74 65" fill="none" stroke="#F2B879" stroke-width="3" stroke-dasharray="5 4" stroke-linecap="round"/>
-        <path d="M72 70 L82 92 L68 94 L64 74Z" fill="#E8833A"/>
-        <path d="M70 88 L80 87" stroke="#F7C948" stroke-width="3" stroke-linecap="round"/>
-        <g transform="translate(90,66)">
-          <path d="M0 -12 C8 -2 9 7 0 13 C-9 7 -8 -2 0 -12Z" fill="#F2994A"/>
-          <path d="M0 -3 C4 3 4 8 0 12 C-4 8 -4 3 0 -3Z" fill="#F7C948"/>
-        </g>
-      </g>`,
-    karaoke: `
-      <g>
-        <g transform="translate(84,18)">
-          <path d="M0 0 L-16 -9 Q-20 2 -14 8Z" fill="#E05A9C"/>
-          <path d="M0 0 L16 -9 Q20 2 14 8Z" fill="#F07FB4"/>
-          <circle cx="0" cy="0" r="5" fill="#C2437F"/>
-        </g>
-        <g transform="translate(92,74) rotate(24)">
-          <rect x="-3.5" y="0" width="7" height="24" rx="3.5" fill="#5A4A6E"/>
-          <circle cx="0" cy="-8" r="10" fill="#8E7CC3"/>
-          <path d="M-9 -12 Q0 -7 9 -12 M-10 -6 Q0 -1 10 -6" fill="none" stroke="#E9D8F5" stroke-width="2"/>
-        </g>
-        <path d="M14 30 q5 -7 11 -3 M104 40 q6 -6 11 -1" fill="none" stroke="#E05A9C" stroke-width="2.6" stroke-linecap="round" opacity="0.8"/>
-      </g>`,
-    arcade: `
-      <g>
-        <path d="M28 44 Q26 8 56 7 Q86 8 84 44" fill="none" stroke="#33406E" stroke-width="7" stroke-linecap="round"/>
-        <rect x="17" y="36" width="17" height="27" rx="8" fill="#4A5E9E"/>
-        <rect x="78" y="36" width="17" height="27" rx="8" fill="#4A5E9E"/>
-        <rect x="21" y="42" width="9" height="15" rx="4.5" fill="#F2B134"/>
-        <rect x="82" y="42" width="9" height="15" rx="4.5" fill="#F2B134"/>
-        <path d="M86 62 Q94 76 84 82" fill="none" stroke="#33406E" stroke-width="3.4" stroke-linecap="round"/>
-        <circle cx="82" cy="83" r="4" fill="#33406E"/>
-        <g fill="#F2B134"><rect x="8" y="66" width="7" height="7" rx="1.6"/><rect x="104" y="58" width="7" height="7" rx="1.6"/></g>
-      </g>`
-  }[zone.id] || '';
   return `
     <div class="zone-mascot" aria-hidden="true">
-      <svg viewBox="0 0 120 112" class="zone-mascot-svg">
-        <defs>
-          <radialGradient id="mascotBody-${uid}" cx="42%" cy="34%" r="78%">
-            <stop offset="0%" stop-color="#FFFFFF"/>
-            <stop offset="55%" stop-color="${m.body}"/>
-            <stop offset="100%" stop-color="${m.fur}"/>
-          </radialGradient>
-        </defs>
-        <ellipse cx="58" cy="104" rx="36" ry="8" fill="rgba(46,36,28,0.22)"/>
-        <path d="M86 84 Q114 80 110 50 Q108 34 96 30" fill="none" stroke="${m.fur}" stroke-width="13" stroke-linecap="round"/>
-        <path d="M86 84 Q114 80 110 50 Q108 34 96 30" fill="none" stroke="${m.stripe}" stroke-width="13" stroke-linecap="round" stroke-dasharray="7 13" opacity="0.75"/>
-        <ellipse cx="56" cy="80" rx="35" ry="27" fill="url(#mascotBody-${uid})"/>
-        <path d="M30 68 Q38 62 44 68 M66 64 Q74 60 80 66" fill="none" stroke="${m.stripe}" stroke-width="4" stroke-linecap="round" opacity="0.65"/>
-        <ellipse cx="56" cy="88" rx="17" ry="14" fill="#FFFFFF" opacity="0.75"/>
-        <ellipse cx="34" cy="101" rx="11" ry="6" fill="${m.body}" stroke="${m.fur}" stroke-width="2"/>
-        <ellipse cx="76" cy="101" rx="11" ry="6" fill="${m.body}" stroke="${m.fur}" stroke-width="2"/>
-        <path d="M31 98 v5 M37 98 v5 M73 98 v5 M79 98 v5" stroke="${m.stripe}" stroke-width="1.8" stroke-linecap="round"/>
-        <path d="M30 30 L21 4 L49 16Z" fill="${m.body}" stroke="${m.fur}" stroke-width="2" stroke-linejoin="round"/>
-        <path d="M82 30 L91 4 L63 16Z" fill="${m.body}" stroke="${m.fur}" stroke-width="2" stroke-linejoin="round"/>
-        <path d="M31 25 L27 12 L42 18Z" fill="#F6B8C8"/>
-        <path d="M81 25 L85 12 L70 18Z" fill="#F6B8C8"/>
-        <circle cx="56" cy="42" r="30" fill="url(#mascotBody-${uid})"/>
-        <path d="M42 16 q3 6 1 11 M56 13 q1 7 -1 12 M70 16 q-3 6 -1 11" fill="none" stroke="${m.stripe}" stroke-width="4" stroke-linecap="round" opacity="0.8"/>
-        <ellipse cx="56" cy="54" rx="15" ry="11" fill="#FFFFFF" opacity="0.8"/>
-        <circle cx="44" cy="42" r="4.2" fill="#33302E"/>
-        <circle cx="68" cy="42" r="4.2" fill="#33302E"/>
-        <circle cx="45.5" cy="40.5" r="1.5" fill="#FFFFFF"/>
-        <circle cx="69.5" cy="40.5" r="1.5" fill="#FFFFFF"/>
-        <path d="M53 50 Q56 48 59 50 Q58 54 56 54 Q54 54 53 50Z" fill="#E58AA5"/>
-        <path d="M56 54 Q52 59 47 56 M56 54 Q60 59 65 56" fill="none" stroke="#8A5A4C" stroke-width="2.2" stroke-linecap="round"/>
-        <ellipse cx="34" cy="51" rx="7" ry="4.4" fill="#F6A8BC" opacity="0.65"/>
-        <ellipse cx="78" cy="51" rx="7" ry="4.4" fill="#F6A8BC" opacity="0.65"/>
-        <path d="M22 46 L34 48 M23 55 L34 53 M90 46 L78 48 M89 55 L78 53" stroke="rgba(120,95,80,0.55)" stroke-width="1.8" stroke-linecap="round"/>
-        ${accessory}
-      </svg>
+      <img class="zone-mascot-img" src="./${m.img}" alt="" draggable="false" loading="lazy" />
       <span class="zone-mascot-name">${m.mark} ${m.name}</span>
     </div>`;
 }
@@ -261,7 +182,7 @@ function renderZoneStrip(state, zone) {
               style="left:${pos.x}px; top:${pos.y}px;"
               data-action="open-zone-panel" data-zone="${zone.id}"
               aria-label="${zone.name} ${slot.name} ${equipped ? equipped.name : '비어 있음'}">
-        <span class="zone-slot-ico">${equipped ? equipped.icon : '＋'}</span>
+        <span class="zone-slot-ico">${equipped ? zoneIconHtml(equipped.img, equipped.icon) : zoneIconHtml(slot.img, '＋', 'zone-ico-img is-ghost')}</span>
         <span class="zone-slot-text">
           <span class="zone-slot-label">${equipped ? equipped.name : slot.name}</span>
           ${equipped ? `<span class="zone-slot-rate">+${equipped.jellyPerSec}/s</span>` : '<span class="zone-slot-rate muted">시설 짓기</span>'}
@@ -272,7 +193,7 @@ function renderZoneStrip(state, zone) {
   const decorHtml = zone.decor.map(slot => {
     const equipped = slot.options.find(o => o.id === decor[slot.id]);
     if (!equipped) return '';
-    return `<div class="zone-decor zone-decor-${slot.kind}" title="${equipped.name}"><span>${equipped.icon}</span><small>${equipped.name}</small></div>`;
+    return `<div class="zone-decor zone-decor-${slot.kind}" title="${equipped.name}">${zoneIconHtml(equipped.img, equipped.icon, 'zone-decor-img')}<small>${equipped.name}</small></div>`;
   }).join('');
 
   let lockHtml = '';
@@ -281,9 +202,9 @@ function renderZoneStrip(state, zone) {
     const afford = check.ok;
     lockHtml = `
       <div class="zone-lock-overlay">
-        <div class="zone-lock-card">
+        <div class="zone-lock-card dir-${zone.dir}">
           <div class="zone-lock-ico">${icon('lock')}</div>
-          <h3>${zone.icon} ${zone.name}</h3>
+          <h3>${zoneIconHtml(zone.tabIcon, zone.icon, 'zone-title-ico')} ${zone.name}</h3>
           <p>${zone.desc}</p>
           <p class="zone-lock-cost">🐾 ${formatNum(zone.unlockCost.jelly)} · ★ ${formatNum(zone.unlockCost.stars)}</p>
           <button type="button" class="modal-primary-btn zone-unlock-btn ${afford ? '' : 'disabled'}"
@@ -295,14 +216,14 @@ function renderZoneStrip(state, zone) {
   }
 
   return `
-    <section class="zone-strip zone-${zone.id} ${unlocked ? 'is-unlocked' : 'is-locked'}"
-             style="left:${zone.x}px; top:0; width:${zone.width}px; height:${WORLD_HEIGHT}px;"
+    <section class="zone-strip zone-${zone.id} dir-${zone.dir} ${unlocked ? 'is-unlocked' : 'is-locked'}"
+             style="left:${zone.x}px; top:${zone.y}px; width:${zone.width}px; height:${zone.height}px;"
              aria-label="${zone.name}">
       ${renderZoneBg(zone)}
       ${unlocked ? `
         <button type="button" class="zone-sign" data-action="open-zone-panel" data-zone="${zone.id}"
                 aria-label="${zone.name} 관리 열기">
-          <strong>${zone.icon} ${zone.name}</strong>
+          <strong>${zoneIconHtml(zone.tabIcon, zone.icon, 'zone-title-ico')} ${zone.name}</strong>
           <small>시설·꾸미기·고양이 배치 · +${getZoneIncomePerSec({ ...state, unlockedZones: [zone.id] })}/s</small>
         </button>
         ${decorHtml}
@@ -324,9 +245,10 @@ export function renderZoneStrips(state) {
 // 존 바로가기 미니 탭 (뷰포트 고정)
 export function renderZoneTabs(state) {
   const next = getNextLockedZone(state);
+  const dirArrow = { east: '→', west: '←', north: '↑', south: '↓' };
   return `
     <nav class="zone-tabs" aria-label="존 바로가기">
-      ${ZONES.map(zone => {
+      ${ZONES.filter(z => z.id !== 'village').map(zone => {
         const unlocked = isZoneUnlocked(state, zone.id);
         const isNext = next && zone.id === next.id;
         const reachable = unlocked || isNext;
@@ -334,7 +256,8 @@ export function renderZoneTabs(state) {
           <button type="button" class="zone-tab ${unlocked ? 'is-unlocked' : (isNext ? 'is-next' : 'is-far-locked')}"
                   data-action="focus-zone" data-zone="${zone.id}" ${reachable ? '' : 'disabled'}
                   aria-label="${zone.name}${unlocked ? '으로 이동' : (isNext ? ' 미리보기' : ' 잠김')}">
-            <span>${zone.icon}</span><span>${zone.shortName}</span>${unlocked ? '' : '<span class="zone-tab-lock">🔒</span>'}
+            <span class="zone-tab-ico">${zoneIconHtml(zone.tabIcon, zone.icon, 'zone-tab-img')}${unlocked ? '' : '<span class="zone-tab-lock">🔒</span>'}</span>
+            <span class="zone-tab-lbl">${dirArrow[zone.dir] || ''} ${zone.shortName}</span>
           </button>`;
       }).join('')}
     </nav>`;
@@ -366,7 +289,7 @@ export function renderZonePanelModal(state, zoneId) {
     else btn = `<button type="button" class="decor-btn buy ${afford ? '' : 'disabled'}" data-action="${action}" data-zone="${zone.id}" data-slot="${slot.id}" data-item="${opt.id}">${price}</button>`;
     return `
       <div class="zone-opt-card ${isEquipped ? 'is-equipped' : ''}">
-        <div class="zone-opt-ico">${opt.icon}</div>
+        <div class="zone-opt-ico">${zoneIconHtml(opt.img, opt.icon, 'zone-opt-img')}</div>
         <div class="zone-opt-body">
           <div class="zone-opt-name">${opt.name}</div>
           <div class="zone-opt-desc">${opt.desc || ''} <strong>+${opt.jellyPerSec}/s</strong></div>
@@ -382,7 +305,7 @@ export function renderZonePanelModal(state, zoneId) {
       <div class="modal-card modal-pop zone-panel-modal">
         <div class="zone-panel-head">
           <div>
-            <h3>${zone.icon} ${zone.name}</h3>
+            <h3>${zoneIconHtml(zone.tabIcon, zone.icon, 'zone-title-ico')} ${zone.name}</h3>
             <p>${zone.desc} · 마스코트 ${zone.mascot ? `${zone.mascot.mark} ${zone.mascot.name}` : ''}</p>
           </div>
           <button type="button" class="icon-close-btn" data-action="close-modal" aria-label="닫기">${icon('close')}</button>
@@ -391,13 +314,13 @@ export function renderZonePanelModal(state, zoneId) {
           <h4>🏗️ 시설 (슬롯마다 2종 중 택1 · 보유한 시설은 무료로 교체)</h4>
           ${zone.facilities.map(slot => `
             <div class="zone-slot-group">
-              <div class="zone-slot-group-name">${slot.icon} ${slot.name}</div>
+              <div class="zone-slot-group-name">${zoneIconHtml(slot.img, slot.icon, 'zone-group-ico')} ${slot.name}</div>
               ${slot.options.map(opt => optionCard('facility', slot, opt, items[slot.id], ownedItems)).join('')}
             </div>`).join('')}
           <h4>🎨 꾸미기 (벽·바닥 장식)</h4>
           ${zone.decor.map(slot => `
             <div class="zone-slot-group">
-              <div class="zone-slot-group-name">${slot.icon} ${slot.name}</div>
+              <div class="zone-slot-group-name">${zoneIconHtml(slot.img, slot.icon, 'zone-group-ico')} ${slot.name}</div>
               ${slot.options.map(opt => optionCard('decor', slot, opt, decor[slot.id], ownedDecor)).join('')}
             </div>`).join('')}
           <h4>🐾 고양이 배치 (이 존에서 산책해요)</h4>
@@ -715,12 +638,10 @@ export function renderWorldMap(ctx) {
 
   return `
     <div class="world-viewport period-${period}" id="worldViewport">
-      <div class="world-canvas" id="worldCanvas" style="width:${getCameraWorldWidth(state)}px; height:${WORLD_HEIGHT}px;">
-        ${renderWorldTerrainSVG(period)}
+      <div class="world-canvas" id="worldCanvas" style="width:${TOTAL_WORLD_WIDTH}px; height:${TOTAL_WORLD_HEIGHT}px;">
         ${renderZoneStrips(state)}
-
-        <!-- v79: 마을 전체 배경을 자유롭게 산책하는 수집 고양이들 레이어 (renderWorld에서 영속 레이어를 이 자리에 붙임) -->
-        <div class="world-cats-mount" id="worldCatsMount"></div>
+        <div class="village-layer" style="left:${VILLAGE_X}px; top:${VILLAGE_Y}px; width:${WORLD_WIDTH}px; height:${WORLD_HEIGHT}px;">
+        ${renderWorldTerrainSVG(period)}
 
         <!-- 1) 중앙 구역: 3층 냥이 셰어하우스 (살아 움직이는 메인 무대) -->
         ${splitPanel ? '' : houseLandmarkHtml}
@@ -828,6 +749,8 @@ export function renderWorldMap(ctx) {
                 data-action="trigger-secret-cat" title="숲속에 반짝이는 무언가가 있어요!" aria-label="숲속 비밀 반짝이">
           <span>✦</span>
         </button>
+        </div>
+        <div class="world-cats-mount" id="worldCatsMount"></div>
       </div>
       ${splitPanel ? '' : renderZoneTabs(state)}
       ${renderWorldWeatherFx()}

@@ -3,7 +3,7 @@
 // 걷고 달리고 낮잠 자며 살아 움직이는 레이어. 기존 room-cat-actor 포즈/의상 CSS를 그대로 재사용한다.
 import { CATS, getCatDisplayName } from './data.js';
 import { render3DCatActorInner } from './art/cats.js';
-import { getZoneById, getCatZoneId } from './zones.js';
+import { getZoneById, getCatZoneId, VILLAGE_X, VILLAGE_Y } from './zones.js';
 
 const WORLD_W = 1800;
 const WORLD_H = 1260;
@@ -13,7 +13,7 @@ const RUN_SPEED = 126;
 const PET_HOLD_MS = 1700;
 
 // 산책 가능 영역: 하늘·나무숲 가장자리·건물/랜드마크/연못을 피한 열린 잔디·길
-const WALK_BOUNDS = { x1: 95, x2: 1715, y1: 402, y2: 1105 };
+const WALK_BOUNDS = { x1: VILLAGE_X + 95, x2: VILLAGE_X + 1715, y1: VILLAGE_Y + 402, y2: VILLAGE_Y + 1105 };
 
 // 랜드마크·쉐어하우스·연못 등 고양이가 걸어 들어가면 안 되는 영역(세계 좌표)
 const OBSTACLE_RECTS = [
@@ -49,6 +49,11 @@ const SPAWN_POINTS = [
   [262, 830]    // 7: 왼쪽 꽃정원
 ];
 
+// v87: 마을이 월드 중앙(VILLAGE_X/Y 오프셋)으로 이동해 마을 로컬 좌표를 전역 좌표로 변환
+for (const r of OBSTACLE_RECTS) { r.x1 += VILLAGE_X; r.x2 += VILLAGE_X; r.y1 += VILLAGE_Y; r.y2 += VILLAGE_Y; }
+for (const c of OBSTACLE_CIRCLES) { c.x += VILLAGE_X; c.y += VILLAGE_Y; }
+for (const p of SPAWN_POINTS) { p[0] += VILLAGE_X; p[1] += VILLAGE_Y; }
+
 const STATE_CLASSES = [
   'state-idle', 'state-walk', 'state-run', 'state-wink',
   'state-sleep', 'state-groom', 'state-stretch'
@@ -70,7 +75,7 @@ function escapeHtml(v) {
 export function getZoneWalkBounds(zoneId) {
   const zone = getZoneById(zoneId);
   if (!zone || zoneId === 'village') return WALK_BOUNDS;
-  return { x1: zone.x + 80, x2: zone.x + zone.width - 80, y1: 430, y2: 1105 };
+  return { x1: zone.x + 80, x2: zone.x + zone.width - 80, y1: zone.y + 430, y2: zone.y + 1105 };
 }
 
 export function isWorldCatWalkable(x, y, zoneId = 'village') {
@@ -79,7 +84,7 @@ export function isWorldCatWalkable(x, y, zoneId = 'village') {
     if (x < b.x1 || x > b.x2 || y < b.y1 || y > b.y2) return false;
     const zone = getZoneById(zoneId);
     // 존 안내판(상단 중앙)과 시설 슬롯 자리를 피해 다닌다
-    if (x >= zone.x + 380 && x <= zone.x + 820 && y <= 560) return false;
+    if (x >= zone.x + 380 && x <= zone.x + 820 && y <= zone.y + 560) return false;
     return true;
   }
   if (x < WALK_BOUNDS.x1 || x > WALK_BOUNDS.x2 || y < WALK_BOUNDS.y1 || y > WALK_BOUNDS.y2) return false;
@@ -304,7 +309,7 @@ function zoneSpawnPoint(zoneId, idx) {
   const zone = getZoneById(zoneId);
   const offsets = [[-320, 900], [0, 980], [320, 900], [-180, 1040], [180, 1040], [-420, 1020], [420, 1020], [0, 860]];
   const [ox, oy] = offsets[idx % offsets.length];
-  return [zone.x + zone.width / 2 + ox, oy];
+  return [zone.x + zone.width / 2 + ox, zone.y + oy];
 }
 
 function createActor(catId, cat, costume, dispName, idx, now, zoneId = 'village') {

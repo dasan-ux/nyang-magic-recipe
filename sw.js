@@ -1,4 +1,4 @@
-const CACHE_NAME = 'nyang-magic-recipe-v86';
+const CACHE_NAME = 'nyang-magic-recipe-v87';
 const ASSETS = [
   './',
   './index.html',
@@ -125,6 +125,28 @@ const ASSETS = [
   './assets/zones/zone-camp.svg',
   './assets/zones/zone-karaoke.svg',
   './assets/zones/zone-arcade.svg',
+  './assets/zones/icons/arcade-cabinet.svg',
+  './assets/zones/icons/campfire.svg',
+  './assets/zones/icons/claw-machine.svg',
+  './assets/zones/icons/crystal-ball.svg',
+  './assets/zones/icons/disco-ball.svg',
+  './assets/zones/icons/flask.svg',
+  './assets/zones/icons/hammock.svg',
+  './assets/zones/icons/herb-pot.svg',
+  './assets/zones/icons/mic.svg',
+  './assets/zones/icons/microscope.svg',
+  './assets/zones/icons/moon-flower.svg',
+  './assets/zones/icons/paw-neon.svg',
+  './assets/zones/icons/rainbow-flask.svg',
+  './assets/zones/icons/signpost.svg',
+  './assets/zones/icons/speaker.svg',
+  './assets/zones/icons/star-neon.svg',
+  './assets/zones/icons/string-lights.svg',
+  './assets/zones/icons/tent.svg',
+  './assets/zones/cats/cat-arcade.svg',
+  './assets/zones/cats/cat-camp.svg',
+  './assets/zones/cats/cat-karaoke.svg',
+  './assets/zones/cats/cat-lab.svg',
 ];
 
 self.addEventListener('install', (event) => {

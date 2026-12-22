@@ -10073,3 +10073,97 @@ body.room-split-open .decor-split-top .wm-house-landmark.is-split .wm-house-fram
   .zone-opt-ico { font-size: 24px; }
   .zone-panel-modal .decor-btn { min-width: 68px; padding: 7px 8px; }
 }
+
+/* ==========================================================================
+   v87: 4방향 존 배치 + 수채화 아이콘/마스코트 + 존 탭 하단 메뉴 통합
+   마을 중앙, 실험실 동쪽, 캠핑장 서쪽, 노래방 북쪽, 게임존 남쪽.
+   존 탭은 하단 독 버튼(.nav-btn)과 같은 형태(아이콘 위·라벨 아래)이며
+   독과 함께 자동 숨김/노출된다 (body.dock-visible 동기화).
+   ========================================================================== */
+.world-canvas {
+  background-color: #7DB961;
+  background-image:
+    url('../assets/world/village-bg.png'),
+    linear-gradient(180deg, #A9D68A 0%, #96C976 45%, #7DB961 100%);
+  background-size: 1800px 1260px, 100% 100%;
+  background-position: 1200px 1260px, left top;
+  background-repeat: no-repeat;
+}
+.village-layer {
+  position: absolute;
+  z-index: 12;
+  pointer-events: none;
+}
+.village-layer button, .village-layer .wm-house-landmark { pointer-events: auto; }
+.zone-strip { border-left: none; }
+.zone-strip.dir-east { border-left: 6px dashed rgba(255, 253, 248, 0.55); }
+.zone-strip.dir-west { border-right: 6px dashed rgba(255, 253, 248, 0.55); }
+.zone-strip.dir-north { border-bottom: 6px dashed rgba(255, 253, 248, 0.55); }
+.zone-strip.dir-south { border-top: 6px dashed rgba(255, 253, 248, 0.55); }
+
+/* 해금 카드는 마을과 맞닿은 쪽에 붙어 미리보기 범위 안에서 보인다 */
+.zone-lock-card.dir-east { left: 280px; top: 50%; }
+.zone-lock-card.dir-west { left: calc(100% - 280px); top: 50%; }
+.zone-lock-card.dir-north { left: 50%; top: calc(100% - 280px); }
+.zone-lock-card.dir-south { left: 50%; top: 280px; }
+
+/* 수채화 아이콘 이미지 */
+.zone-ico-img { width: 46px; height: 46px; object-fit: contain; display: block; }
+.zone-ico-img.is-ghost { opacity: 0.55; filter: grayscale(0.35); }
+.zone-title-ico { width: 34px; height: 34px; object-fit: contain; vertical-align: -8px; }
+.zone-decor-img { width: 64px; height: 64px; object-fit: contain; display: block; }
+.zone-opt-ico .zone-opt-img { width: 52px; height: 52px; object-fit: contain; display: block; }
+.zone-group-ico { width: 24px; height: 24px; object-fit: contain; vertical-align: -6px; }
+.zone-mascot-img {
+  width: 150px; height: auto; display: block;
+  filter: drop-shadow(0 8px 10px rgba(46, 36, 28, 0.28));
+}
+
+/* 존 탭: 하단 독과 한 몸처럼 — 같은 폭·배경·테두리, 버튼은 .nav-btn 형태.
+   마을 탭은 하단 왼쪽 마을 버튼과 중복이라 제거하고 4개 존만 표시한다. */
+.zone-tabs {
+  bottom: calc(74px + env(safe-area-inset-bottom, 0px));
+  width: min(560px, calc(100% - 14px));
+  padding: 4px 6px;
+  border-radius: 18px;
+  background: rgba(34, 24, 16, 0.42);
+  border: 1px solid rgba(255, 244, 220, 0.35);
+  opacity: 0;
+  transform: translate(-50%, 26px);
+  pointer-events: none;
+  transition: opacity 0.22s ease, transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+body.dock-visible .zone-tabs {
+  opacity: 1;
+  transform: translate(-50%, 0);
+  pointer-events: auto;
+}
+body.is-playing-arcade .zone-tabs { display: none !important; }
+.zone-tab {
+  flex-direction: column;
+  gap: 1px;
+  height: 48px;
+  padding: 3px 2px;
+  border-radius: 12px;
+  font-size: 10.5px;
+  font-weight: 800;
+}
+.zone-tab-ico {
+  position: relative;
+  width: 30px; height: 26px;
+  display: flex; align-items: center; justify-content: center;
+}
+.zone-tab-img {
+  width: 28px; height: 26px; object-fit: contain; display: block;
+  filter: drop-shadow(0 1px 3px rgba(16, 10, 6, 0.85));
+}
+.zone-tab-lock {
+  position: absolute; right: -7px; bottom: -2px;
+  font-size: 10px; opacity: 0.95;
+}
+.zone-tab-lbl { line-height: 1.05; white-space: nowrap; }
+.zone-tab.is-next { background: rgba(255, 240, 200, 0.22); }
+@media (max-width: 380px) {
+  .zone-tab { height: 44px; font-size: 9.5px; }
+  .zone-tab-img { width: 24px; height: 22px; }
+}

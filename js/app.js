@@ -36,7 +36,7 @@ import {
 } from './views/worldMapView.js';
 import {
   getZoneById, isZoneUnlocked, getNextLockedZone, canUnlockZone,
-  getCameraWorldWidth, findZoneFacilityOption, findZoneDecorOption
+  getCameraBounds, VILLAGE_X, VILLAGE_Y, findZoneFacilityOption, findZoneDecorOption
 } from './zones.js';
 import { renderMergeView, canFulfillOrder } from './views/mergeView.js';
 import { renderCatsView } from './views/catsView.js';
@@ -50,7 +50,7 @@ import { initWeatherSkyFx, setWeatherSnapshot, cycleWeatherPreview, syncWeatherF
 import { mountWorldCats, syncWorldCatsPaused, stepWorldCats, reactWorldCat } from './worldCats.js';
 
 // ===== 앱 버전 · 패치 노트 (새 버전 배포 시 APP_VERSION과 sw.js CACHE_NAME을 함께 올려요) =====
-const APP_VERSION = 'v86';
+const APP_VERSION = 'v87';
 const APP_VERSION_STORAGE_KEY = 'nyang_seen_version';
 const NEWS_DATE_STORAGE_KEY = 'nyang_last_news_date';
 const GUESTBOOK_NICK_KEY = 'nyang_guestbook_nick_v1';
@@ -191,8 +191,8 @@ const toastEl = document.getElementById('toastBox');
 
 // ===== 2D 자유 탐색 월드맵 카메라 엔진 (드래그 · 관성 · 핀치 줌 · 마우스 휠) =====
 const worldCam = {
-  x: WORLD_LANDMARKS.room.x,
-  y: WORLD_LANDMARKS.room.y,
+  x: VILLAGE_X + WORLD_LANDMARKS.room.x,
+  y: VILLAGE_Y + WORLD_LANDMARKS.room.y,
   scale: 0.82,
   minScale: 0.44,
   maxScale: 1.50,
@@ -219,35 +219,37 @@ function getDefaultCamScale() {
 }
 
 // 마을 중앙 기본 시야 Y: 16:9 데스크톱에서 하단 랜드마크 설명 라벨이 화면 아래로 잘리지 않게 맞춘다
-const ROOM_BOTTOM_LABEL_Y = 1060;
+const ROOM_BOTTOM_LABEL_Y = VILLAGE_Y + 1060;
 function getRoomHomeY() {
   const { vh } = getViewportSize();
   const scale = getDefaultCamScale();
   const halfH = vh / (2 * scale);
-  return Math.max(WORLD_LANDMARKS.room.y, ROOM_BOTTOM_LABEL_Y + 18 / scale - halfH);
+  return Math.max(VILLAGE_Y + WORLD_LANDMARKS.room.y, ROOM_BOTTOM_LABEL_Y + 18 / scale - halfH);
 }
 
 function clampWorldCamera() {
   const { vw, vh } = getViewportSize();
-  // v84: 오픈된 존 끝 + 다음 잠긴 존 미리보기까지 카메라 이동 범위가 넓어진다
-  const camWorldWidth = getCameraWorldWidth(app.state);
-  const minFitScale = Math.max(vw / camWorldWidth, vh / WORLD_HEIGHT, 0.42);
+  // v87: 마을 중앙 + 4방향 존. 카메라 영역은 오픈 존 + 다음 잠긴 존 미리보기의 합집합 경계
+  const b = getCameraBounds(app.state);
+  const boundsW = b.maxX - b.minX;
+  const boundsH = b.maxY - b.minY;
+  const minFitScale = Math.max(vw / boundsW, vh / boundsH, 0.42);
   const effMin = Math.min(0.85, Math.max(worldCam.minScale, minFitScale));
   worldCam.scale = Math.max(effMin, Math.min(worldCam.maxScale, worldCam.scale));
 
   const halfW = vw / (2 * worldCam.scale);
   const halfH = vh / (2 * worldCam.scale);
 
-  if (halfW * 2 >= camWorldWidth) {
-    worldCam.x = camWorldWidth / 2;
+  if (halfW * 2 >= boundsW) {
+    worldCam.x = (b.minX + b.maxX) / 2;
   } else {
-    worldCam.x = Math.max(halfW, Math.min(camWorldWidth - halfW, worldCam.x));
+    worldCam.x = Math.max(b.minX + halfW, Math.min(b.maxX - halfW, worldCam.x));
   }
 
-  if (halfH * 2 >= WORLD_HEIGHT) {
-    worldCam.y = WORLD_HEIGHT / 2;
+  if (halfH * 2 >= boundsH) {
+    worldCam.y = (b.minY + b.maxY) / 2;
   } else {
-    worldCam.y = Math.max(halfH, Math.min(WORLD_HEIGHT - halfH, worldCam.y));
+    worldCam.y = Math.max(b.minY + halfH, Math.min(b.maxY - halfH, worldCam.y));
   }
 }
 
@@ -256,7 +258,7 @@ function applyWorldCamera() {
   if (!canvasEl) return;
   if (!worldCam.initialized) {
     worldCam.scale = getDefaultCamScale();
-    worldCam.x = WORLD_LANDMARKS.room.x;
+    worldCam.x = VILLAGE_X + WORLD_LANDMARKS.room.x;
     worldCam.y = getRoomHomeY();
     worldCam.initialized = true;
   }
@@ -273,8 +275,8 @@ function focusWorldLandmark(key, customOffsetY = 0) {
   const isRoom = !WORLD_LANDMARKS[key] || key === 'room';
   worldCam.vx = 0;
   worldCam.vy = 0;
-  worldCam.targetX = lm.x;
-  worldCam.targetY = (isRoom ? getRoomHomeY() : lm.y) + customOffsetY;
+  worldCam.targetX = VILLAGE_X + lm.x;
+  worldCam.targetY = (isRoom ? getRoomHomeY() : VILLAGE_Y + lm.y) + customOffsetY;
   worldCam.targetScale = key === 'room' ? getDefaultCamScale() : Math.min(1.06, Math.max(getDefaultCamScale(), lm.scale));
 }
 
@@ -289,9 +291,18 @@ function focusZone(zoneId) {
   worldCam.vx = 0;
   worldCam.vy = 0;
   const unlocked = isZoneUnlocked(app.state, zoneId);
-  // 잠긴 존은 해금 카드가 보이는 미리보기 지점(존 왼쪽 부분)을 비춘다
-  worldCam.targetX = unlocked ? zone.x + zone.width / 2 : zone.x + 280;
-  worldCam.targetY = 660;
+  if (unlocked) {
+    worldCam.targetX = zone.x + zone.width / 2;
+    worldCam.targetY = zone.y + zone.height / 2 + 30;
+  } else {
+    // 잠긴 존은 마을과 맞닿은 쪽 해금 카드가 보이는 미리보기 지점을 비춘다
+    const cx = zone.x + zone.width / 2;
+    const cy = zone.y + zone.height / 2;
+    if (zone.dir === 'east') { worldCam.targetX = zone.x + 280; worldCam.targetY = cy; }
+    else if (zone.dir === 'west') { worldCam.targetX = zone.x + zone.width - 280; worldCam.targetY = cy; }
+    else if (zone.dir === 'north') { worldCam.targetX = cx; worldCam.targetY = zone.y + zone.height - 280; }
+    else { worldCam.targetX = cx; worldCam.targetY = zone.y + 280; }
+  }
   worldCam.targetScale = Math.min(0.92, Math.max(getDefaultCamScale(), 0.66));
 }
 
@@ -3159,7 +3170,7 @@ function mountArcadeIfNeeded() {
     return;
   }
   document.body.classList.add('is-playing-arcade'); // ← 추가 2: 게임 중 집중 모드 ON
-  document.getElementById('bottomNavDock')?.classList.remove('is-visible'); // ← 추가 3: 떠 있던 하단 메뉴 즉시 숨김
+  document.getElementById('bottomNavDock')?.classList.remove('is-visible'); document.body.classList.remove('dock-visible'); // ← 추가 3: 떠 있던 하단 메뉴 즉시 숨김
   if (app.modal && app.modal.type === 'arcade-result') {
     return;
   }
@@ -5682,10 +5693,12 @@ document.addEventListener('keydown', (e) => {
   function revealDock(durationMs = 2400) {
     if (document.body.classList.contains('is-playing-arcade')) return; // ← 이 1줄만 추가!
     dockEl.classList.add('is-visible');
+    document.body.classList.add('dock-visible');
     clearTimeout(hideTimer);
     hideTimer = setTimeout(() => {
       if (app.modal || app.showDecorPanel || app.showSnacks) return;
       dockEl.classList.remove('is-visible');
+      document.body.classList.remove('dock-visible');
     }, durationMs);
   }
 

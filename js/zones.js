@@ -1,11 +1,17 @@
-// 냥이네 마법의 레시피 - 맵 확장 존 시스템 1단계 (v84)
-// 월드맵을 동쪽으로 넓히는 존 스트립: 마을(기존 1800px) + 신규 4존(각 1200px).
+// 냥이네 마법의 레시피 - 맵 확장 존 시스템 (v87 4방향 배치)
+// 마을(기존 1800x1260)을 중앙에 두고 실험실=동쪽, 캠핑장=서쪽, 노래방=북쪽, 게임존=남쪽에 배치한다.
 // 이 모듈은 DOM에 의존하지 않는 순수 데이터·로직만 담아 node:test로 단위 테스트할 수 있다.
 // 아트·이름·문구는 모두 이 프로젝트를 위해 새로 만든 오리지널이다. 존 배경은 assets/zones/*.svg 수채화 이미지.
 
 export const ZONE_WORLD_HEIGHT = 1260;
 export const VILLAGE_WIDTH = 1800;
 export const ZONE_WIDTH = 1200;
+export const ZONE_HEIGHT = 1260;
+// 마을의 월드 좌표 오프셋 (서쪽·북쪽 존이 들어갈 자리만큼 밀어 둔다)
+export const VILLAGE_X = ZONE_WIDTH;        // 1200
+export const VILLAGE_Y = ZONE_HEIGHT;       // 1260
+export const TOTAL_WORLD_WIDTH = VILLAGE_X + VILLAGE_WIDTH + ZONE_WIDTH;   // 4200
+export const TOTAL_WORLD_HEIGHT = VILLAGE_Y + ZONE_WORLD_HEIGHT + ZONE_HEIGHT; // 3780
 // 다음 잠긴 존을 카메라가 미리 보여줄 수 있는 폭(px) — 안개 너머 해금 카드가 보이는 정도
 export const ZONE_PREVIEW_WIDTH = 560;
 
@@ -19,8 +25,11 @@ export const ZONES = [
     shortName: '마을',
     icon: '🏡',
     desc: '셰어하우스와 가마솥 광장이 있는 우리 마을',
-    x: 0,
+    x: VILLAGE_X,
+    y: VILLAGE_Y,
     width: VILLAGE_WIDTH,
+    height: ZONE_WORLD_HEIGHT,
+    dir: 'center',
     unlockCost: { jelly: 0, stars: 0 },
     theme: { sky: '#BEE3F8', ground: '#96C976', deep: '#5EA457', accent: '#E08B52' },
     mascot: null,
@@ -33,32 +42,36 @@ export const ZONES = [
     shortName: '실험실',
     icon: '🧪',
     desc: '보글보글 실험으로 새 레시피 힌트를 찾는 연구 존',
-    x: 1800,
+    x: VILLAGE_X + VILLAGE_WIDTH,
+    y: VILLAGE_Y,
     width: ZONE_WIDTH,
+    height: ZONE_HEIGHT,
+    dir: 'east',
+    tabIcon: 'assets/zones/icons/flask.svg',
     unlockCost: { jelly: 2000, stars: 12 },
     theme: { sky: '#D9F2EE', ground: '#BFE3D8', deep: '#3E8E7E', accent: '#2BB3A3' },
     bg: 'assets/zones/zone-lab.svg',
-    mascot: { name: '비커', body: '#F4FBF8', fur: '#BFE8DC', stripe: '#7FC8B8', accent: '#2BB3A3', mark: '🧪' },
+    mascot: { name: '비커', img: 'assets/zones/cats/cat-lab.svg', body: '#F4FBF8', fur: '#BFE8DC', stripe: '#7FC8B8', accent: '#2BB3A3', mark: '🧪' },
     facilities: [
       {
-        id: 'flask', name: '실험 플라스크', icon: '🧪',
+        id: 'flask', name: '실험 플라스크', icon: '🧪', img: 'assets/zones/icons/flask.svg',
         options: [
-          { id: 'lab_flask_basic', name: '보글 플라스크', icon: '🧪', costJelly: 1500, jellyPerSec: 1.6, desc: '가끔 반짝이는 거품이 올라와요' },
-          { id: 'lab_flask_pro', name: '무지개 플라스크', icon: '⚗️', costJelly: 5200, jellyPerSec: 4.6, desc: '거품 색이 일곱 가지로 변해요' }
+          { id: 'lab_flask_basic', name: '보글 플라스크', icon: '🧪', img: 'assets/zones/icons/flask.svg', costJelly: 1500, jellyPerSec: 1.6, desc: '가끔 반짝이는 거품이 올라와요' },
+          { id: 'lab_flask_pro', name: '무지개 플라스크', icon: '⚗️', img: 'assets/zones/icons/rainbow-flask.svg', costJelly: 5200, jellyPerSec: 4.6, desc: '거품 색이 일곱 가지로 변해요' }
         ]
       },
       {
-        id: 'herb', name: '허브 온실', icon: '🌿',
+        id: 'herb', name: '허브 온실', icon: '🌿', img: 'assets/zones/icons/herb-pot.svg',
         options: [
-          { id: 'lab_herb_basic', name: '캣닢 화분 선반', icon: '🌿', costJelly: 2200, jellyPerSec: 2.2, desc: '싱그러운 캣닢 향이 솔솔' },
-          { id: 'lab_herb_pro', name: '달빛 허브 온실', icon: '🪴', costJelly: 7400, jellyPerSec: 6.2, desc: '밤에만 피는 꽃이 있어요' }
+          { id: 'lab_herb_basic', name: '캣닢 화분 선반', icon: '🌿', img: 'assets/zones/icons/herb-pot.svg', costJelly: 2200, jellyPerSec: 2.2, desc: '싱그러운 캣닢 향이 솔솔' },
+          { id: 'lab_herb_pro', name: '달빛 허브 온실', icon: '🪴', img: 'assets/zones/icons/moon-flower.svg', costJelly: 7400, jellyPerSec: 6.2, desc: '밤에만 피는 꽃이 있어요' }
         ]
       },
       {
-        id: 'machine', name: '연구 기기', icon: '🔬',
+        id: 'machine', name: '연구 기기', icon: '🔬', img: 'assets/zones/icons/microscope.svg',
         options: [
-          { id: 'lab_machine_basic', name: '돋보기 현미경', icon: '🔬', costJelly: 3200, jellyPerSec: 3.0, desc: '젤리 결정 구조를 관찰해요' },
-          { id: 'lab_machine_pro', name: '젤리 분석기', icon: '🧬', costJelly: 9800, jellyPerSec: 8.4, desc: '맛의 비밀을 수치로 보여줘요' }
+          { id: 'lab_machine_basic', name: '돋보기 현미경', icon: '🔬', img: 'assets/zones/icons/microscope.svg', costJelly: 3200, jellyPerSec: 3.0, desc: '젤리 결정 구조를 관찰해요' },
+          { id: 'lab_machine_pro', name: '젤리 분석기', icon: '🧬', img: 'assets/zones/icons/crystal-ball.svg', costJelly: 9800, jellyPerSec: 8.4, desc: '맛의 비밀을 수치로 보여줘요' }
         ]
       }
     ],
@@ -66,15 +79,15 @@ export const ZONES = [
       {
         id: 'wall', kind: 'wall', name: '벽 장식', icon: '🖼️',
         options: [
-          { id: 'lab_wall_basic', name: '원소표 포스터', icon: '🧾', costStars: 12, jellyPerSec: 0.3 },
-          { id: 'lab_wall_pro', name: '빛나는 분자 모형', icon: '✨', costStars: 30, jellyPerSec: 0.8 }
+          { id: 'lab_wall_basic', name: '원소표 포스터', icon: '🧾', img: 'assets/zones/icons/crystal-ball.svg', costStars: 12, jellyPerSec: 0.3 },
+          { id: 'lab_wall_pro', name: '빛나는 분자 모형', icon: '✨', img: 'assets/zones/icons/rainbow-flask.svg', costStars: 30, jellyPerSec: 0.8 }
         ]
       },
       {
         id: 'floor', kind: 'floor', name: '바닥 장식', icon: '🧶',
         options: [
-          { id: 'lab_floor_basic', name: '민트 체크 러그', icon: '🟩', costJelly: 900, jellyPerSec: 0.2 },
-          { id: 'lab_floor_pro', name: '거품 무늬 카펫', icon: '🫧', costJelly: 2600, jellyPerSec: 0.6 }
+          { id: 'lab_floor_basic', name: '민트 체크 러그', icon: '🟩', img: 'assets/zones/icons/herb-pot.svg', costJelly: 900, jellyPerSec: 0.2 },
+          { id: 'lab_floor_pro', name: '거품 무늬 카펫', icon: '🫧', img: 'assets/zones/icons/moon-flower.svg', costJelly: 2600, jellyPerSec: 0.6 }
         ]
       }
     ]
@@ -85,32 +98,36 @@ export const ZONES = [
     shortName: '캠핑장',
     icon: '🏕️',
     desc: '텐트와 모닥불 곁에서 쉬어 가는 힐링 존',
-    x: 3000,
+    x: 0,
+    y: VILLAGE_Y,
     width: ZONE_WIDTH,
+    height: ZONE_HEIGHT,
+    dir: 'west',
+    tabIcon: 'assets/zones/icons/campfire.svg',
     unlockCost: { jelly: 8000, stars: 30 },
     theme: { sky: '#FDEBD2', ground: '#A9C98A', deep: '#6B8F4E', accent: '#E8833A' },
     bg: 'assets/zones/zone-camp.svg',
-    mascot: { name: '모닥이', body: '#FFF1DE', fur: '#F2B879', stripe: '#D97F35', accent: '#E8833A', mark: '🔥' },
+    mascot: { name: '모닥이', img: 'assets/zones/cats/cat-camp.svg', body: '#FFF1DE', fur: '#F2B879', stripe: '#D97F35', accent: '#E8833A', mark: '🔥' },
     facilities: [
       {
-        id: 'tent', name: '캠핑 텐트', icon: '⛺',
+        id: 'tent', name: '캠핑 텐트', icon: '⛺', img: 'assets/zones/icons/tent.svg',
         options: [
-          { id: 'tent_tent_basic', name: '포근한 삼각 텐트', icon: '⛺', costJelly: 5200, jellyPerSec: 4.4, desc: '낮잠 자기에 딱 좋은 그늘' },
-          { id: 'tent_tent_pro', name: '별빛 돔 텐트', icon: '🏕️', costJelly: 16500, jellyPerSec: 12.0, desc: '천장에서 별이 보여요' }
+          { id: 'tent_tent_basic', name: '포근한 삼각 텐트', icon: '⛺', img: 'assets/zones/icons/tent.svg', costJelly: 5200, jellyPerSec: 4.4, desc: '낮잠 자기에 딱 좋은 그늘' },
+          { id: 'tent_tent_pro', name: '별빛 돔 텐트', icon: '🏕️', img: 'assets/zones/icons/tent.svg', costJelly: 16500, jellyPerSec: 12.0, desc: '천장에서 별이 보여요' }
         ]
       },
       {
-        id: 'fire', name: '모닥불 자리', icon: '🔥',
+        id: 'fire', name: '모닥불 자리', icon: '🔥', img: 'assets/zones/icons/campfire.svg',
         options: [
-          { id: 'tent_fire_basic', name: '돌 모닥불', icon: '🔥', costJelly: 6800, jellyPerSec: 5.6, desc: '마시멜로 굽기 좋은 불꽃' },
-          { id: 'tent_fire_pro', name: '무지개 캠프파이어', icon: '🌈', costJelly: 21000, jellyPerSec: 15.2, desc: '불꽃 색이 노래에 맞춰 변해요' }
+          { id: 'tent_fire_basic', name: '돌 모닥불', icon: '🔥', img: 'assets/zones/icons/campfire.svg', costJelly: 6800, jellyPerSec: 5.6, desc: '마시멜로 굽기 좋은 불꽃' },
+          { id: 'tent_fire_pro', name: '무지개 캠프파이어', icon: '🌈', img: 'assets/zones/icons/campfire.svg', costJelly: 21000, jellyPerSec: 15.2, desc: '불꽃 색이 노래에 맞춰 변해요' }
         ]
       },
       {
-        id: 'hammock', name: '쉼터', icon: '🌳',
+        id: 'hammock', name: '쉼터', icon: '🌳', img: 'assets/zones/icons/hammock.svg',
         options: [
-          { id: 'tent_hammock_basic', name: '나무 해먹', icon: '🌳', costJelly: 8600, jellyPerSec: 7.0, desc: '바람에 살랑살랑 흔들려요' },
-          { id: 'tent_hammock_pro', name: '구름 해먹 그네', icon: '☁️', costJelly: 27000, jellyPerSec: 19.0, desc: '구름 위에 누운 기분이에요' }
+          { id: 'tent_hammock_basic', name: '나무 해먹', icon: '🌳', img: 'assets/zones/icons/hammock.svg', costJelly: 8600, jellyPerSec: 7.0, desc: '바람에 살랑살랑 흔들려요' },
+          { id: 'tent_hammock_pro', name: '구름 해먹 그네', icon: '☁️', img: 'assets/zones/icons/hammock.svg', costJelly: 27000, jellyPerSec: 19.0, desc: '구름 위에 누운 기분이에요' }
         ]
       }
     ],
@@ -118,15 +135,15 @@ export const ZONES = [
       {
         id: 'wall', kind: 'wall', name: '벽 장식', icon: '🏮',
         options: [
-          { id: 'tent_wall_basic', name: '종이 랜턴 줄', icon: '🏮', costStars: 24, jellyPerSec: 0.7 },
-          { id: 'tent_wall_pro', name: '반딧불 유리병 가랜드', icon: '🫙', costStars: 55, jellyPerSec: 1.6 }
+          { id: 'tent_wall_basic', name: '종이 랜턴 줄', icon: '🏮', img: 'assets/zones/icons/string-lights.svg', costStars: 24, jellyPerSec: 0.7 },
+          { id: 'tent_wall_pro', name: '반딧불 유리병 가랜드', icon: '🫙', img: 'assets/zones/icons/string-lights.svg', costStars: 55, jellyPerSec: 1.6 }
         ]
       },
       {
         id: 'floor', kind: 'floor', name: '바닥 장식', icon: '🪵',
         options: [
-          { id: 'tent_floor_basic', name: '통나무 의자 세트', icon: '🪵', costJelly: 3400, jellyPerSec: 0.5 },
-          { id: 'tent_floor_pro', name: '체크 피크닉 매트', icon: '🧺', costJelly: 9200, jellyPerSec: 1.3 }
+          { id: 'tent_floor_basic', name: '통나무 의자 세트', icon: '🪵', img: 'assets/zones/icons/signpost.svg', costJelly: 3400, jellyPerSec: 0.5 },
+          { id: 'tent_floor_pro', name: '체크 피크닉 매트', icon: '🧺', img: 'assets/zones/icons/hammock.svg', costJelly: 9200, jellyPerSec: 1.3 }
         ]
       }
     ]
@@ -137,32 +154,36 @@ export const ZONES = [
     shortName: '노래방',
     icon: '🎤',
     desc: '마이크 잡고 신나게 노래하는 무대 존',
-    x: 4200,
+    x: VILLAGE_X + 300,
+    y: 0,
     width: ZONE_WIDTH,
+    height: ZONE_HEIGHT,
+    dir: 'north',
+    tabIcon: 'assets/zones/icons/mic.svg',
     unlockCost: { jelly: 25000, stars: 70 },
     theme: { sky: '#F3E2F7', ground: '#D9B8E6', deep: '#8E5EA8', accent: '#E05A9C' },
     bg: 'assets/zones/zone-karaoke.svg',
-    mascot: { name: '에코', body: '#FFF0F7', fur: '#F4B8D4', stripe: '#DE7FAE', accent: '#E05A9C', mark: '🎤' },
+    mascot: { name: '에코', img: 'assets/zones/cats/cat-karaoke.svg', body: '#FFF0F7', fur: '#F4B8D4', stripe: '#DE7FAE', accent: '#E05A9C', mark: '🎤' },
     facilities: [
       {
-        id: 'stage', name: '노래 무대', icon: '🎤',
+        id: 'stage', name: '노래 무대', icon: '🎤', img: 'assets/zones/icons/mic.svg',
         options: [
-          { id: 'karaoke_stage_basic', name: '작은 원형 무대', icon: '🎤', costJelly: 15000, jellyPerSec: 11.0, desc: '마이크 하나면 준비 완료' },
-          { id: 'karaoke_stage_pro', name: '미러볼 콘서트 무대', icon: '🪩', costJelly: 46000, jellyPerSec: 30.0, desc: '조명이 박자에 맞춰 반짝여요' }
+          { id: 'karaoke_stage_basic', name: '작은 원형 무대', icon: '🎤', img: 'assets/zones/icons/mic.svg', costJelly: 15000, jellyPerSec: 11.0, desc: '마이크 하나면 준비 완료' },
+          { id: 'karaoke_stage_pro', name: '미러볼 콘서트 무대', icon: '🪩', img: 'assets/zones/icons/disco-ball.svg', costJelly: 46000, jellyPerSec: 30.0, desc: '조명이 박자에 맞춰 반짝여요' }
         ]
       },
       {
-        id: 'speaker', name: '음향 기기', icon: '🔊',
+        id: 'speaker', name: '음향 기기', icon: '🔊', img: 'assets/zones/icons/speaker.svg',
         options: [
-          { id: 'karaoke_speaker_basic', name: '둥둥 스피커', icon: '🔊', costJelly: 19000, jellyPerSec: 14.0, desc: '저음이 발바닥까지 울려요' },
-          { id: 'karaoke_speaker_pro', name: '서라운드 사운드 타워', icon: '🎛️', costJelly: 58000, jellyPerSec: 38.0, desc: '마을 끝까지 노랫소리가 퍼져요' }
+          { id: 'karaoke_speaker_basic', name: '둥둥 스피커', icon: '🔊', img: 'assets/zones/icons/speaker.svg', costJelly: 19000, jellyPerSec: 14.0, desc: '저음이 발바닥까지 울려요' },
+          { id: 'karaoke_speaker_pro', name: '서라운드 사운드 타워', icon: '🎛️', img: 'assets/zones/icons/speaker.svg', costJelly: 58000, jellyPerSec: 38.0, desc: '마을 끝까지 노랫소리가 퍼져요' }
         ]
       },
       {
-        id: 'booth', name: '녹음 부스', icon: '🎧',
+        id: 'booth', name: '녹음 부스', icon: '🎧', img: 'assets/zones/icons/disco-ball.svg',
         options: [
-          { id: 'karaoke_booth_basic', name: '헤드폰 부스', icon: '🎧', costJelly: 24000, jellyPerSec: 17.5, desc: '내 노래를 바로 들어볼 수 있어요' },
-          { id: 'karaoke_booth_pro', name: '골든 레코드 부스', icon: '💿', costJelly: 72000, jellyPerSec: 47.0, desc: '명곡 앨범이 탄생하는 곳' }
+          { id: 'karaoke_booth_basic', name: '헤드폰 부스', icon: '🎧', img: 'assets/zones/icons/mic.svg', costJelly: 24000, jellyPerSec: 17.5, desc: '내 노래를 바로 들어볼 수 있어요' },
+          { id: 'karaoke_booth_pro', name: '골든 레코드 부스', icon: '💿', img: 'assets/zones/icons/disco-ball.svg', costJelly: 72000, jellyPerSec: 47.0, desc: '명곡 앨범이 탄생하는 곳' }
         ]
       }
     ],
@@ -170,15 +191,15 @@ export const ZONES = [
       {
         id: 'wall', kind: 'wall', name: '벽 장식', icon: '🎵',
         options: [
-          { id: 'karaoke_wall_basic', name: '음표 네온사인', icon: '🎵', costStars: 45, jellyPerSec: 1.5 },
-          { id: 'karaoke_wall_pro', name: '무지개 오선지 벽화', icon: '🌈', costStars: 95, jellyPerSec: 3.4 }
+          { id: 'karaoke_wall_basic', name: '음표 네온사인', icon: '🎵', img: 'assets/zones/icons/disco-ball.svg', costStars: 45, jellyPerSec: 1.5 },
+          { id: 'karaoke_wall_pro', name: '무지개 오선지 벽화', icon: '🌈', img: 'assets/zones/icons/mic.svg', costStars: 95, jellyPerSec: 3.4 }
         ]
       },
       {
         id: 'floor', kind: 'floor', name: '바닥 장식', icon: '💃',
         options: [
-          { id: 'karaoke_floor_basic', name: '반짝 댄스 플로어', icon: '✨', costJelly: 9800, jellyPerSec: 1.1 },
-          { id: 'karaoke_floor_pro', name: '무지개 LED 타일', icon: '🟪', costJelly: 26000, jellyPerSec: 2.8 }
+          { id: 'karaoke_floor_basic', name: '반짝 댄스 플로어', icon: '✨', img: 'assets/zones/icons/speaker.svg', costJelly: 9800, jellyPerSec: 1.1 },
+          { id: 'karaoke_floor_pro', name: '무지개 LED 타일', icon: '🟪', img: 'assets/zones/icons/disco-ball.svg', costJelly: 26000, jellyPerSec: 2.8 }
         ]
       }
     ]
@@ -189,32 +210,36 @@ export const ZONES = [
     shortName: '게임존',
     icon: '🕹️',
     desc: '반짝이는 게임기가 줄지어 선 오락 존',
-    x: 5400,
+    x: VILLAGE_X + 300,
+    y: VILLAGE_Y + ZONE_WORLD_HEIGHT,
     width: ZONE_WIDTH,
+    height: ZONE_HEIGHT,
+    dir: 'south',
+    tabIcon: 'assets/zones/icons/arcade-cabinet.svg',
     unlockCost: { jelly: 70000, stars: 140 },
     theme: { sky: '#DCE9FB', ground: '#A9BEE0', deep: '#4A5E9E', accent: '#F2B134' },
     bg: 'assets/zones/zone-arcade.svg',
-    mascot: { name: '픽셀', body: '#EEF3FE', fur: '#B9C9EC', stripe: '#7E97D4', accent: '#4A5E9E', mark: '🕹️' },
+    mascot: { name: '픽셀', img: 'assets/zones/cats/cat-arcade.svg', body: '#EEF3FE', fur: '#B9C9EC', stripe: '#7E97D4', accent: '#4A5E9E', mark: '🕹️' },
     facilities: [
       {
-        id: 'cabinet', name: '게임기', icon: '🕹️',
+        id: 'cabinet', name: '게임기', icon: '🕹️', img: 'assets/zones/icons/arcade-cabinet.svg',
         options: [
-          { id: 'arcade_cabinet_basic', name: '레트로 오락기', icon: '🕹️', costJelly: 40000, jellyPerSec: 28.0, desc: '동전 넣는 소리가 경쾌해요' },
-          { id: 'arcade_cabinet_pro', name: '네온 아케이드 캐비닛', icon: '👾', costJelly: 120000, jellyPerSec: 76.0, desc: '화면 속 모험이 살아 움직여요' }
+          { id: 'arcade_cabinet_basic', name: '레트로 오락기', icon: '🕹️', img: 'assets/zones/icons/arcade-cabinet.svg', costJelly: 40000, jellyPerSec: 28.0, desc: '동전 넣는 소리가 경쾌해요' },
+          { id: 'arcade_cabinet_pro', name: '네온 아케이드 캐비닛', icon: '👾', img: 'assets/zones/icons/arcade-cabinet.svg', costJelly: 120000, jellyPerSec: 76.0, desc: '화면 속 모험이 살아 움직여요' }
         ]
       },
       {
-        id: 'claw', name: '뽑기 기계', icon: '🧸',
+        id: 'claw', name: '뽑기 기계', icon: '🧸', img: 'assets/zones/icons/claw-machine.svg',
         options: [
-          { id: 'arcade_claw_basic', name: '인형 뽑기 기계', icon: '🧸', costJelly: 50000, jellyPerSec: 35.0, desc: '젤리 인형이 가득 들어 있어요' },
-          { id: 'arcade_claw_pro', name: '황금 집게 크레인', icon: '🏗️', costJelly: 150000, jellyPerSec: 95.0, desc: '집게 힘이 남달라요' }
+          { id: 'arcade_claw_basic', name: '인형 뽑기 기계', icon: '🧸', img: 'assets/zones/icons/claw-machine.svg', costJelly: 50000, jellyPerSec: 35.0, desc: '젤리 인형이 가득 들어 있어요' },
+          { id: 'arcade_claw_pro', name: '황금 집게 크레인', icon: '🏗️', img: 'assets/zones/icons/claw-machine.svg', costJelly: 150000, jellyPerSec: 95.0, desc: '집게 힘이 남달라요' }
         ]
       },
       {
-        id: 'racing', name: '레이싱 코너', icon: '🏎️',
+        id: 'racing', name: '레이싱 코너', icon: '🏎️', img: 'assets/zones/icons/star-neon.svg',
         options: [
-          { id: 'arcade_racing_basic', name: '미니 레이싱 시트', icon: '🏎️', costJelly: 62000, jellyPerSec: 43.0, desc: '핸들을 돌리면 의자가 기울어요' },
-          { id: 'arcade_racing_pro', name: 'VR 레이싱 캡슐', icon: '🥽', costJelly: 185000, jellyPerSec: 118.0, desc: '구름 위를 달리는 기분이에요' }
+          { id: 'arcade_racing_basic', name: '미니 레이싱 시트', icon: '🏎️', img: 'assets/zones/icons/star-neon.svg', costJelly: 62000, jellyPerSec: 43.0, desc: '핸들을 돌리면 의자가 기울어요' },
+          { id: 'arcade_racing_pro', name: 'VR 레이싱 캡슐', icon: '🥽', img: 'assets/zones/icons/paw-neon.svg', costJelly: 185000, jellyPerSec: 118.0, desc: '구름 위를 달리는 기분이에요' }
         ]
       }
     ],
@@ -222,15 +247,15 @@ export const ZONES = [
       {
         id: 'wall', kind: 'wall', name: '벽 장식', icon: '👾',
         options: [
-          { id: 'arcade_wall_basic', name: '픽셀 아트 액자', icon: '🖼️', costStars: 80, jellyPerSec: 3.2 },
-          { id: 'arcade_wall_pro', name: '홀로그램 랭킹 보드', icon: '🏆', costStars: 160, jellyPerSec: 7.0 }
+          { id: 'arcade_wall_basic', name: '픽셀 아트 액자', icon: '🖼️', img: 'assets/zones/icons/star-neon.svg', costStars: 80, jellyPerSec: 3.2 },
+          { id: 'arcade_wall_pro', name: '홀로그램 랭킹 보드', icon: '🏆', img: 'assets/zones/icons/paw-neon.svg', costStars: 160, jellyPerSec: 7.0 }
         ]
       },
       {
         id: 'floor', kind: 'floor', name: '바닥 장식', icon: '🟦',
         options: [
-          { id: 'arcade_floor_basic', name: '격자 네온 카펫', icon: '🟦', costJelly: 26000, jellyPerSec: 2.4 },
-          { id: 'arcade_floor_pro', name: '우주 무늬 러그', icon: '🌌', costJelly: 68000, jellyPerSec: 6.0 }
+          { id: 'arcade_floor_basic', name: '격자 네온 카펫', icon: '🟦', img: 'assets/zones/icons/string-lights.svg', costJelly: 26000, jellyPerSec: 2.4 },
+          { id: 'arcade_floor_pro', name: '우주 무늬 러그', icon: '🌌', img: 'assets/zones/icons/signpost.svg', costJelly: 68000, jellyPerSec: 6.0 }
         ]
       }
     ]
@@ -238,7 +263,6 @@ export const ZONES = [
 ];
 
 export const ZONE_IDS = ZONES.map(z => z.id);
-export const TOTAL_WORLD_WIDTH = ZONES[ZONES.length - 1].x + ZONES[ZONES.length - 1].width; // 6600
 
 export function getZoneById(zoneId) {
   return ZONES.find(z => z.id === zoneId) || null;
@@ -282,20 +306,42 @@ export function canUnlockZone(state, zoneId) {
   return { ok: true, reason: 'ok', missingJelly: 0, missingStars: 0, prevZoneId: prev?.id || null };
 }
 
-// 오픈된 존의 동쪽 끝 좌표 (마을만 열려 있으면 1800)
-export function getUnlockedWorldWidth(state) {
-  let end = VILLAGE_WIDTH;
-  for (const zone of ZONES) {
-    if (isZoneUnlocked(state, zone.id)) end = Math.max(end, zone.x + zone.width);
-  }
-  return end;
+export function getZoneRect(zone) {
+  return { minX: zone.x, minY: zone.y, maxX: zone.x + zone.width, maxY: zone.y + zone.height };
 }
 
-// 카메라가 이동할 수 있는 월드 너비: 오픈 끝 + 다음 잠긴 존 미리보기
-export function getCameraWorldWidth(state) {
+// 다음 잠긴 존 중 마을과 맞닿은 쪽에서 미리보기 폭만큼만 카메라가 들어갈 수 있는 영역
+export function getZonePreviewRect(zone) {
+  const r = getZoneRect(zone);
+  const p = ZONE_PREVIEW_WIDTH;
+  if (zone.dir === 'east') return { ...r, maxX: r.minX + p };
+  if (zone.dir === 'west') return { ...r, minX: r.maxX - p };
+  if (zone.dir === 'north') return { ...r, minY: r.maxY - p };
+  if (zone.dir === 'south') return { ...r, maxY: r.minY + p };
+  return r;
+}
+
+// 카메라 이동 가능 영역: 마을 + 오픈된 존 + 다음 잠긴 존 미리보기의 합집합 경계
+export function getCameraBounds(state) {
+  let bounds = getZoneRect(ZONES[0]);
   const next = getNextLockedZone(state);
-  const preview = next ? ZONE_PREVIEW_WIDTH : 0;
-  return Math.min(TOTAL_WORLD_WIDTH, getUnlockedWorldWidth(state) + preview);
+  for (const zone of ZONES) {
+    let r = null;
+    if (isZoneUnlocked(state, zone.id)) r = getZoneRect(zone);
+    else if (next && zone.id === next.id) r = getZonePreviewRect(zone);
+    if (!r) continue;
+    bounds = {
+      minX: Math.min(bounds.minX, r.minX), minY: Math.min(bounds.minY, r.minY),
+      maxX: Math.max(bounds.maxX, r.maxX), maxY: Math.max(bounds.maxY, r.maxY)
+    };
+  }
+  return bounds;
+}
+
+// (구 API 호환) 카메라 영역의 가로 폭
+export function getCameraWorldWidth(state) {
+  const b = getCameraBounds(state);
+  return b.maxX - b.minX;
 }
 
 export function findZoneFacilityOption(zoneId, slotId, itemId) {

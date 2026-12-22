@@ -121,10 +121,10 @@ const ASSETS = [
   './assets/world/bg-boutique.png',
   './assets/world/bg-arcade.png',
   './assets/world/bg-parchment.png',
-  './assets/zones/zone-lab.webp',
-  './assets/zones/zone-camp.webp',
-  './assets/zones/zone-karaoke.webp',
-  './assets/zones/zone-arcade.webp',
+  './assets/zones/zone-lab.svg',
+  './assets/zones/zone-camp.svg',
+  './assets/zones/zone-karaoke.svg',
+  './assets/zones/zone-arcade.svg',
 ];
 
 self.addEventListener('install', (event) => {

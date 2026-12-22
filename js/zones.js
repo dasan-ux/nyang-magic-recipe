@@ -1,7 +1,7 @@
 // 냥이네 마법의 레시피 - 맵 확장 존 시스템 1단계 (v84)
 // 월드맵을 동쪽으로 넓히는 존 스트립: 마을(기존 1800px) + 신규 4존(각 1200px).
 // 이 모듈은 DOM에 의존하지 않는 순수 데이터·로직만 담아 node:test로 단위 테스트할 수 있다.
-// 아트·이름·문구는 모두 이 프로젝트를 위해 새로 만든 오리지널이다. 존 배경은 assets/zones/*.webp 수채화 이미지.
+// 아트·이름·문구는 모두 이 프로젝트를 위해 새로 만든 오리지널이다. 존 배경은 assets/zones/*.svg 수채화 이미지.
 
 export const ZONE_WORLD_HEIGHT = 1260;
 export const VILLAGE_WIDTH = 1800;
@@ -37,7 +37,7 @@ export const ZONES = [
     width: ZONE_WIDTH,
     unlockCost: { jelly: 2000, stars: 12 },
     theme: { sky: '#D9F2EE', ground: '#BFE3D8', deep: '#3E8E7E', accent: '#2BB3A3' },
-    bg: 'assets/zones/zone-lab.webp',
+    bg: 'assets/zones/zone-lab.svg',
     mascot: { name: '비커', body: '#F4FBF8', fur: '#BFE8DC', stripe: '#7FC8B8', accent: '#2BB3A3', mark: '🧪' },
     facilities: [
       {
@@ -89,7 +89,7 @@ export const ZONES = [
     width: ZONE_WIDTH,
     unlockCost: { jelly: 8000, stars: 30 },
     theme: { sky: '#FDEBD2', ground: '#A9C98A', deep: '#6B8F4E', accent: '#E8833A' },
-    bg: 'assets/zones/zone-camp.webp',
+    bg: 'assets/zones/zone-camp.svg',
     mascot: { name: '모닥이', body: '#FFF1DE', fur: '#F2B879', stripe: '#D97F35', accent: '#E8833A', mark: '🔥' },
     facilities: [
       {
@@ -141,7 +141,7 @@ export const ZONES = [
     width: ZONE_WIDTH,
     unlockCost: { jelly: 25000, stars: 70 },
     theme: { sky: '#F3E2F7', ground: '#D9B8E6', deep: '#8E5EA8', accent: '#E05A9C' },
-    bg: 'assets/zones/zone-karaoke.webp',
+    bg: 'assets/zones/zone-karaoke.svg',
     mascot: { name: '에코', body: '#FFF0F7', fur: '#F4B8D4', stripe: '#DE7FAE', accent: '#E05A9C', mark: '🎤' },
     facilities: [
       {
@@ -193,7 +193,7 @@ export const ZONES = [
     width: ZONE_WIDTH,
     unlockCost: { jelly: 70000, stars: 140 },
     theme: { sky: '#DCE9FB', ground: '#A9BEE0', deep: '#4A5E9E', accent: '#F2B134' },
-    bg: 'assets/zones/zone-arcade.webp',
+    bg: 'assets/zones/zone-arcade.svg',
     mascot: { name: '픽셀', body: '#EEF3FE', fur: '#B9C9EC', stripe: '#7E97D4', accent: '#4A5E9E', mark: '🕹️' },
     facilities: [
       {

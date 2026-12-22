@@ -284,7 +284,7 @@ export const COSTUME_PNG_MAP = {
 
 // 수채화 PNG를 기존 x·y·s·rot 앵커(0~100 프레임 기준)에 맞춰 배치하기 위한 슬롯별 박스
 // w·h: 프레임 대비 박스 크기(% × s), px·py: 앵커가 박스의 어느 지점인지(%), dy: 앵커 아래로 미세 이동(× s), op: object-position
-const COSTUME_PNG_GEOM = {
+export const COSTUME_PNG_GEOM = {
   hat:     { w: 68, h: 44, px: 50, py: 100, dy: 3, op: 'center bottom' },
   ribbon:  { w: 64, h: 68, px: 50, py: 50,  dy: 0, op: 'center' },
   flower:  { w: 72, h: 68, px: 50, py: 56,  dy: 0, op: 'center' },
@@ -293,7 +293,7 @@ const COSTUME_PNG_GEOM = {
   aura:    { w: 92, h: 92, px: 50, py: 50,  dy: 0, op: 'center' }
 };
 // 슬롯 기본값에서 조금 조정이 필요한 아이템만
-const COSTUME_PNG_OVERRIDES = {
+export const COSTUME_PNG_OVERRIDES = {
   nck_pearl: { dy: 8 }
 };
 

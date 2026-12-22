@@ -39,17 +39,23 @@ import { renderMergeView, canFulfillOrder } from './views/mergeView.js';
 import { renderCatsView } from './views/catsView.js';
 import { renderMinigameView } from './views/minigameView.js';
 import { renderAlbumView, getReadyMissionCounts } from './views/albumView.js';
+import {
+  PHOTO_CARD_FRAMES, PHOTO_CARD_MEMO_MAX,
+  renderRoomPhotoCard, renderPhotoCardModal, isPhotoShareSupported, getPhotoCardFileName
+} from './photoCard.js';
 
 // ===== 앱 버전 · 패치 노트 (새 버전 배포 시 APP_VERSION과 sw.js CACHE_NAME을 함께 올려요) =====
-const APP_VERSION = 'v76';
+const APP_VERSION = 'v77';
 const APP_VERSION_STORAGE_KEY = 'nyang_seen_version';
 const NEWS_DATE_STORAGE_KEY = 'nyang_last_news_date';
 const GUESTBOOK_NICK_KEY = 'nyang_guestbook_nick_v1';
 const GUESTBOOK_CAT_KEY = 'nyang_guestbook_cat_v1';
+const PHOTO_FRAME_KEY = 'nyang_photo_frame_v1';
+const PHOTO_MEMO_KEY = 'nyang_photo_memo_v1';
 const PATCH_NOTES = [
-  { icon: '🎁', text: '첫 화면 왼쪽 아래에 🎁 출석·퀘스트 칩이 생겼어요 — 받을 보상이 있으면 빨간 배지 숫자로 알려줘요' },
-  { icon: '🐾', text: '7일 출석 보드: 하루 1회 발바닥 도장을 찍으면 1일차 ★15부터 7일차 ★100+젤리 30,000까지! 7일 완주 후 다음 날 다시 1일차로 순환해요' },
-  { icon: '🎯', text: '일일 퀘스트 4종(쓰다듬기 3회 · 오락실 1판 · 꾸미기/한정 상점 · 합성/간식)을 모두 받으면 올클리어 보너스 ★40+젤리 6,000!' }
+  { icon: '📸', text: '방 화면 오른쪽 위 📸 버튼을 누르면 지금 꾸민 방을 수채화 엽서 포토카드로 찍어줘요' },
+  { icon: '🖼️', text: '벽지·가구 위치·크기·회전·고양이 의상까지 실제 방 그대로! 프레임 3종(양피지 클래식·벚꽃 편지지·밤하늘 별빛)과 한 줄 메모를 넣어요' },
+  { icon: '💾', text: '1080×1350 고해상도 PNG로 저장하거나 공유하기로 바로 보내요 — 층 이름·냥이 이름·날짜·수집 도장이 함께 찍혀요' }
 ];
 
 const { state: initialState, offlineReward: initialOffline } = loadState();
@@ -145,8 +151,21 @@ const app = {
     catId: '',
     nickname: '',
     message: ''
+  },
+  // v77 방 스냅샷 & 포토카드 저장 상태 (프레임·메모는 localStorage 에 기억)
+  photoCard: {
+    frame: 'parchment',
+    memo: '',
+    dataUrl: '',
+    fileName: '',
+    meta: null,
+    loading: false,
+    error: '',
+    seq: 0
   }
 };
+
+loadPhotoCardPrefs();
 
 audio.setEnabled(app.state.settings.sound);
 audio.setTheme(app.state.settings.soundTheme || 'cozy');
@@ -2554,6 +2573,117 @@ function renderModal() {
     modalRoot.innerHTML = renderDailyBoardModal();
   } else if (m.type === 'guestbook') {
     modalRoot.innerHTML = renderGuestbookModal(m);
+  } else if (m.type === 'photo-card') {
+    modalRoot.innerHTML = renderPhotoCardModal({
+      frame: app.photoCard.frame,
+      memo: app.photoCard.memo,
+      dataUrl: app.photoCard.dataUrl,
+      canShare: isPhotoShareSupported(),
+      floorName: (HOUSE_FLOORS.find(f => f.id === app.activeFloor) || HOUSE_FLOORS[0]).shortName
+    });
+  }
+}
+
+// ===== v77 방 스냅샷 · 포토카드 저장 =====
+function loadPhotoCardPrefs() {
+  const savedFrame = safeLocalGet(PHOTO_FRAME_KEY);
+  const savedMemo = safeLocalGet(PHOTO_MEMO_KEY);
+  app.photoCard.frame = PHOTO_CARD_FRAMES.some(f => f.id === savedFrame) ? savedFrame : 'parchment';
+  app.photoCard.memo = String(savedMemo || '').slice(0, PHOTO_CARD_MEMO_MAX);
+}
+
+function setPhotoCardLoadingUi(loading, failed = false) {
+  const img = document.getElementById('photoCardPreview');
+  const overlay = document.getElementById('photoPreviewLoading');
+  if (!img || !overlay) return;
+  if (loading) {
+    if (!app.photoCard.dataUrl) {
+      img.hidden = true;
+      overlay.hidden = false;
+    }
+    return;
+  }
+  if (failed) {
+    overlay.hidden = false;
+    overlay.classList.add('is-error');
+    overlay.innerHTML = '<span class="ppl-ico">😿</span><span>포토카드를 그리지 못했어요. 잠시 후 다시 열어 주세요.</span>';
+    return;
+  }
+  overlay.hidden = true;
+  overlay.classList.remove('is-error');
+  if (img.getAttribute('src') !== app.photoCard.dataUrl) img.src = app.photoCard.dataUrl;
+  img.hidden = false;
+  img.dataset.ready = '1';
+  img.dataset.frame = app.photoCard.frame;
+  img.dataset.photoMeta = JSON.stringify(app.photoCard.meta || {});
+}
+
+let photoCardRefreshTimer = null;
+function schedulePhotoCardRefresh(delay = 160) {
+  clearTimeout(photoCardRefreshTimer);
+  photoCardRefreshTimer = setTimeout(() => { refreshPhotoCard(); }, delay);
+}
+
+async function refreshPhotoCard() {
+  if (!app.modal || app.modal.type !== 'photo-card') return;
+  clearTimeout(photoCardRefreshTimer);
+  const seq = ++app.photoCard.seq;
+  app.photoCard.loading = true;
+  setPhotoCardLoadingUi(true);
+  try {
+    const res = await renderRoomPhotoCard(app.state, app.activeFloor, {
+      frame: app.photoCard.frame,
+      memo: app.photoCard.memo
+    });
+    if (seq !== app.photoCard.seq) return;
+    if (!app.modal || app.modal.type !== 'photo-card') return;
+    app.photoCard.dataUrl = res.dataUrl;
+    app.photoCard.fileName = res.meta.fileName;
+    app.photoCard.meta = res.meta;
+    app.photoCard.loading = false;
+    app.photoCard.error = '';
+    setPhotoCardLoadingUi(false);
+  } catch (err) {
+    if (seq !== app.photoCard.seq) return;
+    app.photoCard.loading = false;
+    app.photoCard.error = String((err && err.message) || err);
+    setPhotoCardLoadingUi(false, true);
+  }
+}
+
+function downloadPhotoCardPng() {
+  if (!app.photoCard.dataUrl) return false;
+  const fileName = app.photoCard.fileName || getPhotoCardFileName(app.activeFloor);
+  const a = document.createElement('a');
+  a.href = app.photoCard.dataUrl;
+  a.download = fileName;
+  a.rel = 'noopener';
+  a.style.display = 'none';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  return true;
+}
+
+async function sharePhotoCard() {
+  if (!app.photoCard.dataUrl) return;
+  try {
+    const blob = await (await fetch(app.photoCard.dataUrl)).blob();
+    const fileName = app.photoCard.fileName || getPhotoCardFileName(app.activeFloor);
+    const file = new File([blob], fileName, { type: 'image/png' });
+    const title = '냥이네 쉐어하우스 포토카드';
+    const text = app.photoCard.memo || '오늘의 아늑한 방 스냅샷';
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      await navigator.share({ files: [file], title, text });
+      audio.pop();
+    } else if (typeof navigator.share === 'function') {
+      await navigator.share({ title, text });
+      audio.pop();
+    }
+  } catch (err) {
+    if (!err || err.name !== 'AbortError') {
+      showToast('공유를 완료하지 못했어요. PNG 저장을 이용해 주세요.');
+    }
   }
 }
 
@@ -4104,6 +4234,45 @@ document.addEventListener('click', (e) => {
         setTimeout(() => document.getElementById('catChatInput')?.focus(), 80);
         return;
 
+      case 'open-photo-card':
+        audio.pop();
+        app.photoCard.dataUrl = '';
+        app.photoCard.fileName = '';
+        app.photoCard.meta = null;
+        app.modal = { type: 'photo-card' };
+        renderModal();
+        refreshPhotoCard();
+        return;
+
+      case 'select-photo-frame': {
+        const frameId = btn.dataset.frame || '';
+        if (!PHOTO_CARD_FRAMES.some(f => f.id === frameId)) return;
+        audio.pop();
+        app.photoCard.frame = frameId;
+        safeLocalSet(PHOTO_FRAME_KEY, frameId);
+        document.querySelectorAll('.photo-frame-pill').forEach(b => {
+          const on = b.dataset.frame === frameId;
+          b.classList.toggle('active', on);
+          b.setAttribute('aria-selected', on ? 'true' : 'false');
+        });
+        const card = document.querySelector('.photo-card-modal');
+        if (card) card.dataset.photoFrame = frameId;
+        refreshPhotoCard();
+        return;
+      }
+
+      case 'photo-download': {
+        if (downloadPhotoCardPng()) {
+          audio.chime();
+          showToast('📸 포토카드 PNG를 저장했어요!');
+        }
+        return;
+      }
+
+      case 'photo-share':
+        sharePhotoCard();
+        return;
+
       case 'select-chat-cat':
         audio.pop();
         app.chatCatId = btn.dataset.catId;
@@ -5299,6 +5468,12 @@ document.addEventListener('input', (e) => {
     app.guestbook.message = String(el.value || '').slice(0, 200);
     const counter = document.getElementById('guestbookCount');
     if (counter) counter.textContent = `${app.guestbook.message.length}/200`;
+  } else if (el.id === 'photoMemoInput') {
+    app.photoCard.memo = String(el.value || '').slice(0, PHOTO_CARD_MEMO_MAX);
+    safeLocalSet(PHOTO_MEMO_KEY, app.photoCard.memo);
+    const counter = document.getElementById('photoMemoCount');
+    if (counter) counter.textContent = `${app.photoCard.memo.length}/${PHOTO_CARD_MEMO_MAX}`;
+    schedulePhotoCardRefresh(180);
   }
 });
 
@@ -5306,6 +5481,11 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && document.activeElement?.id === 'catChatInput') {
     e.preventDefault();
     sendCatChatMessage();
+  }
+  if (e.key === 'Enter' && document.activeElement?.id === 'photoMemoInput') {
+    e.preventDefault();
+    document.activeElement.blur();
+    refreshPhotoCard();
   }
   if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && document.activeElement?.id === 'guestbookMessage') {
     e.preventDefault();

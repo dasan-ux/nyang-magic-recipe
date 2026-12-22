@@ -343,6 +343,8 @@ export function renderWorldMap(ctx) {
               ` : ''}
               <div class="particle-layer" id="particleLayer"></div>
             </div>
+            ${isFloorUnlocked ? `<button type="button" class="wm-photo-btn" data-action="open-photo-card"
+                    aria-label="방 스냅샷 포토카드" title="📸 방 스냅샷 · 포토카드로 저장">📸</button>` : ''}
           </div>
 
           ${splitPanel ? '' : `

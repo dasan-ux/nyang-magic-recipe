@@ -9483,6 +9483,17 @@ body.room-split-open .wm-photo-btn {
   opacity: 0;
   pointer-events: none !important;
 }
+.world-cats-fx {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  overflow: visible;
+  pointer-events: none;
+}
+.world-cats-fx.is-paused {
+  visibility: hidden;
+  opacity: 0;
+}
 .world-cat-actor {
   position: absolute;
   left: 0;

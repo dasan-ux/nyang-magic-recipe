@@ -54,6 +54,7 @@ const STATE_CLASSES = [
 ];
 
 let layerEl = null;
+let fxEl = null;           // 반응(말풍선·하트) 전용 레이어 — 건물·랜드마크(z12~15) 위에 떠야 가려지지 않는다
 const actors = new Map(); // catId -> { el, st, costume, name }
 let layerPaused = false;
 
@@ -91,6 +92,22 @@ function ensureLayer() {
   layerEl.className = 'world-cats-layer';
   layerEl.setAttribute('aria-label', '마을을 산책하는 수집 고양이들');
   return layerEl;
+}
+
+function ensureFxLayer() {
+  if (fxEl) return fxEl;
+  fxEl = document.createElement('div');
+  fxEl.id = 'worldCatsFx';
+  fxEl.className = 'world-cats-fx';
+  fxEl.setAttribute('aria-hidden', 'true');
+  return fxEl;
+}
+
+function attachFxLayerToCanvas() {
+  ensureFxLayer();
+  const canvas = document.querySelector('#worldCanvas');
+  if (canvas && fxEl.parentNode !== canvas) canvas.appendChild(fxEl);
+  fxEl.classList.toggle('is-paused', layerPaused);
 }
 
 function isLive(app) {
@@ -380,6 +397,7 @@ export function mountWorldCats(rootEl, app) {
   }
   layerPaused = !isLive(app);
   layerEl.classList.toggle('is-paused', layerPaused);
+  attachFxLayerToCanvas();
   syncActors(app);
 }
 
@@ -388,6 +406,7 @@ export function syncWorldCatsPaused(app) {
   if (!layerEl) return;
   layerPaused = !isLive(app);
   layerEl.classList.toggle('is-paused', layerPaused);
+  if (fxEl) fxEl.classList.toggle('is-paused', layerPaused);
 }
 
 // runCatMotionLoop에서 매 프레임 호출
@@ -397,12 +416,14 @@ export function stepWorldCats(dt, now, app, period) {
     if (!layerPaused) {
       layerPaused = true;
       layerEl.classList.add('is-paused');
+      if (fxEl) fxEl.classList.add('is-paused');
     }
     return;
   }
   if (layerPaused) {
     layerPaused = false;
     layerEl.classList.remove('is-paused');
+    if (fxEl) fxEl.classList.remove('is-paused');
   }
   for (const a of actors.values()) {
     stepActor(a, dt, now, period);
@@ -413,8 +434,10 @@ export function stepWorldCats(dt, now, app, period) {
 // 쓰다듬기 반응: 하트 버스트 + 짧은 한마디 말풍선 + 윙크(이미 petCat이 하트/퀘스트 담당)
 export function reactWorldCat(catId, quote = '', opts = {}) {
   ensureLayer();
+  attachFxLayerToCanvas();
   const a = actors.get(catId);
   if (!a) return;
+  const fxHost = fxEl && fxEl.isConnected ? fxEl : layerEl;
   const now = performance.now();
   a.st.petUntil = now + PET_HOLD_MS;
   setPose(a, 'wink', '😉💕', a.st.petUntil);
@@ -422,17 +445,17 @@ export function reactWorldCat(catId, quote = '', opts = {}) {
 
   const st = a.st;
   // 이전 말풍선이 남아 있으면 정리
-  layerEl.querySelectorAll(`.world-cat-bubble[data-cat-id="${catId}"]`).forEach(el => el.remove());
+  fxHost.querySelectorAll(`.world-cat-bubble[data-cat-id="${catId}"]`).forEach(el => el.remove());
 
   const bubble = document.createElement('div');
   bubble.className = 'world-cat-bubble';
   bubble.dataset.catId = catId;
   bubble.style.left = `${st.x.toFixed(0)}px`;
-  bubble.style.top = `${(st.y - 74).toFixed(0)}px`;
+  bubble.style.top = `${(st.y - 96).toFixed(0)}px`;
   const name = opts.name || a.name || '';
   const bonus = opts.jellyBonus ? `<span class="wcb-bonus">🐾 +${escapeHtml(opts.jellyBonus)}</span>` : '';
   bubble.innerHTML = `<span class="wcb-name">${escapeHtml(name)}</span><span class="wcb-text">${escapeHtml(quote)}</span>${bonus}`;
-  layerEl.appendChild(bubble);
+  fxHost.appendChild(bubble);
   setTimeout(() => bubble.remove(), 2800);
 
   // 하트 버스트
@@ -444,7 +467,7 @@ export function reactWorldCat(catId, quote = '', opts = {}) {
     h.style.top = `${(st.y - 54 - Math.random() * 18).toFixed(0)}px`;
     h.style.setProperty('--hx', `${((Math.random() - 0.5) * 46).toFixed(0)}px`);
     h.style.animationDelay = `${(i * 90).toFixed(0)}ms`;
-    layerEl.appendChild(h);
+    fxHost.appendChild(h);
     setTimeout(() => h.remove(), 1300 + i * 90);
   }
 }

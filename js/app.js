@@ -50,7 +50,7 @@ import { initWeatherSkyFx, setWeatherSnapshot, cycleWeatherPreview, syncWeatherF
 import { mountWorldCats, syncWorldCatsPaused, stepWorldCats, reactWorldCat } from './worldCats.js';
 
 // ===== 앱 버전 · 패치 노트 (새 버전 배포 시 APP_VERSION과 sw.js CACHE_NAME을 함께 올려요) =====
-const APP_VERSION = 'v88';
+const APP_VERSION = 'v89';
 const APP_VERSION_STORAGE_KEY = 'nyang_seen_version';
 const NEWS_DATE_STORAGE_KEY = 'nyang_last_news_date';
 const GUESTBOOK_NICK_KEY = 'nyang_guestbook_nick_v1';
@@ -3300,7 +3300,7 @@ function goHomeScreen() {
   worldCam.targetY = null;
   worldCam.targetScale = null;
   worldCam.isDragging = false;
-  worldCam.x = WORLD_LANDMARKS.room.x;
+  worldCam.x = VILLAGE_X + WORLD_LANDMARKS.room.x;
   worldCam.y = getRoomHomeY();
   worldCam.scale = getDefaultCamScale();
   worldCam.initialized = true;

@@ -144,120 +144,105 @@ const ZONE_SLOT_POS = [
   { x: 215, y: 790 }, { x: 600, y: 850 }, { x: 985, y: 790 }
 ];
 
-function renderZoneArtSvg(zone) {
-  const t = zone.theme;
-  const gid = `zoneSky-${zone.id}`;
-  let motif = '';
-  if (zone.id === 'lab') {
-    motif = `
-      <g opacity="0.95">
-        <path d="M180 560 L235 380 L290 560 Z" fill="#FFFFFF" opacity="0.55"/>
-        <path d="M196 500 L274 500 L290 560 L180 560 Z" fill="${t.accent}" opacity="0.75"/>
-        <rect x="222" y="330" width="26" height="70" rx="8" fill="#FFFFFF" opacity="0.7"/>
-        <circle cx="228" cy="525" r="10" fill="#FFFFFF" opacity="0.8"/><circle cx="252" cy="540" r="7" fill="#FFFFFF" opacity="0.8"/>
-        <circle cx="960" cy="430" r="95" fill="#FFFFFF" opacity="0.45"/>
-        <circle cx="960" cy="455" r="72" fill="${t.accent}" opacity="0.55"/>
-        <rect x="944" y="300" width="32" height="55" rx="9" fill="#FFFFFF" opacity="0.7"/>
-        <circle cx="930" cy="470" r="12" fill="#FFFFFF" opacity="0.85"/><circle cx="985" cy="440" r="9" fill="#FFFFFF" opacity="0.85"/>
-        <g fill="#FFFFFF" opacity="0.75">
-          <circle cx="430" cy="300" r="14"/><circle cx="520" cy="240" r="10"/><circle cx="700" cy="290" r="16"/>
-          <circle cx="790" cy="220" r="9"/><circle cx="600" cy="360" r="11"/>
-        </g>
-        <rect x="120" y="610" width="960" height="18" rx="9" fill="${t.deep}" opacity="0.5"/>
-      </g>`;
-  } else if (zone.id === 'tent') {
-    motif = `
-      <g>
-        <path d="M120 620 L300 380 L480 620 Z" fill="#E8833A"/>
-        <path d="M300 380 L480 620 L360 620 Z" fill="#D96F27"/>
-        <path d="M255 620 L300 500 L345 620 Z" fill="#7A4A21"/>
-        <path d="M760 620 L920 420 L1080 620 Z" fill="#5E9E6E"/>
-        <path d="M920 420 L1080 620 L975 620 Z" fill="#4C8759"/>
-        <path d="M880 620 L920 520 L960 620 Z" fill="#33513B"/>
-        <g fill="#4C8759">
-          <path d="M90 640 L140 470 L190 640 Z"/><path d="M1010 640 L1065 450 L1120 640 Z"/>
-          <path d="M540 600 L580 470 L620 600 Z" opacity="0.8"/>
-        </g>
-        <g>
-          <ellipse cx="600" cy="700" rx="90" ry="24" fill="#8C6245"/>
-          <path d="M600 560 C645 625 640 680 600 700 C560 680 555 625 600 560Z" fill="#F2994A"/>
-          <path d="M600 610 C628 652 624 688 600 700 C576 688 572 652 600 610Z" fill="#F7C948"/>
-        </g>
-      </g>`;
-  } else if (zone.id === 'karaoke') {
-    motif = `
-      <g>
-        <path d="M240 180 L430 640 L560 640 L420 180Z" fill="#FFFFFF" opacity="0.28"/>
-        <path d="M960 180 L770 640 L640 640 L780 180Z" fill="#FFFFFF" opacity="0.28"/>
-        <ellipse cx="600" cy="660" rx="360" ry="58" fill="${t.deep}"/>
-        <ellipse cx="600" cy="646" rx="330" ry="48" fill="${t.accent}" opacity="0.85"/>
-        <circle cx="600" cy="250" r="62" fill="#E9D8F5"/>
-        <g fill="#FFFFFF" opacity="0.85">
-          <rect x="552" y="205" width="20" height="20" rx="4"/><rect x="592" y="205" width="20" height="20" rx="4"/><rect x="632" y="205" width="20" height="20" rx="4"/>
-          <rect x="552" y="245" width="20" height="20" rx="4"/><rect x="632" y="245" width="20" height="20" rx="4"/>
-          <rect x="592" y="285" width="20" height="20" rx="4"/>
-        </g>
-        <g fill="${t.deep}" opacity="0.8">
-          <ellipse cx="250" cy="430" rx="20" ry="15"/><rect x="266" y="340" width="8" height="92" rx="4"/>
-          <path d="M266 340 Q320 355 312 405 Q300 368 266 362Z"/>
-          <ellipse cx="950" cy="470" rx="20" ry="15"/><rect x="966" y="380" width="8" height="92" rx="4"/>
-          <path d="M966 380 Q1020 395 1012 445 Q1000 408 966 402Z"/>
-        </g>
-      </g>`;
-  } else if (zone.id === 'arcade') {
-    const cab = (x, color) => `
-      <g transform="translate(${x},360)">
-        <rect x="-85" y="0" width="170" height="280" rx="22" fill="${t.deep}"/>
-        <rect x="-62" y="28" width="124" height="104" rx="14" fill="#16213E"/>
-        <rect x="-62" y="28" width="124" height="104" rx="14" fill="${color}" opacity="0.55"/>
-        <circle cx="-30" cy="185" r="17" fill="${color}"/><circle cx="28" cy="185" r="17" fill="#F7C948"/>
-        <rect x="-52" y="222" width="104" height="18" rx="9" fill="#FFFFFF" opacity="0.75"/>
-      </g>`;
-    motif = `
-      ${cab(240, '#2BB3A3')}${cab(600, '#E05A9C')}${cab(960, '#F2B134')}
-      <g fill="#FFFFFF" opacity="0.8">
-        <rect x="120" y="220" width="22" height="22" rx="4"/><rect x="420" y="180" width="18" height="18" rx="4"/>
-        <rect x="760" y="230" width="22" height="22" rx="4"/><rect x="1050" y="190" width="18" height="18" rx="4"/>
-      </g>`;
-  }
-  return `
-    <svg class="zone-art-svg" viewBox="0 0 1200 1260" preserveAspectRatio="none" aria-hidden="true">
-      <defs>
-        <linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stop-color="${t.sky}"/>
-          <stop offset="46%" stop-color="${t.sky}"/>
-          <stop offset="47%" stop-color="${t.ground}"/>
-          <stop offset="100%" stop-color="${t.ground}"/>
-        </linearGradient>
-      </defs>
-      <rect x="0" y="0" width="1200" height="1260" fill="url(#${gid})"/>
-      <path d="M0 700 Q300 640 600 690 T1200 680 L1200 1260 L0 1260Z" fill="${t.deep}" opacity="0.16"/>
-      <path d="M0 980 Q360 920 720 965 T1200 950 L1200 1260 L0 1260Z" fill="${t.deep}" opacity="0.14"/>
-      ${motif}
-    </svg>`;
+// 존 배경: 마을과 같은 동화 수채화 톤의 전용 이미지 (assets/zones/*.webp, 1200x1200)
+// 스트립(1200x1260)에 cover로 깔고 지면·길이 마을과 이어지도록 아래쪽을 맞춘다.
+function renderZoneBg(zone) {
+  if (!zone.bg) return '';
+  return `<img class="zone-bg-img" src="./${zone.bg}" alt="" draggable="false" loading="lazy" />`;
 }
 
-// 존 전용 마스코트 고양이 (오리지널 SVG 캐릭터, CSS 애니메이션으로 존 안을 오간다)
+// 존 전용 마스코트 고양이: 털 무늬·귀·꼬리·얼굴·존 액세서리까지 그린 오리지널 SVG.
+// CSS 애니메이션으로 존 안을 오간다 (방향 전환 시 이름표는 반대 플립으로 유지).
 function renderZoneMascotSvg(zone) {
   const m = zone.mascot;
   if (!m) return '';
+  const uid = zone.id;
+  const accessory = {
+    lab: `
+      <g>
+        <circle cx="43" cy="41" r="11" fill="rgba(190,240,230,0.45)" stroke="#2E7D6B" stroke-width="3"/>
+        <circle cx="68" cy="41" r="11" fill="rgba(190,240,230,0.45)" stroke="#2E7D6B" stroke-width="3"/>
+        <path d="M54 39 Q55.5 36 57 39" fill="none" stroke="#2E7D6B" stroke-width="3" stroke-linecap="round"/>
+        <path d="M32 38 L22 34 M79 38 L90 33" stroke="#2E7D6B" stroke-width="3" stroke-linecap="round"/>
+        <g transform="translate(88,72)">
+          <path d="M-4 -14 L4 -14 L4 -4 L12 12 Q13 17 7 17 L-7 17 Q-13 17 -12 12 L-4 -4Z" fill="rgba(230,250,246,0.85)" stroke="#2E7D6B" stroke-width="2.4"/>
+          <path d="M-8 6 L8 6 L12 12 Q13 17 7 17 L-7 17 Q-13 17 -12 12Z" fill="#2BB3A3" opacity="0.8"/>
+          <circle cx="-3" cy="11" r="2.2" fill="#EFFFFB"/><circle cx="4" cy="13" r="1.7" fill="#EFFFFB"/>
+        </g>
+      </g>`,
+    tent: `
+      <g>
+        <path d="M34 62 Q55 74 78 62 L80 72 Q56 84 32 72Z" fill="#C65D2E"/>
+        <path d="M38 65 Q56 75 74 65" fill="none" stroke="#F2B879" stroke-width="3" stroke-dasharray="5 4" stroke-linecap="round"/>
+        <path d="M72 70 L82 92 L68 94 L64 74Z" fill="#E8833A"/>
+        <path d="M70 88 L80 87" stroke="#F7C948" stroke-width="3" stroke-linecap="round"/>
+        <g transform="translate(90,66)">
+          <path d="M0 -12 C8 -2 9 7 0 13 C-9 7 -8 -2 0 -12Z" fill="#F2994A"/>
+          <path d="M0 -3 C4 3 4 8 0 12 C-4 8 -4 3 0 -3Z" fill="#F7C948"/>
+        </g>
+      </g>`,
+    karaoke: `
+      <g>
+        <g transform="translate(84,18)">
+          <path d="M0 0 L-16 -9 Q-20 2 -14 8Z" fill="#E05A9C"/>
+          <path d="M0 0 L16 -9 Q20 2 14 8Z" fill="#F07FB4"/>
+          <circle cx="0" cy="0" r="5" fill="#C2437F"/>
+        </g>
+        <g transform="translate(92,74) rotate(24)">
+          <rect x="-3.5" y="0" width="7" height="24" rx="3.5" fill="#5A4A6E"/>
+          <circle cx="0" cy="-8" r="10" fill="#8E7CC3"/>
+          <path d="M-9 -12 Q0 -7 9 -12 M-10 -6 Q0 -1 10 -6" fill="none" stroke="#E9D8F5" stroke-width="2"/>
+        </g>
+        <path d="M14 30 q5 -7 11 -3 M104 40 q6 -6 11 -1" fill="none" stroke="#E05A9C" stroke-width="2.6" stroke-linecap="round" opacity="0.8"/>
+      </g>`,
+    arcade: `
+      <g>
+        <path d="M28 44 Q26 8 56 7 Q86 8 84 44" fill="none" stroke="#33406E" stroke-width="7" stroke-linecap="round"/>
+        <rect x="17" y="36" width="17" height="27" rx="8" fill="#4A5E9E"/>
+        <rect x="78" y="36" width="17" height="27" rx="8" fill="#4A5E9E"/>
+        <rect x="21" y="42" width="9" height="15" rx="4.5" fill="#F2B134"/>
+        <rect x="82" y="42" width="9" height="15" rx="4.5" fill="#F2B134"/>
+        <path d="M86 62 Q94 76 84 82" fill="none" stroke="#33406E" stroke-width="3.4" stroke-linecap="round"/>
+        <circle cx="82" cy="83" r="4" fill="#33406E"/>
+        <g fill="#F2B134"><rect x="8" y="66" width="7" height="7" rx="1.6"/><rect x="104" y="58" width="7" height="7" rx="1.6"/></g>
+      </g>`
+  }[zone.id] || '';
   return `
     <div class="zone-mascot" aria-hidden="true">
-      <svg viewBox="0 0 120 110" class="zone-mascot-svg">
-        <ellipse cx="60" cy="100" rx="34" ry="8" fill="rgba(40,40,60,0.18)"/>
-        <path d="M88 78 Q112 70 106 44" fill="none" stroke="${m.accent}" stroke-width="10" stroke-linecap="round"/>
-        <ellipse cx="58" cy="76" rx="34" ry="26" fill="${m.body}"/>
-        <circle cx="52" cy="42" r="27" fill="${m.body}"/>
-        <path d="M30 28 L24 6 L46 18Z" fill="${m.body}"/>
-        <path d="M74 28 L80 6 L58 18Z" fill="${m.body}"/>
-        <path d="M32 24 L29 13 L41 19Z" fill="${m.accent}" opacity="0.65"/>
-        <path d="M72 24 L75 13 L63 19Z" fill="${m.accent}" opacity="0.65"/>
-        <circle cx="43" cy="42" r="3.4" fill="#33302E"/>
-        <circle cx="62" cy="42" r="3.4" fill="#33302E"/>
-        <path d="M49 51 Q52 55 56 51" fill="none" stroke="#33302E" stroke-width="2.4" stroke-linecap="round"/>
-        <ellipse cx="35" cy="50" rx="6" ry="4" fill="${m.accent}" opacity="0.45"/>
-        <ellipse cx="70" cy="50" rx="6" ry="4" fill="${m.accent}" opacity="0.45"/>
-        <rect x="38" y="62" width="30" height="10" rx="5" fill="${m.accent}"/>
+      <svg viewBox="0 0 120 112" class="zone-mascot-svg">
+        <defs>
+          <radialGradient id="mascotBody-${uid}" cx="42%" cy="34%" r="78%">
+            <stop offset="0%" stop-color="#FFFFFF"/>
+            <stop offset="55%" stop-color="${m.body}"/>
+            <stop offset="100%" stop-color="${m.fur}"/>
+          </radialGradient>
+        </defs>
+        <ellipse cx="58" cy="104" rx="36" ry="8" fill="rgba(46,36,28,0.22)"/>
+        <path d="M86 84 Q114 80 110 50 Q108 34 96 30" fill="none" stroke="${m.fur}" stroke-width="13" stroke-linecap="round"/>
+        <path d="M86 84 Q114 80 110 50 Q108 34 96 30" fill="none" stroke="${m.stripe}" stroke-width="13" stroke-linecap="round" stroke-dasharray="7 13" opacity="0.75"/>
+        <ellipse cx="56" cy="80" rx="35" ry="27" fill="url(#mascotBody-${uid})"/>
+        <path d="M30 68 Q38 62 44 68 M66 64 Q74 60 80 66" fill="none" stroke="${m.stripe}" stroke-width="4" stroke-linecap="round" opacity="0.65"/>
+        <ellipse cx="56" cy="88" rx="17" ry="14" fill="#FFFFFF" opacity="0.75"/>
+        <ellipse cx="34" cy="101" rx="11" ry="6" fill="${m.body}" stroke="${m.fur}" stroke-width="2"/>
+        <ellipse cx="76" cy="101" rx="11" ry="6" fill="${m.body}" stroke="${m.fur}" stroke-width="2"/>
+        <path d="M31 98 v5 M37 98 v5 M73 98 v5 M79 98 v5" stroke="${m.stripe}" stroke-width="1.8" stroke-linecap="round"/>
+        <path d="M30 30 L21 4 L49 16Z" fill="${m.body}" stroke="${m.fur}" stroke-width="2" stroke-linejoin="round"/>
+        <path d="M82 30 L91 4 L63 16Z" fill="${m.body}" stroke="${m.fur}" stroke-width="2" stroke-linejoin="round"/>
+        <path d="M31 25 L27 12 L42 18Z" fill="#F6B8C8"/>
+        <path d="M81 25 L85 12 L70 18Z" fill="#F6B8C8"/>
+        <circle cx="56" cy="42" r="30" fill="url(#mascotBody-${uid})"/>
+        <path d="M42 16 q3 6 1 11 M56 13 q1 7 -1 12 M70 16 q-3 6 -1 11" fill="none" stroke="${m.stripe}" stroke-width="4" stroke-linecap="round" opacity="0.8"/>
+        <ellipse cx="56" cy="54" rx="15" ry="11" fill="#FFFFFF" opacity="0.8"/>
+        <circle cx="44" cy="42" r="4.2" fill="#33302E"/>
+        <circle cx="68" cy="42" r="4.2" fill="#33302E"/>
+        <circle cx="45.5" cy="40.5" r="1.5" fill="#FFFFFF"/>
+        <circle cx="69.5" cy="40.5" r="1.5" fill="#FFFFFF"/>
+        <path d="M53 50 Q56 48 59 50 Q58 54 56 54 Q54 54 53 50Z" fill="#E58AA5"/>
+        <path d="M56 54 Q52 59 47 56 M56 54 Q60 59 65 56" fill="none" stroke="#8A5A4C" stroke-width="2.2" stroke-linecap="round"/>
+        <ellipse cx="34" cy="51" rx="7" ry="4.4" fill="#F6A8BC" opacity="0.65"/>
+        <ellipse cx="78" cy="51" rx="7" ry="4.4" fill="#F6A8BC" opacity="0.65"/>
+        <path d="M22 46 L34 48 M23 55 L34 53 M90 46 L78 48 M89 55 L78 53" stroke="rgba(120,95,80,0.55)" stroke-width="1.8" stroke-linecap="round"/>
+        ${accessory}
       </svg>
       <span class="zone-mascot-name">${m.mark} ${m.name}</span>
     </div>`;
@@ -277,8 +262,10 @@ function renderZoneStrip(state, zone) {
               data-action="open-zone-panel" data-zone="${zone.id}"
               aria-label="${zone.name} ${slot.name} ${equipped ? equipped.name : '비어 있음'}">
         <span class="zone-slot-ico">${equipped ? equipped.icon : '＋'}</span>
-        <span class="zone-slot-label">${equipped ? equipped.name : slot.name}</span>
-        ${equipped ? `<span class="zone-slot-rate">+${equipped.jellyPerSec}/s</span>` : '<span class="zone-slot-rate muted">시설 짓기</span>'}
+        <span class="zone-slot-text">
+          <span class="zone-slot-label">${equipped ? equipped.name : slot.name}</span>
+          ${equipped ? `<span class="zone-slot-rate">+${equipped.jellyPerSec}/s</span>` : '<span class="zone-slot-rate muted">시설 짓기</span>'}
+        </span>
       </button>`;
   }).join('');
 
@@ -311,7 +298,7 @@ function renderZoneStrip(state, zone) {
     <section class="zone-strip zone-${zone.id} ${unlocked ? 'is-unlocked' : 'is-locked'}"
              style="left:${zone.x}px; top:0; width:${zone.width}px; height:${WORLD_HEIGHT}px;"
              aria-label="${zone.name}">
-      ${renderZoneArtSvg(zone)}
+      ${renderZoneBg(zone)}
       ${unlocked ? `
         <button type="button" class="zone-sign" data-action="open-zone-panel" data-zone="${zone.id}"
                 aria-label="${zone.name} 관리 열기">

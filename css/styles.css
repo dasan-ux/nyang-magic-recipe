@@ -8978,6 +8978,8 @@ body.room-split-open .snack-drawer {
   .modal-card.daily-board-modal { padding: 11px 10px 10px; }
   .db-summary { padding: 5px 7px; }
   .db-sum-main { font-size: 10.5px; gap: 4px; }
+  .db-sum-sub { font-size: 9px; gap: 4px; }
+  .db-countdown { font-size: 12.5px; }
   .db-stamp-grid { gap: 4px; }
   .db-stamp { gap: 4px; padding: 4px 4px; border-radius: 11px; }
   .db-stamp .db-stamp-mark { width: 22px; height: 22px; flex-basis: 22px; font-size: 12px; }

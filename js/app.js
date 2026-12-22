@@ -46,7 +46,7 @@ import { initWeatherSkyFx, setWeatherSnapshot, cycleWeatherPreview, syncWeatherF
 import { mountWorldCats, syncWorldCatsPaused, stepWorldCats, reactWorldCat } from './worldCats.js';
 
 // ===== 앱 버전 · 패치 노트 (새 버전 배포 시 APP_VERSION과 sw.js CACHE_NAME을 함께 올려요) =====
-const APP_VERSION = 'v80';
+const APP_VERSION = 'v81';
 const APP_VERSION_STORAGE_KEY = 'nyang_seen_version';
 const NEWS_DATE_STORAGE_KEY = 'nyang_last_news_date';
 const GUESTBOOK_NICK_KEY = 'nyang_guestbook_nick_v1';
@@ -54,9 +54,9 @@ const GUESTBOOK_CAT_KEY = 'nyang_guestbook_cat_v1';
 const PHOTO_FRAME_KEY = 'nyang_photo_frame_v1';
 const PHOTO_MEMO_KEY = 'nyang_photo_memo_v1';
 const PATCH_NOTES = [
-  { icon: '🐾', text: '마을 배경을 산책하는 고양이들의 이름표를 숨겨 마을이 한층 깔끔해졌어요' },
-  { icon: '📮', text: '방명록(우체통)은 손님 벤치 자리로, 오늘의 손님 구름이 벤치는 냥이 오락실 위로 옮겨졌어요' },
-  { icon: '🎁', text: '첫 화면 출석·퀘스트 칩을 게시판 "일일 미션" 탭으로 합쳐 7일 출석 보드·일일 퀘스트·올클리어 보너스를 한곳에서 받아요' }
+  { icon: '🐾', text: '쉐어하우스 방 안 고양이들도 이름표 없이 더 깔끔해졌어요' },
+  { icon: '🍣', text: '간식 챙겨주기가 6종으로 늘어났어요 (참치 타르트 · 연어 스테이크 · 황금 마법 츄르 플래터 추가)' },
+  { icon: '🏠', text: '어느 화면에서든 왼쪽 위 "마법의 레시피" 로고를 누르면 마을 초기 화면으로 돌아와요' }
 ];
 
 const { state: initialState, offlineReward: initialOffline } = loadState();
@@ -3211,6 +3211,65 @@ function switchTab(newTab, extra = {}) {
   if (scrollBody) scrollBody.scrollTop = 0;
 }
 
+// v81: 좌상단 '마법의 레시피' 로고 → 어느 화면에서든 열린 모달·오버레이·분할 패널을 모두 닫고
+// 마을 초기 화면(기본 카메라 중앙)으로 즉시 복귀한다.
+function goHomeScreen() {
+  // 열려 있는 모달은 기존 닫기 규칙(비밀 대화 삭제·오프라인 보상 수령 등)을 따르되,
+  // 시작 대기 중인 패치·신문 모달을 다시 띄우지 않고 조용히 닫는다.
+  if (app.modal) {
+    const prevType = app.modal.type;
+    if (prevType === 'cat-chat') app.secretChats = {};
+    if (prevType === 'daily-news') {
+      app.pendingStartupModals = (app.pendingStartupModals || []).filter(t => t !== 'news');
+    }
+    if (prevType === 'offline') {
+      app.state.jelly += app.modal.jelly;
+      app.state.hearts += app.modal.hearts;
+      app.state.stats.totalJellyEarned += app.modal.jelly;
+      saveState(app.state);
+    }
+    if (prevType === 'geo-notice' && !safeLocalGet(GEO_NOTICE_STORAGE_KEY)) {
+      safeLocalSet(GEO_NOTICE_STORAGE_KEY, 'dismissed');
+      safeLocalSet(GEO_ENABLED_STORAGE_KEY, 'off');
+    }
+    app.modal = null;
+  }
+
+  // 오락실 게임 플레이 중이면 루프·타이머·입력 리스너를 기존 정리 함수로 안전하게 해제
+  stopArcadeGame();
+  app.activeArcadeId = null;
+  if (app.autoCooking) stopAutoCooking();
+
+  app.activeTab = 'room';
+  app.showSnacks = false;
+  app.showDecorPanel = false;
+  app.decorSplitEnter = false;
+  app.houseRestoreAnim = false;
+  app.previewFurnId = null;
+  app.previewCostumeId = null;
+  app.selectedCell = null;
+  app.selectedFurnCat = null;
+  app.selectedWardrobeCatId = null;
+  app.selectedDiaryCatId = null;
+  app.speechBubble = null;
+  clearTimeout(app.speechTimer);
+
+  // 카메라를 마을 초기 화면(중앙 셰어하우스, 기본 배율)으로 즉시 이동
+  worldCam.vx = 0;
+  worldCam.vy = 0;
+  worldCam.targetX = null;
+  worldCam.targetY = null;
+  worldCam.targetScale = null;
+  worldCam.isDragging = false;
+  worldCam.x = WORLD_LANDMARKS.room.x;
+  worldCam.y = getRoomHomeY();
+  worldCam.scale = getDefaultCamScale();
+  worldCam.initialized = true;
+
+  render();
+  applyWorldCamera();
+}
+
 // v59 방꾸미기·간식 상하 분할: 상단 분할 영역 높이에 맞춰 방 카드 너비를 계산하고
 // 같은 값을 CSS 변수(--room-split-width)로 아래 패널에도 적용해 좌우 너비를 정확히 맞춘다.
 // (방 바닥·가구와 패널이 겹치지 않으면서 두 카드의 좌우 끝선이 일치)
@@ -3222,14 +3281,24 @@ function fitRoomSplitLayout() {
   const availH = top.clientHeight - (parseFloat(cs.paddingTop) || 0) - (parseFloat(cs.paddingBottom) || 0);
   const availW = top.clientWidth - (parseFloat(cs.paddingLeft) || 0) - (parseFloat(cs.paddingRight) || 0);
   if (availH <= 0 || availW <= 0) return;
-  // v67: 카드 테두리 제거(0) + 상하 패딩(20) + 층 탭(35) + 프레임 테두리(12) = 67px, 방 비율 16:11
-  const EXTRA = 0 + 8 + 12 + 35 + 12;
-  const byHeight = 42 + Math.max(0, availH - EXTRA) * (16 / 11);
+  // v81 C안: 카드 테두리(3×2=6) + 상하 패딩(8+10=18) + 층 탭(35) = 59px, 방 비율 16:11 (좌우 여백 26px)
+  const EXTRA = 6 + 18 + 35;
+  const byHeight = 26 + Math.max(0, availH - EXTRA) * (16 / 11);
   const maxWidth = Math.min(520, availW);
   const width = Math.max(120, Math.min(maxWidth, byHeight));
   const w = Math.floor(width);
   document.body.style.setProperty('--room-split-width', `${w}px`);
   card.style.width = `${w}px`;
+
+  // v81 C안: 위 방 카드 하단 ~ 아래 패널 상단 사이 틈에 놓는 나무 사다리 위치를 실측값으로 맞춘다
+  // (입장 애니메이션 transform에 영향받지 않도록 레이아웃 박스 기준 offset 값으로 계산)
+  const topRect = top.getBoundingClientRect();
+  const cardBottom = topRect.top + card.offsetTop + card.offsetHeight;
+  const splitBottom = topRect.bottom;
+  if (card.offsetHeight > 0 && splitBottom > cardBottom) {
+    document.documentElement.style.setProperty('--split-card-bottom', `${cardBottom.toFixed(1)}px`);
+    document.documentElement.style.setProperty('--split-drawer-top', `${splitBottom.toFixed(1)}px`);
+  }
 }
 
 let lastRenderedDecorCat = null;
@@ -4146,6 +4215,12 @@ document.addEventListener('click', (e) => {
       case 'close-overlay':
         audio.pop();
         switchTab('room');
+        return;
+
+      case 'go-home':
+        // v81: 좌상단 로고 클릭 → 어느 화면에서든 마을 초기 화면으로 즉시 복귀
+        audio.pop();
+        goHomeScreen();
         return;
 
       case 'world-reset-cam':
@@ -5423,6 +5498,10 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && document.activeElement?.id === 'guestbookMessage') {
     e.preventDefault();
     submitGuestbookEntry();
+  }
+  if ((e.key === 'Enter' || e.key === ' ') && document.activeElement?.dataset?.action === 'go-home') {
+    e.preventDefault();
+    document.activeElement.click();
   }
   if (e.key === 'Escape') {
     if (app.modal) {

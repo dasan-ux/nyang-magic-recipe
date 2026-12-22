@@ -134,6 +134,57 @@ function renderWorldTerrainSVG(period) {
 }
 
 // 하우스 꾸미기 · 간식 반투명 하프 드로어 (월드맵 하단에 겹쳐 떠서 방 미리보기가 실시간으로 보임!)
+// v81 C안: 꾸미기·간식 분할 모드에서 위 방 카드와 아래 패널 사이 틈을 잇는 따뜻한 오크 원목 사다리
+// (둥근 나무 기둥 2개 + 가로 발판 + 은은한 하이라이트/그림자 + 덩굴·작은 나뭇잎 포인트, pointer-events: none)
+function renderSplitLadderSvg(side) {
+  const id = side === 'left' ? 'l' : 'r';
+  return `
+    <svg class="split-ladder split-ladder-${side}" viewBox="0 0 48 46" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+      <defs>
+        <linearGradient id="ladderRail-${id}" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0" stop-color="#8E5C36"/>
+          <stop offset="0.32" stop-color="#C8915C"/>
+          <stop offset="0.58" stop-color="#E4B885"/>
+          <stop offset="0.82" stop-color="#B77E4B"/>
+          <stop offset="1" stop-color="#7E4E2C"/>
+        </linearGradient>
+        <linearGradient id="ladderRung-${id}" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0" stop-color="#EBC08C"/>
+          <stop offset="0.5" stop-color="#D29A62"/>
+          <stop offset="1" stop-color="#9A653A"/>
+        </linearGradient>
+      </defs>
+      <rect x="7" y="-3" width="9" height="52" rx="4.5" fill="url(#ladderRail-${id})"/>
+      <rect x="32" y="-3" width="9" height="52" rx="4.5" fill="url(#ladderRail-${id})"/>
+      <rect x="9.4" y="-2" width="1.8" height="50" rx="0.9" fill="#F8E3C2" opacity="0.55"/>
+      <rect x="34.4" y="-2" width="1.8" height="50" rx="0.9" fill="#F8E3C2" opacity="0.55"/>
+      <g fill="url(#ladderRung-${id})">
+        <rect x="4" y="5" width="40" height="6.4" rx="3.2"/>
+        <rect x="4" y="16" width="40" height="6.4" rx="3.2"/>
+        <rect x="4" y="27" width="40" height="6.4" rx="3.2"/>
+        <rect x="4" y="38" width="40" height="6.4" rx="3.2"/>
+      </g>
+      <g fill="#FFEBCB" opacity="0.55">
+        <rect x="8" y="6.1" width="32" height="1.5" rx="0.75"/>
+        <rect x="8" y="17.1" width="32" height="1.5" rx="0.75"/>
+        <rect x="8" y="28.1" width="32" height="1.5" rx="0.75"/>
+        <rect x="8" y="39.1" width="32" height="1.5" rx="0.75"/>
+      </g>
+      <path d="M13.5 8 C 9 12, 16 16, 11.5 21 C 8.5 24, 13 28, 11 31" fill="none" stroke="#7E9F62" stroke-width="1.5" stroke-linecap="round" opacity="0.9"/>
+      <path d="M35.5 26 C 39 30, 33 34, 37.5 39" fill="none" stroke="#7E9F62" stroke-width="1.4" stroke-linecap="round" opacity="0.85"/>
+      <g opacity="0.95">
+        <ellipse cx="8.6" cy="11.4" rx="3.4" ry="1.8" fill="#9DBE7C" transform="rotate(-32 8.6 11.4)"/>
+        <ellipse cx="15.8" cy="14.2" rx="3.1" ry="1.6" fill="#B4D292" transform="rotate(28 15.8 14.2)"/>
+        <ellipse cx="8.3" cy="23.4" rx="3.0" ry="1.6" fill="#A9C98A" transform="rotate(-26 8.3 23.4)"/>
+        <ellipse cx="39.6" cy="31.3" rx="3.2" ry="1.7" fill="#9DBE7C" transform="rotate(30 39.6 31.3)"/>
+        <ellipse cx="34.4" cy="35.8" rx="2.8" ry="1.5" fill="#B4D292" transform="rotate(-24 34.4 35.8)"/>
+        <circle cx="40.5" cy="12.5" r="1.4" fill="#D7A6B8" opacity="0.8"/>
+        <circle cx="7.5" cy="35.5" r="1.2" fill="#E7C27A" opacity="0.85"/>
+      </g>
+    </svg>
+  `;
+}
+
 export function renderWorldDrawer(ctx) {
   const {
     state, activeFloor, showSnacks, showDecorPanel, activeDecorCat, previewFurnId
@@ -486,6 +537,7 @@ export function renderWorldMap(ctx) {
         </button>
       </div>
       ${renderWorldWeatherFx()}
+      ${splitPanel ? `<div class="split-ladder-layer" id="splitLadderLayer" aria-hidden="true">${renderSplitLadderSvg('left')}${renderSplitLadderSvg('right')}</div>` : ''}
       ${splitPanel ? `<div class="decor-split-top" id="decorSplitTop">${houseLandmarkHtml}</div>` : ''}
     </div>
   `;

@@ -1214,7 +1214,6 @@ export function renderRoomSVG(state, happyCatIds = new Set(), floorId = 'kitchen
           </div>
         </div>
         <div class="cat-emote-pop">${isHappy ? '💕' : (!isHappy && care.cls === 'hungry' ? '🐟' : (isSleep ? 'zZ' : ''))}</div>
-        <span class="room-cat-nametag">${dispName}</span>
       </div>
     `;
   }).join('');

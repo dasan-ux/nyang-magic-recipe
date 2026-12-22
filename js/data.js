@@ -357,10 +357,14 @@ export function getMergeItemMeta(itemId) {
   return null;
 }
 
+// v81: 간식 3종 → 6종 확장 (기존 3종 보존 + 중간~고급 단계 3종 추가, 3열×2행 그리드)
 export const SNACKS = [
   { id: 'snack_milk', name: '따뜻한 캣밀크', icon: '🥛', cost: 75, exp: 20, hearts: 6, desc: '모든 고양이 친밀도 +20, 하트 +6' },
   { id: 'snack_fish', name: '바삭 멸치 붕어빵', icon: '🐟', cost: 190, exp: 52, hearts: 15, desc: '모든 고양이 친밀도 +52, 하트 +15' },
-  { id: 'snack_churu', name: '특제 연어 츄르', icon: '🍤', cost: 420, exp: 120, hearts: 36, desc: '모든 고양이 친밀도 +120, 하트 +36' }
+  { id: 'snack_churu', name: '특제 연어 츄르', icon: '🍤', cost: 420, exp: 120, hearts: 36, desc: '모든 고양이 친밀도 +120, 하트 +36' },
+  { id: 'snack_tuna_tart', name: '촉촉 참치 타르트', icon: '🥧', cost: 1200, exp: 260, hearts: 75, desc: '모든 고양이 친밀도 +260, 하트 +75' },
+  { id: 'snack_salmon_steak', name: '노릇 연어 스테이크', icon: '🍣', cost: 4500, exp: 600, hearts: 180, desc: '모든 고양이 친밀도 +600, 하트 +180' },
+  { id: 'snack_magic_platter', name: '황금 마법 츄르 플래터', icon: '🍱', cost: 18000, exp: 1500, hearts: 450, desc: '모든 고양이 친밀도 +1500, 하트 +450' }
 ];
 
 // 매일 자정 리셋되는 일일 퀘스트 6종!

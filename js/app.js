@@ -50,7 +50,7 @@ import { initWeatherSkyFx, setWeatherSnapshot, cycleWeatherPreview, syncWeatherF
 import { mountWorldCats, syncWorldCatsPaused, stepWorldCats, reactWorldCat } from './worldCats.js';
 
 // ===== 앱 버전 · 패치 노트 (새 버전 배포 시 APP_VERSION과 sw.js CACHE_NAME을 함께 올려요) =====
-const APP_VERSION = 'v89';
+const APP_VERSION = 'v90';
 const APP_VERSION_STORAGE_KEY = 'nyang_seen_version';
 const NEWS_DATE_STORAGE_KEY = 'nyang_last_news_date';
 const GUESTBOOK_NICK_KEY = 'nyang_guestbook_nick_v1';

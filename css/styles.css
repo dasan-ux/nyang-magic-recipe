@@ -10237,3 +10237,99 @@ body.is-playing-arcade .zone-tabs { display: none !important; }
 @media (max-width: 380px) {
   .zone-dock-btn .zone-dock-ico .ui-svg { width: 21px; height: 21px; }
 }
+
+/* ==========================================================================
+   v90: 꾸미기 분할 화면 모바일 레이아웃 수정
+   원인: fitRoomSplitLayout()이 방 미리보기 높이에 맞춰 계산한
+   --room-split-width를 아래 꾸미기 패널 너비로도 써서, 브라우저 주소창 등으로
+   화면 높이가 줄면 패널까지 좁은 기둥으로 찌그러졌다(제목·카드 이름 말줄임).
+   패널은 화면 너비 기준으로 분리하고, 방 카드는 높이 맞춤을 유지한다.
+   ========================================================================== */
+body.room-split-open .world-drawer-layer {
+  width: min(520px, calc(100vw - 16px));
+  max-width: calc(100vw - 16px);
+  box-sizing: border-box;
+}
+body.room-split-open .world-drawer-layer .world-drawer-sheet {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 12px 10px;
+}
+
+/* 헤더: 제목 칩이 잘리지 않게 줄바꿈 허용, 버튼 그룹은 오른쪽 정렬 */
+body.room-split-open .decor-inline-panel .snack-drawer-header {
+  flex-wrap: wrap;
+  gap: 6px;
+  row-gap: 6px;
+}
+body.room-split-open .decor-inline-panel .snack-drawer-header > span:first-child {
+  flex: 1 1 auto;
+  min-width: 0;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  word-break: keep-all;
+  line-height: 1.3;
+}
+body.room-split-open .decor-inline-panel .drawer-head-right {
+  margin-left: auto;
+}
+
+/* 설명 문구: 단어 단위로 자연스럽게 줄바꿈 */
+body.room-split-open .decor-cat-summary {
+  word-break: keep-all;
+  overflow-wrap: break-word;
+  line-height: 1.45;
+}
+
+/* 아이템 그리드: 패널 안에서 세로 스크롤, 카드 이름은 말줄임 대신 최대 2줄 */
+body.room-split-open .decor-inline-panel .decor-grid {
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  padding-bottom: 10px;
+}
+body.room-split-open .decor-grid > .decor-card .decor-name {
+  white-space: normal;
+  overflow: hidden;
+  text-overflow: clip;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  word-break: keep-all;
+  overflow-wrap: break-word;
+  line-height: 1.3;
+  min-height: 2.6em;
+}
+body.room-split-open .decor-grid > .decor-card .decor-btn {
+  height: auto;
+  min-height: 30px;
+  padding: 5px 3px;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  line-height: 1.25;
+}
+
+/* 층 탭: 방 카드가 좁아도 3개 탭이 모두 보이게 균등 축소 */
+.decor-split-top .wm-house-landmark.is-split .wm-floor-tabs .floor-tab {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 6px 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (max-width: 520px) {
+  /* 방 미리보기가 화면을 과하게 차지하지 않게 상단 비율을 줄이고 패널에 공간 양보 */
+  :root { --room-split-top: 40dvh; }
+  body.room-split-open .decor-grid { gap: 6px; }
+  body.room-split-open .decor-card { padding: 6px; }
+  body.room-split-open .decor-swatch { height: 50px; }
+  .decor-split-top .wm-house-landmark.is-split .wm-floor-tabs .floor-tab { font-size: 12px; }
+}
+@media (max-width: 380px) {
+  body.room-split-open .world-drawer-layer { width: calc(100vw - 12px); max-width: calc(100vw - 12px); }
+  body.room-split-open .decor-name { font-size: 10.5px; }
+}

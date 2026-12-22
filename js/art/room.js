@@ -372,7 +372,7 @@ function renderFurnitureLayerWithPng(pngSrc, altText, boxKey, zIndex, fallbackSv
   // v71: 저장된 크기(scale 0.65~1.45)를 중앙 기준으로 함께 적용
   // v72: 저장된 회전(rotate -180°~180°)도 중앙 기준으로 함께 적용
   const posStyle = `left:${pos.left}%;top:${pos.top}%;transform:translate(-50%,-50%) scale(${scale}) rotate(${rotate}deg);width:${box.w}%;height:${box.h}%`;
-  const outerAttrs = `class="room-furn-item${editMode ? ' is-draggable' : ''}${selected ? ' is-selected' : ''}" data-furn-cat="${cat}" data-furn-box="${boxKey}" data-furn-scale="${scale}" data-furn-rotate="${rotate}"${editMode ? ` title="${altText} — 한 손가락 이동 · 두 손가락 크기·회전"` : ''}`;
+  const outerAttrs = `class="room-furn-item${editMode ? ' is-draggable' : ''}${selected ? ' is-selected' : ''}" data-furn-cat="${cat}" data-furn-box="${boxKey}" data-furn-scale="${scale}" data-furn-rotate="${rotate}"${editMode ? ` title="${altText} — 드래그 이동 · 휠/핸들 크기 · Shift+휠·핸들·두 손가락 회전"` : ''}`;
 
   if (!canTryPng) {
     return `

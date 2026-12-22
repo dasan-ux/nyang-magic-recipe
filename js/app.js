@@ -19,7 +19,7 @@ import {
 } from './limitedShop.js';
 import { audio } from './audio.js';
 import { renderCatSVG, renderCostumeOverlay, getCostumePoseAnchors, renderCostumePixelBadge } from './art/cats.js';
-import { FLOOR_SPOTS, getTimePeriod, clampFurniturePos, clampFurnitureScale, clampFurnitureRotate, renderFurniturePixelBadge } from './art/room.js';
+import { FLOOR_SPOTS, FURN_BOXES, getTimePeriod, clampFurniturePos, clampFurnitureScale, clampFurnitureRotate, renderFurniturePixelBadge } from './art/room.js';
 import { getTodayKey, getTodayDisplayLabel } from './art/hiddenStages.js';
 import { icon } from './art/icons.js';
 import { ARCADE_GAMES, getTodayBonusGameIds, calcArcadeRewards } from './games/arcadeCatalog.js';
@@ -34,16 +34,15 @@ import { renderMinigameView } from './views/minigameView.js';
 import { renderAlbumView, getReadyMissionCounts } from './views/albumView.js';
 
 // ===== 앱 버전 · 패치 노트 (새 버전 배포 시 APP_VERSION과 sw.js CACHE_NAME을 함께 올려요) =====
-const APP_VERSION = 'v74';
+const APP_VERSION = 'v75';
 const APP_VERSION_STORAGE_KEY = 'nyang_seen_version';
 const NEWS_DATE_STORAGE_KEY = 'nyang_last_news_date';
 const GUESTBOOK_NICK_KEY = 'nyang_guestbook_nick_v1';
 const GUESTBOOK_CAT_KEY = 'nyang_guestbook_cat_v1';
 const PATCH_NOTES = [
-  { icon: '💎', text: '아이템에 등급이 생겼어요 — 일반 · 레어 · 에픽 · 전설(히든) 배지가 꾸미기와 옷장 카드에 보여요. 등급이 높을수록 가격이 가파르게 올라가요' },
-  { icon: '⭐', text: '전설 아이템은 발바닥 젤리와 소망 별을 함께 사용해요 (예: 🐾 1.2M + ★ 350). 의상 가격도 등급별로 크게 올랐어요' },
-  { icon: '📉', text: '방에 배치한 가구만 CPS 100%, 보관 중인 가구는 20%만 합산돼요. 쉬는 동안 모으는 보상은 최대 4시간까지만 쌓여요' },
-  { icon: '✨', text: '매일 자정(한국 시간) 새로 바뀌는 「오늘의 한정 상점」이 열렸어요 — 방 가구 2종 + 고양이 의상 2종, -15% 할인 · 오늘 1회 구매' }
+  { icon: '🖱️', text: 'PC에서도 방 꾸미기 아이템을 마우스 휠로 키우고 줄일 수 있어요 — 꾸미기 모드에서 가구 위에 마우스를 올리고 휠을 굴리면 0.65~1.45×로 부드럽게 조절돼요' },
+  { icon: '🔄', text: 'Shift+휠(또는 Alt+휠)로 가구를 -180°~180° 회전할 수 있어요 — 0° 근처는 수평으로 착 붙어요' },
+  { icon: '🎯', text: '가구를 클릭하면 점선 박스에 작은 원형 핸들 2개가 나타나요 — 우하단 핸들로 크기, 상단 핸들로 회전을 마우스·터치로 직접 끌어 조절해요' }
 ];
 
 const { state: initialState, offlineReward: initialOffline } = loadState();
@@ -566,6 +565,7 @@ function bindFurnitureDrag() {
     const next = clampFurniturePos(furnDrag.boxKey, leftPct, topPct, furnDrag.scale);
     furnDrag.el.style.left = `${next.left}%`;
     furnDrag.el.style.top = `${next.top}%`;
+    updateFurnitureGizmoGeometry();
   }, { passive: true });
 
   const finishFurnDrag = (e) => {
@@ -607,10 +607,11 @@ function applyFurnitureTransform(el, scale, rotate) {
   el.style.transform = `translate(-50%,-50%) scale(${nextScale}) rotate(${nextRotate}deg)`;
   el.dataset.furnScale = String(nextScale);
   el.dataset.furnRotate = String(nextRotate);
+  updateFurnitureGizmoGeometry();
   return { left: p.left, top: p.top, scale: nextScale, rotate: nextRotate };
 }
 
-function saveFurniturePlacement(el) {
+function saveFurniturePlacement(el, opts = {}) {
   const cat = el?.dataset.furnCat || '';
   if (!cat) return;
   const cur = readFurnitureTransform(el);
@@ -622,20 +623,30 @@ function saveFurniturePlacement(el) {
     rotate: clampFurnitureRotate(cur.rotate)
   };
   saveState(app.state);
+  // v75: 휠·핸들 조절처럼 연속으로 이어지는 조작은 팝 플래시·오클릭 차단 없이 조용히 저장
+  if (opts.quiet) {
+    updateFurnitureGizmoGeometry();
+    return;
+  }
   worldCam.lastClickBlockedUntil = Date.now() + 260;
   el.classList.add('just-moved');
   setTimeout(() => { el && el.classList.remove('just-moved'); }, 280);
+  updateFurnitureGizmoGeometry();
 }
 
 function selectFurnitureItem(cat) {
   const next = cat || null;
-  if (app.selectedFurnCat === next) return;
+  if (app.selectedFurnCat === next) {
+    syncFurnitureGizmo();
+    return;
+  }
   app.selectedFurnCat = next;
   if (worldRoot) {
     worldRoot.querySelectorAll('.room-furn-item').forEach(el => {
       el.classList.toggle('is-selected', Boolean(next) && el.dataset.furnCat === next);
     });
   }
+  syncFurnitureGizmo();
 }
 
 function getPinchGeometry(touches) {
@@ -787,10 +798,217 @@ function bindFurnitureTouchGestures() {
     const next = clampFurniturePos(furnTouch.boxKey, leftPct, topPct, furnTouch.scale);
     furnTouch.el.style.left = `${next.left}%`;
     furnTouch.el.style.top = `${next.top}%`;
+    updateFurnitureGizmoGeometry();
   }, { passive: false });
 
   worldRoot.addEventListener('touchend', () => { finishFurnitureTouch(); }, { passive: true });
   worldRoot.addEventListener('touchcancel', () => { finishFurnitureTouch(); }, { passive: true });
+}
+
+// ===== v75: PC 마우스 휠 크기·회전 & 선택 가구 크기/회전 핸들 기즈모 =====
+const FURN_WHEEL_SCALE_STEP = 0.06;
+const FURN_WHEEL_ROTATE_STEP = 6;
+let furnGizmoDrag = null;
+let furnTipTimer = null;
+
+function getSelectedFurnitureEl() {
+  if (!worldRoot || !app.showDecorPanel) return null;
+  const stage = worldRoot.querySelector('#roomSvg');
+  if (!stage) return null;
+  const selected = stage.querySelector('.room-furn-item.is-draggable.is-selected');
+  if (selected) return selected;
+  if (app.selectedFurnCat) {
+    const byCat = stage.querySelector(`.room-furn-item.is-draggable[data-furn-cat="${app.selectedFurnCat}"]`);
+    if (byCat) return byCat;
+  }
+  return null;
+}
+
+function positionFurnitureTip(tip, el) {
+  const stage = el.closest('#roomSvg');
+  if (!stage || !tip) return;
+  const sr = stage.getBoundingClientRect();
+  const er = el.getBoundingClientRect();
+  if (sr.width <= 0 || sr.height <= 0) return;
+  const cxPct = ((er.left + er.right) / 2 - sr.left) / sr.width * 100;
+  const topPct = (er.top - sr.top) / sr.height * 100;
+  tip.style.left = `${Math.max(10, Math.min(90, cxPct))}%`;
+  tip.style.top = `${Math.max(12, Math.min(96, topPct))}%`;
+}
+
+function showFurnitureTooltip(el, text) {
+  const stage = el && el.closest('#roomSvg');
+  if (!stage) return;
+  let tip = stage.querySelector('#furnEditTip');
+  if (!tip) {
+    tip = document.createElement('div');
+    tip.id = 'furnEditTip';
+    tip.className = 'furn-edit-tip';
+    tip.setAttribute('aria-hidden', 'true');
+    stage.appendChild(tip);
+  }
+  tip.textContent = text;
+  positionFurnitureTip(tip, el);
+  tip.classList.add('show');
+  clearTimeout(furnTipTimer);
+  furnTipTimer = setTimeout(() => {
+    tip.classList.remove('show');
+  }, 900);
+}
+
+function updateFurnitureGizmoGeometry() {
+  if (!worldRoot) return;
+  const gizmo = worldRoot.querySelector('#furnEditGizmo');
+  if (!gizmo) return;
+  const el = getSelectedFurnitureEl();
+  if (!el) { gizmo.remove(); return; }
+  const box = FURN_BOXES[el.dataset.furnBox || ''];
+  if (!box) { gizmo.remove(); return; }
+  const left = parseFloat(el.style.left);
+  const top = parseFloat(el.style.top);
+  const scale = clampFurnitureScale(el.dataset.furnScale);
+  const rotate = clampFurnitureRotate(el.dataset.furnRotate);
+  gizmo.style.left = `${Number.isFinite(left) ? left : 50}%`;
+  gizmo.style.top = `${Number.isFinite(top) ? top : 50}%`;
+  gizmo.style.width = `${box.w * scale}%`;
+  gizmo.style.height = `${box.h * scale}%`;
+  gizmo.style.transform = `translate(-50%,-50%) rotate(${rotate}deg)`;
+  const counterRot = `rotate(${-rotate}deg)`;
+  const rotBtn = gizmo.querySelector('.furn-handle-rotate');
+  const sclBtn = gizmo.querySelector('.furn-handle-scale');
+  if (rotBtn) rotBtn.style.transform = counterRot;
+  if (sclBtn) sclBtn.style.transform = counterRot;
+  // v75: 방 무대 가장자리에 닿은 가구는 핸들이 잘리지 않도록 박스 안쪽으로 살짝 들인다
+  const stage = el.closest('#roomSvg');
+  if (stage && rotBtn && sclBtn) {
+    const sr = stage.getBoundingClientRect();
+    const halfW = (box.w * scale) / 2;
+    const halfH = (box.h * scale) / 2;
+    const overY = sr.height > 0 ? (14 / sr.height) * 100 : 0;
+    const overX = sr.width > 0 ? (14 / sr.width) * 100 : 0;
+    rotBtn.classList.toggle('is-inside-top', (top - halfH) - overY < 0);
+    sclBtn.classList.toggle('is-inside-bottom', (top + halfH) + overY > 100);
+    sclBtn.classList.toggle('is-inside-right', (left + halfW) + overX > 100);
+  }
+  const tip = worldRoot.querySelector('#furnEditTip');
+  if (tip && tip.classList.contains('show')) positionFurnitureTip(tip, el);
+}
+
+function syncFurnitureGizmo() {
+  if (!worldRoot) return;
+  const stage = worldRoot.querySelector('#roomSvg');
+  let gizmo = worldRoot.querySelector('#furnEditGizmo');
+  const el = getSelectedFurnitureEl();
+  if (!stage || !el) {
+    if (gizmo) gizmo.remove();
+    const staleTip = worldRoot.querySelector('#furnEditTip');
+    if (staleTip) staleTip.remove();
+    return;
+  }
+  if (gizmo && gizmo.parentElement !== stage) { gizmo.remove(); gizmo = null; }
+  if (!gizmo) {
+    gizmo = document.createElement('div');
+    gizmo.id = 'furnEditGizmo';
+    gizmo.className = 'furn-edit-gizmo';
+    gizmo.setAttribute('aria-hidden', 'true');
+    gizmo.innerHTML = `
+      <button type="button" class="furn-handle furn-handle-rotate" data-furn-handle="rotate" aria-label="드래그해서 회전" title="드래그해서 회전 (Shift+휠)">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 12a8.5 8.5 0 1 1-2.6-6.1"/><path d="M20.5 4.5V9H16"/></svg>
+      </button>
+      <button type="button" class="furn-handle furn-handle-scale" data-furn-handle="scale" aria-label="드래그해서 크기 조절" title="드래그해서 크기 조절 (휠)">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19L19 5"/><path d="M12 5h7v7"/><path d="M12 19H5v-7"/></svg>
+      </button>
+    `;
+    stage.appendChild(gizmo);
+  }
+  updateFurnitureGizmoGeometry();
+}
+
+function bindFurniturePcControls() {
+  if (!worldRoot) return;
+
+  // 1) 선택 가구 핸들 드래그 (마우스·터치 포인터) — 부모 가구 이동 드래그와 충돌하지 않게 전파를 막는다
+  worldRoot.addEventListener('pointerdown', (e) => {
+    if (app.activeTab !== 'room' || !app.showDecorPanel) return;
+    const handle = e.target && e.target.closest ? e.target.closest('.furn-handle') : null;
+    if (!handle) return;
+    const el = getSelectedFurnitureEl();
+    const stage = el && el.closest('#roomSvg');
+    if (!el || !stage) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    const rect = stage.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
+    const cur = readFurnitureTransform(el);
+    const centerX = rect.left + (cur.left / 100) * rect.width;
+    const centerY = rect.top + (cur.top / 100) * rect.height;
+    furnGizmoDrag = {
+      mode: handle.dataset.furnHandle === 'rotate' ? 'rotate' : 'scale',
+      handle,
+      el,
+      pointerId: e.pointerId,
+      centerX,
+      centerY,
+      startDist: Math.max(10, Math.hypot(e.clientX - centerX, e.clientY - centerY)),
+      startAngle: Math.atan2(e.clientY - centerY, e.clientX - centerX) * 180 / Math.PI,
+      startScale: cur.scale,
+      startRotate: cur.rotate
+    };
+    el.classList.add('is-transforming');
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.stopImmediatePropagation) e.stopImmediatePropagation();
+    try { handle.setPointerCapture(e.pointerId); } catch (err) { /* 구형 브라우저 무시 */ }
+  }, { passive: false });
+
+  window.addEventListener('pointermove', (e) => {
+    if (!furnGizmoDrag) return;
+    if (furnGizmoDrag.pointerId !== undefined && e.pointerId !== furnGizmoDrag.pointerId) return;
+    const d = furnGizmoDrag;
+    if (d.mode === 'scale') {
+      const dist = Math.hypot(e.clientX - d.centerX, e.clientY - d.centerY);
+      const ratio = dist / d.startDist;
+      const applied = applyFurnitureTransform(d.el, d.startScale * ratio, d.startRotate);
+      showFurnitureTooltip(d.el, `${applied.scale.toFixed(2)}×`);
+    } else {
+      const angle = Math.atan2(e.clientY - d.centerY, e.clientX - d.centerX) * 180 / Math.PI;
+      const delta = normalizeAngleDelta(angle - d.startAngle);
+      const applied = applyFurnitureTransform(d.el, d.startScale, d.startRotate + delta);
+      showFurnitureTooltip(d.el, `${Math.round(applied.rotate)}°`);
+    }
+  }, { passive: true });
+
+  const finishFurnitureGizmoDrag = (e) => {
+    if (!furnGizmoDrag) return;
+    if (e && furnGizmoDrag.pointerId !== undefined && e.pointerId !== furnGizmoDrag.pointerId) return;
+    const d = furnGizmoDrag;
+    furnGizmoDrag = null;
+    d.el.classList.remove('is-transforming');
+    try { d.handle.releasePointerCapture(d.pointerId); } catch (err) { /* 무시 */ }
+    saveFurniturePlacement(d.el, { quiet: true });
+  };
+  window.addEventListener('pointerup', finishFurnitureGizmoDrag);
+  window.addEventListener('pointercancel', finishFurnitureGizmoDrag);
+
+  // 2) 꾸미기 모드 가구 위 마우스 휠: 크기(기본) · 회전(Shift/Alt+휠)
+  worldRoot.addEventListener('wheel', (e) => {
+    if (app.activeTab !== 'room' || !app.showDecorPanel) return;
+    const el = e.target && e.target.closest ? e.target.closest('#roomSvg .room-furn-item.is-draggable') : null;
+    if (!el) return;
+    if (e.cancelable) e.preventDefault();
+    e.stopPropagation();
+    if (!e.deltaY) return;
+    if (el.dataset.furnCat !== app.selectedFurnCat) selectFurnitureItem(el.dataset.furnCat);
+    const cur = readFurnitureTransform(el);
+    const dir = e.deltaY < 0 ? 1 : -1;
+    if (e.shiftKey || e.altKey) {
+      const applied = applyFurnitureTransform(el, cur.scale, cur.rotate + dir * FURN_WHEEL_ROTATE_STEP);
+      showFurnitureTooltip(el, `${Math.round(applied.rotate)}°`);
+    } else {
+      const applied = applyFurnitureTransform(el, cur.scale + dir * FURN_WHEEL_SCALE_STEP, cur.rotate);
+      showFurnitureTooltip(el, `${applied.scale.toFixed(2)}×`);
+    }
+    saveFurniturePlacement(el, { quiet: true });
+  }, { passive: false });
 }
 
 function showToast(msg) {
@@ -2849,6 +3067,7 @@ function renderWorld() {
   app.houseRestoreAnim = false;
   applyWorldCamera();
   syncAllCatsDOM();
+  syncFurnitureGizmo();
 }
 
 // 말풍선 표시 시간이 끝나면 월드맵 전체를 다시 그리지 않고 말풍선 요소만 제자리에서 제거한다
@@ -3937,6 +4156,8 @@ document.addEventListener('click', (e) => {
         audio.pop();
         app.activeFloor = btn.dataset.floor;
         app.previewFurnId = null;
+        app.selectedFurnCat = null;
+        furnGizmoDrag = null;
         render();
         return;
 
@@ -4507,6 +4728,7 @@ document.addEventListener('click', (e) => {
         if (app.state.furniturePlacements) delete app.state.furniturePlacements[floorId];
         furnDrag = null;
         furnTouch = null;
+        furnGizmoDrag = null;
         app.selectedFurnCat = null;
         saveState(app.state);
         showToast(hadCustom ? '이 층의 가구 위치·크기·회전을 기본값으로 되돌렸어요.' : '이미 기본 위치에 있어요.');
@@ -4729,6 +4951,12 @@ document.addEventListener('click', (e) => {
     return;
   }
 
+  // v75: 꾸미기 모드에서 가구·핸들 바깥의 빈 배경을 클릭하면 선택(핸들)을 해제
+  if (roomStage && app.showDecorPanel && app.selectedFurnCat) {
+    const onFurnitureOrGizmo = e.target.closest && e.target.closest('.room-furn-item, #furnEditGizmo');
+    if (!onFurnitureOrGizmo) selectFurnitureItem(null);
+  }
+
   const navBtn = e.target.closest('.nav-btn');
   if (navBtn) {
     audio.pop();
@@ -4814,6 +5042,7 @@ enqueuePatchNoticeIfNeeded();
 bindWorldCameraGestures();
 bindFurnitureDrag();
 bindFurnitureTouchGestures();
+bindFurniturePcControls();
 render();
 initDateTimeWeatherWidget();
 

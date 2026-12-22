@@ -189,7 +189,7 @@ export function renderWorldDrawer(ctx) {
         `).join('')}
       </div>
       <div class="decor-cat-summary">
-        <span>${currentFloorObj.shortName} 전용 배치 · 보유 ${ownedInCat}/${catItems.length}종 · <strong class="cps-rule">배치 100% · 보관 20%</strong> CPS · 한 손가락 이동, 두 손가락 크기·회전</span>
+        <span>${currentFloorObj.shortName} 전용 배치 · 보유 ${ownedInCat}/${catItems.length}종 · <strong class="cps-rule">배치 100% · 보관 20%</strong> CPS · 이동 · 핸들/휠 크기 · Shift+휠·두 손가락 회전</span>
       </div>
       <div class="decor-grid">
         ${catItems.map(item => {

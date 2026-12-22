@@ -1,4 +1,4 @@
-const CACHE_NAME = 'nyang-magic-recipe-v83';
+const CACHE_NAME = 'nyang-magic-recipe-v84';
 const ASSETS = [
   './',
   './index.html',
@@ -15,6 +15,7 @@ const ASSETS = [
   './js/photoCard.js',
   './js/weatherSky.js',
   './js/worldCats.js',
+  './js/zones.js',
   './js/audio.js',
   './js/art/icons.js',
   './js/art/cats.js',

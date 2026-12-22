@@ -9746,3 +9746,265 @@ body.room-split-open .decor-split-top .wm-house-landmark.is-split .wm-house-fram
 .split-ladder-right {
   left: calc((100% - var(--room-split-width, 374px)) / 2 + var(--room-split-width, 374px) * 0.85 - 23px);
 }
+
+/* ==========================================================================
+   v84: 맵 확장 존 시스템 1단계 (실험실·캠핑장·노래방·게임존)
+   - 마을 배경 PNG는 첫 1800x1260 영역에만 고정, 동쪽 존은 CSS/SVG 오리지널 아트
+   ========================================================================== */
+.world-canvas {
+  background-size: 1800px 1260px;
+  background-position: left top;
+  background-repeat: no-repeat;
+  background-color: #96C976;
+}
+
+.zone-strip {
+  position: absolute;
+  z-index: 3;
+  overflow: hidden;
+  pointer-events: none;
+  border-left: 6px dashed rgba(255, 253, 248, 0.55);
+}
+.zone-art-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.zone-strip button { pointer-events: auto; }
+
+.zone-sign {
+  position: absolute;
+  left: 50%;
+  top: 120px;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 12px 26px;
+  border: 3px solid rgba(90, 62, 48, 0.55);
+  border-radius: 20px;
+  background: rgba(255, 249, 240, 0.94);
+  box-shadow: 0 10px 22px rgba(58, 40, 24, 0.22), 0 4px 0 rgba(90, 62, 48, 0.45);
+  color: #4A3524;
+  cursor: pointer;
+  font-family: inherit;
+}
+.zone-sign strong { font-size: 30px; line-height: 1.15; }
+.zone-sign small { font-size: 16px; color: #7A5C40; }
+
+.zone-slot {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 240px;
+  min-height: 150px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 14px 10px;
+  border-radius: 24px;
+  border: 3px solid rgba(90, 62, 48, 0.4);
+  background: rgba(255, 253, 248, 0.9);
+  box-shadow: 0 12px 24px rgba(58, 40, 24, 0.2), 0 5px 0 rgba(90, 62, 48, 0.35);
+  color: #4A3524;
+  cursor: pointer;
+  font-family: inherit;
+}
+.zone-slot.is-empty {
+  border-style: dashed;
+  background: rgba(255, 253, 248, 0.62);
+}
+.zone-slot-ico { font-size: 52px; line-height: 1.1; }
+.zone-slot.is-empty .zone-slot-ico { color: rgba(90, 62, 48, 0.55); font-size: 44px; }
+.zone-slot-label { font-size: 21px; font-weight: 700; }
+.zone-slot-rate { font-size: 16px; font-weight: 700; color: #2E7D5B; }
+.zone-slot-rate.muted { color: #9A7B5C; font-weight: 600; }
+
+.zone-decor {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 10px 16px;
+  border-radius: 18px;
+  background: rgba(255, 253, 248, 0.82);
+  border: 2px solid rgba(90, 62, 48, 0.3);
+  color: #4A3524;
+  font-size: 15px;
+  font-weight: 700;
+}
+.zone-decor span { font-size: 40px; line-height: 1.1; }
+.zone-decor-wall { left: 70px; top: 150px; }
+.zone-decor-floor { left: 50%; bottom: 56px; transform: translateX(-50%); }
+
+.zone-mascot {
+  position: absolute;
+  left: 50%;
+  top: 1010px;
+  width: 130px;
+  margin-left: -65px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  animation: zoneMascotWander 16s ease-in-out infinite alternate;
+  will-change: transform;
+}
+.zone-mascot-svg { width: 130px; height: auto; display: block; }
+.zone-mascot-name {
+  margin-top: -6px;
+  padding: 2px 12px;
+  border-radius: 999px;
+  background: rgba(255, 249, 240, 0.92);
+  border: 2px solid rgba(90, 62, 48, 0.35);
+  color: #4A3524;
+  font-size: 16px;
+  font-weight: 700;
+  white-space: nowrap;
+  /* 마스코트가 방향을 바꿀 때 이름표 글자가 뒤집히지 않게 반대 방향으로 되돌린다 */
+  animation: zoneMascotNameFlip 16s ease-in-out infinite alternate;
+}
+@keyframes zoneMascotNameFlip {
+  0%, 46% { transform: scaleX(1); }
+  54%, 100% { transform: scaleX(-1); }
+}
+@keyframes zoneMascotWander {
+  0% { transform: translateX(-330px) scaleX(1); }
+  46% { transform: translateX(300px) scaleX(1); }
+  54% { transform: translateX(330px) scaleX(-1); }
+  100% { transform: translateX(-300px) scaleX(-1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .zone-mascot, .zone-mascot-name { animation: none; }
+}
+
+.zone-lock-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 18% 30%, rgba(240, 244, 248, 0.55) 0, rgba(240, 244, 248, 0) 34%),
+    radial-gradient(circle at 55% 62%, rgba(226, 233, 240, 0.5) 0, rgba(226, 233, 240, 0) 40%),
+    radial-gradient(circle at 85% 26%, rgba(240, 244, 248, 0.45) 0, rgba(240, 244, 248, 0) 32%),
+    linear-gradient(180deg, rgba(52, 60, 84, 0.42) 0%, rgba(52, 60, 84, 0.55) 100%);
+}
+.zone-lock-card {
+  position: absolute;
+  left: 280px;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 350px;
+  max-width: 88%;
+  padding: 26px 24px 22px;
+  border-radius: 26px;
+  background: rgba(255, 249, 240, 0.96);
+  border: 3px solid rgba(90, 62, 48, 0.5);
+  box-shadow: 0 18px 36px rgba(30, 34, 54, 0.35), 0 5px 0 rgba(90, 62, 48, 0.45);
+  text-align: center;
+  color: #4A3524;
+  pointer-events: auto;
+}
+.zone-lock-ico { font-size: 40px; line-height: 1; color: #8A6A4C; }
+.zone-lock-ico .ui-svg { width: 44px; height: 44px; }
+.zone-lock-card h3 { margin: 8px 0 6px; font-size: 30px; }
+.zone-lock-card p { margin: 0 0 8px; font-size: 18px; line-height: 1.45; color: #6B4F36; }
+.zone-lock-cost { font-size: 21px !important; font-weight: 800; color: #4A3524 !important; }
+.zone-unlock-btn { width: 100%; font-size: 19px; padding: 13px 16px; }
+.zone-unlock-btn.disabled { opacity: 0.55; }
+
+.zone-tabs {
+  position: absolute;
+  left: 50%;
+  bottom: calc(92px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  z-index: 40;
+  display: flex;
+  gap: 6px;
+  max-width: 97vw;
+  overflow-x: auto;
+  padding: 6px;
+  border-radius: 999px;
+  background: rgba(255, 249, 240, 0.82);
+  border: 1.5px solid rgba(138, 93, 56, 0.35);
+  box-shadow: 0 8px 20px rgba(58, 40, 24, 0.22);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  scrollbar-width: none;
+}
+.zone-tabs::-webkit-scrollbar { display: none; }
+.zone-tab {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 7px 13px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(138, 93, 56, 0.3);
+  background: rgba(255, 253, 248, 0.92);
+  color: #4A3524;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.zone-tab.is-next { border-style: dashed; }
+.zone-tab.is-far-locked { opacity: 0.45; cursor: default; }
+.zone-tab-lock { font-size: 11px; }
+
+/* 존 관리 패널 모달 */
+.modal-card.zone-panel-modal {
+  max-width: 440px;
+  text-align: left;
+  padding: 18px 18px 14px;
+}
+.zone-panel-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+.zone-panel-head h3 { margin: 0 0 2px; font-size: 20px; }
+.zone-panel-head p { margin: 0; font-size: 12.5px; color: var(--ink-sub); line-height: 1.4; }
+.zone-panel-body {
+  max-height: 56vh;
+  overflow-y: auto;
+  margin: 12px -4px 12px;
+  padding: 0 4px;
+}
+.zone-panel-body h4 { margin: 16px 0 8px; font-size: 14px; color: var(--ink); }
+.zone-panel-body h4:first-child { margin-top: 2px; }
+.zone-slot-group { margin-bottom: 10px; }
+.zone-slot-group-name { font-size: 12.5px; font-weight: 800; color: var(--ink-sub); margin-bottom: 5px; }
+.zone-opt-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 11px;
+  margin-bottom: 6px;
+  border-radius: 14px;
+  border: 1.5px solid var(--border-strong);
+  background: var(--surface);
+}
+.zone-opt-card.is-equipped { border-color: #2E7D5B; background: rgba(46, 125, 91, 0.07); }
+.zone-opt-ico { font-size: 28px; line-height: 1; }
+.zone-opt-body { flex: 1; min-width: 0; }
+.zone-opt-name { font-size: 13.5px; font-weight: 800; color: var(--ink); }
+.zone-opt-desc { font-size: 11.5px; color: var(--ink-sub); line-height: 1.35; }
+.zone-opt-desc strong { color: #2E7D5B; }
+.zone-cat-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 11px;
+  margin-bottom: 6px;
+  border-radius: 14px;
+  border: 1.5px solid var(--border-strong);
+  background: var(--surface);
+}
+.zone-cat-name { font-size: 13.5px; font-weight: 800; color: var(--ink); }
+.zone-cat-where { flex: 1; font-size: 11.5px; color: var(--ink-sub); }

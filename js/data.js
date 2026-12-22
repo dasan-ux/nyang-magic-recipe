@@ -5,6 +5,7 @@ import {
   HIDDEN_COSTUMES, HIDDEN_FURNITURE, HIDDEN_REWARD_POOL,
   RARITY_INFO, getRarityLabel
 } from './catalog.js';
+import { getZoneIncomePerSec } from './zones.js';
 
 export {
   COSTUME_CATEGORIES, COSTUMES, FURNITURE_CATEGORIES, FURNITURE,
@@ -686,6 +687,8 @@ export function getIncomePerSec(state) {
   }
   const extraFloors = Math.max(0, (state.unlockedFloors?.length || 1) - 1);
   total += extraFloors * 2.0;
+  // v84: 맵 확장 존 시설·꾸미기 수익 (존 미해금 구세이브에서는 0)
+  total += getZoneIncomePerSec(state);
   return Number(total.toFixed(1));
 }
 

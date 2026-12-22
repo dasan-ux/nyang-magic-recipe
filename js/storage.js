@@ -4,6 +4,8 @@ import { CATS, MERGE_CHAINS, getMergeItemMeta, getIncomePerSec, getMaxEnergy } f
 import { getTodayKey } from './art/hiddenStages.js';
 // v76: 일일 퀘스트 & 7일 출석 보드 전용 state.dailyBoard 기본값·sanitize (기존 세이브 필드는 그대로 보존)
 import { createDailyBoardState, sanitizeDailyBoard, ensureDailyBoardState } from './dailyBoard.js';
+// v84: 맵 확장 존 상태 정제 (순수 로직 모듈)
+import { sanitizeZoneState, createDefaultZoneState } from './zones.js';
 
 const SAVE_KEY = 'nyang_attic_save_v1';
 export const MAX_OFFLINE_SEC = 4 * 3600; // v74: 오프라인 보상 최대 누적 4시간(14,400초)
@@ -243,7 +245,7 @@ function sanitizeFurniturePlacements(raw) {
   return out;
 }
 
-function sanitizeLoadedState(parsed) {
+export function sanitizeLoadedState(parsed) {
   const base = createInitialState();
   const byFloor = normalizeFloorEquipped(parsed);
   const mergedOwnedFurn = Array.from(new Set([
@@ -313,10 +315,14 @@ function sanitizeLoadedState(parsed) {
         .slice(0, 28)
     : [];
 
+  const zoneState = sanitizeZoneState(parsed, VALID_CAT_IDS);
+
   const state = {
     ...base,
     ...parsed,
-    version: 5,
+    // v84: 맵 확장 존 — 오염/구세이브 모두 화이트리스트 정제 결과로 덮어쓴다
+    ...zoneState,
+    version: 6,
     jelly: safeNum(parsed.jelly, base.jelly),
     hearts: safeNum(parsed.hearts, base.hearts),
     stars: safeNum(parsed.stars, base.stars),
@@ -383,7 +389,7 @@ function sanitizeLoadedState(parsed) {
 export function createInitialState() {
   const now = Date.now();
   const base = {
-    version: 5,
+    version: 6,
     jelly: 40,
     hearts: 5,
     stars: 8,
@@ -400,6 +406,7 @@ export function createInitialState() {
     costumeCounts: { chef: 1 },
     orderCombo: 0,
     unlockedFloors: ['kitchen'],
+    ...createDefaultZoneState(),
     ownedFurniture: [
       'wall_cream',
       'wall_vanilla',

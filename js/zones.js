@@ -1,0 +1,412 @@
+// 냥이네 마법의 레시피 - 맵 확장 존 시스템 1단계 (v84)
+// 월드맵을 동쪽으로 넓히는 존 스트립: 마을(기존 1800px) + 신규 4존(각 1200px).
+// 이 모듈은 DOM에 의존하지 않는 순수 데이터·로직만 담아 node:test로 단위 테스트할 수 있다.
+// 아트·이름·문구는 모두 이 프로젝트를 위해 새로 만든 오리지널이다 (외부 이미지 없음).
+
+export const ZONE_WORLD_HEIGHT = 1260;
+export const VILLAGE_WIDTH = 1800;
+export const ZONE_WIDTH = 1200;
+// 다음 잠긴 존을 카메라가 미리 보여줄 수 있는 폭(px) — 안개 너머 해금 카드가 보이는 정도
+export const ZONE_PREVIEW_WIDTH = 560;
+
+// 존 정의: x/width는 월드 좌표. 시설 슬롯 3개(각 기본/고급 2종 택1), 꾸미기 슬롯 2개(벽/바닥).
+// 해금 비용은 기존 재화(젤리+별) 재사용. 층 해금(study 별90 / terrace 별240)과
+// 후반 고양이 수익(마리당 최대 22/s + 가구 CPS)을 감안해 단계마다 약 2.5~3배씩 올렸다.
+export const ZONES = [
+  {
+    id: 'village',
+    name: '냥이 마을',
+    shortName: '마을',
+    icon: '🏡',
+    desc: '셰어하우스와 가마솥 광장이 있는 우리 마을',
+    x: 0,
+    width: VILLAGE_WIDTH,
+    unlockCost: { jelly: 0, stars: 0 },
+    theme: { sky: '#BEE3F8', ground: '#96C976', deep: '#5EA457', accent: '#E08B52' },
+    mascot: null,
+    facilities: [],
+    decor: []
+  },
+  {
+    id: 'lab',
+    name: '반짝 실험실',
+    shortName: '실험실',
+    icon: '🧪',
+    desc: '보글보글 실험으로 새 레시피 힌트를 찾는 연구 존',
+    x: 1800,
+    width: ZONE_WIDTH,
+    unlockCost: { jelly: 8000, stars: 30 },
+    theme: { sky: '#D9F2EE', ground: '#BFE3D8', deep: '#3E8E7E', accent: '#2BB3A3' },
+    mascot: { name: '비커', body: '#EAF6F3', accent: '#2BB3A3', mark: '🧪' },
+    facilities: [
+      {
+        id: 'flask', name: '실험 플라스크', icon: '🧪',
+        options: [
+          { id: 'lab_flask_basic', name: '보글 플라스크', icon: '🧪', costJelly: 1500, jellyPerSec: 1.6, desc: '가끔 반짝이는 거품이 올라와요' },
+          { id: 'lab_flask_pro', name: '무지개 플라스크', icon: '⚗️', costJelly: 5200, jellyPerSec: 4.6, desc: '거품 색이 일곱 가지로 변해요' }
+        ]
+      },
+      {
+        id: 'herb', name: '허브 온실', icon: '🌿',
+        options: [
+          { id: 'lab_herb_basic', name: '캣닢 화분 선반', icon: '🌿', costJelly: 2200, jellyPerSec: 2.2, desc: '싱그러운 캣닢 향이 솔솔' },
+          { id: 'lab_herb_pro', name: '달빛 허브 온실', icon: '🪴', costJelly: 7400, jellyPerSec: 6.2, desc: '밤에만 피는 꽃이 있어요' }
+        ]
+      },
+      {
+        id: 'machine', name: '연구 기기', icon: '🔬',
+        options: [
+          { id: 'lab_machine_basic', name: '돋보기 현미경', icon: '🔬', costJelly: 3200, jellyPerSec: 3.0, desc: '젤리 결정 구조를 관찰해요' },
+          { id: 'lab_machine_pro', name: '젤리 분석기', icon: '🧬', costJelly: 9800, jellyPerSec: 8.4, desc: '맛의 비밀을 수치로 보여줘요' }
+        ]
+      }
+    ],
+    decor: [
+      {
+        id: 'wall', kind: 'wall', name: '벽 장식', icon: '🖼️',
+        options: [
+          { id: 'lab_wall_basic', name: '원소표 포스터', icon: '🧾', costStars: 12, jellyPerSec: 0.3 },
+          { id: 'lab_wall_pro', name: '빛나는 분자 모형', icon: '✨', costStars: 30, jellyPerSec: 0.8 }
+        ]
+      },
+      {
+        id: 'floor', kind: 'floor', name: '바닥 장식', icon: '🧶',
+        options: [
+          { id: 'lab_floor_basic', name: '민트 체크 러그', icon: '🟩', costJelly: 900, jellyPerSec: 0.2 },
+          { id: 'lab_floor_pro', name: '거품 무늬 카펫', icon: '🫧', costJelly: 2600, jellyPerSec: 0.6 }
+        ]
+      }
+    ]
+  },
+  {
+    id: 'tent',
+    name: '모닥불 캠핑장',
+    shortName: '캠핑장',
+    icon: '🏕️',
+    desc: '텐트와 모닥불 곁에서 쉬어 가는 힐링 존',
+    x: 3000,
+    width: ZONE_WIDTH,
+    unlockCost: { jelly: 25000, stars: 60 },
+    theme: { sky: '#FDEBD2', ground: '#A9C98A', deep: '#6B8F4E', accent: '#E8833A' },
+    mascot: { name: '모닥이', body: '#FBE3C8', accent: '#E8833A', mark: '🔥' },
+    facilities: [
+      {
+        id: 'tent', name: '캠핑 텐트', icon: '⛺',
+        options: [
+          { id: 'tent_tent_basic', name: '포근한 삼각 텐트', icon: '⛺', costJelly: 5200, jellyPerSec: 4.4, desc: '낮잠 자기에 딱 좋은 그늘' },
+          { id: 'tent_tent_pro', name: '별빛 돔 텐트', icon: '🏕️', costJelly: 16500, jellyPerSec: 12.0, desc: '천장에서 별이 보여요' }
+        ]
+      },
+      {
+        id: 'fire', name: '모닥불 자리', icon: '🔥',
+        options: [
+          { id: 'tent_fire_basic', name: '돌 모닥불', icon: '🔥', costJelly: 6800, jellyPerSec: 5.6, desc: '마시멜로 굽기 좋은 불꽃' },
+          { id: 'tent_fire_pro', name: '무지개 캠프파이어', icon: '🌈', costJelly: 21000, jellyPerSec: 15.2, desc: '불꽃 색이 노래에 맞춰 변해요' }
+        ]
+      },
+      {
+        id: 'hammock', name: '쉼터', icon: '🌳',
+        options: [
+          { id: 'tent_hammock_basic', name: '나무 해먹', icon: '🌳', costJelly: 8600, jellyPerSec: 7.0, desc: '바람에 살랑살랑 흔들려요' },
+          { id: 'tent_hammock_pro', name: '구름 해먹 그네', icon: '☁️', costJelly: 27000, jellyPerSec: 19.0, desc: '구름 위에 누운 기분이에요' }
+        ]
+      }
+    ],
+    decor: [
+      {
+        id: 'wall', kind: 'wall', name: '벽 장식', icon: '🏮',
+        options: [
+          { id: 'tent_wall_basic', name: '종이 랜턴 줄', icon: '🏮', costStars: 24, jellyPerSec: 0.7 },
+          { id: 'tent_wall_pro', name: '반딧불 유리병 가랜드', icon: '🫙', costStars: 55, jellyPerSec: 1.6 }
+        ]
+      },
+      {
+        id: 'floor', kind: 'floor', name: '바닥 장식', icon: '🪵',
+        options: [
+          { id: 'tent_floor_basic', name: '통나무 의자 세트', icon: '🪵', costJelly: 3400, jellyPerSec: 0.5 },
+          { id: 'tent_floor_pro', name: '체크 피크닉 매트', icon: '🧺', costJelly: 9200, jellyPerSec: 1.3 }
+        ]
+      }
+    ]
+  },
+  {
+    id: 'karaoke',
+    name: '냥냥 노래방',
+    shortName: '노래방',
+    icon: '🎤',
+    desc: '마이크 잡고 신나게 노래하는 무대 존',
+    x: 4200,
+    width: ZONE_WIDTH,
+    unlockCost: { jelly: 70000, stars: 120 },
+    theme: { sky: '#F3E2F7', ground: '#D9B8E6', deep: '#8E5EA8', accent: '#E05A9C' },
+    mascot: { name: '에코', body: '#FBE7F3', accent: '#E05A9C', mark: '🎤' },
+    facilities: [
+      {
+        id: 'stage', name: '노래 무대', icon: '🎤',
+        options: [
+          { id: 'karaoke_stage_basic', name: '작은 원형 무대', icon: '🎤', costJelly: 15000, jellyPerSec: 11.0, desc: '마이크 하나면 준비 완료' },
+          { id: 'karaoke_stage_pro', name: '미러볼 콘서트 무대', icon: '🪩', costJelly: 46000, jellyPerSec: 30.0, desc: '조명이 박자에 맞춰 반짝여요' }
+        ]
+      },
+      {
+        id: 'speaker', name: '음향 기기', icon: '🔊',
+        options: [
+          { id: 'karaoke_speaker_basic', name: '둥둥 스피커', icon: '🔊', costJelly: 19000, jellyPerSec: 14.0, desc: '저음이 발바닥까지 울려요' },
+          { id: 'karaoke_speaker_pro', name: '서라운드 사운드 타워', icon: '🎛️', costJelly: 58000, jellyPerSec: 38.0, desc: '마을 끝까지 노랫소리가 퍼져요' }
+        ]
+      },
+      {
+        id: 'booth', name: '녹음 부스', icon: '🎧',
+        options: [
+          { id: 'karaoke_booth_basic', name: '헤드폰 부스', icon: '🎧', costJelly: 24000, jellyPerSec: 17.5, desc: '내 노래를 바로 들어볼 수 있어요' },
+          { id: 'karaoke_booth_pro', name: '골든 레코드 부스', icon: '💿', costJelly: 72000, jellyPerSec: 47.0, desc: '명곡 앨범이 탄생하는 곳' }
+        ]
+      }
+    ],
+    decor: [
+      {
+        id: 'wall', kind: 'wall', name: '벽 장식', icon: '🎵',
+        options: [
+          { id: 'karaoke_wall_basic', name: '음표 네온사인', icon: '🎵', costStars: 45, jellyPerSec: 1.5 },
+          { id: 'karaoke_wall_pro', name: '무지개 오선지 벽화', icon: '🌈', costStars: 95, jellyPerSec: 3.4 }
+        ]
+      },
+      {
+        id: 'floor', kind: 'floor', name: '바닥 장식', icon: '💃',
+        options: [
+          { id: 'karaoke_floor_basic', name: '반짝 댄스 플로어', icon: '✨', costJelly: 9800, jellyPerSec: 1.1 },
+          { id: 'karaoke_floor_pro', name: '무지개 LED 타일', icon: '🟪', costJelly: 26000, jellyPerSec: 2.8 }
+        ]
+      }
+    ]
+  },
+  {
+    id: 'arcade',
+    name: '레트로 게임존',
+    shortName: '게임존',
+    icon: '🕹️',
+    desc: '반짝이는 게임기가 줄지어 선 오락 존',
+    x: 5400,
+    width: ZONE_WIDTH,
+    unlockCost: { jelly: 180000, stars: 220 },
+    theme: { sky: '#DCE9FB', ground: '#A9BEE0', deep: '#4A5E9E', accent: '#F2B134' },
+    mascot: { name: '픽셀', body: '#E4ECFB', accent: '#4A5E9E', mark: '🕹️' },
+    facilities: [
+      {
+        id: 'cabinet', name: '게임기', icon: '🕹️',
+        options: [
+          { id: 'arcade_cabinet_basic', name: '레트로 오락기', icon: '🕹️', costJelly: 40000, jellyPerSec: 28.0, desc: '동전 넣는 소리가 경쾌해요' },
+          { id: 'arcade_cabinet_pro', name: '네온 아케이드 캐비닛', icon: '👾', costJelly: 120000, jellyPerSec: 76.0, desc: '화면 속 모험이 살아 움직여요' }
+        ]
+      },
+      {
+        id: 'claw', name: '뽑기 기계', icon: '🧸',
+        options: [
+          { id: 'arcade_claw_basic', name: '인형 뽑기 기계', icon: '🧸', costJelly: 50000, jellyPerSec: 35.0, desc: '젤리 인형이 가득 들어 있어요' },
+          { id: 'arcade_claw_pro', name: '황금 집게 크레인', icon: '🏗️', costJelly: 150000, jellyPerSec: 95.0, desc: '집게 힘이 남달라요' }
+        ]
+      },
+      {
+        id: 'racing', name: '레이싱 코너', icon: '🏎️',
+        options: [
+          { id: 'arcade_racing_basic', name: '미니 레이싱 시트', icon: '🏎️', costJelly: 62000, jellyPerSec: 43.0, desc: '핸들을 돌리면 의자가 기울어요' },
+          { id: 'arcade_racing_pro', name: 'VR 레이싱 캡슐', icon: '🥽', costJelly: 185000, jellyPerSec: 118.0, desc: '구름 위를 달리는 기분이에요' }
+        ]
+      }
+    ],
+    decor: [
+      {
+        id: 'wall', kind: 'wall', name: '벽 장식', icon: '👾',
+        options: [
+          { id: 'arcade_wall_basic', name: '픽셀 아트 액자', icon: '🖼️', costStars: 80, jellyPerSec: 3.2 },
+          { id: 'arcade_wall_pro', name: '홀로그램 랭킹 보드', icon: '🏆', costStars: 160, jellyPerSec: 7.0 }
+        ]
+      },
+      {
+        id: 'floor', kind: 'floor', name: '바닥 장식', icon: '🟦',
+        options: [
+          { id: 'arcade_floor_basic', name: '격자 네온 카펫', icon: '🟦', costJelly: 26000, jellyPerSec: 2.4 },
+          { id: 'arcade_floor_pro', name: '우주 무늬 러그', icon: '🌌', costJelly: 68000, jellyPerSec: 6.0 }
+        ]
+      }
+    ]
+  }
+];
+
+export const ZONE_IDS = ZONES.map(z => z.id);
+export const TOTAL_WORLD_WIDTH = ZONES[ZONES.length - 1].x + ZONES[ZONES.length - 1].width; // 6600
+
+export function getZoneById(zoneId) {
+  return ZONES.find(z => z.id === zoneId) || null;
+}
+
+export function getZoneIndex(zoneId) {
+  return ZONES.findIndex(z => z.id === zoneId);
+}
+
+export function isZoneUnlocked(state, zoneId) {
+  if (zoneId === 'village') return true;
+  const unlocked = Array.isArray(state?.unlockedZones) ? state.unlockedZones : ['village'];
+  return unlocked.includes(zoneId);
+}
+
+// 순서상 다음에 열 수 있는 잠긴 존 (없으면 null)
+export function getNextLockedZone(state) {
+  for (const zone of ZONES) {
+    if (!isZoneUnlocked(state, zone.id)) return zone;
+  }
+  return null;
+}
+
+// 해금 가능 여부 판정: { ok, reason: 'ok'|'unknown'|'already'|'order'|'cost', missingJelly, missingStars, prevZoneId }
+export function canUnlockZone(state, zoneId) {
+  const zone = getZoneById(zoneId);
+  if (!zone) return { ok: false, reason: 'unknown', missingJelly: 0, missingStars: 0, prevZoneId: null };
+  if (isZoneUnlocked(state, zoneId)) {
+    return { ok: false, reason: 'already', missingJelly: 0, missingStars: 0, prevZoneId: null };
+  }
+  const idx = getZoneIndex(zoneId);
+  const prev = idx > 0 ? ZONES[idx - 1] : null;
+  if (prev && !isZoneUnlocked(state, prev.id)) {
+    return { ok: false, reason: 'order', missingJelly: 0, missingStars: 0, prevZoneId: prev.id };
+  }
+  const missingJelly = Math.max(0, zone.unlockCost.jelly - Math.floor(state?.jelly || 0));
+  const missingStars = Math.max(0, zone.unlockCost.stars - Math.floor(state?.stars || 0));
+  if (missingJelly > 0 || missingStars > 0) {
+    return { ok: false, reason: 'cost', missingJelly, missingStars, prevZoneId: prev?.id || null };
+  }
+  return { ok: true, reason: 'ok', missingJelly: 0, missingStars: 0, prevZoneId: prev?.id || null };
+}
+
+// 오픈된 존의 동쪽 끝 좌표 (마을만 열려 있으면 1800)
+export function getUnlockedWorldWidth(state) {
+  let end = VILLAGE_WIDTH;
+  for (const zone of ZONES) {
+    if (isZoneUnlocked(state, zone.id)) end = Math.max(end, zone.x + zone.width);
+  }
+  return end;
+}
+
+// 카메라가 이동할 수 있는 월드 너비: 오픈 끝 + 다음 잠긴 존 미리보기
+export function getCameraWorldWidth(state) {
+  const next = getNextLockedZone(state);
+  const preview = next ? ZONE_PREVIEW_WIDTH : 0;
+  return Math.min(TOTAL_WORLD_WIDTH, getUnlockedWorldWidth(state) + preview);
+}
+
+export function findZoneFacilityOption(zoneId, slotId, itemId) {
+  const zone = getZoneById(zoneId);
+  const slot = zone?.facilities.find(s => s.id === slotId);
+  return slot?.options.find(o => o.id === itemId) || null;
+}
+
+export function findZoneDecorOption(zoneId, slotId, itemId) {
+  const zone = getZoneById(zoneId);
+  const slot = zone?.decor.find(s => s.id === slotId);
+  return slot?.options.find(o => o.id === itemId) || null;
+}
+
+// 존 시설·꾸미기에서 오는 초당 젤리 합계 (열린 존의 장착 아이템만)
+export function getZoneIncomePerSec(state) {
+  let total = 0;
+  for (const zone of ZONES) {
+    if (zone.id === 'village' || !isZoneUnlocked(state, zone.id)) continue;
+    const items = state?.zoneItems?.[zone.id] || {};
+    for (const slot of zone.facilities) {
+      const opt = slot.options.find(o => o.id === items[slot.id]);
+      if (opt) total += opt.jellyPerSec;
+    }
+    const decor = state?.zoneDecor?.[zone.id] || {};
+    for (const slot of zone.decor) {
+      const opt = slot.options.find(o => o.id === decor[slot.id]);
+      if (opt) total += opt.jellyPerSec;
+    }
+  }
+  return Number(total.toFixed(1));
+}
+
+// 고양이가 산책할 존: 배치 지정이 있고 그 존이 열려 있을 때만 해당 존, 아니면 마을
+export function getCatZoneId(state, catId) {
+  const zoneId = state?.catZones?.[catId];
+  if (zoneId && zoneId !== 'village' && getZoneById(zoneId) && isZoneUnlocked(state, zoneId)) {
+    return zoneId;
+  }
+  return 'village';
+}
+
+export function createDefaultZoneState() {
+  return {
+    unlockedZones: ['village'],
+    zoneItems: {},
+    zoneDecor: {},
+    zoneOwnedItems: {},
+    zoneOwnedDecor: {},
+    catZones: {}
+  };
+}
+
+// 세이브에서 읽은 존 데이터 정제 (화이트리스트). validCatIds(Set)가 주어지면 고양이 배치도 검증한다.
+// - unlockedZones: 마을 항상 포함, 순서가 끊긴 뒤쪽 존은 버린다(순서 해금 규칙 유지)
+// - zoneItems/zoneDecor/owned: 열린 존의 유효 슬롯·아이템만, 장착 아이템은 보유 목록에도 포함
+// - catZones: 유효 고양이 + 열린 존(마을 제외)만
+export function sanitizeZoneState(raw, validCatIds = null) {
+  const out = createDefaultZoneState();
+  if (!raw || typeof raw !== 'object') return out;
+
+  const rawUnlocked = new Set(Array.isArray(raw.unlockedZones) ? raw.unlockedZones : []);
+  const unlocked = ['village'];
+  for (let i = 1; i < ZONES.length; i++) {
+    if (!rawUnlocked.has(ZONES[i].id)) break;
+    unlocked.push(ZONES[i].id);
+  }
+  out.unlockedZones = unlocked;
+  const unlockedSet = new Set(unlocked);
+
+  const sanitizeSlots = (rawMap, slotsOf) => {
+    const result = {};
+    if (!rawMap || typeof rawMap !== 'object') return result;
+    for (const zone of ZONES) {
+      if (zone.id === 'village' || !unlockedSet.has(zone.id)) continue;
+      const src = rawMap[zone.id];
+      if (!src || typeof src !== 'object') continue;
+      const slots = {};
+      for (const slot of slotsOf(zone)) {
+        if (slot.options.some(o => o.id === src[slot.id])) slots[slot.id] = src[slot.id];
+      }
+      if (Object.keys(slots).length) result[zone.id] = slots;
+    }
+    return result;
+  };
+
+  out.zoneItems = sanitizeSlots(raw.zoneItems, z => z.facilities);
+  out.zoneDecor = sanitizeSlots(raw.zoneDecor, z => z.decor);
+
+  const sanitizeOwned = (rawMap, slotsOf, equippedMap) => {
+    const result = {};
+    for (const zone of ZONES) {
+      if (zone.id === 'village' || !unlockedSet.has(zone.id)) continue;
+      const validIds = new Set(slotsOf(zone).flatMap(s => s.options.map(o => o.id)));
+      const owned = new Set();
+      const src = rawMap && typeof rawMap === 'object' ? rawMap[zone.id] : null;
+      if (Array.isArray(src)) {
+        for (const id of src) if (validIds.has(id)) owned.add(id);
+      }
+      for (const itemId of Object.values(equippedMap[zone.id] || {})) owned.add(itemId);
+      if (owned.size) result[zone.id] = [...owned];
+    }
+    return result;
+  };
+
+  out.zoneOwnedItems = sanitizeOwned(raw.zoneOwnedItems, z => z.facilities, out.zoneItems);
+  out.zoneOwnedDecor = sanitizeOwned(raw.zoneOwnedDecor, z => z.decor, out.zoneDecor);
+
+  if (raw.catZones && typeof raw.catZones === 'object') {
+    for (const [catId, zoneId] of Object.entries(raw.catZones)) {
+      if (validCatIds && !validCatIds.has(catId)) continue;
+      if (typeof zoneId !== 'string' || zoneId === 'village') continue;
+      if (!unlockedSet.has(zoneId)) continue;
+      out.catZones[catId] = zoneId;
+    }
+  }
+  return out;
+}

@@ -13,6 +13,10 @@ import { icon } from '../art/icons.js';
 import { canFulfillOrder } from './mergeView.js';
 import { getReadyMissionCounts } from './albumView.js';
 import { renderWorldWeatherFx, renderWeatherBadge } from '../weatherSky.js';
+import {
+  ZONES, getZoneById, isZoneUnlocked, getNextLockedZone, canUnlockZone,
+  getCameraWorldWidth, getZoneIncomePerSec, getCatZoneId
+} from '../zones.js';
 
 export const WORLD_WIDTH = 1800;
 export const WORLD_HEIGHT = 1260;
@@ -131,6 +135,307 @@ function renderWorldTerrainSVG(period) {
       ${treesMarkup}
     </svg>
   `;
+}
+
+
+// ===== v84: 맵 확장 존 스트립 렌더 =====
+// 존 배경은 CSS 그라데이션 + 인라인 SVG 오리지널 테마 아트만 사용한다 (외부 이미지 없음).
+const ZONE_SLOT_POS = [
+  { x: 215, y: 790 }, { x: 600, y: 850 }, { x: 985, y: 790 }
+];
+
+function renderZoneArtSvg(zone) {
+  const t = zone.theme;
+  const gid = `zoneSky-${zone.id}`;
+  let motif = '';
+  if (zone.id === 'lab') {
+    motif = `
+      <g opacity="0.95">
+        <path d="M180 560 L235 380 L290 560 Z" fill="#FFFFFF" opacity="0.55"/>
+        <path d="M196 500 L274 500 L290 560 L180 560 Z" fill="${t.accent}" opacity="0.75"/>
+        <rect x="222" y="330" width="26" height="70" rx="8" fill="#FFFFFF" opacity="0.7"/>
+        <circle cx="228" cy="525" r="10" fill="#FFFFFF" opacity="0.8"/><circle cx="252" cy="540" r="7" fill="#FFFFFF" opacity="0.8"/>
+        <circle cx="960" cy="430" r="95" fill="#FFFFFF" opacity="0.45"/>
+        <circle cx="960" cy="455" r="72" fill="${t.accent}" opacity="0.55"/>
+        <rect x="944" y="300" width="32" height="55" rx="9" fill="#FFFFFF" opacity="0.7"/>
+        <circle cx="930" cy="470" r="12" fill="#FFFFFF" opacity="0.85"/><circle cx="985" cy="440" r="9" fill="#FFFFFF" opacity="0.85"/>
+        <g fill="#FFFFFF" opacity="0.75">
+          <circle cx="430" cy="300" r="14"/><circle cx="520" cy="240" r="10"/><circle cx="700" cy="290" r="16"/>
+          <circle cx="790" cy="220" r="9"/><circle cx="600" cy="360" r="11"/>
+        </g>
+        <rect x="120" y="610" width="960" height="18" rx="9" fill="${t.deep}" opacity="0.5"/>
+      </g>`;
+  } else if (zone.id === 'tent') {
+    motif = `
+      <g>
+        <path d="M120 620 L300 380 L480 620 Z" fill="#E8833A"/>
+        <path d="M300 380 L480 620 L360 620 Z" fill="#D96F27"/>
+        <path d="M255 620 L300 500 L345 620 Z" fill="#7A4A21"/>
+        <path d="M760 620 L920 420 L1080 620 Z" fill="#5E9E6E"/>
+        <path d="M920 420 L1080 620 L975 620 Z" fill="#4C8759"/>
+        <path d="M880 620 L920 520 L960 620 Z" fill="#33513B"/>
+        <g fill="#4C8759">
+          <path d="M90 640 L140 470 L190 640 Z"/><path d="M1010 640 L1065 450 L1120 640 Z"/>
+          <path d="M540 600 L580 470 L620 600 Z" opacity="0.8"/>
+        </g>
+        <g>
+          <ellipse cx="600" cy="700" rx="90" ry="24" fill="#8C6245"/>
+          <path d="M600 560 C645 625 640 680 600 700 C560 680 555 625 600 560Z" fill="#F2994A"/>
+          <path d="M600 610 C628 652 624 688 600 700 C576 688 572 652 600 610Z" fill="#F7C948"/>
+        </g>
+      </g>`;
+  } else if (zone.id === 'karaoke') {
+    motif = `
+      <g>
+        <path d="M240 180 L430 640 L560 640 L420 180Z" fill="#FFFFFF" opacity="0.28"/>
+        <path d="M960 180 L770 640 L640 640 L780 180Z" fill="#FFFFFF" opacity="0.28"/>
+        <ellipse cx="600" cy="660" rx="360" ry="58" fill="${t.deep}"/>
+        <ellipse cx="600" cy="646" rx="330" ry="48" fill="${t.accent}" opacity="0.85"/>
+        <circle cx="600" cy="250" r="62" fill="#E9D8F5"/>
+        <g fill="#FFFFFF" opacity="0.85">
+          <rect x="552" y="205" width="20" height="20" rx="4"/><rect x="592" y="205" width="20" height="20" rx="4"/><rect x="632" y="205" width="20" height="20" rx="4"/>
+          <rect x="552" y="245" width="20" height="20" rx="4"/><rect x="632" y="245" width="20" height="20" rx="4"/>
+          <rect x="592" y="285" width="20" height="20" rx="4"/>
+        </g>
+        <g fill="${t.deep}" opacity="0.8">
+          <ellipse cx="250" cy="430" rx="20" ry="15"/><rect x="266" y="340" width="8" height="92" rx="4"/>
+          <path d="M266 340 Q320 355 312 405 Q300 368 266 362Z"/>
+          <ellipse cx="950" cy="470" rx="20" ry="15"/><rect x="966" y="380" width="8" height="92" rx="4"/>
+          <path d="M966 380 Q1020 395 1012 445 Q1000 408 966 402Z"/>
+        </g>
+      </g>`;
+  } else if (zone.id === 'arcade') {
+    const cab = (x, color) => `
+      <g transform="translate(${x},360)">
+        <rect x="-85" y="0" width="170" height="280" rx="22" fill="${t.deep}"/>
+        <rect x="-62" y="28" width="124" height="104" rx="14" fill="#16213E"/>
+        <rect x="-62" y="28" width="124" height="104" rx="14" fill="${color}" opacity="0.55"/>
+        <circle cx="-30" cy="185" r="17" fill="${color}"/><circle cx="28" cy="185" r="17" fill="#F7C948"/>
+        <rect x="-52" y="222" width="104" height="18" rx="9" fill="#FFFFFF" opacity="0.75"/>
+      </g>`;
+    motif = `
+      ${cab(240, '#2BB3A3')}${cab(600, '#E05A9C')}${cab(960, '#F2B134')}
+      <g fill="#FFFFFF" opacity="0.8">
+        <rect x="120" y="220" width="22" height="22" rx="4"/><rect x="420" y="180" width="18" height="18" rx="4"/>
+        <rect x="760" y="230" width="22" height="22" rx="4"/><rect x="1050" y="190" width="18" height="18" rx="4"/>
+      </g>`;
+  }
+  return `
+    <svg class="zone-art-svg" viewBox="0 0 1200 1260" preserveAspectRatio="none" aria-hidden="true">
+      <defs>
+        <linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="${t.sky}"/>
+          <stop offset="46%" stop-color="${t.sky}"/>
+          <stop offset="47%" stop-color="${t.ground}"/>
+          <stop offset="100%" stop-color="${t.ground}"/>
+        </linearGradient>
+      </defs>
+      <rect x="0" y="0" width="1200" height="1260" fill="url(#${gid})"/>
+      <path d="M0 700 Q300 640 600 690 T1200 680 L1200 1260 L0 1260Z" fill="${t.deep}" opacity="0.16"/>
+      <path d="M0 980 Q360 920 720 965 T1200 950 L1200 1260 L0 1260Z" fill="${t.deep}" opacity="0.14"/>
+      ${motif}
+    </svg>`;
+}
+
+// 존 전용 마스코트 고양이 (오리지널 SVG 캐릭터, CSS 애니메이션으로 존 안을 오간다)
+function renderZoneMascotSvg(zone) {
+  const m = zone.mascot;
+  if (!m) return '';
+  return `
+    <div class="zone-mascot" aria-hidden="true">
+      <svg viewBox="0 0 120 110" class="zone-mascot-svg">
+        <ellipse cx="60" cy="100" rx="34" ry="8" fill="rgba(40,40,60,0.18)"/>
+        <path d="M88 78 Q112 70 106 44" fill="none" stroke="${m.accent}" stroke-width="10" stroke-linecap="round"/>
+        <ellipse cx="58" cy="76" rx="34" ry="26" fill="${m.body}"/>
+        <circle cx="52" cy="42" r="27" fill="${m.body}"/>
+        <path d="M30 28 L24 6 L46 18Z" fill="${m.body}"/>
+        <path d="M74 28 L80 6 L58 18Z" fill="${m.body}"/>
+        <path d="M32 24 L29 13 L41 19Z" fill="${m.accent}" opacity="0.65"/>
+        <path d="M72 24 L75 13 L63 19Z" fill="${m.accent}" opacity="0.65"/>
+        <circle cx="43" cy="42" r="3.4" fill="#33302E"/>
+        <circle cx="62" cy="42" r="3.4" fill="#33302E"/>
+        <path d="M49 51 Q52 55 56 51" fill="none" stroke="#33302E" stroke-width="2.4" stroke-linecap="round"/>
+        <ellipse cx="35" cy="50" rx="6" ry="4" fill="${m.accent}" opacity="0.45"/>
+        <ellipse cx="70" cy="50" rx="6" ry="4" fill="${m.accent}" opacity="0.45"/>
+        <rect x="38" y="62" width="30" height="10" rx="5" fill="${m.accent}"/>
+      </svg>
+      <span class="zone-mascot-name">${m.mark} ${m.name}</span>
+    </div>`;
+}
+
+function renderZoneStrip(state, zone) {
+  const unlocked = isZoneUnlocked(state, zone.id);
+  const items = state.zoneItems?.[zone.id] || {};
+  const decor = state.zoneDecor?.[zone.id] || {};
+
+  const facilityHtml = zone.facilities.map((slot, i) => {
+    const pos = ZONE_SLOT_POS[i];
+    const equipped = slot.options.find(o => o.id === items[slot.id]);
+    return `
+      <button type="button" class="zone-slot ${equipped ? 'is-filled' : 'is-empty'}"
+              style="left:${pos.x}px; top:${pos.y}px;"
+              data-action="open-zone-panel" data-zone="${zone.id}"
+              aria-label="${zone.name} ${slot.name} ${equipped ? equipped.name : '비어 있음'}">
+        <span class="zone-slot-ico">${equipped ? equipped.icon : '＋'}</span>
+        <span class="zone-slot-label">${equipped ? equipped.name : slot.name}</span>
+        ${equipped ? `<span class="zone-slot-rate">+${equipped.jellyPerSec}/s</span>` : '<span class="zone-slot-rate muted">시설 짓기</span>'}
+      </button>`;
+  }).join('');
+
+  const decorHtml = zone.decor.map(slot => {
+    const equipped = slot.options.find(o => o.id === decor[slot.id]);
+    if (!equipped) return '';
+    return `<div class="zone-decor zone-decor-${slot.kind}" title="${equipped.name}"><span>${equipped.icon}</span><small>${equipped.name}</small></div>`;
+  }).join('');
+
+  let lockHtml = '';
+  if (!unlocked) {
+    const check = canUnlockZone(state, zone.id);
+    const afford = check.ok;
+    lockHtml = `
+      <div class="zone-lock-overlay">
+        <div class="zone-lock-card">
+          <div class="zone-lock-ico">${icon('lock')}</div>
+          <h3>${zone.icon} ${zone.name}</h3>
+          <p>${zone.desc}</p>
+          <p class="zone-lock-cost">🐾 ${formatNum(zone.unlockCost.jelly)} · ★ ${formatNum(zone.unlockCost.stars)}</p>
+          <button type="button" class="modal-primary-btn zone-unlock-btn ${afford ? '' : 'disabled'}"
+                  data-action="unlock-zone" data-zone="${zone.id}">
+            ${afford ? '존 열기' : `🐾 ${formatNum(check.missingJelly)} · ★ ${formatNum(check.missingStars)} 더 필요`}
+          </button>
+        </div>
+      </div>`;
+  }
+
+  return `
+    <section class="zone-strip zone-${zone.id} ${unlocked ? 'is-unlocked' : 'is-locked'}"
+             style="left:${zone.x}px; top:0; width:${zone.width}px; height:${WORLD_HEIGHT}px;"
+             aria-label="${zone.name}">
+      ${renderZoneArtSvg(zone)}
+      ${unlocked ? `
+        <button type="button" class="zone-sign" data-action="open-zone-panel" data-zone="${zone.id}"
+                aria-label="${zone.name} 관리 열기">
+          <strong>${zone.icon} ${zone.name}</strong>
+          <small>시설·꾸미기·고양이 배치 · +${getZoneIncomePerSec({ ...state, unlockedZones: [zone.id] })}/s</small>
+        </button>
+        ${decorHtml}
+        ${facilityHtml}
+        ${renderZoneMascotSvg(zone)}
+      ` : lockHtml}
+    </section>`;
+}
+
+// 오픈된 존 + 다음 잠긴 존(미리보기)까지만 렌더한다
+export function renderZoneStrips(state) {
+  const next = getNextLockedZone(state);
+  return ZONES
+    .filter(z => z.id !== 'village' && (isZoneUnlocked(state, z.id) || (next && z.id === next.id)))
+    .map(z => renderZoneStrip(state, z))
+    .join('');
+}
+
+// 존 바로가기 미니 탭 (뷰포트 고정)
+export function renderZoneTabs(state) {
+  const next = getNextLockedZone(state);
+  return `
+    <nav class="zone-tabs" aria-label="존 바로가기">
+      ${ZONES.map(zone => {
+        const unlocked = isZoneUnlocked(state, zone.id);
+        const isNext = next && zone.id === next.id;
+        const reachable = unlocked || isNext;
+        return `
+          <button type="button" class="zone-tab ${unlocked ? 'is-unlocked' : (isNext ? 'is-next' : 'is-far-locked')}"
+                  data-action="focus-zone" data-zone="${zone.id}" ${reachable ? '' : 'disabled'}
+                  aria-label="${zone.name}${unlocked ? '으로 이동' : (isNext ? ' 미리보기' : ' 잠김')}">
+            <span>${zone.icon}</span><span>${zone.shortName}</span>${unlocked ? '' : '<span class="zone-tab-lock">🔒</span>'}
+          </button>`;
+      }).join('')}
+    </nav>`;
+}
+
+// 존 관리 패널 (모달): 시설 구매/교체 · 꾸미기 · 고양이 배치
+export function renderZonePanelModal(state, zoneId) {
+  const zone = getZoneById(zoneId);
+  if (!zone || zone.id === 'village' || !isZoneUnlocked(state, zone.id)) return '';
+  const items = state.zoneItems?.[zone.id] || {};
+  const decor = state.zoneDecor?.[zone.id] || {};
+  const ownedItems = state.zoneOwnedItems?.[zone.id] || [];
+  const ownedDecor = state.zoneOwnedDecor?.[zone.id] || [];
+
+  const optionCard = (kind, slot, opt, equippedId, ownedIds) => {
+    const isEquipped = equippedId === opt.id;
+    const isOwned = ownedIds.includes(opt.id);
+    const costJelly = opt.costJelly || 0;
+    const costStars = opt.costStars || 0;
+    const afford = (state.jelly || 0) >= costJelly && (state.stars || 0) >= costStars;
+    const price = [
+      costJelly ? `🐾 ${formatNum(costJelly)}` : '',
+      costStars ? `★ ${formatNum(costStars)}` : ''
+    ].filter(Boolean).join(' · ');
+    const action = kind === 'facility' ? 'buy-zone-item' : 'buy-zone-decor';
+    let btn;
+    if (isEquipped) btn = '<button type="button" class="decor-btn equipped" disabled>배치중</button>';
+    else if (isOwned) btn = `<button type="button" class="decor-btn equip" data-action="${action}" data-zone="${zone.id}" data-slot="${slot.id}" data-item="${opt.id}">배치</button>`;
+    else btn = `<button type="button" class="decor-btn buy ${afford ? '' : 'disabled'}" data-action="${action}" data-zone="${zone.id}" data-slot="${slot.id}" data-item="${opt.id}">${price}</button>`;
+    return `
+      <div class="zone-opt-card ${isEquipped ? 'is-equipped' : ''}">
+        <div class="zone-opt-ico">${opt.icon}</div>
+        <div class="zone-opt-body">
+          <div class="zone-opt-name">${opt.name}</div>
+          <div class="zone-opt-desc">${opt.desc || ''} <strong>+${opt.jellyPerSec}/s</strong></div>
+        </div>
+        ${btn}
+      </div>`;
+  };
+
+  const ownedCats = (state.ownedCats || []).map(id => CATS.find(c => c.id === id)).filter(Boolean);
+
+  return `
+    <div class="modal-backdrop" data-modal-backdrop="true">
+      <div class="modal-card modal-pop zone-panel-modal">
+        <div class="zone-panel-head">
+          <div>
+            <h3>${zone.icon} ${zone.name}</h3>
+            <p>${zone.desc} · 마스코트 ${zone.mascot ? `${zone.mascot.mark} ${zone.mascot.name}` : ''}</p>
+          </div>
+          <button type="button" class="icon-close-btn" data-action="close-modal" aria-label="닫기">${icon('close')}</button>
+        </div>
+        <div class="zone-panel-body">
+          <h4>🏗️ 시설 (슬롯마다 2종 중 택1 · 보유한 시설은 무료로 교체)</h4>
+          ${zone.facilities.map(slot => `
+            <div class="zone-slot-group">
+              <div class="zone-slot-group-name">${slot.icon} ${slot.name}</div>
+              ${slot.options.map(opt => optionCard('facility', slot, opt, items[slot.id], ownedItems)).join('')}
+            </div>`).join('')}
+          <h4>🎨 꾸미기 (벽·바닥 장식)</h4>
+          ${zone.decor.map(slot => `
+            <div class="zone-slot-group">
+              <div class="zone-slot-group-name">${slot.icon} ${slot.name}</div>
+              ${slot.options.map(opt => optionCard('decor', slot, opt, decor[slot.id], ownedDecor)).join('')}
+            </div>`).join('')}
+          <h4>🐾 고양이 배치 (이 존에서 산책해요)</h4>
+          <div class="zone-cat-list">
+            ${ownedCats.map(cat => {
+              const curZoneId = getCatZoneId(state, cat.id);
+              const here = curZoneId === zone.id;
+              const curZone = getZoneById(curZoneId);
+              return `
+                <div class="zone-cat-row">
+                  <span class="zone-cat-name">${getCatDisplayName(cat, state)}</span>
+                  <span class="zone-cat-where">${curZone ? curZone.shortName : '마을'}에서 산책 중</span>
+                  ${here
+                    ? `<button type="button" class="mini-btn outline" data-action="assign-cat-zone" data-cat-id="${cat.id}" data-zone="village">마을로</button>`
+                    : `<button type="button" class="mini-btn adopt" data-action="assign-cat-zone" data-cat-id="${cat.id}" data-zone="${zone.id}">여기로 배치</button>`}
+                </div>`;
+            }).join('')}
+          </div>
+        </div>
+        <div class="modal-btn-row">
+          <button type="button" class="mini-btn outline" data-action="focus-zone" data-zone="${zone.id}">존으로 이동</button>
+          <button type="button" class="modal-primary-btn" data-action="close-modal">닫기</button>
+        </div>
+      </div>
+    </div>`;
 }
 
 // 하우스 꾸미기 · 간식 반투명 하프 드로어 (월드맵 하단에 겹쳐 떠서 방 미리보기가 실시간으로 보임!)
@@ -423,8 +728,9 @@ export function renderWorldMap(ctx) {
 
   return `
     <div class="world-viewport period-${period}" id="worldViewport">
-      <div class="world-canvas" id="worldCanvas" style="width:${WORLD_WIDTH}px; height:${WORLD_HEIGHT}px;">
+      <div class="world-canvas" id="worldCanvas" style="width:${getCameraWorldWidth(state)}px; height:${WORLD_HEIGHT}px;">
         ${renderWorldTerrainSVG(period)}
+        ${renderZoneStrips(state)}
 
         <!-- v79: 마을 전체 배경을 자유롭게 산책하는 수집 고양이들 레이어 (renderWorld에서 영속 레이어를 이 자리에 붙임) -->
         <div class="world-cats-mount" id="worldCatsMount"></div>
@@ -536,6 +842,7 @@ export function renderWorldMap(ctx) {
           <span>✦</span>
         </button>
       </div>
+      ${splitPanel ? '' : renderZoneTabs(state)}
       ${renderWorldWeatherFx()}
       ${splitPanel ? `<div class="split-ladder-layer" id="splitLadderLayer" aria-hidden="true">${renderSplitLadderSvg('left')}${renderSplitLadderSvg('right')}</div>` : ''}
       ${splitPanel ? `<div class="decor-split-top" id="decorSplitTop">${houseLandmarkHtml}</div>` : ''}

@@ -3,6 +3,7 @@
 // 걷고 달리고 낮잠 자며 살아 움직이는 레이어. 기존 room-cat-actor 포즈/의상 CSS를 그대로 재사용한다.
 import { CATS, getCatDisplayName } from './data.js';
 import { render3DCatActorInner } from './art/cats.js';
+import { getZoneById, getCatZoneId } from './zones.js';
 
 const WORLD_W = 1800;
 const WORLD_H = 1260;
@@ -65,7 +66,22 @@ function escapeHtml(v) {
     .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
 
-export function isWorldCatWalkable(x, y) {
+// v84: 존별 산책 범위. 마을은 기존 장애물 규칙, 확장 존은 존 경계 안쪽 열린 공간.
+export function getZoneWalkBounds(zoneId) {
+  const zone = getZoneById(zoneId);
+  if (!zone || zoneId === 'village') return WALK_BOUNDS;
+  return { x1: zone.x + 80, x2: zone.x + zone.width - 80, y1: 430, y2: 1105 };
+}
+
+export function isWorldCatWalkable(x, y, zoneId = 'village') {
+  if (zoneId && zoneId !== 'village') {
+    const b = getZoneWalkBounds(zoneId);
+    if (x < b.x1 || x > b.x2 || y < b.y1 || y > b.y2) return false;
+    const zone = getZoneById(zoneId);
+    // 존 안내판(상단 중앙)과 시설 슬롯 자리를 피해 다닌다
+    if (x >= zone.x + 380 && x <= zone.x + 820 && y <= 560) return false;
+    return true;
+  }
   if (x < WALK_BOUNDS.x1 || x > WALK_BOUNDS.x2 || y < WALK_BOUNDS.y1 || y > WALK_BOUNDS.y2) return false;
   for (let i = 0; i < OBSTACLE_RECTS.length; i++) {
     const r = OBSTACLE_RECTS[i];
@@ -117,17 +133,17 @@ function isLive(app) {
 // ─────────────────────────────────────────────────────────────
 // 상태 머신
 // ─────────────────────────────────────────────────────────────
-function pickTarget(fromX, fromY, minD, maxD) {
+function pickTarget(fromX, fromY, minD, maxD, zoneId = 'village') {
   for (let tries = 0; tries < 16; tries++) {
     const ang = Math.random() * Math.PI * 2;
     const dist = minD + Math.random() * (maxD - minD);
     const tx = fromX + Math.cos(ang) * dist;
     const ty = fromY + Math.sin(ang) * dist * 0.72; // 세로 이동은 살짝 덜 크게(마을 가로 폭이 넓어서)
-    if (!isWorldCatWalkable(tx, ty)) continue;
+    if (!isWorldCatWalkable(tx, ty, zoneId)) continue;
     // 중간 지점도 대략 확인해 건물을 가로지르는 목표를 줄인다
     const mx = (fromX + tx) / 2;
     const my = (fromY + ty) / 2;
-    if (!isWorldCatWalkable(mx, my)) continue;
+    if (!isWorldCatWalkable(mx, my, zoneId)) continue;
     return { tx, ty };
   }
   return null;
@@ -152,7 +168,7 @@ function setPose(a, state, emote, until) {
 
 function startWalk(a, now, minD, maxD, isRun) {
   const st = a.st;
-  const t = pickTarget(st.x, st.y, minD, maxD);
+  const t = pickTarget(st.x, st.y, minD, maxD, a.zoneId || 'village');
   if (!t) {
     setPose(a, 'idle', '', now + 700 + Math.random() * 700);
     return;
@@ -229,7 +245,7 @@ function stepActor(a, dt, now, period) {
     }
     const nx = st.x + (dx / dist) * stepLen;
     const ny = st.y + (dy / dist) * stepLen;
-    if (!isWorldCatWalkable(nx, ny)) {
+    if (!isWorldCatWalkable(nx, ny, a.zoneId || 'village')) {
       // 장애물에 막히면 현재 자리에서 새 목표로 방향을 튼다
       const wasRun = st.state === 'run';
       startWalk(a, now, 90, wasRun ? 300 : 230, wasRun);
@@ -284,7 +300,14 @@ function applyActorTransform(a) {
   }
 }
 
-function createActor(catId, cat, costume, dispName, idx, now) {
+function zoneSpawnPoint(zoneId, idx) {
+  const zone = getZoneById(zoneId);
+  const offsets = [[-320, 900], [0, 980], [320, 900], [-180, 1040], [180, 1040], [-420, 1020], [420, 1020], [0, 860]];
+  const [ox, oy] = offsets[idx % offsets.length];
+  return [zone.x + zone.width / 2 + ox, oy];
+}
+
+function createActor(catId, cat, costume, dispName, idx, now, zoneId = 'village') {
   const el = document.createElement('div');
   el.className = 'room-cat-actor world-cat-actor state-idle';
   el.dataset.worldCatId = catId;
@@ -297,10 +320,11 @@ function createActor(catId, cat, costume, dispName, idx, now) {
   el.style.width = `${BASE_CAT_W}px`;
   el.innerHTML = buildActorInner(catId, dispName, costume);
 
-  const spawn = SPAWN_POINTS[idx % SPAWN_POINTS.length];
-  let sx = clamp(spawn[0] + (Math.random() - 0.5) * 28, WALK_BOUNDS.x1 + 10, WALK_BOUNDS.x2 - 10);
-  let sy = clamp(spawn[1] + (Math.random() - 0.5) * 22, WALK_BOUNDS.y1 + 10, WALK_BOUNDS.y2 - 10);
-  if (!isWorldCatWalkable(sx, sy)) { sx = spawn[0]; sy = spawn[1]; }
+  const bounds = getZoneWalkBounds(zoneId);
+  const spawn = zoneId === 'village' ? SPAWN_POINTS[idx % SPAWN_POINTS.length] : zoneSpawnPoint(zoneId, idx);
+  let sx = clamp(spawn[0] + (Math.random() - 0.5) * 28, bounds.x1 + 10, bounds.x2 - 10);
+  let sy = clamp(spawn[1] + (Math.random() - 0.5) * 22, bounds.y1 + 10, bounds.y2 - 10);
+  if (!isWorldCatWalkable(sx, sy, zoneId)) { sx = spawn[0]; sy = spawn[1]; }
 
   const a = {
     el,
@@ -310,6 +334,7 @@ function createActor(catId, cat, costume, dispName, idx, now) {
       state: 'idle', emote: '', until: now, petUntil: 0
     },
     costume: costume || 'none',
+    zoneId,
     name: dispName,
     poseClass: '',
     zi: -1,
@@ -365,11 +390,22 @@ function syncActors(app) {
     if (!cat) return;
     const costume = costumes[catId] || 'none';
     const dispName = getCatDisplayName(cat, app.state);
+    const zoneId = getCatZoneId(app.state, catId);
     let a = actors.get(catId);
     if (!a) {
-      a = createActor(catId, cat, costume, dispName, idx, now);
+      a = createActor(catId, cat, costume, dispName, idx, now, zoneId);
       actors.set(catId, a);
       layerEl.appendChild(a.el);
+    } else if (a.zoneId !== zoneId) {
+      // v84: 배치 존이 바뀌면 새 존 스폰 지점으로 이동해 그 범위에서 산책
+      a.zoneId = zoneId;
+      const spawn = zoneId === 'village' ? SPAWN_POINTS[idx % SPAWN_POINTS.length] : zoneSpawnPoint(zoneId, idx);
+      a.st.x = spawn[0]; a.st.y = spawn[1]; a.st.tx = spawn[0]; a.st.ty = spawn[1];
+      a.st.petUntil = 0;
+      setPose(a, 'idle', '', now + 150);
+      startWalk(a, now, 110, 320, false);
+      if (a.costume !== costume || a.name !== dispName) rebuildActor(a, cat, costume, dispName);
+      else if (!a.el.isConnected) layerEl.appendChild(a.el);
     } else if (a.costume !== costume || a.name !== dispName) {
       rebuildActor(a, cat, costume, dispName);
     } else if (!a.el.isConnected) {

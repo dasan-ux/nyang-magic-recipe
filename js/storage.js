@@ -12,6 +12,12 @@ export const BOARD_SIZE = 25;
 const VALID_CAT_IDS = new Set(CATS.map(c => c.id));
 const VALID_FLOOR_IDS = new Set(['kitchen', 'study', 'terrace']);
 
+// 닉네임/고양이 이름은 innerHTML 템플릿에 그대로 들어가므로 HTML 특수문자를 제거한다
+// (백업 코드 가져오기로 타인의 세이브를 넣을 때의 XSS 방지)
+export function sanitizeDisplayName(val, maxLen = 12) {
+  return String(val ?? '').replace(/[<>&"'`]/g, '').trim().slice(0, maxLen);
+}
+
 function safeNum(val, fallback = 0, min = 0) {
   return typeof val === 'number' && Number.isFinite(val) ? Math.max(min, val) : fallback;
 }
@@ -319,7 +325,11 @@ function sanitizeLoadedState(parsed) {
     catCostumes: { ...base.catCostumes, ...(parsed.catCostumes || {}) },
     ownedCostumes: Array.isArray(parsed.ownedCostumes) ? parsed.ownedCostumes : base.ownedCostumes,
     costumeCounts: { ...(parsed.costumeCounts || {}) },
-    catNames: (parsed.catNames && typeof parsed.catNames === 'object') ? { ...parsed.catNames } : {},
+    catNames: (parsed.catNames && typeof parsed.catNames === 'object')
+      ? Object.fromEntries(Object.entries(parsed.catNames)
+          .filter(([id, v]) => VALID_CAT_IDS.has(id) && typeof v === 'string' && sanitizeDisplayName(v, 8))
+          .map(([id, v]) => [id, sanitizeDisplayName(v, 8)]))
+      : {},
     catCare: { ...base.catCare, ...(parsed.catCare || {}) },
     catChats,
     catDiaries,
@@ -347,9 +357,7 @@ function sanitizeLoadedState(parsed) {
       ...(parsed.settings || {}),
       sound: parsed.settings?.sound !== undefined ? !!parsed.settings.sound : true,
       soundTheme: ['cozy', 'dynamic', 'lively'].includes(parsed.settings?.soundTheme) ? parsed.settings.soundTheme : 'cozy',
-      nickname: (typeof parsed.settings?.nickname === 'string' && parsed.settings.nickname.trim())
-        ? parsed.settings.nickname.trim().slice(0, 12)
-        : '주인님'
+      nickname: sanitizeDisplayName(parsed.settings?.nickname, 12) || '주인님'
     },
     stats: { ...base.stats, ...(parsed.stats || {}) },
     catExp: { ...base.catExp, ...(parsed.catExp || {}) },

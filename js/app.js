@@ -4881,7 +4881,7 @@ document.addEventListener('click', (e) => {
       case 'confirm-rename-cat': {
         const catId = btn.dataset.catId;
         const inp = document.getElementById('renameCatInput');
-        const val = (inp?.value || '').trim();
+        const val = (inp?.value || '').replace(/[<>&"'`]/g, '').trim().slice(0, 8);
         if (!val) {
           audio.miss();
           showToast('이름을 1자 이상 입력해 주세요!');
@@ -5267,7 +5267,7 @@ document.addEventListener('click', (e) => {
 
       case 'save-nickname': {
         const input = document.getElementById('nicknameInput');
-        const val = (input?.value || '').trim();
+        const val = (input?.value || '').replace(/[<>&"'`]/g, '').trim().slice(0, 12);
         if (!val) return;
         audio.chime();
         app.state.settings.nickname = val;

@@ -250,13 +250,17 @@ async function callGeminiDiary(apiKey, model, systemPrompt, userPrompt) {
   }
 }
 
-export default async function handler(req, res) {
+const { createRateLimiter, rejectIfRateLimited } = require('./_ratelimit');
+const diaryRateLimit = createRateLimiter({ limit: 10, windowMs: 60 * 1000 }); // IP당 분당 10회 (Gemini 쿼터 보호)
+
+module.exports = async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
 
   if (req.method === 'OPTIONS') return res.status(200).end();
   if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
+  if (rejectIfRateLimited(diaryRateLimit, req, res)) return;
 
   const body = parseRequestBody(req.body);
   const catId = body.catId || 'mochi';

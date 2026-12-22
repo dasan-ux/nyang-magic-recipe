@@ -1172,10 +1172,14 @@ function formatWebSearchContext(webSearch) {
   return lines.join('\n');
 }
 
+const { createRateLimiter, rejectIfRateLimited } = require('./_ratelimit');
+const chatRateLimit = createRateLimiter({ limit: 20, windowMs: 60 * 1000 }); // IP당 분당 20회 (Gemini 쿼터 보호)
+
 module.exports = async function handler(req, res) {
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Method not allowed' });
   }
+  if (rejectIfRateLimited(chatRateLimit, req, res)) return;
 
   const body = parseRequestBody(req.body);
   const {

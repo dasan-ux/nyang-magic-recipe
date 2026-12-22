@@ -7,6 +7,8 @@ import {
 } from '../data.js';
 import { getTodayDisplayLabel, getTimeUntilMidnightLabel } from '../art/hiddenStages.js';
 import { icon } from '../art/icons.js';
+import { STAMP_REWARDS, BOARD_QUESTS, ALL_CLEAR_REWARD, getDailyBoardStatus, getClaimableBoardCount } from '../dailyBoard.js';
+import { getMsUntilKstMidnight, formatHms } from '../limitedShop.js';
 
 export function getReadyMissionCounts(state) {
   const dailyClaimed = state.daily?.claimedQuests || [];
@@ -21,10 +23,13 @@ export function getReadyMissionCounts(state) {
   const readyAchievements = ACHIEVEMENTS.filter(
     a => a.check(state) && !state.claimedAchievements.includes(a.id)
   ).length;
+  // v80: 출석·퀘스트 보드(오늘 미출석 도장 + 완료한 일일 퀘스트 + 올클리어 보너스) 미수령 수도 함께 합산
+  const readyBoard = getClaimableBoardCount(state);
   return {
-    readyDaily: readyDailyQuests + readyMilestones + hiddenReady,
+    readyDaily: readyDailyQuests + readyMilestones + hiddenReady + readyBoard,
+    readyBoard,
     readyAchievements,
-    totalReady: readyDailyQuests + readyMilestones + hiddenReady + readyAchievements
+    totalReady: readyDailyQuests + readyMilestones + hiddenReady + readyBoard + readyAchievements
   };
 }
 
@@ -49,7 +54,7 @@ export function renderAlbumView(ctx) {
         </button>
       </div>
 
-      ${albumSubTab === 'daily' ? renderDailyQuests(state) : ''}
+      ${albumSubTab === 'daily' ? renderDailyQuests(state, ctx) : ''}
       ${albumSubTab === 'achievements' ? renderAchievements(state) : ''}
       ${albumSubTab === 'stamps' ? renderStamps(state) : ''}
       ${albumSubTab === 'settings' ? renderSettings(state, ctx) : ''}
@@ -57,12 +62,134 @@ export function renderAlbumView(ctx) {
   `;
 }
 
-function renderDailyQuests(state) {
+// v80: 7일 출석 보드 + 일일 퀘스트 4종 + 올클리어 보너스 (미션 게시판 '일일 미션' 탭 및 보드 모달 공용)
+export function renderDailyBoardCard(state, opts = {}) {
+  const status = getDailyBoardStatus(state);
+  const countdown = formatHms(getMsUntilKstMidnight());
+  const fxDay = opts.fxDay || 0;
+  const fullCycle = status.stampCount >= STAMP_REWARDS.length;
+
+  const stampsHtml = STAMP_REWARDS.map((r, i) => {
+    const day = i + 1;
+    const stamped = i < status.stampCount;
+    const isNext = !status.claimedToday && status.nextClaimDay === day;
+    const cls = [
+      'db-stamp',
+      stamped ? 'is-stamped' : '',
+      isNext ? 'is-next' : '',
+      day === 7 ? 'is-day7' : '',
+      fxDay === day ? 'just-stamped' : ''
+    ].filter(Boolean).join(' ');
+    return `
+      <div class="${cls}" data-stamp-day="${day}">
+        <span class="db-day">${day}일차</span>
+        <span class="db-stamp-mark" aria-hidden="true">${stamped || isNext ? '🐾' : '·'}</span>
+        <span class="db-reward"><span class="db-r-star">★${formatNum(r.stars)}</span><span class="db-r-jelly">🐾${formatNum(r.jelly)}</span></span>
+      </div>`;
+  }).join('');
+
+  const questsHtml = status.quests.map(q => {
+    const pct = Math.min(100, Math.round((q.count / q.target) * 100));
+    const cls = [
+      'db-quest',
+      q.ready ? 'is-ready' : '',
+      q.claimed ? 'is-claimed' : '',
+      q.complete ? 'is-complete' : ''
+    ].filter(Boolean).join(' ');
+    let btnHtml;
+    if (q.claimed) btnHtml = `<button type="button" class="db-quest-btn done" disabled>완료 ✓</button>`;
+    else if (q.ready) btnHtml = `<button type="button" class="db-quest-btn" data-action="claim-board-quest" data-quest-id="${q.id}">받기</button>`;
+    else btnHtml = `<button type="button" class="db-quest-btn wait" disabled>진행 중</button>`;
+    return `
+      <div class="${cls}" data-board-quest="${q.id}">
+        <span class="db-quest-ico" aria-hidden="true">${q.icon}</span>
+        <div class="db-quest-body">
+          <div class="db-quest-title">${escapeHtml(q.title)}</div>
+          <div class="db-quest-meta">
+            <span class="db-quest-rew"><span class="db-r-star">★${formatNum(q.rewardStars)}</span><span class="db-r-jelly">🐾${formatNum(q.rewardJelly)}</span></span>
+            <span class="db-quest-prog">${q.count}/${q.target}</span>
+          </div>
+          <div class="db-quest-bar"><span class="db-quest-fill" style="width:${pct}%"></span></div>
+        </div>
+        ${btnHtml}
+      </div>`;
+  }).join('');
+
+  let attendBtn;
+  let attendNote;
+  if (status.claimedToday) {
+    attendBtn = `<button type="button" class="db-attend-btn done" disabled>오늘 출석 도장 완료 ✓</button>`;
+    attendNote = fullCycle
+      ? '🎉 7일 완주 축하! 내일부터 다시 1일차로 새 출석 보드가 열려요.'
+      : `내일은 ${status.stampCount + 1}일차 출석 도장을 받을 수 있어요.`;
+  } else {
+    attendBtn = `<button type="button" class="db-attend-btn" data-action="claim-board-attendance">🐾 오늘 출석 도장 받기 · ${status.nextClaimDay}일차 보상</button>`;
+    attendNote = status.nextClaimDay === 7
+      ? '오늘 7일차 도장을 찍으면 7일 완주! ★100 + 젤리 30,000이 기다려요.'
+      : '하루 1회, 한국 시간 자정에 새 도장을 찍을 수 있어요.';
+  }
+
+  let allClearCls = '';
+  let allClearBtn;
+  if (status.allClearClaimed) {
+    allClearCls = 'is-claimed';
+    allClearBtn = `<button type="button" class="db-quest-btn done" disabled>완료 ✓</button>`;
+  } else if (status.allClearReady) {
+    allClearCls = 'is-ready';
+    allClearBtn = `<button type="button" class="db-quest-btn ac" data-action="claim-board-allclear">받기</button>`;
+  } else {
+    allClearBtn = `<button type="button" class="db-quest-btn wait" disabled>${status.claimedCount}/${BOARD_QUESTS.length}</button>`;
+  }
+
+  return `
+    <div class="db-board-card" data-daily-board-card>
+      <div class="db-countdown-row">
+        <span>한국 시간 자정에 새로 열려요 · 남은 시간</span>
+        <strong class="db-countdown" id="dailyBoardCountdown">${countdown}</strong>
+      </div>
+
+      <div class="db-section-title">
+        <span>🐾 7일 출석 보드</span>
+        <small>${status.claimedToday ? `오늘 ${status.stampCount}일차 도장 완료` : `오늘은 ${status.nextClaimDay}일차`}</small>
+      </div>
+      <div class="db-stamp-grid">${stampsHtml}</div>
+      <div class="db-attend-row">${attendBtn}</div>
+      <div class="db-attend-note">${attendNote}</div>
+
+      <div class="db-section-title">
+        <span>🎯 오늘의 일일 퀘스트</span>
+        <small>완료 ${status.claimedCount}/${BOARD_QUESTS.length} · 매일 자정 리셋</small>
+      </div>
+      <div class="db-quest-list">${questsHtml}</div>
+      <div class="db-link-note">같은 행동으로 아래 일일 미션도 함께 진행돼요</div>
+
+      <div class="db-allclear ${allClearCls}">
+        <span class="db-allclear-ico" aria-hidden="true">👑</span>
+        <div class="db-allclear-body">
+          <div class="db-allclear-title">올클리어 보너스 <span>★+${formatNum(ALL_CLEAR_REWARD.stars)} · 🐾+${formatNum(ALL_CLEAR_REWARD.jelly)}</span></div>
+          <div class="db-allclear-sub">일일 퀘스트 4개를 모두 받으면 열려요 · 완료 ${status.claimedCount}/${BOARD_QUESTS.length}</div>
+        </div>
+        ${allClearBtn}
+      </div>
+      <div class="db-foot-note">받은 소망 별과 발바닥 젤리는 바로 더해져요 · 행운을 빌어요 🐾</div>
+    </div>
+  `;
+}
+
+function escapeHtml(v) {
+  return String(v == null ? '' : v)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
+function renderDailyQuests(state, ctx = {}) {
   const dailyClaimed = state.daily?.claimedQuests || [];
   const msClaimed = state.daily?.claimedMilestones || [];
   const claimedCount = dailyClaimed.length;
   const pct = Math.min(100, Math.round((claimedCount / DAILY_QUESTS.length) * 100));
   const hp = getDailyHiddenProgress(state);
+  const boardFx = ctx.dailyBoardStampFx;
+  const boardFxDay = (boardFx && Date.now() - (boardFx.at || 0) < 1600) ? boardFx.day : 0;
 
   const sorted = [...DAILY_QUESTS].sort((a, b) => {
     const aC = dailyClaimed.includes(a.id);
@@ -83,6 +210,14 @@ function renderDailyQuests(state) {
       </span>
       <span class="dne-arrow" aria-hidden="true">›</span>
     </button>
+
+    <!-- v80: 출석·퀘스트 보드(7일 출석 + 일일 퀘스트 + 올클리어)를 미션 게시판 '일일 미션' 탭에 통합 -->
+    ${renderDailyBoardCard(state, { fxDay: boardFxDay })}
+
+    <div class="db-section-title album-unified-title">
+      <span>📋 오늘의 일일 미션</span>
+      <small>완료 ${claimedCount}/${DAILY_QUESTS.length} · 매일 자정 리셋</small>
+    </div>
 
     <div class="hidden-treasure-card ${hp.ready ? 'is-ready' : (hp.claimed ? 'is-claimed' : '')}">
       <div class="htc-top">

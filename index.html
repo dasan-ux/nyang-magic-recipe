@@ -72,7 +72,7 @@
           <span class="hud-emoji" aria-hidden="true">📰</span>
         </button>
 
-        <button type="button" class="hud-icon-btn" data-action="open-daily-quests" title="일일 미션" aria-label="일일 미션 열기">
+        <button type="button" class="hud-icon-btn" data-action="open-daily-quests" title="출석·일일 미션" aria-label="출석·일일 미션 열기">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="ui-svg"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M9 3h6v3H9z"/><path d="M8 11l2 2 5-4"/><path d="M8 16h8"/></svg>
           <span class="hud-quest-badge" id="headerQuestBadge" style="display:none">0</span>
         </button>
@@ -95,13 +95,6 @@
       <!-- 맵 건물 터치 시 열리는 기존 뷰 오버레이 시트 -->
       <div class="overlay-sheet-layer" id="overlayRoot" aria-hidden="true"></div>
     </main>
-
-    <!-- v76: 첫 화면(마을)에 떠 있는 출석·퀘스트 진입 칩 — 미수령 보상이 있을 때만 배지 숫자 표시 -->
-    <button type="button" class="daily-board-chip" id="dailyBoardChip" data-action="open-daily-board" aria-label="출석·퀘스트 보드 열기">
-      <span class="dbc-ico" aria-hidden="true">🎁</span>
-      <span class="dbc-label">출석·퀘스트</span>
-      <span class="dbc-badge" id="dailyBoardChipBadge" style="display:none">0</span>
-    </button>
 
     <!-- 하단 자동 노출 독: 타겟 버튼 제거 · 균일 간격 5버튼 일렬 배치 (확대·축소 버튼은 v56에서 제거) -->
     <nav class="bottom-nav world-dock auto-hide-nav" id="bottomNavDock" aria-label="마을 퀵 이동">

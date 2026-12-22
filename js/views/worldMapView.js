@@ -24,7 +24,7 @@ export const WORLD_LANDMARKS = {
   cats:     { x: 380,  y: 650, scale: 0.96 },
   minigame: { x: 1420, y: 650, scale: 0.96 },
   album:    { x: 470,  y: 960, scale: 0.96 },
-  guest:    { x: 1330, y: 960, scale: 0.98 }
+  guest:    { x: 1410, y: 395, scale: 0.98 }   // v80: 오락실 위로 이동한 손님 벤치
 };
 
 function renderWorldTerrainSVG(period) {
@@ -442,13 +442,13 @@ export function renderWorldMap(ctx) {
           </div>
           <div class="wm-spot-label">
             <strong>미션 게시판</strong>
-            <small>일일미션 · 업적 · 도감 · 설정</small>
+            <small>출석·미션 · 업적 · 도감 · 설정</small>
           </div>
         </button>
 
-        <!-- 6) 앞마당 우측: 오늘의 손님 벤치 -->
+        <!-- 6) v80: 냥이 오락실 위 잔디/길가로 이동한 오늘의 손님 벤치 -->
         <button type="button" class="wm-landmark wm-guest-spot ${!guestDone && hasGuestItem ? 'has-alert' : ''} ${guestDone ? 'is-done' : ''}"
-                style="left:1330px; top:970px;"
+                style="left:1410px; top:390px;"
                 data-action="${guestDone ? 'open-world-panel' : (hasGuestItem ? 'deliver-daily-guest' : 'open-world-panel')}"
                 data-panel="merge" aria-label="오늘의 손님 벤치">
           ${!guestDone && hasGuestItem ? `<span class="wm-alert-pill mint">선물 가능!</span>` : ''}
@@ -468,9 +468,9 @@ export function renderWorldMap(ctx) {
           </div>
         </button>
 
-        <!-- 7) 앞마당 우측 산책로 옆: 마을 방명록 (공용) -->
+        <!-- 7) v80: 구 손님 벤치 자리로 이동한 마을 방명록 (공용) -->
         <button type="button" class="wm-landmark wm-guestbook-spot"
-                style="left:1118px; top:982px;"
+                style="left:1330px; top:970px;"
                 data-action="open-guestbook" aria-label="마을 방명록 열기">
           <div class="wm-spot-building guestbook-bldg"></div>
           <div class="wm-spot-label">

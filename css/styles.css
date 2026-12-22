@@ -8628,60 +8628,40 @@ body.room-split-open .snack-drawer {
    — 첫 화면 왼쪽 아래 출석·퀘스트 칩 + 양피지 톤 출석 스탬프 / 퀘스트 보드 모달
    ========================================================================== */
 
-/* 1) 첫 화면(마을) 진입 칩 */
-.daily-board-chip {
-  position: absolute;
-  left: 12px;
-  bottom: calc(88px + env(safe-area-inset-bottom, 0px));
-  z-index: 43;
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  height: 36px;
-  padding: 0 12px 0 9px;
-  border-radius: 999px;
-  border: 1.5px solid #D9AE5B;
-  background: linear-gradient(180deg, #FFFBF0 0%, #FFEFCB 100%);
-  color: #7A4A12;
-  font-family: var(--font-display);
-  font-size: 13px;
-  font-weight: 400;
-  letter-spacing: -0.01em;
-  box-shadow: 0 4px 12px rgba(64, 42, 26, 0.22), 0 2px 0 rgba(160, 110, 50, 0.2);
-  cursor: pointer;
-  transition: transform 0.12s ease;
-  white-space: nowrap;
-}
-.daily-board-chip:active { transform: scale(0.96); }
-.daily-board-chip .dbc-ico { font-size: 16px; line-height: 1; }
-.daily-board-chip .dbc-label { line-height: 1; padding-top: 1px; }
-.daily-board-chip .dbc-badge {
-  position: absolute;
-  top: -6px;
-  right: -5px;
-  min-width: 18px;
-  height: 18px;
-  padding: 0 5px;
-  border-radius: 999px;
-  background: #E2573C;
-  color: #FFFFFF;
-  font-family: var(--font-sans);
-  font-size: 10.5px;
-  font-weight: 800;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border: 1.8px solid #FFFDF8;
-  box-shadow: 0 2px 5px rgba(160, 50, 30, 0.35);
-}
-.daily-board-chip.has-reward { animation: dbChipPulse 2.4s ease-in-out infinite; }
-.daily-board-chip[hidden] { display: none !important; }
-@keyframes dbChipPulse {
-  0%, 100% { box-shadow: 0 4px 12px rgba(64, 42, 26, 0.22), 0 2px 0 rgba(160, 110, 50, 0.2), 0 0 0 0 rgba(226, 154, 85, 0.45); }
-  50% { box-shadow: 0 4px 12px rgba(64, 42, 26, 0.22), 0 2px 0 rgba(160, 110, 50, 0.2), 0 0 0 6px rgba(226, 154, 85, 0); }
-}
+/* 1) v80: 첫 화면 출석·퀘스트 칩은 제거 — 미션 게시판 '일일 미션' 탭 안으로 통합 */
 
-/* 2) 출석·퀘스트 보드 모달 (양피지 bg-parchment 위 크림–원목 카드) */
+/* 2) 출석·퀘스트 보드 (미션 게시판 탭 내 통합 카드 + 모달 공용) */
+.db-board-card {
+  background: var(--surface);
+  border: 1.5px solid #E4CDAA;
+  border-radius: var(--radius-lg);
+  padding: 11px 11px 10px;
+  box-shadow: var(--shadow-card);
+  text-align: left;
+}
+.db-board-card .db-countdown-row { margin-bottom: 8px; }
+.modal-card.daily-board-modal .db-board-card {
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  padding: 0;
+}
+.album-unified-title {
+  margin: 4px 2px 0;
+}
+.db-link-note {
+  margin-top: 7px;
+  padding: 5px 8px;
+  border-radius: 9px;
+  background: rgba(255, 246, 223, 0.9);
+  border: 1px dashed #EBD3A2;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #8A6A4F;
+  text-align: center;
+  line-height: 1.35;
+  word-break: keep-all;
+}
 .modal-card.daily-board-modal {
   max-width: 372px;
   padding: 13px 13px 12px;
@@ -8930,7 +8910,6 @@ body.room-split-open .snack-drawer {
 .db-foot-note { margin-top: 8px; font-size: 9.5px; color: var(--ink-muted); text-align: center; font-weight: 700; }
 
 @media (max-width: 380px) {
-  .daily-board-chip { height: 33px; padding: 0 10px 0 8px; font-size: 12px; left: 10px; }
   .modal-card.daily-board-modal { padding: 11px 10px 10px; }
   .db-stamp-grid { gap: 5px; }
   .db-stamp { padding: 5px 2px 5px; border-radius: 11px; }
@@ -9511,28 +9490,15 @@ body.room-split-open .wm-photo-btn {
   right: 1%;
   font-size: 16px;
 }
+/* v80: 마을 배경 산책 고양이들은 이름표를 표시하지 않는다 (쉐어하우스 방 안 고양이만 이름표 유지) */
 .world-cat-actor .room-cat-nametag {
-  margin-top: -4px;
-  padding: 0 8px;
-  font-size: 12px;
-  line-height: 1.4;
-  background: rgba(255, 253, 248, 0.68);
-  border: 1.5px solid rgba(115, 86, 62, 0.22);
-  box-shadow: none;
-  color: #4A3426;
-  opacity: 0.92;
-  pointer-events: none;
+  display: none !important;
 }
 .world-cat-actor .room-cat-shadow {
   bottom: 12%;
   width: 64%;
   height: 12%;
   background: radial-gradient(ellipse at center, rgba(40, 32, 18, 0.30) 0%, rgba(40, 32, 18, 0) 72%);
-}
-.world-cat-actor.state-sleep .room-cat-nametag { opacity: 0.78; }
-.world-cat-actor:hover .room-cat-nametag {
-  opacity: 1;
-  background: rgba(255, 253, 248, 0.94);
 }
 .world-cat-actor:active { filter: brightness(1.04); }
 .world-cat-bubble {

@@ -18,8 +18,7 @@ import {
   isLimitedBoughtToday, markLimitedBought
 } from './limitedShop.js';
 import {
-  STAMP_REWARDS, BOARD_QUESTS, ALL_CLEAR_REWARD,
-  getDailyBoardStatus, ensureDailyBoardState, trackDailyEvent,
+  ensureDailyBoardState, trackDailyEvent,
   claimAttendance as claimDailyBoardAttendance,
   claimQuest as claimDailyBoardQuest,
   claimAllClear as claimDailyBoardAllClear
@@ -38,7 +37,7 @@ import {
 import { renderMergeView, canFulfillOrder } from './views/mergeView.js';
 import { renderCatsView } from './views/catsView.js';
 import { renderMinigameView } from './views/minigameView.js';
-import { renderAlbumView, getReadyMissionCounts } from './views/albumView.js';
+import { renderAlbumView, getReadyMissionCounts, renderDailyBoardCard } from './views/albumView.js';
 import {
   PHOTO_CARD_FRAMES, PHOTO_CARD_MEMO_MAX,
   renderRoomPhotoCard, renderPhotoCardModal, isPhotoShareSupported, getPhotoCardFileName
@@ -47,7 +46,7 @@ import { initWeatherSkyFx, setWeatherSnapshot, cycleWeatherPreview, syncWeatherF
 import { mountWorldCats, syncWorldCatsPaused, stepWorldCats, reactWorldCat } from './worldCats.js';
 
 // ===== 앱 버전 · 패치 노트 (새 버전 배포 시 APP_VERSION과 sw.js CACHE_NAME을 함께 올려요) =====
-const APP_VERSION = 'v79';
+const APP_VERSION = 'v80';
 const APP_VERSION_STORAGE_KEY = 'nyang_seen_version';
 const NEWS_DATE_STORAGE_KEY = 'nyang_last_news_date';
 const GUESTBOOK_NICK_KEY = 'nyang_guestbook_nick_v1';
@@ -55,9 +54,9 @@ const GUESTBOOK_CAT_KEY = 'nyang_guestbook_cat_v1';
 const PHOTO_FRAME_KEY = 'nyang_photo_frame_v1';
 const PHOTO_MEMO_KEY = 'nyang_photo_memo_v1';
 const PATCH_NOTES = [
-  { icon: '🐾', text: '셰어하우스 안뿐 아니라 마을 전체 배경(잔디·연못가·산책로·가마솥 광장·우체통 주변)에 수집한 고양이들이 자유롭게 산책해요' },
-  { icon: '🌙', text: '걷기·신나게 달리기·주변 구경·그루밍·기지개·낮잠까지 고양이마다 자기 리듬으로 움직이고, 먼 쪽은 작게 가까운 쪽은 크게 보여요' },
-  { icon: '💕', text: '마을에서 고양이를 톡 누르면 쓰다듬기 반응(하트·짧은 한마디·윙크)과 함께 pet_cat 퀘스트 카운트·하트·발바닥 젤리 +1을 받아요' }
+  { icon: '🐾', text: '마을 배경을 산책하는 고양이들의 이름표를 숨겨 마을이 한층 깔끔해졌어요' },
+  { icon: '📮', text: '방명록(우체통)은 손님 벤치 자리로, 오늘의 손님 구름이 벤치는 냥이 오락실 위로 옮겨졌어요' },
+  { icon: '🎁', text: '첫 화면 출석·퀘스트 칩을 게시판 "일일 미션" 탭으로 합쳐 7일 출석 보드·일일 퀘스트·올클리어 보너스를 한곳에서 받아요' }
 ];
 
 const { state: initialState, offlineReward: initialOffline } = loadState();
@@ -68,7 +67,7 @@ const OVERLAY_META = {
   merge:    { ico: '🍲', title: '마법의 가마솥', sub: '5×5 머지 요리 & 주문 배달' },
   cats:     { ico: '🎀', title: '냥이 의상실 & 쉼터', sub: '가족 입양 · 옷장 · AI 일기장' },
   minigame: { ico: '🕹️', title: '냥이 오락실', sub: '미니게임 & 에너지 충전' },
-  album:    { ico: '📮', title: '마을 게시판', sub: '일일 미션 · 업적 · 도감 · 설정' }
+  album:    { ico: '📮', title: '마을 게시판', sub: '출석·미션 · 업적 · 도감 · 설정' }
 };
 
 // 층별 가구 행동 슬롯(Hotspot) 좌표 — 고양이와 스프 스타일 관찰 행동용
@@ -112,6 +111,7 @@ const app = {
   arcadeCatFilter: 'all',
   // 미션·도감 탭 상태
   albumSubTab: 'daily',      // 'daily' | 'achievements' | 'stamps' | 'settings'
+  dailyBoardStampFx: null,   // v80: 방금 찍은 출석 도장 팝 애니메이션 { day, at }
   selectedDiaryCatId: null,
   diaryGeneratingCatId: null,
   selectedWardrobeCatId: null,
@@ -2206,16 +2206,6 @@ function updateHeaderOnly() {
     headerQuestBadge.style.display = missionCounts.totalReady > 0 ? 'inline-flex' : 'none';
   }
 
-  // v76: 출석·퀘스트 칩 배지 — 미수령 보상(오늘 미출석 · 완료 퀘스트 · 올클리어)이 있을 때만 숫자 표시
-  const boardStatus = getDailyBoardStatus(app.state);
-  const boardChip = document.getElementById('dailyBoardChip');
-  const boardChipBadge = document.getElementById('dailyBoardChipBadge');
-  if (boardChipBadge) {
-    boardChipBadge.textContent = String(boardStatus.claimableCount);
-    boardChipBadge.style.display = boardStatus.claimableCount > 0 ? 'inline-flex' : 'none';
-  }
-  if (boardChip) boardChip.classList.toggle('has-reward', boardStatus.claimableCount > 0);
-
   const readyOrders = app.state.orders.filter(o => canFulfillOrder(app.state.mergeBoard, o)).length;
   const mergeBadge = document.getElementById('mergeNavBadge');
   if (mergeBadge) {
@@ -2770,86 +2760,10 @@ function updateLimitedShopCountdown() {
   if (msLeft <= 1000) renderModal();
 }
 
-// ===== v76 일일 퀘스트 & 7일 출석 보드 =====
+// ===== v76 일일 퀘스트 & 7일 출석 보드 (v80: 미션 게시판 '일일 미션' 탭으로 통합) =====
 function renderDailyBoardModal() {
-  const status = getDailyBoardStatus(app.state);
-  const countdown = formatHms(getMsUntilKstMidnight());
   const m = app.modal || {};
   const fxDay = (m.type === 'daily-board' && m.stampFxDay && Date.now() - (m.stampFxAt || 0) < 1600) ? m.stampFxDay : 0;
-  const fullCycle = status.stampCount >= STAMP_REWARDS.length;
-
-  const stampsHtml = STAMP_REWARDS.map((r, i) => {
-    const day = i + 1;
-    const stamped = i < status.stampCount;
-    const isNext = !status.claimedToday && status.nextClaimDay === day;
-    const cls = [
-      'db-stamp',
-      stamped ? 'is-stamped' : '',
-      isNext ? 'is-next' : '',
-      day === 7 ? 'is-day7' : '',
-      fxDay === day ? 'just-stamped' : ''
-    ].filter(Boolean).join(' ');
-    return `
-      <div class="${cls}" data-stamp-day="${day}">
-        <span class="db-day">${day}일차</span>
-        <span class="db-stamp-mark" aria-hidden="true">${stamped || isNext ? '🐾' : '·'}</span>
-        <span class="db-reward"><span class="db-r-star">★${formatNum(r.stars)}</span><span class="db-r-jelly">🐾${formatNum(r.jelly)}</span></span>
-      </div>`;
-  }).join('');
-
-  const questsHtml = status.quests.map(q => {
-    const pct = Math.min(100, Math.round((q.count / q.target) * 100));
-    const cls = [
-      'db-quest',
-      q.ready ? 'is-ready' : '',
-      q.claimed ? 'is-claimed' : '',
-      q.complete ? 'is-complete' : ''
-    ].filter(Boolean).join(' ');
-    let btnHtml;
-    if (q.claimed) btnHtml = `<button type="button" class="db-quest-btn done" disabled>완료 ✓</button>`;
-    else if (q.ready) btnHtml = `<button type="button" class="db-quest-btn" data-action="claim-board-quest" data-quest-id="${q.id}">받기</button>`;
-    else btnHtml = `<button type="button" class="db-quest-btn wait" disabled>진행 중</button>`;
-    return `
-      <div class="${cls}" data-board-quest="${q.id}">
-        <span class="db-quest-ico" aria-hidden="true">${q.icon}</span>
-        <div class="db-quest-body">
-          <div class="db-quest-title">${escapeHtml(q.title)}</div>
-          <div class="db-quest-meta">
-            <span class="db-quest-rew"><span class="db-r-star">★${formatNum(q.rewardStars)}</span><span class="db-r-jelly">🐾${formatNum(q.rewardJelly)}</span></span>
-            <span class="db-quest-prog">${q.count}/${q.target}</span>
-          </div>
-          <div class="db-quest-bar"><span class="db-quest-fill" style="width:${pct}%"></span></div>
-        </div>
-        ${btnHtml}
-      </div>`;
-  }).join('');
-
-  let attendBtn;
-  let attendNote;
-  if (status.claimedToday) {
-    attendBtn = `<button type="button" class="db-attend-btn done" disabled>오늘 출석 도장 완료 ✓</button>`;
-    attendNote = fullCycle
-      ? '🎉 7일 완주 축하! 내일부터 다시 1일차로 새 출석 보드가 열려요.'
-      : `내일은 ${status.stampCount + 1}일차 출석 도장을 받을 수 있어요.`;
-  } else {
-    attendBtn = `<button type="button" class="db-attend-btn" data-action="claim-board-attendance">🐾 오늘 출석 도장 받기 · ${status.nextClaimDay}일차 보상</button>`;
-    attendNote = status.nextClaimDay === 7
-      ? '오늘 7일차 도장을 찍으면 7일 완주! ★100 + 젤리 30,000이 기다려요.'
-      : '하루 1회, 한국 시간 자정에 새 도장을 찍을 수 있어요.';
-  }
-
-  let allClearCls = '';
-  let allClearBtn;
-  if (status.allClearClaimed) {
-    allClearCls = 'is-claimed';
-    allClearBtn = `<button type="button" class="db-quest-btn done" disabled>완료 ✓</button>`;
-  } else if (status.allClearReady) {
-    allClearCls = 'is-ready';
-    allClearBtn = `<button type="button" class="db-quest-btn ac" data-action="claim-board-allclear">받기</button>`;
-  } else {
-    allClearBtn = `<button type="button" class="db-quest-btn wait" disabled>${status.claimedCount}/${BOARD_QUESTS.length}</button>`;
-  }
-
   return `
     <div class="modal-backdrop" data-modal-backdrop="true">
       <div class="modal-card modal-pop daily-board-modal">
@@ -2857,48 +2771,40 @@ function renderDailyBoardModal() {
           <div class="modal-top-badge">🎁 출석·퀘스트 보드</div>
           <button type="button" class="icon-close-btn" data-action="close-modal" aria-label="닫기">${icon('close')}</button>
         </div>
-        <div class="db-countdown-row">
-          <span>한국 시간 자정에 새로 열려요 · 남은 시간</span>
-          <strong class="db-countdown" id="dailyBoardCountdown">${countdown}</strong>
-        </div>
-
-        <div class="db-section-title">
-          <span>🐾 7일 출석 보드</span>
-          <small>${status.claimedToday ? `오늘 ${status.stampCount}일차 도장 완료` : `오늘은 ${status.nextClaimDay}일차`}</small>
-        </div>
-        <div class="db-stamp-grid">${stampsHtml}</div>
-        <div class="db-attend-row">${attendBtn}</div>
-        <div class="db-attend-note">${attendNote}</div>
-
-        <div class="db-section-title">
-          <span>🎯 오늘의 일일 퀘스트</span>
-          <small>완료 ${status.claimedCount}/${BOARD_QUESTS.length} · 매일 자정 리셋</small>
-        </div>
-        <div class="db-quest-list">${questsHtml}</div>
-
-        <div class="db-allclear ${allClearCls}">
-          <span class="db-allclear-ico" aria-hidden="true">👑</span>
-          <div class="db-allclear-body">
-            <div class="db-allclear-title">올클리어 보너스 <span>★+${formatNum(ALL_CLEAR_REWARD.stars)} · 🐾+${formatNum(ALL_CLEAR_REWARD.jelly)}</span></div>
-            <div class="db-allclear-sub">4개 모두 받으면 열려요 · 완료 ${status.claimedCount}/${BOARD_QUESTS.length}</div>
-          </div>
-          ${allClearBtn}
-        </div>
-        <div class="db-foot-note">받은 소망 별과 발바닥 젤리는 바로 더해져요 · 행운을 빌어요 🐾</div>
+        ${renderDailyBoardCard(app.state, { fxDay })}
       </div>
     </div>
   `;
 }
 
+// 미션 게시판(일일 미션 탭)을 다시 그리되 스크롤 위치는 그대로 유지
+function rerenderAlbumKeepScroll() {
+  if (app.activeTab !== 'album') return;
+  const body = document.getElementById('overlayScrollBody');
+  const top = body ? body.scrollTop : 0;
+  renderOverlay();
+  const next = document.getElementById('overlayScrollBody');
+  if (next) next.scrollTop = top;
+}
+
+// 보드 보상 수령 뒤: 헤더·하단 배지 + 미션 게시판(또는 보드 모달) 즉시 갱신
+function refreshAfterBoardClaim() {
+  updateHeaderOnly();
+  rerenderAlbumKeepScroll();
+  if (app.modal && app.modal.type === 'daily-board') renderModal();
+}
+
 function updateDailyBoardCountdown() {
-  if (!app.modal || app.modal.type !== 'daily-board') return;
   const el = document.getElementById('dailyBoardCountdown');
+  if (!el) return;
   const msLeft = getMsUntilKstMidnight();
-  if (el) el.textContent = formatHms(msLeft);
+  el.textContent = formatHms(msLeft);
   // 자정을 넘기면 새 날짜의 출석·퀘스트로 다시 그린다
   if (msLeft <= 1000) {
     ensureDailyBoardState(app.state);
-    renderModal();
+    updateHeaderOnly();
+    rerenderAlbumKeepScroll();
+    if (app.modal && app.modal.type === 'daily-board') renderModal();
   }
 }
 
@@ -3439,12 +3345,6 @@ function render() {
     if (dtDivider && dtDivider.classList.contains('dock-divider')) {
       dtDivider.style.display = hideDtWidget ? 'none' : '';
     }
-  }
-
-  // v76: 출석·퀘스트 칩은 첫 화면(마을)에서만 보이고, 꾸미기·간식 패널이 열리면 숨긴다
-  const boardChip = document.getElementById('dailyBoardChip');
-  if (boardChip) {
-    boardChip.hidden = !(app.activeTab === 'room' && !app.showDecorPanel && !app.showSnacks);
   }
 
   // 월드맵은 항상 배경에 살아있게 유지 (마을 화면이거나 최초 마운트 시 갱신)
@@ -4532,9 +4432,9 @@ document.addEventListener('click', (e) => {
         return;
 
       case 'open-daily-board':
+        // v80: 별도 출석·퀘스트 모달 대신 미션 게시판 '일일 미션' 탭으로 이동
         audio.pop();
-        app.modal = { type: 'daily-board' };
-        renderModal();
+        switchTab('album', { albumSubTab: 'daily' });
         return;
 
       case 'claim-board-attendance': {
@@ -4542,15 +4442,15 @@ document.addEventListener('click', (e) => {
         if (!res.ok) {
           audio.miss();
           showToast(res.reason === 'already' ? '오늘은 이미 출석 도장을 찍었어요! 내일 다시 만나요 🐾' : '지금은 출석 도장을 받을 수 없어요.');
-          renderModal();
+          refreshAfterBoardClaim();
           return;
         }
         audio.fanfare();
+        app.dailyBoardStampFx = { day: res.day, at: Date.now() };
         if (app.modal && app.modal.type === 'daily-board') {
           app.modal = { type: 'daily-board', stampFxDay: res.day, stampFxAt: Date.now() };
         }
-        updateHeaderOnly();
-        renderModal();
+        refreshAfterBoardClaim();
         showToast(res.weekComplete
           ? `🎉 ${res.day}일차 출석 도장! 7일 완주 축하! ★+${res.stars} · 젤리 +${formatNum(res.jelly)}`
           : `🐾 ${res.day}일차 출석 도장! ★+${res.stars} · 젤리 +${formatNum(res.jelly)}`);
@@ -4562,12 +4462,11 @@ document.addEventListener('click', (e) => {
         if (!res.ok) {
           audio.miss();
           showToast(res.reason === 'claimed' ? '이미 받은 퀘스트예요!' : '아직 완료하지 않은 퀘스트예요!');
-          renderModal();
+          refreshAfterBoardClaim();
           return;
         }
         audio.fanfare();
-        updateHeaderOnly();
-        renderModal();
+        refreshAfterBoardClaim();
         showToast(`${res.quest.icon} '${res.quest.short}' 완료! ★+${res.stars} · 젤리 +${formatNum(res.jelly)}${res.allQuestsDone ? ' · 올클리어 보너스도 받아보세요!' : ''}`);
         return;
       }
@@ -4577,12 +4476,11 @@ document.addEventListener('click', (e) => {
         if (!res.ok) {
           audio.miss();
           showToast(res.reason === 'claimed' ? '오늘의 올클리어 보너스는 이미 받았어요!' : '일일 퀘스트 4개를 모두 받으면 열려요!');
-          renderModal();
+          refreshAfterBoardClaim();
           return;
         }
         audio.fanfare();
-        updateHeaderOnly();
-        renderModal();
+        refreshAfterBoardClaim();
         showToast(`🎉 올클리어 보너스! ★+${res.stars} · 젤리 +${formatNum(res.jelly)}`);
         return;
       }

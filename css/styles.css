@@ -4963,22 +4963,21 @@ body.world-body {
   width: 100%;
   height: 100%;
   overflow: hidden;
-  background: #87BE6A;
+  background: #F3EFE1;
 }
 
 .world-viewport.period-night {
-  background: #284137;
+  background: #F3EFE1;
 }
 
 .world-viewport.period-sunset {
-  background: #719156;
+  background: #F3EFE1;
 }
 
 .world-canvas {
   position: absolute;
   top: 0;
   left: 0;
-  will-change: transform;
 }
 
 .world-terrain-svg {
@@ -5691,9 +5690,9 @@ body.world-body,
   display: none;
 }
 
+/* v98: 마을 배경은 .village-layer 안의 <img>(village-bg-img)로 옮기고, 캔버스는 크림 안개 바탕색만 칠한다 */
 .world-canvas {
-  background: url('../assets/world/village-bg.webp') center center / 100% 100% no-repeat;
-  isolation: isolate;
+  background-color: #F3EFE1;
 }
 
 /* 시간대별 초경량 틴트 오버레이 (filter 미사용 · 모바일 60fps 유지) */
@@ -8053,19 +8052,9 @@ body.room-split-open .world-canvas .wm-secret-star {
   /* v68: 벽을 좌우로 20px 넓혀 프레임 바깥쪽에서 페이드가 끝나게 해 내부 카드는 선명하게 유지 */
   inset: 0 -20px;
   z-index: -1;
-  background: #FFFBF5 url('../assets/world/bg-sharehouse.webp') center top / cover no-repeat;
+  /* v98: CSS mask 대신 아래쪽·좌우 페더를 알파 채널에 구운 이미지를 쓴다 */
+  background: url('../assets/world/bg-sharehouse-fade.webp') center top / 100% 100% no-repeat;
   border-radius: 0;
-  /* 세로: 하단이 마을 잔디로 부드럽게 스며듦 / 가로: 좌우 가장자리가 마을 숲으로 스며듦 */
-  -webkit-mask-image:
-    linear-gradient(to bottom, #000 0, #000 calc(100% - 150px), rgba(0, 0, 0, 0.84) calc(100% - 104px), rgba(0, 0, 0, 0.5) calc(100% - 58px), rgba(0, 0, 0, 0.16) calc(100% - 22px), transparent 100%),
-    linear-gradient(to right, transparent 0, rgba(0, 0, 0, 0.18) 7px, rgba(0, 0, 0, 0.5) 15px, rgba(0, 0, 0, 0.82) 25px, #000 34px, #000 calc(100% - 34px), rgba(0, 0, 0, 0.82) calc(100% - 25px), rgba(0, 0, 0, 0.5) calc(100% - 15px), rgba(0, 0, 0, 0.18) calc(100% - 7px), transparent 100%);
-  mask-image:
-    linear-gradient(to bottom, #000 0, #000 calc(100% - 150px), rgba(0, 0, 0, 0.84) calc(100% - 104px), rgba(0, 0, 0, 0.5) calc(100% - 58px), rgba(0, 0, 0, 0.16) calc(100% - 22px), transparent 100%),
-    linear-gradient(to right, transparent 0, rgba(0, 0, 0, 0.18) 7px, rgba(0, 0, 0, 0.5) 15px, rgba(0, 0, 0, 0.82) 25px, #000 34px, #000 calc(100% - 34px), rgba(0, 0, 0, 0.82) calc(100% - 25px), rgba(0, 0, 0, 0.5) calc(100% - 15px), rgba(0, 0, 0, 0.18) calc(100% - 7px), transparent 100%);
-  -webkit-mask-composite: source-in;
-  mask-composite: intersect;
-  -webkit-mask-repeat: no-repeat;
-  mask-repeat: no-repeat;
   pointer-events: none;
 }
 
@@ -9433,16 +9422,6 @@ body.room-split-open .wm-photo-btn {
 /* --- 비: 사선으로 떨어지는 섬세한 수채화 빗줄기 --- */
 .weather-fx-layer { --fall: 420px; }
 .world-weather-fx { --fall: 70vh; }
-.weather-fx-layer .wfx-rain,
-.weather-fx-layer .wfx-snow {
-  -webkit-mask-image: radial-gradient(ellipse 90% 82% at 50% 30%, rgba(0, 0, 0, 1) 30%, rgba(0, 0, 0, 0.62) 66%, rgba(0, 0, 0, 0) 100%);
-  mask-image: radial-gradient(ellipse 90% 82% at 50% 30%, rgba(0, 0, 0, 1) 30%, rgba(0, 0, 0, 0.62) 66%, rgba(0, 0, 0, 0) 100%);
-}
-.world-weather-fx .wfx-rain,
-.world-weather-fx .wfx-snow {
-  -webkit-mask-image: linear-gradient(180deg, rgba(0, 0, 0, 1) 0%, rgba(0, 0, 0, 0.92) 18%, rgba(0, 0, 0, 0.58) 42%, rgba(0, 0, 0, 0) 68%);
-  mask-image: linear-gradient(180deg, rgba(0, 0, 0, 1) 0%, rgba(0, 0, 0, 0.92) 18%, rgba(0, 0, 0, 0.58) 42%, rgba(0, 0, 0, 0) 68%);
-}
 .wfx-drop {
   position: absolute;
   top: -20%;
@@ -9753,10 +9732,7 @@ body.room-split-open .decor-split-top .wm-house-landmark.is-split .wm-house-fram
      동화 수채화 톤의 전용 배경 이미지(assets/zones/*.webp)를 cover로 깐다
    ========================================================================== */
 .world-canvas {
-  background-size: 1800px 1260px;
-  background-position: left top;
-  background-repeat: no-repeat;
-  background-color: #96C976;
+  background-color: #F3EFE1;
 }
 
 .zone-strip {
@@ -10081,13 +10057,7 @@ body.room-split-open .decor-split-top .wm-house-landmark.is-split .wm-house-fram
    독과 함께 자동 숨김/노출된다 (body.dock-visible 동기화).
    ========================================================================== */
 .world-canvas {
-  background-color: #7DB961;
-  background-image:
-    url('../assets/world/village-bg.webp'),
-    linear-gradient(180deg, #A9D68A 0%, #96C976 45%, #7DB961 100%);
-  background-size: 1800px 1260px, 100% 100%;
-  background-position: 1800px 1260px, left top;
-  background-repeat: no-repeat;
+  background-color: #F3EFE1;
 }
 .village-layer {
   position: absolute;
@@ -10419,28 +10389,13 @@ body.room-split-open .decor-grid > .decor-card .decor-btn {
 
 .zone-strip { border: none !important; overflow: visible; }
 .zone-bg-img { object-position: 50% 50%; }
-/* 마을과 맞닿은 쪽 가장자리를 투명하게 녹여 지면·길이 이어져 보이게 한다 */
-.zone-strip.dir-east .zone-bg-img {
-  -webkit-mask-image: linear-gradient(to right, transparent 0, rgba(0,0,0,0.55) 130px, #000 300px);
-          mask-image: linear-gradient(to right, transparent 0, rgba(0,0,0,0.55) 130px, #000 300px);
-}
-.zone-strip.dir-west .zone-bg-img {
-  -webkit-mask-image: linear-gradient(to left, transparent 0, rgba(0,0,0,0.55) 130px, #000 300px);
-          mask-image: linear-gradient(to left, transparent 0, rgba(0,0,0,0.55) 130px, #000 300px);
-}
-.zone-strip.dir-north .zone-bg-img {
-  -webkit-mask-image: linear-gradient(to top, transparent 0, rgba(0,0,0,0.55) 110px, #000 260px);
-          mask-image: linear-gradient(to top, transparent 0, rgba(0,0,0,0.55) 110px, #000 260px);
-}
-.zone-strip.dir-south .zone-bg-img {
-  -webkit-mask-image: linear-gradient(to bottom, transparent 0, rgba(0,0,0,0.55) 110px, #000 260px);
-          mask-image: linear-gradient(to bottom, transparent 0, rgba(0,0,0,0.55) 110px, #000 260px);
-}
-/* 잠금 안개 오버레이도 경계에서 함께 녹아들게 */
-.zone-strip.dir-east .zone-lock-overlay { -webkit-mask-image: linear-gradient(to right, transparent 0, #000 300px); mask-image: linear-gradient(to right, transparent 0, #000 300px); }
-.zone-strip.dir-west .zone-lock-overlay { -webkit-mask-image: linear-gradient(to left, transparent 0, #000 300px); mask-image: linear-gradient(to left, transparent 0, #000 300px); }
-.zone-strip.dir-north .zone-lock-overlay { -webkit-mask-image: linear-gradient(to top, transparent 0, #000 260px); mask-image: linear-gradient(to top, transparent 0, #000 260px); }
-.zone-strip.dir-south .zone-lock-overlay { -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 260px); mask-image: linear-gradient(to bottom, transparent 0, #000 260px); }
+
+
+
+
+
+
+
 /* 넓어진 존에 맞춰 마스코트 산책 범위 확장 */
 @keyframes zoneMascotWander {
   0% { transform: translateX(-520px) scaleX(1); }
@@ -10481,11 +10436,9 @@ body.room-split-open .decor-grid > .decor-card .decor-btn {
   background: radial-gradient(ellipse at center, rgba(255,255,255,0.85) 0%, rgba(244,250,246,0.45) 55%, rgba(244,250,246,0) 100%);
   filter: blur(22px);
 }
-/* 모서리 타일 자체의 안쪽 가장자리도 페더링해 존·마을과 녹아들게 */
-.corner-nw { -webkit-mask-image: linear-gradient(to right, #000 62%, transparent 100%), linear-gradient(to bottom, #000 62%, transparent 100%); -webkit-mask-composite: source-in; mask-image: linear-gradient(to right, #000 62%, transparent 100%), linear-gradient(to bottom, #000 62%, transparent 100%); mask-composite: intersect; }
-.corner-ne { -webkit-mask-image: linear-gradient(to left, #000 62%, transparent 100%), linear-gradient(to bottom, #000 62%, transparent 100%); -webkit-mask-composite: source-in; mask-image: linear-gradient(to left, #000 62%, transparent 100%), linear-gradient(to bottom, #000 62%, transparent 100%); mask-composite: intersect; }
-.corner-sw { -webkit-mask-image: linear-gradient(to right, #000 62%, transparent 100%), linear-gradient(to top, #000 62%, transparent 100%); -webkit-mask-composite: source-in; mask-image: linear-gradient(to right, #000 62%, transparent 100%), linear-gradient(to top, #000 62%, transparent 100%); mask-composite: intersect; }
-.corner-se { -webkit-mask-image: linear-gradient(to left, #000 62%, transparent 100%), linear-gradient(to top, #000 62%, transparent 100%); -webkit-mask-composite: source-in; mask-image: linear-gradient(to left, #000 62%, transparent 100%), linear-gradient(to top, #000 62%, transparent 100%); mask-composite: intersect; }
+
+
+
 
 /* ==========================================================================
    v93: 뿌연 빛 완전 제거 · 존 경계 녹색 띠 제거 · 존 해금 고양이
@@ -10504,34 +10457,20 @@ body.room-split-open .decor-grid > .decor-card .decor-btn {
 .world-viewport.period-night { background: transparent; }
 
 /* 경계 바탕: 포화 녹색(#96C976) 대신 따뜻한 크림·길 톤 */
-.world-canvas { background-color: #E9DCBA; }
+.world-canvas { background-color: #F3EFE1; }
 .zone-strip { background: #E9DCBA; }
 .zone-strip.dir-east { background: linear-gradient(to right, #EFE2C0 0, #E4D6AC 320px, rgba(228, 214, 172, 0) 560px); }
 .zone-strip.dir-west { background: linear-gradient(to left, #EFE2C0 0, #E4D6AC 320px, rgba(228, 214, 172, 0) 560px); }
 .zone-strip.dir-north { background: linear-gradient(to top, #EFE2C0 0, #E4D6AC 280px, rgba(228, 214, 172, 0) 480px); }
 .zone-strip.dir-south { background: linear-gradient(to bottom, #EFE2C0 0, #E4D6AC 280px, rgba(228, 214, 172, 0) 480px); }
 
-/* 페더 확장 + 다단계 그라데이션으로 경계가 더 부드럽게 녹아들게 */
-.zone-strip.dir-east .zone-bg-img {
-  -webkit-mask-image: linear-gradient(to right, transparent 0, rgba(0,0,0,0.25) 160px, rgba(0,0,0,0.65) 320px, #000 480px);
-          mask-image: linear-gradient(to right, transparent 0, rgba(0,0,0,0.25) 160px, rgba(0,0,0,0.65) 320px, #000 480px);
-}
-.zone-strip.dir-west .zone-bg-img {
-  -webkit-mask-image: linear-gradient(to left, transparent 0, rgba(0,0,0,0.25) 160px, rgba(0,0,0,0.65) 320px, #000 480px);
-          mask-image: linear-gradient(to left, transparent 0, rgba(0,0,0,0.25) 160px, rgba(0,0,0,0.65) 320px, #000 480px);
-}
-.zone-strip.dir-north .zone-bg-img {
-  -webkit-mask-image: linear-gradient(to top, transparent 0, rgba(0,0,0,0.25) 140px, rgba(0,0,0,0.65) 280px, #000 420px);
-          mask-image: linear-gradient(to top, transparent 0, rgba(0,0,0,0.25) 140px, rgba(0,0,0,0.65) 280px, #000 420px);
-}
-.zone-strip.dir-south .zone-bg-img {
-  -webkit-mask-image: linear-gradient(to bottom, transparent 0, rgba(0,0,0,0.25) 140px, rgba(0,0,0,0.65) 280px, #000 420px);
-          mask-image: linear-gradient(to bottom, transparent 0, rgba(0,0,0,0.25) 140px, rgba(0,0,0,0.65) 280px, #000 420px);
-}
-.zone-strip.dir-east .zone-lock-overlay { -webkit-mask-image: linear-gradient(to right, transparent 0, #000 480px); mask-image: linear-gradient(to right, transparent 0, #000 480px); }
-.zone-strip.dir-west .zone-lock-overlay { -webkit-mask-image: linear-gradient(to left, transparent 0, #000 480px); mask-image: linear-gradient(to left, transparent 0, #000 480px); }
-.zone-strip.dir-north .zone-lock-overlay { -webkit-mask-image: linear-gradient(to top, transparent 0, #000 420px); mask-image: linear-gradient(to top, transparent 0, #000 420px); }
-.zone-strip.dir-south .zone-lock-overlay { -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 420px); mask-image: linear-gradient(to bottom, transparent 0, #000 420px); }
+
+
+
+
+
+
+
 
 /* 모서리 안개: 녹색 숲 대신 크림·세이지 톤으로 낮춘다 */
 .corner-fog {
@@ -10544,16 +10483,15 @@ body.room-split-open .decor-grid > .decor-card .decor-btn {
 .zone-cat-silhouette .anime-cat-img { filter: brightness(0) opacity(0.32); }
 
 /* v94: 경계 블렌딩 축소 — 크림 워시 제거, 좁은 페더만, 아래는 마을/존 이미지 자체 */
-.world-canvas { background-color: #B7CFA0; }
+.world-canvas { background-color: #F3EFE1; }
 .zone-strip, .zone-strip.dir-east, .zone-strip.dir-west, .zone-strip.dir-north, .zone-strip.dir-south { background: transparent; }
-.zone-strip.dir-east .zone-bg-img { -webkit-mask-image: linear-gradient(to right, transparent 0, rgba(0,0,0,0.6) 55px, #000 120px); mask-image: linear-gradient(to right, transparent 0, rgba(0,0,0,0.6) 55px, #000 120px); }
-.zone-strip.dir-west .zone-bg-img { -webkit-mask-image: linear-gradient(to left, transparent 0, rgba(0,0,0,0.6) 55px, #000 120px); mask-image: linear-gradient(to left, transparent 0, rgba(0,0,0,0.6) 55px, #000 120px); }
-.zone-strip.dir-north .zone-bg-img { -webkit-mask-image: linear-gradient(to top, transparent 0, rgba(0,0,0,0.6) 50px, #000 110px); mask-image: linear-gradient(to top, transparent 0, rgba(0,0,0,0.6) 50px, #000 110px); }
-.zone-strip.dir-south .zone-bg-img { -webkit-mask-image: linear-gradient(to bottom, transparent 0, rgba(0,0,0,0.6) 50px, #000 110px); mask-image: linear-gradient(to bottom, transparent 0, rgba(0,0,0,0.6) 50px, #000 110px); }
-.zone-strip.dir-east .zone-lock-overlay { -webkit-mask-image: linear-gradient(to right, transparent 0, #000 120px); mask-image: linear-gradient(to right, transparent 0, #000 120px); }
-.zone-strip.dir-west .zone-lock-overlay { -webkit-mask-image: linear-gradient(to left, transparent 0, #000 120px); mask-image: linear-gradient(to left, transparent 0, #000 120px); }
-.zone-strip.dir-north .zone-lock-overlay { -webkit-mask-image: linear-gradient(to top, transparent 0, #000 110px); mask-image: linear-gradient(to top, transparent 0, #000 110px); }
-.zone-strip.dir-south .zone-lock-overlay { -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 110px); mask-image: linear-gradient(to bottom, transparent 0, #000 110px); }
+
+
+
+
+
+
+
 /* v94 존 배경을 마을 쪽으로 120px 겹쳐 페더 아래에 마을 이미지가 비치게 */
 .zone-strip.dir-east .zone-bg-img { left: -120px; width: calc(100% + 120px); }
 .zone-strip.dir-west .zone-bg-img { right: -120px; left: auto; width: calc(100% + 120px); }
@@ -10568,25 +10506,21 @@ body.room-split-open .decor-grid > .decor-card .decor-btn {
    ========================================================================== */
 .world-canvas {
   background-color: #F3EFE1;
-  background-image:
-    url('../assets/world/village-bg.webp'),
-    radial-gradient(ellipse at 50% 42%, #EFEBDA 0%, #F3EFE2 52%, #F7F3E8 100%);
-  background-size: 1800px 1260px, 100% 100%;
-  background-position: 1520px 980px, 0 0;
-  background-repeat: no-repeat, no-repeat;
-  will-change: transform;
-  -webkit-backface-visibility: hidden;
-  backface-visibility: hidden;
 }
 
-/* 네 모서리: 수채화 구름바다·안개 숲 (그림 자체에 투명 페더가 들어 있어 이음매가 없다) */
+/* 네 모서리: 수채화 구름바다·안개 숲 — 그림 자체에 알파 페더가 구워져 있어 이음매가 없다 */
 .corner-scene {
   position: absolute;
   z-index: 2;
   pointer-events: none;
-  background: url('../assets/world/corner-mist.webp') center center / 100% 100% no-repeat;
-  -webkit-backface-visibility: hidden;
-  backface-visibility: hidden;
+}
+.corner-mist-img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-drag: none;
 }
 .corner-ne { transform: scaleX(-1); }
 .corner-sw { transform: scaleY(-1); }
@@ -10604,69 +10538,13 @@ body.room-split-open .decor-grid > .decor-card .decor-btn {
   width: 100%; height: 100%;
 }
 
-/* 안쪽(마을 쪽) 280px 페더 + 바깥(모서리 쪽) 가장자리 페더를 한 번에 */
-.zone-strip.dir-east .zone-bg-img {
-  -webkit-mask-image:
-    linear-gradient(to right, transparent 0, rgba(0,0,0,0.12) 70px, rgba(0,0,0,0.42) 150px, rgba(0,0,0,0.8) 225px, #000 280px),
-    linear-gradient(to bottom, transparent 0, #000 190px),
-    linear-gradient(to top, transparent 0, #000 190px),
-    linear-gradient(to left, transparent 0, #000 160px);
-  -webkit-mask-composite: source-in;
-  mask-image:
-    linear-gradient(to right, transparent 0, rgba(0,0,0,0.12) 70px, rgba(0,0,0,0.42) 150px, rgba(0,0,0,0.8) 225px, #000 280px),
-    linear-gradient(to bottom, transparent 0, #000 190px),
-    linear-gradient(to top, transparent 0, #000 190px),
-    linear-gradient(to left, transparent 0, #000 160px);
-  mask-composite: intersect;
-}
-.zone-strip.dir-west .zone-bg-img {
-  -webkit-mask-image:
-    linear-gradient(to left, transparent 0, rgba(0,0,0,0.12) 70px, rgba(0,0,0,0.42) 150px, rgba(0,0,0,0.8) 225px, #000 280px),
-    linear-gradient(to bottom, transparent 0, #000 190px),
-    linear-gradient(to top, transparent 0, #000 190px),
-    linear-gradient(to right, transparent 0, #000 160px);
-  -webkit-mask-composite: source-in;
-  mask-image:
-    linear-gradient(to left, transparent 0, rgba(0,0,0,0.12) 70px, rgba(0,0,0,0.42) 150px, rgba(0,0,0,0.8) 225px, #000 280px),
-    linear-gradient(to bottom, transparent 0, #000 190px),
-    linear-gradient(to top, transparent 0, #000 190px),
-    linear-gradient(to right, transparent 0, #000 160px);
-  mask-composite: intersect;
-}
-.zone-strip.dir-north .zone-bg-img {
-  -webkit-mask-image:
-    linear-gradient(to top, transparent 0, rgba(0,0,0,0.12) 70px, rgba(0,0,0,0.42) 150px, rgba(0,0,0,0.8) 225px, #000 280px),
-    linear-gradient(to right, transparent 0, #000 190px),
-    linear-gradient(to left, transparent 0, #000 190px),
-    linear-gradient(to bottom, transparent 0, #000 160px);
-  -webkit-mask-composite: source-in;
-  mask-image:
-    linear-gradient(to top, transparent 0, rgba(0,0,0,0.12) 70px, rgba(0,0,0,0.42) 150px, rgba(0,0,0,0.8) 225px, #000 280px),
-    linear-gradient(to right, transparent 0, #000 190px),
-    linear-gradient(to left, transparent 0, #000 190px),
-    linear-gradient(to bottom, transparent 0, #000 160px);
-  mask-composite: intersect;
-}
-.zone-strip.dir-south .zone-bg-img {
-  -webkit-mask-image:
-    linear-gradient(to bottom, transparent 0, rgba(0,0,0,0.12) 70px, rgba(0,0,0,0.42) 150px, rgba(0,0,0,0.8) 225px, #000 280px),
-    linear-gradient(to right, transparent 0, #000 190px),
-    linear-gradient(to left, transparent 0, #000 190px),
-    linear-gradient(to top, transparent 0, #000 160px);
-  -webkit-mask-composite: source-in;
-  mask-image:
-    linear-gradient(to bottom, transparent 0, rgba(0,0,0,0.12) 70px, rgba(0,0,0,0.42) 150px, rgba(0,0,0,0.8) 225px, #000 280px),
-    linear-gradient(to right, transparent 0, #000 190px),
-    linear-gradient(to left, transparent 0, #000 190px),
-    linear-gradient(to top, transparent 0, #000 160px);
-  mask-composite: intersect;
-}
 
-/* 잠긴 존 안개 오버레이: 겹침 구간(280px)은 비워 두고 그 바깥부터 덮는다 */
-.zone-strip.dir-east .zone-lock-overlay { -webkit-mask-image: linear-gradient(to right, transparent 0, transparent 280px, #000 440px); mask-image: linear-gradient(to right, transparent 0, transparent 280px, #000 440px); }
-.zone-strip.dir-west .zone-lock-overlay { -webkit-mask-image: linear-gradient(to left, transparent 0, transparent 280px, #000 440px); mask-image: linear-gradient(to left, transparent 0, transparent 280px, #000 440px); }
-.zone-strip.dir-north .zone-lock-overlay { -webkit-mask-image: linear-gradient(to top, transparent 0, transparent 280px, #000 440px); mask-image: linear-gradient(to top, transparent 0, transparent 280px, #000 440px); }
-.zone-strip.dir-south .zone-lock-overlay { -webkit-mask-image: linear-gradient(to bottom, transparent 0, transparent 280px, #000 440px); mask-image: linear-gradient(to bottom, transparent 0, transparent 280px, #000 440px); }
+
+
+
+
+
+
 .zone-lock-card.dir-east { left: 560px; }
 .zone-lock-card.dir-west { left: calc(100% - 560px); }
 .zone-lock-card.dir-north { top: calc(100% - 560px); }
@@ -10712,7 +10590,7 @@ body.room-split-open .decor-grid > .decor-card .decor-btn {
 .world-canvas .zone-mascot-stage .pose-img {
   filter: none !important;
 }
-/* 부모(world-canvas)가 이미 합성 레이어라 안쪽 고양이 요소의 개별 승격은 해제 */
+/* v98: 안쪽 고양이 요소의 개별 will-change 승격은 해제(작은 레이어 수십 개가 합성 비용을 키운다) */
 .world-canvas .cat-3d-torso,
 .world-canvas .room-cat-img,
 .world-canvas .pose-img {
@@ -10727,3 +10605,136 @@ body.room-split-open .decor-grid > .decor-card .decor-btn {
 .world-canvas .zone-decor { background: rgba(255, 252, 246, 0.88); }
 .world-canvas .pill-badge { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; background: rgba(255, 252, 245, 0.97); }
 .cam-ctrl-btn { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; background: rgba(255, 250, 242, 0.96); }
+
+/* ==========================================================================
+   v98: 배경 소실·깜빡임 근본 수정 + 직각 경계 페더 마감
+   - CSS 마스크(mask) 전면 제거 (Android Chromium 에서 직각 절단·깜빡임·소프트웨어 폴백 유발)
+     → village-bg·zone-*.webp·corner-mist.webp 알파 채널 자체에 둥근 모서리·코사인 페더를 구워 모든 기기에서 동일하게 렌더
+   - 마을 배경을 거대 world-canvas 의 CSS background-image 에서 .village-layer 안의 개별 <img> 로 이동
+   - .world-scale 래퍼가 월드를 0.84배로 합성 → 월드 레이어 실제 크기 4066x2705 (양쪽 4096px 이하)
+   - world-canvas 의 will-change / isolation / backface-visibility 승격 제거, 시간대 틴트 ::before 오버레이 제거
+   ========================================================================== */
+.world-viewport,
+.world-viewport.period-morning,
+.world-viewport.period-afternoon,
+.world-viewport.period-sunset,
+.world-viewport.period-night {
+  background: #F3EFE1;
+}
+
+.world-scale {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+
+.world-canvas {
+  background: #F3EFE1;
+  background-image: none;
+  will-change: auto;
+  isolation: auto;
+  -webkit-backface-visibility: visible;
+  backface-visibility: visible;
+}
+/* 시간대 틴트 오버레이 제거: 4840px 전체를 덮는 반투명 레이어가 팬마다 다시 합성되는 비용을 없앤다 */
+.world-canvas::before {
+  display: none !important;
+}
+
+/* 중앙 마을 배경: 알파 페더를 구운 개별 <img> (캔버스 CSS background 아님) */
+.village-bg-img {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-drag: none;
+  z-index: 0;
+}
+
+/* 존 배경: 페더가 그림 자체에 구워져 있으므로 위치·크기만 맞춘다 (mask 없음) */
+.zone-strip {
+  z-index: 5;
+  overflow: visible;
+}
+.zone-strip.dir-east .zone-bg-img,
+.zone-strip.dir-west .zone-bg-img,
+.zone-strip.dir-north .zone-bg-img,
+.zone-strip.dir-south .zone-bg-img {
+  position: absolute;
+  left: 0;
+  top: 0;
+  right: auto;
+  bottom: auto;
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+  pointer-events: none;
+}
+
+/* 잠긴 존 안개 오버레이: 겹침 구간(280px)은 바탕을 비워 두고 그 바깥부터 옅게 덮는다 */
+.zone-strip .zone-lock-overlay {
+  background:
+    linear-gradient(to bottom, rgba(52, 60, 84, 0.05) 0%, rgba(52, 60, 84, 0.22) 100%);
+}
+.zone-strip.dir-east .zone-lock-overlay {
+  background: linear-gradient(to right, rgba(52, 60, 84, 0) 0, rgba(52, 60, 84, 0.04) 280px, rgba(52, 60, 84, 0.24) 520px, rgba(52, 60, 84, 0.3) 100%);
+}
+.zone-strip.dir-west .zone-lock-overlay {
+  background: linear-gradient(to left, rgba(52, 60, 84, 0) 0, rgba(52, 60, 84, 0.04) 280px, rgba(52, 60, 84, 0.24) 520px, rgba(52, 60, 84, 0.3) 100%);
+}
+.zone-strip.dir-north .zone-lock-overlay {
+  background: linear-gradient(to top, rgba(52, 60, 84, 0) 0, rgba(52, 60, 84, 0.04) 280px, rgba(52, 60, 84, 0.24) 520px, rgba(52, 60, 84, 0.3) 100%);
+}
+.zone-strip.dir-south .zone-lock-overlay {
+  background: linear-gradient(to bottom, rgba(52, 60, 84, 0) 0, rgba(52, 60, 84, 0.04) 280px, rgba(52, 60, 84, 0.24) 520px, rgba(52, 60, 84, 0.3) 100%);
+}
+
+/* 마을 네 모서리(십자·ㄱ자 교차점)에 겹치는 정적 안개 구름 — 이음매를 그림책처럼 녹인다 */
+.seam-mist {
+  position: absolute;
+  z-index: 8;
+  width: 660px;
+  height: 660px;
+  margin: -330px 0 0 -330px;
+  pointer-events: none;
+  background: radial-gradient(closest-side, rgba(247, 243, 233, 0.92) 0%, rgba(245, 240, 227, 0.62) 38%, rgba(243, 238, 224, 0.26) 68%, rgba(243, 238, 224, 0) 100%);
+}
+
+/* 존 꾸미기 아이템: 흰 사각 카드 대신 아이템 그림 자체가 존에 놓인 것처럼 (이름만 말랑한 크림 칩) */
+.world-canvas .zone-decor {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  padding: 0;
+  gap: 4px;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+.world-canvas .zone-decor .zone-decor-img {
+  width: 88px;
+  height: 88px;
+  filter: drop-shadow(0 6px 8px rgba(46, 36, 28, 0.26));
+}
+.world-canvas .zone-decor small {
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: rgba(255, 250, 243, 0.95);
+  border: 1.5px solid rgba(90, 62, 48, 0.32);
+  box-shadow: 0 4px 10px rgba(58, 40, 24, 0.18);
+  font-size: 14px;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+
+/* 마을 산책 고양이: 개별 will-change 승격 해제 (transform 매 프레임 갱신은 합성기가 알아서 처리) */
+.world-cat-actor {
+  will-change: auto;
+}

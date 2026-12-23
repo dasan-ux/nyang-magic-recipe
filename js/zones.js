@@ -16,6 +16,11 @@ export const VILLAGE_X = ZONE_WIDTH - ZONE_OVERLAP;        // 1520
 export const VILLAGE_Y = ZONE_HEIGHT - ZONE_OVERLAP;       // 980
 export const TOTAL_WORLD_WIDTH = VILLAGE_X + VILLAGE_WIDTH + VILLAGE_X;      // 4840
 export const TOTAL_WORLD_HEIGHT = VILLAGE_Y + ZONE_WORLD_HEIGHT + VILLAGE_Y;  // 3220
+// v98: 월드 캔버스의 논리 좌표(4840x3220)는 그대로 두고, 바깥 래퍼(.world-scale)가 이 비율로 합성한다.
+// 실제로 GPU에 올라가는 월드 레이어 크기가 가로·세로 모두 4096px 이하가 되어 모바일 GPU 타일 한계를 넘지 않는다.
+export const WORLD_RENDER_SCALE = 0.84;
+export const WORLD_RENDER_WIDTH = TOTAL_WORLD_WIDTH * WORLD_RENDER_SCALE;    // 4065.6 (≤ 4096)
+export const WORLD_RENDER_HEIGHT = TOTAL_WORLD_HEIGHT * WORLD_RENDER_SCALE;  // 2704.8 (≤ 4096)
 // 다음 잠긴 존을 카메라가 미리 보여줄 수 있는 폭(px) — 안개 너머 해금 카드가 보이는 정도
 export const ZONE_PREVIEW_WIDTH = 560;
 // v97: 북서·북동·남서·남동의 빈 모서리(안개 숲 타일) 영역. 각 타일은 VILLAGE_X x VILLAGE_Y 크기다.

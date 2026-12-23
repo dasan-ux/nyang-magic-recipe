@@ -36,7 +36,7 @@ import {
 } from './views/worldMapView.js';
 import {
   getZoneById, isZoneUnlocked, getNextLockedZone, canUnlockZone,
-  getCameraBounds, clampCameraCenterToZones, ZONE_OVERLAP, VILLAGE_X, VILLAGE_Y,
+  getCameraBounds, clampCameraCenterToZones, ZONE_OVERLAP, VILLAGE_X, VILLAGE_Y, WORLD_RENDER_SCALE,
   findZoneFacilityOption, findZoneDecorOption, grantUnlockedZoneCats, ZONE_CAT_IDS
 } from './zones.js';
 import { renderMergeView, canFulfillOrder } from './views/mergeView.js';
@@ -51,7 +51,7 @@ import { initWeatherSkyFx, setWeatherSnapshot, cycleWeatherPreview, syncWeatherF
 import { mountWorldCats, syncWorldCatsPaused, stepWorldCats, stepZoneMascots, reactWorldCat } from './worldCats.js';
 
 // ===== 앱 버전 · 패치 노트 (새 버전 배포 시 APP_VERSION과 sw.js CACHE_NAME을 함께 올려요) =====
-const APP_VERSION = 'v97';
+const APP_VERSION = 'v98';
 const APP_VERSION_STORAGE_KEY = 'nyang_seen_version';
 const NEWS_DATE_STORAGE_KEY = 'nyang_last_news_date';
 const GUESTBOOK_NICK_KEY = 'nyang_guestbook_nick_v1';
@@ -59,10 +59,10 @@ const GUESTBOOK_CAT_KEY = 'nyang_guestbook_cat_v1';
 const PHOTO_FRAME_KEY = 'nyang_photo_frame_v1';
 const PHOTO_MEMO_KEY = 'nyang_photo_memo_v1';
 const PATCH_NOTES = [
-  { icon: '🗺️', text: '동서남북 존을 마을 쪽으로 바짝 당겨 빈 모서리를 줄이고, 네 모서리에 수채화 구름 안개 숲을 채웠어요' },
-  { icon: '🌫️', text: '카메라가 빈 모서리 깊숙이 들어가지 않도록 다듬어 어디로 움직여도 아늑한 마을 경계로 보여요' },
-  { icon: '⚡', text: '마을·존 배경과 고양이 포즈를 가벼운 WebP로 바꿔 첫 화면 로딩이 훨씬 빨라졌어요' },
-  { icon: '✨', text: '고양이 포즈를 미리 불러오고 레이어로 전환해 화면을 움직여도 깜빡임이 사라졌어요' }
+  { icon: '🏞️', text: '마을 배경이 단색 바탕 위에만 떠 보이던 문제를 고쳤어요 — 배경을 개별 그림으로 그리고 화면에 올리는 크기도 4096px 이하로 줄였어요' },
+  { icon: '🌫️', text: '경계를 잘라내던 CSS 마스크를 모두 걷어내고, 배경 그림 자체에 부드러운 알파 페더와 둥근 모서리를 새겼어요' },
+  { icon: '✨', text: '노래방·캠핑장·실험실·게임존이 만나는 십자·ㄱ자 경계를 안개 구름으로 녹여 어디서나 그림책처럼 이어져요' },
+  { icon: '⚡', text: '화면을 이동할 때 배경 타일이 사라지거나 깜빡이던 현상을 없앴어요' }
 ];
 
 const { state: initialState, offlineReward: initialOffline } = loadState();
@@ -273,8 +273,11 @@ function applyWorldCamera() {
   const { vw, vh } = getViewportSize();
   const tx = vw / 2 - worldCam.x * worldCam.scale;
   const ty = vh / 2 - worldCam.y * worldCam.scale;
+  // v98: .world-scale 래퍼가 WORLD_RENDER_SCALE만큼 축소 합성하므로, 카메라 이동·배율을 같은 비율로 되돌려 넣는다
+  // (화면 좌표 = WORLD_RENDER_SCALE * (tx/scale + world * s/scale) = tx + (world - cam.x) * s)
+  const inv = 1 / WORLD_RENDER_SCALE;
   canvasEl.style.transformOrigin = '0 0';
-  canvasEl.style.transform = `translate3d(${tx.toFixed(1)}px, ${ty.toFixed(1)}px, 0) scale(${worldCam.scale.toFixed(4)})`;
+  canvasEl.style.transform = `translate(${(tx * inv).toFixed(2)}px, ${(ty * inv).toFixed(2)}px) scale(${(worldCam.scale * inv).toFixed(5)})`;
 }
 
 function focusWorldLandmark(key, customOffsetY = 0) {
@@ -2011,7 +2014,7 @@ function syncSingleCatDOM(catId, m) {
 // v97: 포즈·배경 이미지를 미리 decode() 해 두어 처음 상태가 바뀔 때도 빈 프레임이 보이지 않게 한다
 export function predecodeImages(root) {
   if (!root) return;
-  root.querySelectorAll('img.pose-img, img.room-cat-img, img.zone-bg-img, img.zone-mascot-img').forEach((img) => {
+  root.querySelectorAll('img.pose-img, img.room-cat-img, img.zone-bg-img, img.zone-mascot-img, img.village-bg-img, img.corner-mist-img').forEach((img) => {
     const run = () => { if (typeof img.decode === 'function') img.decode().catch(() => {}); };
     if (img.complete) run();
     else img.addEventListener('load', run, { once: true });
@@ -3466,6 +3469,36 @@ function render() {
   syncWorldCatsPaused(app);
 }
 
+// v98: 마을 산책 고양이 쓰다듬기 뒤 — 월드맵을 통째로 다시 그리지 않고 바뀐 값만 제자리 갱신
+function refreshWorldAfterPet() {
+  updateHeaderOnly();
+  renderNav();
+  const heartEl = document.querySelector('.wm-house-landmark .heart-badge');
+  if (heartEl) heartEl.innerHTML = `${icon('heart')} ${formatNum(app.state.hearts || 0)}`;
+  const rateEl = document.querySelector('.wm-house-landmark .rate-badge');
+  if (rateEl) rateEl.innerHTML = `${icon('paw')} +${getIncomePerSec(app.state)}/s`;
+  const progEl = document.querySelector('.wm-board-mini-prog');
+  if (progEl) progEl.textContent = `${DAILY_QUESTS.filter(q => q.getVal(app.state) >= q.target).length}/${DAILY_QUESTS.length}`;
+  const boardSpot = document.querySelector('.wm-board-spot');
+  if (boardSpot) {
+    const missionCounts = getReadyMissionCounts(app.state);
+    const hiddenProg = getDailyHiddenProgress(app.state);
+    const need = missionCounts.totalReady > 0 || hiddenProg.ready;
+    boardSpot.classList.toggle('has-alert', need);
+    let pill = boardSpot.querySelector('.wm-alert-pill');
+    if (need && !pill) {
+      pill = document.createElement('span');
+      pill.className = 'wm-alert-pill rose';
+      boardSpot.prepend(pill);
+    }
+    if (need && pill) pill.textContent = `보상 ${Math.max(1, missionCounts.totalReady)}`;
+    if (!need && pill) pill.remove();
+    const iconEl = boardSpot.querySelector('.wm-bldg-icon');
+    if (iconEl) iconEl.textContent = hiddenProg.ready ? '🎁' : '📮';
+  }
+  syncWorldCatsPaused(app);
+}
+
 function spawnParticle(text, xPct, yPct) {
   const layer = document.getElementById('particleLayer');
   if (!layer) return;
@@ -4050,7 +4083,9 @@ function petCat(catId, fromRoom = true, posPct = null, opts = {}) {
       const quote = cat.quotes[Math.floor(Math.random() * cat.quotes.length)];
       showToast(`${dispName}: "${quote}"`);
     }
-    render();
+    // v98: 마을 고양이 쓰다듬기는 월드 DOM 전체를 다시 그리지 않고 숫자·배지만 제자리 갱신
+    // (innerHTML 재생성은 배경 <img> 를 전부 다시 꽂아 탭할 때마다 화면이 깜빡였다)
+    refreshWorldAfterPet();
   }
   saveState(app.state);
 }

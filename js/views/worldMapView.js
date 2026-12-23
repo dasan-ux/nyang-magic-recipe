@@ -14,7 +14,7 @@ import { canFulfillOrder } from './mergeView.js';
 import { getReadyMissionCounts } from './albumView.js';
 import { renderWorldWeatherFx, renderWeatherBadge } from '../weatherSky.js';
 import {
-  ZONES, VILLAGE_X, VILLAGE_Y, TOTAL_WORLD_WIDTH, TOTAL_WORLD_HEIGHT, WORLD_CORNERS,
+  ZONES, VILLAGE_X, VILLAGE_Y, TOTAL_WORLD_WIDTH, TOTAL_WORLD_HEIGHT, WORLD_CORNERS, WORLD_RENDER_SCALE,
   getZoneById, isZoneUnlocked, getNextLockedZone, canUnlockZone,
   getZoneIncomePerSec, getCatZoneId
 } from '../zones.js';
@@ -37,124 +37,18 @@ export const WORLD_LANDMARKS = {
   guest:    { x: 1410, y: 395, scale: 0.98 }   // v80: 오락실 위로 이동한 손님 벤치
 };
 
-function renderWorldTerrainSVG(period) {
-  const isNight = period === 'night';
-  const isSunset = period === 'sunset';
-
-  const skyTop = isNight ? '#1F2544' : (isSunset ? '#F7A97E' : (period === 'morning' ? '#CBE9FF' : '#BEE3F8'));
-  const skyBot = isNight ? '#3A3F6E' : (isSunset ? '#FFE0B5' : '#FFF7E6');
-  const grassA = isNight ? '#355447' : (isSunset ? '#7E9F5E' : '#96C976');
-  const grassB = isNight ? '#284137' : (isSunset ? '#688B4E' : '#7DB961');
-  const hillBack = isNight ? '#2F4649' : (isSunset ? '#98AD75' : '#A9D68A');
-  const pathColor = isNight ? '#9C8D79' : '#EFE0C6';
-  const pathEdge = isNight ? '#6F6354' : '#D5BF9D';
-
-  const starsMarkup = isNight ? `
-    <g fill="#FFF7C2" opacity="0.85">
-      <circle cx="180" cy="70" r="2.8"/><circle cx="340" cy="115" r="2.2"/><circle cx="540" cy="60" r="3.1"/>
-      <circle cx="760" cy="95" r="2.4"/><circle cx="1060" cy="65" r="3"/><circle cx="1290" cy="105" r="2.2"/>
-      <circle cx="1510" cy="72" r="2.9"/><circle cx="1680" cy="120" r="2.4"/>
-      <circle cx="1590" cy="135" r="28" fill="#FFF3B0" opacity="0.92"/>
-      <circle cx="1604" cy="126" r="24" fill="${skyTop}"/>
-    </g>
-  ` : `
-    <g fill="#FFFFFF" opacity="${isSunset ? '0.62' : '0.82'}">
-      <ellipse cx="260" cy="95" rx="74" ry="26"/><ellipse cx="305" cy="88" rx="46" ry="22"/>
-      <ellipse cx="1480" cy="108" rx="84" ry="28"/><ellipse cx="1430" cy="96" rx="52" ry="22"/>
-      <ellipse cx="890" cy="72" rx="64" ry="20"/>
-    </g>
-  `;
-
-  // 숲 가장자리 동화풍 나무들
-  const trees = [
-    [130, 340, 1.15], [240, 290, 0.95], [380, 255, 0.85], [540, 230, 0.8],
-    [1260, 235, 0.82], [1420, 260, 0.92], [1565, 300, 1.05], [1685, 360, 1.15],
-    [115, 630, 1.1], [165, 890, 1.05], [235, 1100, 1.12],
-    [1680, 620, 1.08], [1645, 900, 1.04], [1565, 1110, 1.15],
-    [720, 1175, 0.92], [1085, 1170, 0.95]
-  ];
-
-  const treesMarkup = trees.map(([tx, ty, sc]) => `
-    <g transform="translate(${tx}, ${ty}) scale(${sc})">
-      <ellipse cx="0" cy="48" rx="34" ry="11" fill="rgba(40,55,35,0.18)"/>
-      <rect x="-8" y="8" width="16" height="42" rx="6" fill="${isNight ? '#5C4638' : '#8C6245'}"/>
-      <circle cx="0" cy="-12" r="36" fill="${isNight ? '#2B5344' : '#5EA457'}"/>
-      <circle cx="-18" cy="2" r="24" fill="${isNight ? '#336150' : '#6EB763'}"/>
-      <circle cx="20" cy="0" r="25" fill="${isNight ? '#26493C' : '#53944C'}"/>
-      <circle cx="-8" cy="-22" r="16" fill="${isNight ? '#447A64' : '#8AD078'}" opacity="0.65"/>
-    </g>
-  `).join('');
-
-  return `
-    <svg class="world-terrain-svg" viewBox="0 0 ${WORLD_WIDTH} ${WORLD_HEIGHT}" preserveAspectRatio="none" aria-hidden="true">
-      <defs>
-        <linearGradient id="wmSky" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stop-color="${skyTop}"/>
-          <stop offset="100%" stop-color="${skyBot}"/>
-        </linearGradient>
-        <radialGradient id="wmMeadow" cx="50%" cy="54%" r="62%">
-          <stop offset="0%" stop-color="${grassA}"/>
-          <stop offset="100%" stop-color="${grassB}"/>
-        </radialGradient>
-        <radialGradient id="wmPond" cx="42%" cy="40%" r="60%">
-          <stop offset="0%" stop-color="${isNight ? '#4D7EA8' : '#9CE2F8'}"/>
-          <stop offset="100%" stop-color="${isNight ? '#2C4F72' : '#5AB4DC'}"/>
-        </radialGradient>
-      </defs>
-
-      <!-- 하늘 & 먼 언덕 -->
-      <rect x="0" y="0" width="${WORLD_WIDTH}" height="340" fill="url(#wmSky)"/>
-      ${starsMarkup}
-      <path d="M0 295 Q360 190 760 250 T1460 235 T1800 280 L1800 1260 L0 1260 Z" fill="${hillBack}"/>
-      <path d="M0 355 Q420 275 900 305 T1800 345 L1800 1260 L0 1260 Z" fill="url(#wmMeadow)"/>
-
-      <!-- 앞마당 중앙 광장 & 구불구불 마을 산책로 -->
-      <g fill="none" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M900 725 L900 950 M900 845 C720 845 550 760 390 695 M900 845 C1080 845 1250 760 1410 695 M900 945 C740 975 610 1005 480 990 M900 945 C1060 975 1190 1005 1320 990"
-              stroke="${pathEdge}" stroke-width="58"/>
-        <path d="M900 725 L900 950 M900 845 C720 845 550 760 390 695 M900 845 C1080 845 1250 760 1410 695 M900 945 C740 975 610 1005 480 990 M900 945 C1060 975 1190 1005 1320 990"
-              stroke="${pathColor}" stroke-width="46"/>
-      </g>
-
-      <!-- 중앙 가마솥 돌광장 -->
-      <ellipse cx="900" cy="955" rx="145" ry="74" fill="${pathEdge}"/>
-      <ellipse cx="900" cy="952" rx="135" ry="66" fill="${pathColor}" stroke="#FFF9EE" stroke-width="3" stroke-dasharray="10 8"/>
-
-      <!-- 좌측 상단 작은 힐링 연못 -->
-      <g transform="translate(300, 405)">
-        <ellipse cx="0" cy="4" rx="108" ry="48" fill="${pathEdge}" opacity="0.55"/>
-        <ellipse cx="0" cy="0" rx="100" ry="42" fill="url(#wmPond)"/>
-        <ellipse cx="-26" cy="-10" rx="26" ry="8" fill="#FFFFFF" opacity="0.32"/>
-        <circle cx="48" cy="12" r="12" fill="#6BBF76"/>
-        <circle cx="52" cy="10" r="4" fill="#FFB3C6"/>
-      </g>
-
-      <!-- 꽃밭 포인트 -->
-      <g opacity="0.9">
-        <circle cx="595" cy="725" r="6" fill="#FFD166"/><circle cx="612" cy="738" r="5" fill="#FF9EB5"/><circle cx="585" cy="744" r="5" fill="#FFF"/>
-        <circle cx="1205" cy="728" r="6" fill="#FF9EB5"/><circle cx="1225" cy="742" r="5" fill="#FFD166"/><circle cx="1192" cy="746" r="5" fill="#FFF"/>
-        <circle cx="670" cy="1045" r="6" fill="#FFB3C6"/><circle cx="692" cy="1056" r="5" fill="#FFF"/>
-        <circle cx="1118" cy="1048" r="6" fill="#FFE07D"/><circle cx="1138" cy="1038" r="5" fill="#FF9EB5"/>
-      </g>
-
-      <!-- 숲속 나무들 -->
-      ${treesMarkup}
-    </svg>
-  `;
-}
-
 
 // ===== v84: 맵 확장 존 스트립 렌더 =====
-// 존 배경은 CSS 그라데이션 + 인라인 SVG 오리지널 테마 아트만 사용한다 (외부 이미지 없음).
 const ZONE_SLOT_POS = [
   { x: 330, y: 790 }, { x: 900, y: 850 }, { x: 1470, y: 790 }
 ];
 
 // 존 배경: 마을과 같은 크기(1800x1260)·같은 동화 수채화 톤의 와이드 이미지.
-// 경계는 CSS 마스크 페더링으로 부드럽게 녹아든다 (점선 경계 없음).
+// v98: CSS mask-image / mask-composite를 전면 제거하고, 부드러운 알파 페더(네 변·둥근 모서리)를
+// 이미지 파일 자체(RGBA WebP)에 구워 두어 어떤 브라우저·기기에서도 똑같이 녹아든다.
 function renderZoneBg(zone) {
   if (!zone.bg) return '';
-  // v97: 배경은 주소 그대로의 WebP를 즉시(eager) 불러오고, 마운트 뒤 JS가 미리 decode()한다
+  // v98: 배경은 주소 그대로의 RGBA WebP를 즉시(eager) 불러오고, 마운트 뒤 JS가 미리 decode()한다
   return `<img class="zone-bg-img" src="./${zone.bg}" alt="" draggable="false" loading="eager" decoding="sync" fetchpriority="high" />`;
 }
 
@@ -256,11 +150,20 @@ function renderZoneStrip(state, zone) {
 
 // v97: 북서·북동·남서·남동 빈 모서리는 수채화 '구름 바다 · 안개 숲' 한 장(assets/world/corner-mist.webp)을
 // 네 모서리에 미러 배치해 채운다. 그림 안의 숲 능선이 안쪽 모서리(마을·존 쪽)를 향하고, 가장자리는
-// 투명하게 페더링돼 있어 월드 바탕의 안개 톤과 이음매 없이 이어진다. (블러 필터·마스크 없이 GPU 친화적)
+// 알파 채널 자체에 베이크된 둥근 페더로 투명해져 월드 바탕의 안개 톤과 이음매 없이 이어진다.
+// v98: CSS 배경·마스크 대신 개별 <img>로 그리고, 마을 네 모서리(십자·ㄱ자 교차점)에 정적 안개 구름을 겹친다.
 function renderCornerFog() {
-  return WORLD_CORNERS.map(c =>
-    `<div class="corner-scene corner-${c.id}" style="left:${c.x}px; top:${c.y}px; width:${c.width}px; height:${c.height}px;" aria-hidden="true"></div>`
-  ).join('');
+  const tiles = WORLD_CORNERS.map(c => `
+    <div class="corner-scene corner-${c.id}" style="left:${c.x}px; top:${c.y}px; width:${c.width}px; height:${c.height}px;" aria-hidden="true">
+      <img class="corner-mist-img" src="./assets/world/corner-mist.webp" alt="" draggable="false" loading="eager" decoding="sync" fetchpriority="high" />
+    </div>`).join('');
+  const seams = [
+    ['nw', VILLAGE_X, VILLAGE_Y],
+    ['ne', VILLAGE_X + WORLD_WIDTH, VILLAGE_Y],
+    ['sw', VILLAGE_X, VILLAGE_Y + WORLD_HEIGHT],
+    ['se', VILLAGE_X + WORLD_WIDTH, VILLAGE_Y + WORLD_HEIGHT]
+  ].map(([id, x, y]) => `<div class="seam-mist seam-${id}" style="left:${x}px; top:${y}px;" aria-hidden="true"></div>`).join('');
+  return tiles + seams;
 }
 
 // 오픈된 존 + 다음 잠긴 존(미리보기)까지만 렌더한다
@@ -647,11 +550,14 @@ export function renderWorldMap(ctx) {
 
   return `
     <div class="world-viewport period-${period}" id="worldViewport">
+      <!-- v98: 월드 캔버스는 4840x3220 그대로 두되, 이 래퍼가 0.84배로 합성해 실제 렌더 크기를 4096px 이하로 묶는다 -->
+      <div class="world-scale" id="worldScale" style="transform:scale(${WORLD_RENDER_SCALE});">
       <div class="world-canvas" id="worldCanvas" style="width:${TOTAL_WORLD_WIDTH}px; height:${TOTAL_WORLD_HEIGHT}px;">
         ${renderCornerFog()}
         ${renderZoneStrips(state)}
         <div class="village-layer" style="left:${VILLAGE_X}px; top:${VILLAGE_Y}px; width:${WORLD_WIDTH}px; height:${WORLD_HEIGHT}px;">
-        ${renderWorldTerrainSVG(period)}
+        <!-- v98: 중앙 마을 배경은 캔버스 CSS background가 아니라 페더 알파를 구운 개별 <img>로 그린다 -->
+        <img class="village-bg-img" src="./assets/world/village-bg.webp" alt="" draggable="false" loading="eager" decoding="sync" fetchpriority="high" />
 
         <!-- 1) 중앙 구역: 3층 냥이 셰어하우스 (살아 움직이는 메인 무대) -->
         ${splitPanel ? '' : houseLandmarkHtml}
@@ -761,6 +667,7 @@ export function renderWorldMap(ctx) {
         </button>
         </div>
         <div class="world-cats-mount" id="worldCatsMount"></div>
+      </div>
       </div>
       ${renderWorldWeatherFx()}
       ${splitPanel ? `<div class="split-ladder-layer" id="splitLadderLayer" aria-hidden="true">${renderSplitLadderSvg('left')}${renderSplitLadderSvg('right')}</div>` : ''}

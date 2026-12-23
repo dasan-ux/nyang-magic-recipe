@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import {
   ZONES, TOTAL_WORLD_WIDTH, TOTAL_WORLD_HEIGHT, ZONE_PREVIEW_WIDTH,
   VILLAGE_X, VILLAGE_Y, ZONE_OVERLAP, WORLD_CORNERS,
+  WORLD_RENDER_SCALE, WORLD_RENDER_WIDTH, WORLD_RENDER_HEIGHT,
   getZoneById, isZoneUnlocked, getNextLockedZone, canUnlockZone,
   getCameraBounds, getZonePreviewRect, clampCameraCenterToZones, getZoneIncomePerSec,
   getCatZoneId, sanitizeZoneState, createDefaultZoneState
@@ -277,8 +278,8 @@ test('백업 코드 호환: 구버전 코드 가져오기 시 존 기본값, 새
   }
 });
 
-test('존 좌표 헬퍼: getZoneById', () => {
-  assert.equal(getZoneById('lab').x, VILLAGE_X + 1800);
+test('존 좌표 헬퍼: getZoneById (v97~ 280px 겹침 배치 반영)', () => {
+  assert.equal(getZoneById('lab').x, VILLAGE_X + 1800 - ZONE_OVERLAP);
   assert.equal(getZoneById('arcade').y + getZoneById('arcade').height, TOTAL_WORLD_HEIGHT);
   assert.equal(getZoneById('nope'), null);
 });
@@ -344,6 +345,17 @@ test('v94 존 고양이 포즈 + 4층 존 라운지', () => {
   assert.ok(restored.unlockedFloors.includes('lounge') && restored.ownedCats.includes('podo'));
   const fresh = createInitialState();
   assert.ok(!fresh.unlockedFloors.includes('lounge'));
+});
+
+test('v98 월드 합성 안전 크기: 논리 월드(4840x3220)를 0.84배로 합성해 가로·세로 모두 4096px 이하', () => {
+  assert.equal(WORLD_RENDER_SCALE, 0.84);
+  assert.ok(WORLD_RENDER_WIDTH <= 4096, `render width ${WORLD_RENDER_WIDTH}`);
+  assert.ok(WORLD_RENDER_HEIGHT <= 4096, `render height ${WORLD_RENDER_HEIGHT}`);
+  assert.ok(Math.abs(WORLD_RENDER_WIDTH - TOTAL_WORLD_WIDTH * WORLD_RENDER_SCALE) < 0.01);
+  assert.ok(Math.abs(WORLD_RENDER_HEIGHT - TOTAL_WORLD_HEIGHT * WORLD_RENDER_SCALE) < 0.01);
+  // 논리 좌표(카메라·고양이·존 배치)는 그대로 유지된다
+  assert.equal(TOTAL_WORLD_WIDTH, 4840);
+  assert.equal(TOTAL_WORLD_HEIGHT, 3220);
 });
 
 test('v97 카메라 모서리 락: 빈 모서리(북서 등)로는 중심이 들어가지 않고, 활성 존 합집합 안으로 당겨진다', () => {

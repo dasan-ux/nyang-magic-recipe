@@ -1,5 +1,5 @@
-const CACHE_NAME = 'nyang-magic-recipe-v97';
-// v97: 배경·고양이 포즈·존 아트를 WebP로 바꿔 선캐시 용량을 크게 줄였다(약 90MB → 약 3MB).
+const CACHE_NAME = 'nyang-magic-recipe-v98';
+// v98: 배경 알파 페더 베이킹 + CSS 마스크 제거 + 월드 합성 크기 4096px 이하로 정리. 구버전(v96/v97) 캐시는 activate에서 삭제된다.
 const ASSETS = [
   './',
   './index.html',
@@ -99,6 +99,7 @@ const ASSETS = [
   './assets/world/guestbook-bg.webp',
   './assets/world/village-bg.webp',
   './assets/world/bg-sharehouse.webp',
+  './assets/world/bg-sharehouse-fade.webp',
   './assets/world/bg-cauldron.webp',
   './assets/world/bg-boutique.webp',
   './assets/world/bg-arcade.webp',

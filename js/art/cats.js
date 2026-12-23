@@ -15,6 +15,14 @@ const ZONE_CAT_IMG = {
 export function getCatImgPath(catId) {
   return ZONE_CAT_IMG[catId] || `./assets/cats/${catId}.png`;
 }
+export const ZONE_CAT_IDS_ART = Object.keys(ZONE_CAT_IMG);
+export function getPoseImgPath(catId, pose) {
+  if (ZONE_CAT_IMG[catId]) {
+    const p = pose === 'sleep' ? 'sleep' : pose === 'wink' ? 'wink' : 'walk';
+    return `./assets/zones/cats/poses/${catId}_${p}.svg`;
+  }
+  return `./assets/cats/poses/${catId}_${pose}.png`;
+}
 
 // ===== 의상 262종 수채화 PNG (v65→v73) — COSTUMES(catalog.js) 262종 id ↔ assets/costumes/{id}.png 1:1 매핑 =====
 export const COSTUME_PNG_MAP = {
@@ -1147,14 +1155,33 @@ const POSE_SETS = {
   bori: buildStandardPoseSet('bori'),
   peach: buildStandardPoseSet('peach')
 };
+// v94 존 고양이 포즈 (walk/sleep/wink, walk_b·run은 walk 재사용)
+function buildZonePoseSet(catId) {
+  const walk = { src: getPoseImgPath(catId, 'walk'), anchors: {
+    hat: { x: 26, y: 16, s: 0.36, rot: -4 }, ribbon: { x: 36, y: 15, s: 0.30, rot: 22 },
+    flower: { x: 26, y: 18, s: 0.38, rot: -4 }, glasses: { x: 20, y: 34, s: 0.34, rot: 0 },
+    neck: { x: 30, y: 50, s: 0.40, rot: 10 }, aura: { x: 50, y: 50, s: 0.92, rot: 0 } } };
+  return {
+    wink: { src: getPoseImgPath(catId, 'wink'), anchors: {
+      hat: { x: 50, y: 12, s: 0.44, rot: 0 }, ribbon: { x: 38, y: 13, s: 0.35, rot: -22 },
+      flower: { x: 50, y: 15, s: 0.47, rot: 0 }, glasses: { x: 50, y: 30, s: 0.42, rot: 0 },
+      neck: { x: 50, y: 50, s: 0.50, rot: 0 }, aura: { x: 50, y: 40, s: 0.92, rot: 0 } } },
+    walkA: walk, walkB: walk, run: walk,
+    sleep: { src: getPoseImgPath(catId, 'sleep'), anchors: {
+      hat: { x: 34, y: 34, s: 0.42, rot: -18 }, ribbon: { x: 46, y: 32, s: 0.34, rot: -8 },
+      flower: { x: 34, y: 36, s: 0.45, rot: -18 }, glasses: { x: 36, y: 52, s: 0.40, rot: -10 },
+      neck: { x: 48, y: 62, s: 0.45, rot: 40 }, aura: { x: 50, y: 55, s: 0.95, rot: 0 } } }
+  };
+}
+for (const id of ZONE_CAT_IDS_ART) POSE_SETS[id] = buildZonePoseSet(id);
 
 export const POSE_CAT_IDS = Object.keys(POSE_SETS);
 
 // 포즈 이미지 경로 → 포즈 키 (sit 원본 이미지는 null → 앉은 자세 앵커 사용)
 export function getPoseKeyFromSrc(src = '') {
-  if (/_sleep\.png$/.test(src)) return 'sleep';
-  if (/_wink\.png$/.test(src)) return 'wink';
-  if (/_walk_a\.png$/.test(src)) return 'walkA';
+  if (/_sleep\.(png|svg)$/.test(src)) return 'sleep';
+  if (/_wink\.(png|svg)$/.test(src)) return 'wink';
+  if (/_walk(_a)?\.(png|svg)$/.test(src)) return 'walkA';
   if (/_walk_b\.png$/.test(src)) return 'walkB';
   if (/_run\.png$/.test(src)) return 'run';
   return null;

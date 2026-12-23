@@ -305,3 +305,27 @@ test('v93 존 고양이: 존별 1마리, 존 해금 시에만 지급, 기존 세
   const restored = importSaveCode(code);
   assert.ok(restored.ownedCats.includes('podo') && restored.ownedCats.includes('soli'));
 });
+
+import { HOUSE_FLOORS } from '../js/data.js';
+import { POSE_CAT_IDS, getPoseImgPath, getPoseKeyFromSrc } from '../js/art/cats.js';
+import fs from 'node:fs';
+test('v94 존 고양이 포즈 + 4층 존 라운지', () => {
+  for (const catId of Object.values(ZONE_CAT_IDS)) {
+    assert.ok(POSE_CAT_IDS.includes(catId), catId);
+    assert.equal(CATS.find(c => c.id === catId).floor, 'lounge');
+    for (const pose of ['walk', 'sleep', 'wink']) {
+      const p = getPoseImgPath(catId, pose);
+      assert.ok(fs.existsSync(new URL('../' + p.replace('./', ''), import.meta.url)), p);
+    }
+    assert.equal(getPoseKeyFromSrc(getPoseImgPath(catId, 'walk')), 'walkA');
+  }
+  const lounge = HOUSE_FLOORS.find(f => f.id === 'lounge');
+  assert.deepEqual(lounge.cats, ['podo', 'soli', 'melo', 'soda']);
+  const loaded = sanitizeLoadedState({ ownedCats: ['mochi'], unlockedZones: ['village', 'lab'] });
+  assert.ok(loaded.unlockedFloors.includes('lounge'));
+  assert.ok(loaded.equippedByFloor.lounge.wallpaper);
+  const restored = importSaveCode(exportSaveCode(loaded));
+  assert.ok(restored.unlockedFloors.includes('lounge') && restored.ownedCats.includes('podo'));
+  const fresh = createInitialState();
+  assert.ok(!fresh.unlockedFloors.includes('lounge'));
+});

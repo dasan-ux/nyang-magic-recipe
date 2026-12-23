@@ -10524,3 +10524,20 @@ body.room-split-open .decor-grid > .decor-card .decor-btn {
 
 /* 존 해금 전 신규 고양이는 실루엣으로만 보인다 */
 .zone-cat-silhouette .anime-cat-img { filter: brightness(0) opacity(0.32); }
+
+/* v94: 경계 블렌딩 축소 — 크림 워시 제거, 좁은 페더만, 아래는 마을/존 이미지 자체 */
+.world-canvas { background-color: #B7CFA0; }
+.zone-strip, .zone-strip.dir-east, .zone-strip.dir-west, .zone-strip.dir-north, .zone-strip.dir-south { background: transparent; }
+.zone-strip.dir-east .zone-bg-img { -webkit-mask-image: linear-gradient(to right, transparent 0, rgba(0,0,0,0.6) 55px, #000 120px); mask-image: linear-gradient(to right, transparent 0, rgba(0,0,0,0.6) 55px, #000 120px); }
+.zone-strip.dir-west .zone-bg-img { -webkit-mask-image: linear-gradient(to left, transparent 0, rgba(0,0,0,0.6) 55px, #000 120px); mask-image: linear-gradient(to left, transparent 0, rgba(0,0,0,0.6) 55px, #000 120px); }
+.zone-strip.dir-north .zone-bg-img { -webkit-mask-image: linear-gradient(to top, transparent 0, rgba(0,0,0,0.6) 50px, #000 110px); mask-image: linear-gradient(to top, transparent 0, rgba(0,0,0,0.6) 50px, #000 110px); }
+.zone-strip.dir-south .zone-bg-img { -webkit-mask-image: linear-gradient(to bottom, transparent 0, rgba(0,0,0,0.6) 50px, #000 110px); mask-image: linear-gradient(to bottom, transparent 0, rgba(0,0,0,0.6) 50px, #000 110px); }
+.zone-strip.dir-east .zone-lock-overlay { -webkit-mask-image: linear-gradient(to right, transparent 0, #000 120px); mask-image: linear-gradient(to right, transparent 0, #000 120px); }
+.zone-strip.dir-west .zone-lock-overlay { -webkit-mask-image: linear-gradient(to left, transparent 0, #000 120px); mask-image: linear-gradient(to left, transparent 0, #000 120px); }
+.zone-strip.dir-north .zone-lock-overlay { -webkit-mask-image: linear-gradient(to top, transparent 0, #000 110px); mask-image: linear-gradient(to top, transparent 0, #000 110px); }
+.zone-strip.dir-south .zone-lock-overlay { -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 110px); mask-image: linear-gradient(to bottom, transparent 0, #000 110px); }
+/* v94 존 배경을 마을 쪽으로 120px 겹쳐 페더 아래에 마을 이미지가 비치게 */
+.zone-strip.dir-east .zone-bg-img { left: -120px; width: calc(100% + 120px); }
+.zone-strip.dir-west .zone-bg-img { right: -120px; left: auto; width: calc(100% + 120px); }
+.zone-strip.dir-north .zone-bg-img { bottom: -110px; top: auto; height: calc(100% + 110px); }
+.zone-strip.dir-south .zone-bg-img { top: -110px; height: calc(100% + 110px); }

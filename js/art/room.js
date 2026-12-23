@@ -1,7 +1,7 @@
 // 냥이네 마법의 레시피 - 고양이와 스프 수채화 동화책 톤 1/2/3층 인테리어 & 액션 포즈 룸 렌더러
 
 import { CATS, FURNITURE, getCatDisplayName, getCatCareStatus, getEquippedForFloor } from '../data.js';
-import { renderCostumeOverlay, getCostumePoseAnchors, getCatImgPath, POSE_CAT_IDS } from './cats.js';
+import { renderCostumeOverlay, getCostumePoseAnchors, getCatImgPath, POSE_CAT_IDS, getPoseImgPath } from './cats.js';
 import { renderRoomWeatherFx } from '../weatherSky.js';
 
 // 고양이와 스프 수채화 손그림 톤 공통 상수
@@ -434,6 +434,12 @@ export const FLOOR_SPOTS = {
   terrace: [
     { left: 36, top: 80, size: 25 },
     { left: 64, top: 81, size: 24 }
+  ],
+  lounge: [
+    { left: 24, top: 80, size: 25 },
+    { left: 44, top: 85, size: 25 },
+    { left: 63, top: 80, size: 25 },
+    { left: 80, top: 85, size: 24 }
   ]
 };
 
@@ -528,7 +534,9 @@ function renderWallpaperLayer(wallItem, floorId) {
     `;
   }
 
-  const floorPalette = floorId === 'terrace'
+  const floorPalette = floorId === 'lounge'
+    ? { top: '#E4D2EE', bot: '#C3A8D8', rail: '#9A7BB5', wainscot: 'rgba(250,244,255,0.55)' }
+    : floorId === 'terrace'
     ? { top: '#EAD0AE', bot: '#D4AC7E', rail: '#B8895C', wainscot: 'rgba(255,252,246,0.55)' }
     : floorId === 'study'
       ? { top: '#DFBA92', bot: '#C5986B', rail: '#A1744B', wainscot: 'rgba(248,236,220,0.58)' }
@@ -1151,17 +1159,17 @@ function getCatPoseImgPath(catId, { isHappy = false, isSleep = false, motionStat
   const baseSrc = getCatImgPath(catId);
   if (!POSE_CAT_IDS.includes(catId)) return baseSrc;
   if (isSleep || motionState === 'sleep') {
-    return `./assets/cats/poses/${catId}_sleep.png`;
+    return getPoseImgPath(catId, 'sleep');
   }
   if (isHappy || motionState === 'nuzzle' || motionState === 'wink') {
-    return `./assets/cats/poses/${catId}_wink.png`;
+    return getPoseImgPath(catId, 'wink');
   }
   if (motionState === 'run' || motionState === 'jump') {
-    return `./assets/cats/poses/${catId}_run.png`;
+    return getPoseImgPath(catId, 'run');
   }
   if (motionState === 'walk') {
     const step = walkToggle ? 'walk_b' : 'walk_a';
-    return `./assets/cats/poses/${catId}_${step}.png`;
+    return getPoseImgPath(catId, step);
   }
   return baseSrc;
 }

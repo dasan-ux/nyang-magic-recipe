@@ -12,7 +12,7 @@ export const MAX_OFFLINE_SEC = 4 * 3600; // v74: 오프라인 보상 최대 누�
 export const BOARD_SIZE = 25;
 
 const VALID_CAT_IDS = new Set(CATS.map(c => c.id));
-const VALID_FLOOR_IDS = new Set(['kitchen', 'study', 'terrace']);
+const VALID_FLOOR_IDS = new Set(['kitchen', 'study', 'terrace', 'lounge']);
 
 // 닉네임/고양이 이름은 innerHTML 템플릿에 그대로 들어가므로 HTML 특수문자를 제거한다
 // (백업 코드 가져오기로 타인의 세이브를 넣을 때의 XSS 방지)
@@ -34,6 +34,9 @@ export function createDefaultFloorEquipped(floorId = 'kitchen') {
       plant: 'plant_none',
       prop: 'prop_yarn'
     };
+  }
+  if (floorId === 'lounge') {
+    return { wallpaper: 'wall_mint', window: 'win_basic', cattower: 'tower_box', rug: 'rug_none', plant: 'plant_none', prop: 'prop_yarn' };
   }
   if (floorId === 'terrace') {
     return {
@@ -200,7 +203,8 @@ function normalizeFloorEquipped(parsed) {
   return {
     kitchen: { ...createDefaultFloorEquipped('kitchen'), ...legacy, ...(rawByFloor.kitchen || {}) },
     study: { ...createDefaultFloorEquipped('study'), ...(rawByFloor.study || {}) },
-    terrace: { ...createDefaultFloorEquipped('terrace'), ...(rawByFloor.terrace || {}) }
+    terrace: { ...createDefaultFloorEquipped('terrace'), ...(rawByFloor.terrace || {}) },
+    lounge: { ...createDefaultFloorEquipped('lounge'), ...(rawByFloor.lounge || {}) }
   };
 }
 
@@ -219,7 +223,7 @@ function sanitizeFurnitureRotate(v) {
   return Math.round(a * 10) / 10;
 }
 function sanitizeFurniturePlacements(raw) {
-  const out = { kitchen: {}, study: {}, terrace: {} };
+  const out = { kitchen: {}, study: {}, terrace: {}, lounge: {} };
   if (!raw || typeof raw !== 'object') return out;
   for (const floorId of VALID_FLOOR_IDS) {
     const src = raw[floorId];
@@ -426,7 +430,8 @@ export function createInitialState() {
     equippedByFloor: {
       kitchen: createDefaultFloorEquipped('kitchen'),
       study: createDefaultFloorEquipped('study'),
-      terrace: createDefaultFloorEquipped('terrace')
+      terrace: createDefaultFloorEquipped('terrace'),
+      lounge: createDefaultFloorEquipped('lounge')
     },
     furniturePlacements: { kitchen: {}, study: {}, terrace: {} },
     limitedShop: { dateKey: '', bought: [] },

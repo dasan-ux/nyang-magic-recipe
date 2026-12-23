@@ -586,7 +586,7 @@ export function renderWorldMap(ctx) {
                 <button type="button" class="floor-tab ${isActive ? 'active' : ''} ${unlocked ? '' : 'locked'}"
                         data-action="select-floor" data-floor="${f.id}">
                   <span class="ft-label">${f.shortName}</span>
-                  ${unlocked ? '' : `<span class="floor-lock-star">${icon('lock')}${f.unlockStars}</span>`}
+                  ${unlocked ? '' : `<span class="floor-lock-star">${icon('lock')}${f.id === 'lounge' ? '존 오픈' : f.unlockStars}</span>`}
                 </button>
               `;
             }).join('')}

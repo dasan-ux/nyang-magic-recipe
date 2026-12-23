@@ -24,7 +24,7 @@ import {
   claimAllClear as claimDailyBoardAllClear
 } from './dailyBoard.js';
 import { audio } from './audio.js';
-import { renderCatSVG, renderCostumeOverlay, getCostumePoseAnchors, renderCostumePixelBadge, getCatImgPath, POSE_CAT_IDS } from './art/cats.js';
+import { renderCatSVG, renderCostumeOverlay, getCostumePoseAnchors, renderCostumePixelBadge, getCatImgPath, POSE_CAT_IDS, getPoseImgPath } from './art/cats.js';
 import { FLOOR_SPOTS, FURN_BOXES, getTimePeriod, clampFurniturePos, clampFurnitureScale, clampFurnitureRotate, renderFurniturePixelBadge } from './art/room.js';
 import { getTodayKey, getTodayDisplayLabel } from './art/hiddenStages.js';
 import { icon } from './art/icons.js';
@@ -51,7 +51,7 @@ import { initWeatherSkyFx, setWeatherSnapshot, cycleWeatherPreview, syncWeatherF
 import { mountWorldCats, syncWorldCatsPaused, stepWorldCats, reactWorldCat } from './worldCats.js';
 
 // ===== 앱 버전 · 패치 노트 (새 버전 배포 시 APP_VERSION과 sw.js CACHE_NAME을 함께 올려요) =====
-const APP_VERSION = 'v93';
+const APP_VERSION = 'v94';
 const APP_VERSION_STORAGE_KEY = 'nyang_seen_version';
 const NEWS_DATE_STORAGE_KEY = 'nyang_last_news_date';
 const GUESTBOOK_NICK_KEY = 'nyang_guestbook_nick_v1';
@@ -1929,17 +1929,17 @@ function getCatPoseSrcByMotion(catId, m, isHappy) {
   if (!m || !POSE_CAT_IDS.includes(catId)) return baseSrc;
 
   if (m.state === 'sleep') {
-    return `./assets/cats/poses/${catId}_sleep.png`;
+    return getPoseImgPath(catId, 'sleep');
   }
   if (isHappy || m.state === 'wink' || m.state === 'nuzzle' || m.state === 'roll') {
-    return `./assets/cats/poses/${catId}_wink.png`;
+    return getPoseImgPath(catId, 'wink');
   }
   if (m.state === 'run' || m.state === 'jump') {
-    return `./assets/cats/poses/${catId}_run.png`;
+    return getPoseImgPath(catId, 'run');
   }
   if (m.state === 'walk') {
     const step = Math.floor(performance.now() / 250) % 2 === 1 ? 'walk_b' : 'walk_a';
-    return `./assets/cats/poses/${catId}_${step}.png`;
+    return getPoseImgPath(catId, step);
   }
   return baseSrc;
 }
@@ -1949,17 +1949,17 @@ function resolveCatActionPoseSrc(catId, m, isHappy) {
   if (!m || !POSE_CAT_IDS.includes(catId)) return baseSrc;
 
   if (m.state === 'sleep') {
-    return `./assets/cats/poses/${catId}_sleep.png`;
+    return getPoseImgPath(catId, 'sleep');
   }
   if (isHappy || m.state === 'wink' || m.state === 'nuzzle' || m.state === 'roll') {
-    return `./assets/cats/poses/${catId}_wink.png`;
+    return getPoseImgPath(catId, 'wink');
   }
   if (m.state === 'run' || m.state === 'jump') {
-    return `./assets/cats/poses/${catId}_run.png`;
+    return getPoseImgPath(catId, 'run');
   }
   if (m.state === 'walk') {
     const step = Math.floor(performance.now() / 240) % 2 === 1 ? 'walk_b' : 'walk_a';
-    return `./assets/cats/poses/${catId}_${step}.png`;
+    return getPoseImgPath(catId, step);
   }
   return baseSrc;
 }
@@ -4746,6 +4746,7 @@ document.addEventListener('click', (e) => {
       case 'unlock-floor': {
         const floor = HOUSE_FLOORS.find(f => f.id === btn.dataset.floor);
         if (!floor || (app.state.unlockedFloors || []).includes(floor.id)) return;
+        if (floor.id === 'lounge') { audio.miss(); showToast('첫 존을 열면 4층 존 라운지가 자동으로 열려요!'); return; }
         if (app.state.stars < floor.unlockStars) {
           audio.miss();
           showToast(`소망 별이 ${floor.unlockStars - app.state.stars}개 더 필요해요!`);

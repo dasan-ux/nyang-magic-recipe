@@ -388,6 +388,10 @@ export function grantUnlockedZoneCats(state) {
   if (!state.catCare || typeof state.catCare !== 'object') state.catCare = {};
   if (!state.catZones || typeof state.catZones !== 'object') state.catZones = {};
   const granted = [];
+  if (Object.keys(ZONE_CAT_IDS).some(z => isZoneUnlocked(state, z))) {
+    if (!Array.isArray(state.unlockedFloors)) state.unlockedFloors = ['kitchen'];
+    if (!state.unlockedFloors.includes('lounge')) state.unlockedFloors.push('lounge');
+  }
   for (const [zoneId, catId] of Object.entries(ZONE_CAT_IDS)) {
     if (!isZoneUnlocked(state, zoneId)) continue;
     if (!state.ownedCats.includes(catId)) {

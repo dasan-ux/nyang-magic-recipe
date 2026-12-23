@@ -282,7 +282,7 @@ export const CATS = [
     heartPerPet: 4,
     color: '#C9C2E8',
     accent: '#7E74C4',
-    floor: 'study',
+    floor: 'lounge',
     spot: { x: 150, y: 288 },
     favSnack: '특제 연어 츄르',
     quotes: [
@@ -314,7 +314,7 @@ export const CATS = [
     heartPerPet: 5,
     color: '#C98F5F',
     accent: '#8A5A33',
-    floor: 'terrace',
+    floor: 'lounge',
     spot: { x: 185, y: 292 },
     favSnack: '바삭 멸치 붕어빵',
     quotes: [
@@ -346,7 +346,7 @@ export const CATS = [
     heartPerPet: 6,
     color: '#FFD3DE',
     accent: '#F28BA8',
-    floor: 'kitchen',
+    floor: 'lounge',
     spot: { x: 215, y: 300 },
     favSnack: '따뜻한 캣밀크',
     quotes: [
@@ -378,7 +378,7 @@ export const CATS = [
     heartPerPet: 7,
     color: '#DFF5EC',
     accent: '#4FBFA5',
-    floor: 'kitchen',
+    floor: 'lounge',
     spot: { x: 150, y: 312 },
     favSnack: '특제 연어 츄르',
     quotes: [
@@ -425,6 +425,15 @@ export const HOUSE_FLOORS = [
     unlockStars: 240,
     desc: '꽃덩굴과 반짝 별빛 아래 나비가 날아드는 정원 (보리·복숭아 입양 해금!)',
     cats: ['bori', 'peach']
+  },
+  {
+    id: 'lounge',
+    name: '4층 · 존 라운지',
+    shortName: '4층 라운지',
+    icon: '🌈',
+    unlockStars: 0,
+    desc: '동서남북 존에서 온 친구들의 아지트 (첫 존 오픈 시 자동 개장!)',
+    cats: ['podo', 'soli', 'melo', 'soda']
   }
 ];
 

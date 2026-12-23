@@ -52,7 +52,9 @@ export const BUFF_DEFS = {
   camp_mood_marshmallow: { id: 'camp_mood_marshmallow', name: '달콤 기분 버프', icon: '🍡', kind: 'cps', source: 'tent', durationSec: 180 },
   camp_mood_fishgrill: { id: 'camp_mood_fishgrill', name: '든든 기분 버프', icon: '🐠', kind: 'cps', source: 'tent', durationSec: 300 },
   camp_mood_starstew: { id: 'camp_mood_starstew', name: '별빛 기분 버프', icon: '🍲', kind: 'cps', source: 'tent', durationSec: 600 },
-  karaoke_support: { id: 'karaoke_support', name: '응원 버프', icon: '🎤', kind: 'cps', source: 'karaoke', durationSec: 600 }
+  karaoke_support: { id: 'karaoke_support', name: '응원 버프', icon: '🎤', kind: 'cps', source: 'karaoke', durationSec: 600 },
+  // v101: 돌발 깜짝 이벤트 「달빛 앙코르 타임」 기분 보너스
+  event_encore_mood: { id: 'event_encore_mood', name: '달빛 앙코르 기분 보너스', icon: '🌙', kind: 'cps', source: 'karaoke', durationSec: 300 }
 };
 
 export const LAB_CRAFT_COOLDOWN_MS = 8000;
@@ -176,14 +178,61 @@ function pickOne(arr, rng) {
 }
 
 // ===== 상태 기본값 · 정제 =====
+// v101: 돌발 방문·깜짝 이벤트 상태 기본 골격 (상세 정제는 zoneEvents.js의 sanitizeZoneEventsState)
+export function createDefaultZoneEventsShape() {
+  return {
+    active: null,
+    nextSpawnAt: 0,
+    historyCount: 0,
+    byZone: { lab: 0, tent: 0, karaoke: 0, arcade: 0 },
+    lastZoneId: ''
+  };
+}
+
+function sanitizeZoneEventsShallow(raw, now) {
+  const out = createDefaultZoneEventsShape();
+  if (!raw || typeof raw !== 'object') return out;
+  out.historyCount = toNonNegInt(raw.historyCount, 999999);
+  const bz = raw.byZone && typeof raw.byZone === 'object' ? raw.byZone : {};
+  for (const zid of ['lab', 'tent', 'karaoke', 'arcade']) out.byZone[zid] = toNonNegInt(bz[zid], 999999);
+  if (['lab', 'tent', 'karaoke', 'arcade'].includes(raw.lastZoneId)) out.lastZoneId = raw.lastZoneId;
+  const ns = Number(raw.nextSpawnAt);
+  if (Number.isFinite(ns) && ns > 0) out.nextSpawnAt = Math.min(ns, now + 24 * 3600 * 1000);
+  const a = raw.active;
+  if (a && typeof a === 'object') {
+    const startedAt = Number(a.startedAt);
+    const endsAt = Number(a.endsAt);
+    const templateId = typeof a.templateId === 'string' ? a.templateId.slice(0, 60) : '';
+    if (['lab', 'tent', 'karaoke', 'arcade'].includes(a.zoneId) && templateId
+      && Number.isFinite(startedAt) && startedAt > 0 && Number.isFinite(endsAt) && endsAt > startedAt) {
+      const clean = {
+        id: typeof a.id === 'string' && a.id ? a.id.slice(0, 80) : `evt_${startedAt}_${a.zoneId}_${templateId}`,
+        zoneId: a.zoneId,
+        templateId,
+        startedAt,
+        endsAt,
+        claimed: !!a.claimed
+      };
+      const claimedAt = Number(a.claimedAt);
+      if (Number.isFinite(claimedAt) && claimedAt > 0) clean.claimedAt = claimedAt;
+      out.active = clean;
+    } else {
+      // 망가진 활성 이벤트는 버리고 바로 새 이벤트를 띄울 수 있게 한다
+      out.nextSpawnAt = 0;
+    }
+  }
+  return out;
+}
+
 export function createDefaultZoneDlcState() {
   return {
-    version: 2,
+    version: 3,
     buffs: [],
     inventory: {},
     ingredients: {},
     trophies: {},
     codex: createDefaultCodexState(),
+    events: createDefaultZoneEventsShape(),
     stats: {
       lab: { crafted: 0, used: 0 },
       tent: { fished: 0, cooked: 0, fed: 0 },
@@ -264,6 +313,7 @@ export function sanitizeZoneDlcState(raw, now = Date.now()) {
   const rarc = rs.arcade && typeof rs.arcade === 'object' ? rs.arcade : {};
   const rrc = rarc.rarityCounts && typeof rarc.rarityCounts === 'object' ? rarc.rarityCounts : {};
   out.codex = sanitizeCodexState(raw.codex, now);
+  out.events = sanitizeZoneEventsShallow(raw.events, now);
 
   out.stats = {
     lab: { crafted: toNonNegInt(rlab.crafted), used: toNonNegInt(rlab.used) },
@@ -315,7 +365,7 @@ export function ensureZoneDlcState(state) {
   }
   const z = state.zoneDlc;
   const def = createDefaultZoneDlcState();
-  if (typeof z.version !== 'number') z.version = 1;
+  if (typeof z.version !== 'number' || z.version < 3) z.version = 3;
   if (!Array.isArray(z.buffs)) z.buffs = [];
   if (!z.inventory || typeof z.inventory !== 'object') z.inventory = {};
   if (!z.ingredients || typeof z.ingredients !== 'object') z.ingredients = {};
@@ -323,6 +373,15 @@ export function ensureZoneDlcState(state) {
   if (!z.codex || typeof z.codex !== 'object') z.codex = createDefaultCodexState();
   if (!z.codex.discovered || typeof z.codex.discovered !== 'object') z.codex.discovered = {};
   if (!Array.isArray(z.codex.unseen)) z.codex.unseen = [];
+  if (!z.events || typeof z.events !== 'object') z.events = createDefaultZoneEventsShape();
+  if (!('active' in z.events)) z.events.active = null;
+  if (!Number.isFinite(Number(z.events.nextSpawnAt)) || z.events.nextSpawnAt < 0) z.events.nextSpawnAt = 0;
+  if (!Number.isFinite(Number(z.events.historyCount)) || z.events.historyCount < 0) z.events.historyCount = 0;
+  if (!z.events.byZone || typeof z.events.byZone !== 'object') z.events.byZone = { lab: 0, tent: 0, karaoke: 0, arcade: 0 };
+  for (const zid of ['lab', 'tent', 'karaoke', 'arcade']) {
+    if (!Number.isFinite(Number(z.events.byZone[zid])) || z.events.byZone[zid] < 0) z.events.byZone[zid] = 0;
+  }
+  if (typeof z.events.lastZoneId !== 'string') z.events.lastZoneId = '';
   if (!z.stats || typeof z.stats !== 'object') z.stats = def.stats;
   for (const key of ['lab', 'tent', 'karaoke', 'arcade']) {
     if (!z.stats[key] || typeof z.stats[key] !== 'object') z.stats[key] = def.stats[key];

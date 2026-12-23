@@ -20,6 +20,8 @@ import {
 } from '../zones.js';
 // v99: 존 전용 활동 버튼 칩 + 메인 마을 활성 버프 칩
 import { renderZoneActivityChip, renderActiveBuffChips } from '../zoneActivities.js';
+// v101: 돌발 방문·깜짝 이벤트 — 존 안 참여 칩 + 메인 마을 1줄 안내 칩
+import { renderZoneEventChip, renderVillageEventBanner, getActiveZoneEvent } from '../zoneEvents.js';
 
 // 수채화 아이콘 이미지 (없으면 이모지 폴백)
 function zoneIconHtml(img, emoji, cls = 'zone-ico-img') {
@@ -86,7 +88,7 @@ function renderZoneMascotSvg(zone) {
     </div>`;
 }
 
-function renderZoneStrip(state, zone) {
+function renderZoneStrip(state, zone, renderNow = Date.now()) {
   const unlocked = isZoneUnlocked(state, zone.id);
   const items = state.zoneItems?.[zone.id] || {};
   const decor = state.zoneDecor?.[zone.id] || {};
@@ -144,6 +146,7 @@ function renderZoneStrip(state, zone) {
           <small>시설·꾸미기·고양이 배치 · +${getZoneIncomePerSec({ ...state, unlockedZones: [zone.id] })}/s</small>
         </button>
         ${renderZoneActivityChip(state, zone.id)}
+        ${renderZoneEventChip(state, zone.id, renderNow)}
         ${decorHtml}
         ${facilityHtml}
         ${renderZoneMascotSvg(zone)}
@@ -170,11 +173,11 @@ function renderCornerFog() {
 }
 
 // 오픈된 존 + 다음 잠긴 존(미리보기)까지만 렌더한다
-export function renderZoneStrips(state) {
+export function renderZoneStrips(state, renderNow = Date.now()) {
   const next = getNextLockedZone(state);
   return ZONES
     .filter(z => z.id !== 'village' && (isZoneUnlocked(state, z.id) || (next && z.id === next.id)))
-    .map(z => renderZoneStrip(state, z))
+    .map(z => renderZoneStrip(state, z, renderNow))
     .join('');
 }
 
@@ -552,13 +555,18 @@ export function renderWorldMap(ctx) {
         </section>
   `;
 
+  const eventNow = Date.now();
+  const activeEvent = getActiveZoneEvent(state, eventNow);
+
   return `
     <div class="world-viewport period-${period}" id="worldViewport">
+      <!-- v101: 돌발 깜짝 이벤트 1줄 안내 칩 (1초 틱에서 내용만 제자리 갱신) -->
+      <div class="wm-event-banner-slot" id="wmEventBannerSlot" data-sig="${activeEvent ? activeEvent.id : ''}">${renderVillageEventBanner(state, eventNow)}</div>
       <!-- v98: 월드 캔버스는 4840x3220 그대로 두되, 이 래퍼가 0.84배로 합성해 실제 렌더 크기를 4096px 이하로 묶는다 -->
       <div class="world-scale" id="worldScale" style="transform:scale(${WORLD_RENDER_SCALE});">
       <div class="world-canvas" id="worldCanvas" style="width:${TOTAL_WORLD_WIDTH}px; height:${TOTAL_WORLD_HEIGHT}px;">
         ${renderCornerFog()}
-        ${renderZoneStrips(state)}
+        ${renderZoneStrips(state, eventNow)}
         <div class="village-layer" style="left:${VILLAGE_X}px; top:${VILLAGE_Y}px; width:${WORLD_WIDTH}px; height:${WORLD_HEIGHT}px;">
         <!-- v98: 중앙 마을 배경은 캔버스 CSS background가 아니라 페더 알파를 구운 개별 <img>로 그린다 -->
         <img class="village-bg-img" src="./assets/world/village-bg.webp" alt="" draggable="false" loading="eager" decoding="sync" fetchpriority="high" />

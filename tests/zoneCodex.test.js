@@ -126,7 +126,7 @@ test('codex 상태 정제: 구세이브(codex 없음) 자동 병합 · 잘못된
     daily: { dateKey: '2026-12-24', arcadeFreeUsed: true }
   };
   const merged = sanitizeZoneDlcState(v1, NOW);
-  assert.equal(merged.version, 2);
+  assert.equal(merged.version, 3);
   assert.deepEqual(merged.inventory, { potion_gold: 2, camp_marshmallow: 1 });
   assert.deepEqual(merged.ingredients, { fish_silver: 4 });
   assert.deepEqual(merged.trophies, { trophy_arcade_pixel_cat: { count: 1, firstAt: NOW - 500 } });

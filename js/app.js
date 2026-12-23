@@ -52,6 +52,11 @@ import {
 import {
   renderZoneCodexModal, getCodexUnseenIds, markCodexSeen
 } from './zoneCodex.js';
+// v101: 존 DLC 3단계 — 돌발 방문·깜짝 이벤트 알림 배지
+import {
+  tickZoneEvents, claimZoneEvent, getActiveZoneEvent, getActiveZoneEventForZone,
+  renderZoneEventModal, renderZoneEventChip, renderVillageEventBanner, formatEventRemaining
+} from './zoneEvents.js';
 import { renderMergeView, canFulfillOrder } from './views/mergeView.js';
 import { renderCatsView } from './views/catsView.js';
 import { renderMinigameView } from './views/minigameView.js';
@@ -64,7 +69,7 @@ import { initWeatherSkyFx, setWeatherSnapshot, cycleWeatherPreview, syncWeatherF
 import { mountWorldCats, syncWorldCatsPaused, stepWorldCats, stepZoneMascots, reactWorldCat } from './worldCats.js';
 
 // ===== 앱 버전 · 패치 노트 (새 버전 배포 시 APP_VERSION과 sw.js CACHE_NAME을 함께 올려요) =====
-const APP_VERSION = 'v100';
+const APP_VERSION = 'v101';
 const APP_VERSION_STORAGE_KEY = 'nyang_seen_version';
 const NEWS_DATE_STORAGE_KEY = 'nyang_last_news_date';
 const GUESTBOOK_NICK_KEY = 'nyang_guestbook_nick_v1';
@@ -72,12 +77,11 @@ const GUESTBOOK_CAT_KEY = 'nyang_guestbook_cat_v1';
 const PHOTO_FRAME_KEY = 'nyang_photo_frame_v1';
 const PHOTO_MEMO_KEY = 'nyang_photo_memo_v1';
 const PATCH_NOTES = [
-  { icon: '📖', text: '「존 수집 도감」이 열렸어요 — 실험실·캠핑장·노래방·게임존 한정 수집품 20종(존당 5종)을 모아 보세요! 각 존 활동 모달 헤더나 마을 게시판 > 도감·쿠폰에서 언제든 열 수 있어요.' },
-  { icon: '🧪', text: '반짝 실험실: 물약 조제 1회당 희귀 연구 수집품 2종(🔮 무지개 결정 플라스크 · 📓 별빛 연구 수첩) 발견 기회! 조제한 물약 3종도 도감에 차곡차곡 기록돼요.' },
-  { icon: '🔥', text: '모닥불 캠핑장: 낚시로 물고기 3종, 낚시/요리 중 가끔 🏮 황금 모닥불 랜턴 · 🌰 별빛 솔방울 배지가 발견돼요.' },
-  { icon: '🎤', text: '냥냥 노래방: 첫 공연부터 S등급 리본, A등급 이상 황금 티켓, 누적 5회 달빛 LP, S등급 3회 전설 아이돌 왕관까지 5종!' },
-  { icon: '✨', text: '영구 도감 보너스: 각 존 3종 달성 → 전체 수익 +5% · 5종 올클리어 → 전체 수익 +12% + 별 획득 +10%! 4개 존 올클리어 시 전체 수익 +68% · 별 +40%가 영구 적용돼요.' },
-  { icon: '🔴', text: '새 수집품을 처음 발견하면 도감 등록 축하 토스트와 함께 도감 버튼에 빨간 NEW 배지가 떠요. 도감을 열어 보면 배지가 사라져요!' }
+  { icon: '🎪', text: '「돌발 깜짝 이벤트」가 찾아와요! 해금한 4개 존(실험실·캠핑장·노래방·게임존) 중 한 곳에 3~5분 간격으로 시간 한정 이벤트가 열려요. (첫 접속 시 바로 1건!)' },
+  { icon: '🔔', text: '이벤트가 열리면 하단 독 존 탭에 반짝이는 빨간/골드 `!` 배지가 뜨고, 메인 마을 위에는 1줄 안내 칩(예: 🔥 캠핑장 깜짝 이벤트 · 9:42)이 떠요. 칩을 누르면 그 존으로 바로 이동!' },
+  { icon: '✨', text: '존 테마별 이벤트 8종 — 🧚 반짝 요정 연구원의 방문 · 🫧 황금 버블 폭주 타임 · 🐈 희귀 손님 고양이 · 🏆 황금 어군 떼 · 🎸 깜짝 게릴라 콘서트 · 🌙 달빛 앙코르 타임 · 🎁 럭키 캡슐 보너스 타임 · 🧰 레트로 대박 보물상자!' },
+  { icon: '⏳', text: '이벤트는 10~15분 한정! 존의 `✨ 이벤트 참여` 버튼을 눌러 원탭으로 별·젤리·에너지·하트·물약·간식·물고기·응원/기분 버프를 받고, v100 존 수집 도감 신규 등록과 NEW 배지도 함께 챙겨요.' },
+  { icon: '💾', text: '새로고침해도 진행 중인 이벤트·남은 시간·참여 횟수가 그대로 유지되고, 잠긴 존에는 이벤트가 절대 나타나지 않아요. 다음 v102에서는 이벤트 참여 횟수로 마스코트 퀘스트를 이어가요!' }
 ];
 
 const { state: initialState, offlineReward: initialOffline } = loadState();
@@ -190,7 +194,9 @@ const app = {
   zoneActivity: createZaUi(),
   // v100 존 수집 도감 탭 · 새로 발견한 수집품(NEW 강조용)
   zoneCodexTab: 'all',
-  zoneCodexFresh: []
+  zoneCodexFresh: [],
+  // v101 돌발 깜짝 이벤트 참여 결과 (모달 결과 화면용, 닫으면 비운다)
+  zoneEventResult: null
 };
 
 function createZaUi() {
@@ -2284,6 +2290,7 @@ function renderNav() {
   // v88: 하단 탭바는 마을+4개 존 하나의 그룹. 잠금/다음 존/활성 상태를 동기화한다.
   const next = getNextLockedZone(app.state);
   const focused = app.focusedZoneId || 'village';
+  const activeEvent = getActiveZoneEvent(app.state);
   document.querySelectorAll('#bottomNavDock .zone-dock-btn').forEach(btn => {
     const zoneId = btn.dataset.zone;
     const unlocked = isZoneUnlocked(app.state, zoneId);
@@ -2294,6 +2301,8 @@ function renderNav() {
     btn.disabled = !unlocked && !isNext;
     const lock = btn.querySelector('.zone-tab-lock');
     if (lock) lock.hidden = unlocked;
+    const evBadge = btn.querySelector('[data-zone-event-badge]');
+    if (evBadge) evBadge.hidden = !(activeEvent && activeEvent.zoneId === zoneId);
   });
 }
 
@@ -2652,6 +2661,8 @@ function renderModal() {
     modalRoot.innerHTML = renderZoneActivityModal(app.state, m, app.zoneActivity, { now: Date.now(), maxEnergy: getMaxEnergy(app.state) });
   } else if (m.type === 'zone-codex') {
     modalRoot.innerHTML = renderZoneCodexModal(app.state, { tab: app.zoneCodexTab, freshIds: app.zoneCodexFresh }, { now: Date.now() });
+  } else if (m.type === 'zone-event') {
+    modalRoot.innerHTML = renderZoneEventModal(app.state, m, { now: Date.now(), result: app.zoneEventResult });
   } else if (m.type === 'photo-card') {
     modalRoot.innerHTML = renderPhotoCardModal({
       frame: app.photoCard.frame,
@@ -3320,6 +3331,7 @@ function goHomeScreen() {
       app.zoneActivity = createZaUi();
     }
     if (prevType === 'zone-codex') app.zoneCodexFresh = [];
+    if (prevType === 'zone-event') app.zoneEventResult = null;
     app.modal = null;
   }
 
@@ -4282,6 +4294,7 @@ function closeActiveModal() {
       return;
     }
   }
+  if (prevType === 'zone-event') app.zoneEventResult = null;
   app.modal = null;
   if (prevType === 'arcade-result') {
     stopArcadeGame();
@@ -4508,6 +4521,60 @@ function syncZoneDlcTick() {
   });
   if (needRerender && app.modal && app.modal.type === 'zone-activity' && !app.zoneActivity.karaoke && !app.zoneActivity.fishStartAt) {
     renderModal();
+  }
+}
+
+// ===== v101: 돌발 깜짝 이벤트 — 배지·칩·안내 칩을 월드 재렌더 없이 제자리 동기화 =====
+function syncZoneEventCountdowns(now) {
+  document.querySelectorAll('[data-event-ends]').forEach(el => {
+    const ends = Number(el.dataset.eventEnds) || 0;
+    const text = formatEventRemaining(ends - now);
+    if (el.textContent !== text) el.textContent = text;
+  });
+}
+
+function syncZoneEventUI(now = Date.now()) {
+  const active = getActiveZoneEvent(app.state, now);
+  const activeZoneId = active ? active.zoneId : null;
+
+  // 1) 하단 독 존 탭 `!` 배지
+  document.querySelectorAll('#bottomNavDock .zone-dock-btn').forEach(btn => {
+    const badge = btn.querySelector('[data-zone-event-badge]');
+    if (badge) badge.hidden = !(activeZoneId && btn.dataset.zone === activeZoneId);
+  });
+
+  // 2) 존 안 `✨ 이벤트 참여` 칩 — 끝난/바뀐 이벤트 칩은 제거하고 활성 존에 없으면 제자리 삽입
+  document.querySelectorAll('.zone-event-chip').forEach(chip => {
+    if (!active || chip.dataset.zone !== activeZoneId || chip.dataset.eventId !== active.id) chip.remove();
+  });
+  if (active) {
+    const strip = document.querySelector(`.zone-strip.zone-${activeZoneId}`);
+    if (strip && !strip.querySelector('.zone-event-chip')) {
+      strip.insertAdjacentHTML('beforeend', renderZoneEventChip(app.state, activeZoneId, now));
+    }
+  }
+
+  // 3) 메인 마을 1줄 안내 칩
+  const slot = document.getElementById('wmEventBannerSlot');
+  if (slot) {
+    const sig = active ? active.id : '';
+    if (slot.dataset.sig !== sig) {
+      slot.innerHTML = renderVillageEventBanner(app.state, now);
+      slot.dataset.sig = sig;
+    }
+  }
+  syncZoneEventCountdowns(now);
+}
+
+function syncZoneEventTick() {
+  const now = Date.now();
+  const res = tickZoneEvents(app.state, now);
+  if (res.changed) {
+    saveState(app.state);
+    syncZoneEventUI(now);
+    if (app.modal && app.modal.type === 'zone-event' && !app.zoneEventResult) renderModal();
+  } else {
+    syncZoneEventCountdowns(now);
   }
 }
 
@@ -4791,6 +4858,64 @@ document.addEventListener('click', (e) => {
         app.zoneActivity.result = null;
         renderModal();
         return;
+
+      // ===== v101: 돌발 방문·깜짝 이벤트 알림 배지 =====
+      case 'zone-event-banner': {
+        const ev = getActiveZoneEvent(app.state, Date.now());
+        if (!ev) {
+          audio.miss();
+          showToast('깜짝 이벤트가 이미 끝났어요!');
+          syncZoneEventUI();
+          return;
+        }
+        audio.pop();
+        app.focusedZoneId = ev.zoneId;
+        if (app.activeTab !== 'room') switchTab('room');
+        focusZone(ev.zoneId);
+        renderNav();
+        showToast(`✨ ${ev.template.title} · '✨ 이벤트 참여' 버튼을 눌러 보세요!`);
+        return;
+      }
+
+      case 'open-zone-event': {
+        const zoneId = btn.dataset.zone;
+        const ev = getActiveZoneEventForZone(app.state, zoneId, Date.now());
+        if (!ev) {
+          audio.miss();
+          showToast('이벤트가 이미 끝났어요!');
+          syncZoneEventUI();
+          return;
+        }
+        audio.pop();
+        app.zoneEventResult = null;
+        app.modal = { type: 'zone-event', zoneId, eventId: ev.id };
+        renderModal();
+        return;
+      }
+
+      case 'claim-zone-event': {
+        const res = claimZoneEvent(app.state, btn.dataset.eventId || (app.modal && app.modal.eventId), Date.now(), { maxEnergy: getMaxEnergy(app.state) });
+        if (!res.ok) {
+          audio.miss();
+          if (res.reason === 'expired' || res.reason === 'none' || res.reason === 'mismatch') showToast('이벤트가 이미 끝났어요!');
+          else if (res.reason === 'claimed') showToast('이미 참여한 이벤트예요!');
+          else showToast('지금은 참여할 수 없어요.');
+          syncZoneEventUI();
+          renderModal();
+          return;
+        }
+        if (res.buffActive || res.newCodex.length) audio.fanfare(); else audio.chime();
+        announceNewCodex(res.newCodex);
+        if (!res.newCodex.length) showToast(`✨ ${res.template.title} 참여 완료!`);
+        app.zoneEventResult = res;
+        logUserActivity('zone', `돌발 깜짝 이벤트 '${res.template.title}'에 참여했어요!`);
+        saveState(app.state);
+        updateHeaderOnly();
+        syncVillageBuffUI();
+        syncZoneEventUI();
+        renderModal();
+        return;
+      }
 
       // ===== v100: 존 수집 도감 (4개 존 한정 수집품 20종 · 영구 보너스) =====
       case 'open-zone-codex': {
@@ -5195,7 +5320,10 @@ document.addEventListener('click', (e) => {
         const grantedCats = grantUnlockedZoneCats(app.state)
           .map(id => CATS.find(c => c.id === id)).filter(Boolean);
         logUserActivity('zone', `새 존 '${zone.name}' 확장 오픈!`);
+        // v101: 첫 존이 열리면 다음 1초를 기다리지 않고 바로 깜짝 이벤트 1건을 연다
+        const evTick = tickZoneEvents(app.state, Date.now());
         saveState(app.state);
+        if (evTick.spawned) app.zoneEventResult = null;
         openRewardModal({
           hero: zone.icon,
           badge: '맵 확장 완료',
@@ -6116,6 +6244,7 @@ setInterval(() => {
   updateLimitedShopCountdown();
   updateDailyBoardCountdown();
   syncZoneDlcTick();
+  syncZoneEventTick();
   const rate = getIncomePerSec(app.state);
   app.state.jelly += rate;
   app.state.stats.totalJellyEarned += rate;
@@ -6194,6 +6323,8 @@ bindFurnitureDrag();
 bindFurnitureTouchGestures();
 bindFurniturePcControls();
 initWeatherSkyFx(); // v78: 캐시된 실시간 날씨로 첫 렌더부터 연출 적용
+// v101: 첫 접속 시 해금 존에 즉시 깜짝 이벤트 1건 오픈 (30분 이상 방치 후에도 최대 1건)
+if (tickZoneEvents(app.state, Date.now()).changed) saveState(app.state);
 render();
 initDateTimeWeatherWidget();
 

@@ -61,7 +61,7 @@ test('존 활동 메타: 4개 존(lab/tent/karaoke/arcade) 모두 정의되고 �
 
 test('zoneDlc 정제: 구세이브에 없어도 기본값 병합, 알 수 없는 키·만료 버프는 버린다', () => {
   const base = createDefaultZoneDlcState();
-  assert.deepEqual(Object.keys(base).sort(), ['buffs', 'codex', 'cooldowns', 'daily', 'ingredients', 'inventory', 'stats', 'trophies', 'version'].sort());
+  assert.deepEqual(Object.keys(base).sort(), ['buffs', 'codex', 'cooldowns', 'daily', 'events', 'ingredients', 'inventory', 'stats', 'trophies', 'version'].sort());
   const empty = sanitizeZoneDlcState(undefined, NOW);
   assert.deepEqual(empty, base);
 

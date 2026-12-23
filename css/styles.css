@@ -11895,3 +11895,379 @@ body.room-split-open .decor-grid > .decor-card .decor-btn {
 @media (prefers-reduced-motion: reduce) {
   .za-codex-new, .zc-item.is-fresh { animation-duration: 0.01s !important; animation-iteration-count: 1 !important; }
 }
+
+/* ==========================================================================
+   v101: 존 DLC 3단계 — 돌발 방문·깜짝 이벤트 알림 배지
+   - 하단 독 존 탭 `!` 배지 · 메인 마을 1줄 안내 칩 · 존 안 `✨ 이벤트 참여` 칩 · 수채화 크림 톤 이벤트 카드 모달
+   - 애니메이션은 transform / opacity만 사용 · CSS mask / will-change 추가 없음
+   ========================================================================== */
+
+/* ----- 1) 하단 독 존 탭 `!` 배지 (빨간/골드 펄스) ----- */
+.zone-event-badge {
+  position: absolute;
+  top: -8px;
+  right: -11px;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  background: radial-gradient(circle at 35% 28%, #FFE9A0 0%, #FF9A4C 36%, #E64A2E 72%, #B92E22 100%);
+  border: 1.5px solid #FFF6D8;
+  color: #FFFDF4;
+  font-size: 11px;
+  font-weight: 900;
+  line-height: 1;
+  text-shadow: 0 1px 1px rgba(120, 24, 12, 0.55);
+  box-shadow: 0 0 0 1.5px rgba(155, 39, 24, 0.55), 0 2px 6px rgba(0, 0, 0, 0.35);
+  transform-origin: center;
+  animation: zoneEventBadgePulse 1.05s ease-in-out infinite;
+  pointer-events: none;
+}
+.zone-event-badge[hidden] { display: none !important; }
+@keyframes zoneEventBadgePulse {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.22); opacity: 0.78; }
+}
+
+/* ----- 2) 메인 마을 1줄 안내 칩 (탭하면 해당 존으로 카메라 이동) ----- */
+.wm-event-banner-slot {
+  position: absolute;
+  top: 74px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 40;
+  width: min(376px, calc(100vw - 18px));
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+.wm-event-banner-slot:empty { display: none; }
+.wm-event-banner {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+  padding: 6px 8px 6px 7px;
+  border-radius: 999px;
+  border: 2px solid #E2A84C;
+  background: linear-gradient(180deg, #FFFDF6 0%, #FFF1CE 100%);
+  box-shadow: 0 6px 16px rgba(60, 40, 20, 0.25), 0 3px 0 rgba(150, 100, 40, 0.3);
+  color: #5A3A18;
+  font-family: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+.wm-event-banner:active { transform: translateY(1px); }
+.wm-eb-ico {
+  flex: 0 0 auto;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  line-height: 1;
+  background: #FFF7E0;
+  border: 1.5px solid #E8BE72;
+  animation: zoneEventIcoPulse 1.25s ease-in-out infinite;
+}
+.wm-eb-main {
+  flex: 0 0 auto;
+  font-size: 12px;
+  font-weight: 900;
+  line-height: 1.15;
+  color: #6B3F0E;
+  white-space: nowrap;
+}
+.wm-eb-sub {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #8A6030;
+  line-height: 1.15;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.wm-eb-time {
+  flex: 0 0 auto;
+  font-size: 12.5px;
+  font-weight: 900;
+  color: #C0481E;
+  font-variant-numeric: tabular-nums;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: #FFF9E8;
+  border: 1px solid #EFC98C;
+}
+.wm-eb-go { flex: 0 0 auto; font-size: 15px; font-weight: 900; color: #9A5A1A; line-height: 1; }
+
+/* ----- 3) 존 안 `✨ 이벤트 참여` 칩 (활동 칩 아래) ----- */
+.zone-event-chip {
+  position: absolute;
+  left: 50%;
+  top: 294px;
+  transform: translateX(-50%);
+  z-index: 7;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 10px 6px 8px;
+  border-radius: 999px;
+  border: 2.5px solid #D9962E;
+  background: linear-gradient(180deg, #FFF9E8 0%, #FFE8B0 100%);
+  box-shadow: 0 7px 16px rgba(58, 40, 24, 0.22), 0 3px 0 rgba(150, 100, 40, 0.35);
+  color: #5A3A18;
+  cursor: pointer;
+  font-family: inherit;
+  white-space: nowrap;
+}
+.zone-event-chip:active { transform: translateX(-50%) translateY(2px); }
+.zec-spark { font-size: 18px; line-height: 1; animation: zoneEventIcoPulse 1.15s ease-in-out infinite; }
+.zec-text { display: flex; flex-direction: column; align-items: flex-start; gap: 0; text-align: left; }
+.zec-text strong { font-size: 16px; font-weight: 900; line-height: 1.15; color: #6B3F0E; }
+.zec-text small { font-size: 11px; font-weight: 700; color: #8A6030; line-height: 1.15; max-width: 168px; overflow: hidden; text-overflow: ellipsis; }
+.zec-time {
+  font-size: 13px;
+  font-weight: 900;
+  color: #C0481E;
+  font-variant-numeric: tabular-nums;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: #FFFCF2;
+  border: 1px solid #E8BE72;
+}
+.zone-strip.dir-south .zone-event-chip { top: 506px; }
+.world-canvas .zone-event-chip { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+@keyframes zoneEventIcoPulse {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.12); opacity: 0.82; }
+}
+
+/* ----- 4) 돌발 깜짝 이벤트 카드 모달 (수채화 크림 톤) ----- */
+.modal-card.zone-event-modal {
+  width: min(420px, calc(100vw - 24px));
+  max-width: 420px;
+  max-height: calc(100dvh - 92px - env(safe-area-inset-top, 0px));
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  padding: 15px 14px 13px;
+  box-sizing: border-box;
+  overflow: hidden;
+  background: linear-gradient(175deg, #FFFCF4 0%, #FFF4DF 55%, #FDE9C8 100%);
+  border: 2px solid #E7C28A;
+  box-shadow: 0 18px 44px rgba(72, 44, 18, 0.28);
+}
+.zone-event-modal.zeum-theme-lab { --zeum-accent: #2E9E8F; --zeum-accent-soft: #D9F2EE; }
+.zone-event-modal.zeum-theme-tent { --zeum-accent: #D2732C; --zeum-accent-soft: #FDEBD2; }
+.zone-event-modal.zeum-theme-karaoke { --zeum-accent: #D14B8C; --zeum-accent-soft: #F6E0EE; }
+.zone-event-modal.zeum-theme-arcade { --zeum-accent: #4A5E9E; --zeum-accent-soft: #DCE9FB; }
+
+.zeum-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; flex: 0 0 auto; }
+.zeum-head-title { display: flex; align-items: center; gap: 9px; min-width: 0; }
+.zeum-head-ico {
+  flex: 0 0 auto;
+  width: 42px;
+  height: 42px;
+  border-radius: 15px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 24px;
+  line-height: 1;
+  background: var(--zeum-accent-soft, #FFF1CE);
+  border: 1.5px solid var(--zeum-accent, #E2A84C);
+}
+.zeum-badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 800;
+  margin-bottom: 2px;
+  background: var(--zeum-accent-soft, #FFF1CE);
+  color: var(--zeum-accent, #9A6310);
+}
+.zeum-head h3 { margin: 0; font-family: var(--font-display); font-size: 18px; font-weight: 800; line-height: 1.2; color: var(--ink); word-break: keep-all; }
+.zeum-head .icon-close-btn { flex: 0 0 auto; border-color: #C9A37D; background: #FFF7E8; color: #5F4334; }
+
+.zeum-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  margin: 8px -2px 0;
+  padding: 2px 4px 4px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  -webkit-overflow-scrolling: touch;
+}
+.zeum-hero-wrap {
+  position: relative;
+  width: 104px;
+  height: 104px;
+  margin: 2px auto 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.zeum-hero-ring {
+  position: absolute;
+  inset: 6px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 45%, var(--zeum-accent-soft, #FFF1CE) 0%, #FFFDF6 72%, rgba(255, 253, 246, 0) 100%);
+  border: 2.5px dashed var(--zeum-accent, #E2A84C);
+  opacity: 0.9;
+  animation: zoneEventIcoPulse 1.6s ease-in-out infinite;
+}
+.zeum-hero-ico { position: relative; font-size: 54px; line-height: 1; }
+.zeum-timer {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  background: #FFF8E4;
+  border: 1.5px solid #E8C385;
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #8A5A1C;
+  margin-bottom: 6px;
+}
+.zeum-timer strong { font-size: 15px; font-weight: 900; color: #C0481E; font-variant-numeric: tabular-nums; }
+.zeum-desc { margin: 2px 2px 9px; font-size: 12.5px; line-height: 1.5; color: var(--ink-sub); word-break: keep-all; }
+.zeum-rewards {
+  width: 100%;
+  box-sizing: border-box;
+  border-radius: 14px;
+  background: #FFFDF8;
+  border: 1.5px dashed #E0BE85;
+  padding: 8px 10px 9px;
+  margin-bottom: 10px;
+  text-align: left;
+}
+.zeum-rewards-title { font-size: 11.5px; font-weight: 900; color: #8A6420; margin-bottom: 5px; }
+.zeum-rewards ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 5px; }
+.zeum-rewards li { display: flex; align-items: flex-start; gap: 6px; font-size: 11.5px; font-weight: 700; line-height: 1.4; color: #5F4334; word-break: keep-all; }
+.zeum-rw-ico { flex: 0 0 auto; width: 20px; text-align: center; font-size: 14px; line-height: 1.35; }
+.zeum-cta {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 12px 14px;
+  border-radius: 15px;
+  border: 2.5px solid #C27E22;
+  background: linear-gradient(180deg, #FFE9A8 0%, #F9C25A 55%, #EE9F36 100%);
+  color: #5A3100;
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 900;
+  line-height: 1.2;
+  cursor: pointer;
+  box-shadow: 0 4px 0 rgba(150, 96, 24, 0.45), 0 8px 16px rgba(120, 70, 20, 0.2);
+}
+.zeum-cta:active { transform: translateY(2px); box-shadow: 0 2px 0 rgba(150, 96, 24, 0.45); }
+.zeum-later {
+  margin-top: 8px;
+  padding: 4px 10px;
+  border: none;
+  background: none;
+  color: #8A7360;
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* 참여 완료 결과 */
+.zone-event-modal.is-result { border-color: #E2A84C; }
+.zeum-body.is-result { position: relative; padding-top: 4px; }
+.zeum-burst { position: absolute; inset: 0 0 auto 0; height: 70px; pointer-events: none; }
+.zeum-burst span { position: absolute; font-size: 16px; color: #F0A93A; opacity: 0.9; animation: zoneEventSparkle 1.4s ease-in-out infinite; }
+.zeum-burst span:nth-child(1) { left: 12%; top: 6px; animation-delay: 0s; }
+.zeum-burst span:nth-child(2) { left: 28%; top: 26px; font-size: 13px; animation-delay: 0.2s; }
+.zeum-burst span:nth-child(3) { left: 50%; top: 0; font-size: 19px; animation-delay: 0.1s; }
+.zeum-burst span:nth-child(4) { right: 28%; top: 26px; font-size: 13px; animation-delay: 0.3s; }
+.zeum-burst span:nth-child(5) { right: 12%; top: 6px; animation-delay: 0.15s; }
+@keyframes zoneEventSparkle {
+  0%, 100% { transform: translateY(0) scale(1); opacity: 0.95; }
+  50% { transform: translateY(-4px) scale(1.15); opacity: 0.6; }
+}
+.zeum-result-hero { font-size: 58px; line-height: 1; margin: 4px 0 6px; animation: zoneEventPop 0.45s ease-out; }
+@keyframes zoneEventPop {
+  0% { transform: scale(0.85); opacity: 0; }
+  100% { transform: scale(1); opacity: 1; }
+}
+.zeum-result-badge {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #FFE9B5;
+  border: 1.5px solid #E2A84C;
+  color: #8A5200;
+  font-size: 11px;
+  font-weight: 900;
+  margin-bottom: 4px;
+}
+.zeum-result-title { margin: 0 0 8px; font-family: var(--font-display); font-size: 17px; font-weight: 800; color: var(--ink); word-break: keep-all; }
+.zeum-result-pills { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; margin-bottom: 7px; }
+.zeum-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 9px;
+  border-radius: 999px;
+  border: 1.5px solid #E6CFA0;
+  background: #FFFDF8;
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #6B4A1E;
+  line-height: 1.2;
+}
+.zeum-pill.type-stars { border-color: #C7C2EE; background: #F4F2FF; color: #4A44A0; }
+.zeum-pill.type-jelly { border-color: #EBC78F; background: #FFF6E6; color: #B4621F; }
+.zeum-pill.type-energy { border-color: #A9D8C8; background: #ECF9F3; color: #23765A; }
+.zeum-pill.type-hearts { border-color: #F0B7C3; background: #FFF1F4; color: #B84A62; }
+.zeum-pill.type-buff, .zeum-pill.type-ticket { border-color: #E2A84C; background: #FFE9B5; color: #8A5200; }
+.zeum-pill.type-trophy, .zeum-pill.type-codex { border-color: #D9A54A; background: #FFF1CF; color: #7A4A00; }
+.zeum-codex-new {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 6px 9px;
+  border-radius: 10px;
+  background: #FFF8E6;
+  border: 1.5px solid #E2A84C;
+  font-size: 11px;
+  font-weight: 800;
+  color: #8A5200;
+  margin-bottom: 6px;
+  line-height: 1.4;
+}
+.zeum-result-note { margin: 0 2px 10px; font-size: 10.5px; line-height: 1.45; color: var(--ink-sub); word-break: keep-all; }
+.zeum-result-note strong { color: #B4621F; }
+.zone-event-modal.is-ended .zeum-desc { margin-top: 4px; }
+
+@media (max-width: 380px) {
+  .wm-eb-main { font-size: 11px; }
+  .wm-eb-sub { font-size: 9.5px; }
+  .zeum-head h3 { font-size: 16px; }
+  .zeum-hero-wrap { width: 92px; height: 92px; }
+  .zeum-hero-ico { font-size: 46px; }
+  .zeum-desc { font-size: 11.5px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .zone-event-badge, .wm-eb-ico, .zec-spark, .zeum-hero-ring, .zeum-burst span, .zeum-result-hero {
+    animation-duration: 0.01s !important;
+    animation-iteration-count: 1 !important;
+  }
+}

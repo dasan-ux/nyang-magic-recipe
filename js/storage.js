@@ -8,6 +8,8 @@ import { createDailyBoardState, sanitizeDailyBoard, ensureDailyBoardState } from
 import { sanitizeZoneState, createDefaultZoneState, grantUnlockedZoneCats, ZONE_CAT_IDS } from './zones.js';
 // v99: 존 DLC 전용 활동(물약·낚시·공연·뽑기) 상태 기본값·정제 — 기존 세이브에는 빈 기본값으로 안전 병합
 import { createDefaultZoneDlcState, sanitizeZoneDlcState } from './zoneActivities.js';
+// v101: 돌발 방문·깜짝 이벤트 상태 정제 (잠긴 존·모르는 템플릿 이벤트는 버린다)
+import { sanitizeZoneEventsState } from './zoneEvents.js';
 
 const SAVE_KEY = 'nyang_attic_save_v1';
 export const MAX_OFFLINE_SEC = 4 * 3600; // v74: 오프라인 보상 최대 누적 4시간(14,400초)
@@ -396,6 +398,8 @@ export function sanitizeLoadedState(parsed) {
   normalizeCostumeInventory(state);
   ensureDailyState(state);
   ensureDailyBoardState(state);
+  // v101: 해금 존 목록을 기준으로 활성 돌발 이벤트를 한 번 더 깊게 검증한다
+  state.zoneDlc.events = sanitizeZoneEventsState(state.zoneDlc.events, Date.now(), { unlockedZones: state.unlockedZones });
   return state;
 }
 

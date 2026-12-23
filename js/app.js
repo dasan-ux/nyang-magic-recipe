@@ -48,10 +48,10 @@ import {
   renderRoomPhotoCard, renderPhotoCardModal, isPhotoShareSupported, getPhotoCardFileName
 } from './photoCard.js';
 import { initWeatherSkyFx, setWeatherSnapshot, cycleWeatherPreview, syncWeatherFxDom } from './weatherSky.js';
-import { mountWorldCats, syncWorldCatsPaused, stepWorldCats, reactWorldCat } from './worldCats.js';
+import { mountWorldCats, syncWorldCatsPaused, stepWorldCats, stepZoneMascots, reactWorldCat } from './worldCats.js';
 
 // ===== 앱 버전 · 패치 노트 (새 버전 배포 시 APP_VERSION과 sw.js CACHE_NAME을 함께 올려요) =====
-const APP_VERSION = 'v95';
+const APP_VERSION = 'v96';
 const APP_VERSION_STORAGE_KEY = 'nyang_seen_version';
 const NEWS_DATE_STORAGE_KEY = 'nyang_last_news_date';
 const GUESTBOOK_NICK_KEY = 'nyang_guestbook_nick_v1';
@@ -59,13 +59,12 @@ const GUESTBOOK_CAT_KEY = 'nyang_guestbook_cat_v1';
 const PHOTO_FRAME_KEY = 'nyang_photo_frame_v1';
 const PHOTO_MEMO_KEY = 'nyang_photo_memo_v1';
 const PATCH_NOTES = [
-  { icon: '🐾', text: '포도·솔이·멜로·소다가 손발을 교차하며 걷고, 뛸 땐 폴짝 도약해요' },
-  { icon: '🐱', text: '존을 열 때마다 새 고양이 가족이 셰어하우스에 합류해요 (포도·솔이·멜로·소다)' },
-  { icon: '🌧️', text: '날씨 효과는 비·눈·별만 남기고 뿌연 빛을 걷어냈어요' },
+  { icon: '🎨', text: '동서남북 4개 존 배경과 신규 고양이(포도·솔이·멜로·소다·마스코트)가 마을과 같은 수채화풍으로 새로 그려졌어요' },
+  { icon: '🐾', text: '존 마스코트도 걷기·윙크·낮잠 포즈와 모션으로 살아 움직여요' },
+  { icon: '🐱', text: '포도·솔이·멜로·소다는 손발을 교차하며 걷고, 뛸 땐 폴짝 도약해요' },
+  { icon: '🪟', text: '모바일에서 4층 라운지 잠금 표시가 잘리지 않게 다듬었어요' },
   { icon: '🗺️', text: '하단 탭 하나로 마을·실험실·캠핑장·노래방·게임존을 오갈 수 있어요' },
-  { icon: '🍲', text: '가마솥·의상실·오락실·게시판은 마을 랜드마크를 눌러 들어가요' },
-  { icon: '🏗️', text: '존마다 시설 3곳과 꾸미기 2곳을 지으면 초당 젤리가 늘어나요' },
-  { icon: '🐾', text: '고양이를 원하는 존에 배치하면 그 존에서 산책하고, 존 마스코트도 만나요' }
+  { icon: '🏗️', text: '존마다 시설 3곳과 꾸미기 2곳을 지으면 초당 젤리가 늘어나요' }
 ];
 
 const { state: initialState, offlineReward: initialOffline } = loadState();
@@ -575,7 +574,7 @@ let furnDrag = null;
 
 function getFurniturePlacementsForFloor(floorId = app.activeFloor) {
   if (!app.state.furniturePlacements || typeof app.state.furniturePlacements !== 'object') {
-    app.state.furniturePlacements = { kitchen: {}, study: {}, terrace: {} };
+    app.state.furniturePlacements = { kitchen: {}, study: {}, terrace: {}, lounge: {} };
   }
   if (!app.state.furniturePlacements[floorId] || typeof app.state.furniturePlacements[floorId] !== 'object') {
     app.state.furniturePlacements[floorId] = {};
@@ -2046,6 +2045,7 @@ function runCatMotionLoop(now) {
 
   const period = getTimePeriod(app.state.settings.timeOverride);
   stepWorldCats(dt, now, app, period);
+  stepZoneMascots(now, app, period);
   const unlockedFloors = app.state.unlockedFloors || ['kitchen'];
   const catsOnFloor = app.state.ownedCats
     .map(id => CATS.find(c => c.id === id))

@@ -157,14 +157,34 @@ function renderZoneBg(zone) {
   return `<img class="zone-bg-img" src="./${zone.bg}" alt="" draggable="false" loading="lazy" />`;
 }
 
-// 존 전용 마스코트 고양이: 털 무늬·귀·꼬리·얼굴·존 액세서리까지 그린 오리지널 SVG.
-// CSS 애니메이션으로 존 안을 오간다 (방향 전환 시 이름표는 반대 플립으로 유지).
+// v96: 존 마스코트 포즈 이미지 경로 (기존 고양이와 같은 pose-layer 세트)
+// 캠핑장 존 id는 'tent'지만 마스코트 아트는 camp 계열이라 파일명이 mascot-camp_* 다.
+const ZONE_MASCOT_FILE_KEY = { lab: 'lab', tent: 'camp', karaoke: 'karaoke', arcade: 'arcade' };
+export function getZoneMascotPoseSrc(zoneId, pose) {
+  const key = ZONE_MASCOT_FILE_KEY[zoneId] || zoneId;
+  return `./assets/zones/cats/poses/mascot-${key}_${pose}.svg`;
+}
+
+// 존 전용 마스코트 고양이: 털 무늬·귀·꼬리·얼굴·존 액세서리까지 그린 오리지널 수채화.
+// 기존 고양이와 같은 pose-layer(걷기 2프레임·윙크·낮잠) 구조를 써서
+// JS 상태 머신(worldCats.js stepZoneMascots)이 state-walk/wink/sleep을 토글한다.
+// 걷는 동안은 CSS zoneMascotWander로 존 안을 오가고, 쉴 때는 is-resting으로 멈춘다.
 function renderZoneMascotSvg(zone) {
   const m = zone.mascot;
   if (!m) return '';
+  const poseLayer = (cls, pose) => `
+          <div class="pose-layer pose-${cls}"><img class="pose-img" src="${getZoneMascotPoseSrc(zone.id, pose)}" alt="" draggable="false" /></div>`;
   return `
-    <div class="zone-mascot" aria-hidden="true">
-      <img class="zone-mascot-img" src="./${m.img}" alt="" draggable="false" loading="lazy" />
+    <div class="zone-mascot state-walk" data-mascot-zone="${zone.id}" aria-hidden="true">
+      <div class="zone-mascot-stage">
+        <div class="cat-3d-torso has-poses">
+          <div class="pose-layer pose-sit"><img class="room-cat-img zone-mascot-img" src="./${m.img}" alt="" draggable="false" /></div>
+          ${poseLayer('wink', 'wink')}
+          ${poseLayer('walk-a', 'walk_a')}
+          ${poseLayer('walk-b', 'walk_b')}
+          ${poseLayer('sleep', 'sleep')}
+        </div>
+      </div>
       <span class="zone-mascot-name">${m.mark} ${m.name}</span>
     </div>`;
 }
@@ -586,7 +606,7 @@ export function renderWorldMap(ctx) {
                 <button type="button" class="floor-tab ${isActive ? 'active' : ''} ${unlocked ? '' : 'locked'}"
                         data-action="select-floor" data-floor="${f.id}">
                   <span class="ft-label">${f.shortName}</span>
-                  ${unlocked ? '' : `<span class="floor-lock-star">${icon('lock')}${f.id === 'lounge' ? '존 오픈' : f.unlockStars}</span>`}
+                  ${unlocked ? '' : `<span class="floor-lock-star"${f.id === 'lounge' ? ' title="첫 존을 열면 자동으로 열려요"' : ''}>${icon('lock')}${f.id === 'lounge' ? '' : f.unlockStars}</span>`}
                 </button>
               `;
             }).join('')}

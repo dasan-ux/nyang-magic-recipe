@@ -433,7 +433,7 @@ export function createInitialState() {
       terrace: createDefaultFloorEquipped('terrace'),
       lounge: createDefaultFloorEquipped('lounge')
     },
-    furniturePlacements: { kitchen: {}, study: {}, terrace: {} },
+    furniturePlacements: { kitchen: {}, study: {}, terrace: {}, lounge: {} },
     limitedShop: { dateKey: '', bought: [] },
     mergeBoard: createInitialBoard(),
     discoveredRecipes: ['soup_1', 'bakery_1', 'tea_1'],

@@ -10115,9 +10115,27 @@ body.room-split-open .decor-split-top .wm-house-landmark.is-split .wm-house-fram
 .zone-opt-ico .zone-opt-img { width: 52px; height: 52px; object-fit: contain; display: block; }
 .zone-group-ico { width: 24px; height: 24px; object-fit: contain; vertical-align: -6px; }
 .zone-mascot-img {
-  width: 150px; height: auto; display: block;
+  width: 100%; height: 100%; object-fit: contain; display: block;
   filter: drop-shadow(0 8px 10px rgba(46, 36, 28, 0.28));
 }
+/* v96: 존 마스코트 포즈 레이어 (기존 고양이 pose-layer 구조 재사용) */
+.zone-mascot-stage {
+  position: relative;
+  width: 148px;
+  height: 148px;
+}
+.zone-mascot-stage .cat-3d-torso { position: relative; width: 100%; height: 100%; }
+.zone-mascot-stage .pose-layer { position: absolute; inset: 0; transform-origin: 50% 100%; }
+.zone-mascot-stage .pose-img,
+.zone-mascot-stage .room-cat-img {
+  width: 100%; height: 100%; object-fit: contain; display: block;
+  filter: drop-shadow(0 8px 10px rgba(46, 36, 28, 0.28));
+  pointer-events: none; user-select: none; -webkit-user-drag: none;
+}
+.zone-mascot.is-resting { animation-play-state: paused; }
+.zone-mascot.is-resting .zone-mascot-name { animation-play-state: paused; }
+.zone-mascot.state-walk .zone-mascot-stage .cat-3d-torso { animation: poseBobWalk 0.56s ease-in-out infinite; }
+.zone-mascot.state-wink .zone-mascot-stage .cat-3d-torso { animation: poseWinkSoft 1.8s ease-in-out infinite; }
 
 /* 존 탭: 하단 독과 한 몸처럼 — 같은 폭·배경·테두리, 버튼은 .nav-btn 형태.
    마을 탭은 하단 왼쪽 마을 버튼과 중복이라 제거하고 4개 존만 표시한다. */

@@ -471,6 +471,58 @@ export function stepWorldCats(dt, now, app, period) {
   }
 }
 
+// ─────────────────────────────────────────────────────────────
+// v96: 존 마스코트 모션 — 기존 고양이들과 같은 포즈 세트(걷기 A/B·윙크·낮잠)를
+// 상태 클래스로 토글한다. 걷는 동안은 CSS zoneMascotWander가 좌우로 산책하고,
+// 윙크·낮잠 중에는 is-resting으로 그 이동을 잠시 멈춘다.
+// ─────────────────────────────────────────────────────────────
+const MASCOT_STATE_CLASSES = ['state-idle', 'state-walk', 'state-wink', 'state-sleep'];
+const mascotStates = new Map(); // zoneId -> { state, until }
+
+export function stepZoneMascots(now, app, period) {
+  if (!isLive(app)) return;
+  const els = document.querySelectorAll('.zone-mascot[data-mascot-zone]');
+  if (!els.length) return;
+  const isNight = period === 'night';
+  const isSunset = period === 'sunset';
+  for (const el of els) {
+    const zoneId = el.dataset.mascotZone;
+    let st = mascotStates.get(zoneId);
+    if (!st) {
+      st = { state: 'walk', until: now + 5000 + Math.random() * 4500 };
+      mascotStates.set(zoneId, st);
+    }
+    if (now >= st.until) {
+      if (st.state === 'walk') {
+        const r = Math.random();
+        const sleepP = isNight ? 0.5 : (isSunset ? 0.34 : 0.2);
+        if (r < sleepP) {
+          st.state = 'sleep';
+          st.until = now + 4200 + Math.random() * 3200;
+        } else {
+          st.state = 'wink';
+          st.until = now + 1500 + Math.random() * 900;
+        }
+      } else {
+        st.state = 'walk';
+        st.until = now + 4800 + Math.random() * 4800;
+      }
+    }
+    if (el.dataset.mascotState !== st.state) {
+      el.dataset.mascotState = st.state;
+      el.classList.remove(...MASCOT_STATE_CLASSES);
+      el.classList.add('state-' + st.state);
+      el.classList.toggle('is-resting', st.state !== 'walk');
+    }
+  }
+}
+
+export function getZoneMascotDebug() {
+  const out = {};
+  for (const [zoneId, st] of mascotStates) out[zoneId] = { state: st.state, until: Math.round(st.until) };
+  return out;
+}
+
 // 쓰다듬기 반응: 하트 버스트 + 짧은 한마디 말풍선 + 윙크(이미 petCat이 하트/퀘스트 담당)
 export function reactWorldCat(catId, quote = '', opts = {}) {
   ensureLayer();

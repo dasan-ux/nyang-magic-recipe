@@ -1,4 +1,4 @@
-const CACHE_NAME = 'nyang-magic-recipe-v95';
+const CACHE_NAME = 'nyang-magic-recipe-v96';
 const ASSETS = [
   './',
   './index.html',
@@ -171,6 +171,22 @@ const ASSETS = [
   './assets/zones/cats/poses/soda_run.svg',
   './assets/zones/cats/poses/soda_sleep.svg',
   './assets/zones/cats/poses/soda_wink.svg',
+  './assets/zones/cats/poses/mascot-lab_walk_a.svg',
+  './assets/zones/cats/poses/mascot-lab_walk_b.svg',
+  './assets/zones/cats/poses/mascot-lab_wink.svg',
+  './assets/zones/cats/poses/mascot-lab_sleep.svg',
+  './assets/zones/cats/poses/mascot-camp_walk_a.svg',
+  './assets/zones/cats/poses/mascot-camp_walk_b.svg',
+  './assets/zones/cats/poses/mascot-camp_wink.svg',
+  './assets/zones/cats/poses/mascot-camp_sleep.svg',
+  './assets/zones/cats/poses/mascot-karaoke_walk_a.svg',
+  './assets/zones/cats/poses/mascot-karaoke_walk_b.svg',
+  './assets/zones/cats/poses/mascot-karaoke_wink.svg',
+  './assets/zones/cats/poses/mascot-karaoke_sleep.svg',
+  './assets/zones/cats/poses/mascot-arcade_walk_a.svg',
+  './assets/zones/cats/poses/mascot-arcade_walk_b.svg',
+  './assets/zones/cats/poses/mascot-arcade_wink.svg',
+  './assets/zones/cats/poses/mascot-arcade_sleep.svg',
 ];
 
 self.addEventListener('install', (event) => {

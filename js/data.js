@@ -6,6 +6,7 @@ import {
   RARITY_INFO, getRarityLabel
 } from './catalog.js';
 import { getZoneIncomePerSec } from './zones.js';
+import { getZoneDlcIncomeMultiplier } from './zoneActivities.js';
 
 export {
   COSTUME_CATEGORIES, COSTUMES, FURNITURE_CATEGORIES, FURNITURE,
@@ -826,6 +827,9 @@ export function getIncomePerSec(state) {
   total += extraFloors * 2.0;
   // v84: 맵 확장 존 시설·꾸미기 수익 (존 미해금 구세이브에서는 0)
   total += getZoneIncomePerSec(state);
+  // v99: 존 전용 활동 버프(황금 젤리 물약 ×2 · 응원 버프 · 기분 버프)를 실제 CPS에 반영
+  const dlcMult = getZoneDlcIncomeMultiplier(state);
+  if (dlcMult !== 1) total *= dlcMult;
   return Number(total.toFixed(1));
 }
 

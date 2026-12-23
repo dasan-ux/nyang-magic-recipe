@@ -1,5 +1,5 @@
-const CACHE_NAME = 'nyang-magic-recipe-v98';
-// v98: 배경 알파 페더 베이킹 + CSS 마스크 제거 + 월드 합성 크기 4096px 이하로 정리. 구버전(v96/v97) 캐시는 activate에서 삭제된다.
+const CACHE_NAME = 'nyang-magic-recipe-v99';
+// v99: 존 DLC 1단계 — 4개 존 전용 활동·보상 루프(실험실 물약 / 캠핑 낚시·요리 / 노래방 미니공연 / 게임존 뽑기) + 활성 버프 칩. 구버전 캐시는 activate에서 삭제된다.
 const ASSETS = [
   './',
   './index.html',
@@ -17,6 +17,7 @@ const ASSETS = [
   './js/weatherSky.js',
   './js/worldCats.js',
   './js/zones.js',
+  './js/zoneActivities.js',
   './js/audio.js',
   './js/art/icons.js',
   './js/art/cats.js',

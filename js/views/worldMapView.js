@@ -18,6 +18,8 @@ import {
   getZoneById, isZoneUnlocked, getNextLockedZone, canUnlockZone,
   getZoneIncomePerSec, getCatZoneId
 } from '../zones.js';
+// v99: 존 전용 활동 버튼 칩 + 메인 마을 활성 버프 칩
+import { renderZoneActivityChip, renderActiveBuffChips } from '../zoneActivities.js';
 
 // 수채화 아이콘 이미지 (없으면 이모지 폴백)
 function zoneIconHtml(img, emoji, cls = 'zone-ico-img') {
@@ -141,6 +143,7 @@ function renderZoneStrip(state, zone) {
           <strong>${zoneIconHtml(zone.tabIcon, zone.icon, 'zone-title-ico')} ${zone.name}</strong>
           <small>시설·꾸미기·고양이 배치 · +${getZoneIncomePerSec({ ...state, unlockedZones: [zone.id] })}/s</small>
         </button>
+        ${renderZoneActivityChip(state, zone.id)}
         ${decorHtml}
         ${facilityHtml}
         ${renderZoneMascotSvg(zone)}
@@ -492,6 +495,7 @@ export function renderWorldMap(ctx) {
               <span class="pill-badge rate-badge">${icon('paw')} +${income}/s</span>
               <span class="pill-badge heart-badge">${icon('heart')} ${formatNum(state.hearts || 0)}</span>
             </div>
+            ${renderActiveBuffChips(state)}
           </div>`}
 
           <div class="wm-floor-tabs">

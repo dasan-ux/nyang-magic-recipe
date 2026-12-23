@@ -39,6 +39,15 @@ import {
   getCameraBounds, clampCameraCenterToZones, ZONE_OVERLAP, VILLAGE_X, VILLAGE_Y, WORLD_RENDER_SCALE,
   findZoneFacilityOption, findZoneDecorOption, grantUnlockedZoneCats, ZONE_CAT_IDS
 } from './zones.js';
+// v99: 존 DLC 1단계 — 4개 존 전용 활동·보상 루프 + 활성 버프
+import {
+  ensureZoneDlcState, ensureZoneDlcDaily, pruneExpiredBuffs, getActiveBuffs,
+  getStarGainMultiplier, craftPotion, usePotion, canFish, resolveFishing,
+  cookCampSnack, feedCampSnack, finishKaraoke, pullGacha,
+  renderZoneActivityModal, renderActiveBuffChipsInner, getZoneActivityChipBadge,
+  buffValueLabel, formatBuffRemaining,
+  KARAOKE_NOTE_TIMES, KARAOKE_DURATION_MS, KARAOKE_PERFECT_MS, KARAOKE_GOOD_MS, FISHING_WINDOW_MS
+} from './zoneActivities.js';
 import { renderMergeView, canFulfillOrder } from './views/mergeView.js';
 import { renderCatsView } from './views/catsView.js';
 import { renderMinigameView } from './views/minigameView.js';
@@ -51,7 +60,7 @@ import { initWeatherSkyFx, setWeatherSnapshot, cycleWeatherPreview, syncWeatherF
 import { mountWorldCats, syncWorldCatsPaused, stepWorldCats, stepZoneMascots, reactWorldCat } from './worldCats.js';
 
 // ===== 앱 버전 · 패치 노트 (새 버전 배포 시 APP_VERSION과 sw.js CACHE_NAME을 함께 올려요) =====
-const APP_VERSION = 'v98';
+const APP_VERSION = 'v99';
 const APP_VERSION_STORAGE_KEY = 'nyang_seen_version';
 const NEWS_DATE_STORAGE_KEY = 'nyang_last_news_date';
 const GUESTBOOK_NICK_KEY = 'nyang_guestbook_nick_v1';
@@ -59,10 +68,11 @@ const GUESTBOOK_CAT_KEY = 'nyang_guestbook_cat_v1';
 const PHOTO_FRAME_KEY = 'nyang_photo_frame_v1';
 const PHOTO_MEMO_KEY = 'nyang_photo_memo_v1';
 const PATCH_NOTES = [
-  { icon: '🏞️', text: '마을 배경이 단색 바탕 위에만 떠 보이던 문제를 고쳤어요 — 배경을 개별 그림으로 그리고 화면에 올리는 크기도 4096px 이하로 줄였어요' },
-  { icon: '🌫️', text: '경계를 잘라내던 CSS 마스크를 모두 걷어내고, 배경 그림 자체에 부드러운 알파 페더와 둥근 모서리를 새겼어요' },
-  { icon: '✨', text: '노래방·캠핑장·실험실·게임존이 만나는 십자·ㄱ자 경계를 안개 구름으로 녹여 어디서나 그림책처럼 이어져요' },
-  { icon: '⚡', text: '화면을 이동할 때 배경 타일이 사라지거나 깜빡이던 현상을 없앴어요' }
+  { icon: '🧪', text: '반짝 실험실에 「마법 물약 연구소」가 열렸어요 — 황금 젤리 물약(전체 수익 ×2), 반짝 에너지 엘릭서(+30), 행운 별빛 포션(별 +50%)을 조합해 보관·즉시 사용!' },
+  { icon: '🔥', text: '모닥불 캠핑장에서 「호수 낚시」와 「모닥불 요리」를 즐겨요 — 은빛 붕어·별빛 송어·황금 잉어를 낚아 마시멜로 꼬치·호수 생선구이·별빛 스튜를 만들고 냥이에게 선물하면 큰 하트·별·기분 버프!' },
+  { icon: '🎤', text: '냥냥 노래방 「응원 미니공연」 — 7초 리듬 탭으로 C/B/A/S 등급을 받으면 별·젤리와 10분 전체 수익 +30~80% 응원 버프가 켜져요' },
+  { icon: '🕹️', text: '레트로 게임존 「한정 캡슐 뽑기」 — 매일 1회 무료, 5회 연속은 레어 이상 보장! 전설 3%로 게임존 한정 스페셜 기념품을 모아 보세요' },
+  { icon: '🔮', text: '켜진 버프는 메인 마을 셰어하우스의 활성 버프 칩(남은 시간 카운트다운)과 실제 초당 수익에 바로 반영돼요' }
 ];
 
 const { state: initialState, offlineReward: initialOffline } = loadState();
@@ -170,8 +180,22 @@ const app = {
     loading: false,
     error: '',
     seq: 0
-  }
+  },
+  // v99 존 DLC 전용 활동 UI 임시 상태 (모달 안에서만 살아 있고 닫으면 정리)
+  zoneActivity: createZaUi()
 };
+
+function createZaUi() {
+  return {
+    result: null,        // { zoneId, tone, icon, title, sub, potionId?, canUse? }
+    fishStartAt: 0,      // 낚시 타이밍 미니게임 시작 시각(ms)
+    fishTimer: null,
+    karaoke: null,       // 진행 중인 공연 { startAt, notes, score, combo, maxCombo }
+    karaokeTimer: null,
+    karaokeResult: null, // 직전 공연 결과
+    gacha: null          // 직전 뽑기 결과 { results, free, count, hasLegend }
+  };
+}
 
 loadPhotoCardPrefs();
 
@@ -2616,6 +2640,8 @@ function renderModal() {
     modalRoot.innerHTML = renderGuestbookModal(m);
   } else if (m.type === 'zone-panel') {
     modalRoot.innerHTML = renderZonePanelModal(app.state, m.zoneId);
+  } else if (m.type === 'zone-activity') {
+    modalRoot.innerHTML = renderZoneActivityModal(app.state, m, app.zoneActivity, { now: Date.now(), maxEnergy: getMaxEnergy(app.state) });
   } else if (m.type === 'photo-card') {
     modalRoot.innerHTML = renderPhotoCardModal({
       frame: app.photoCard.frame,
@@ -3279,6 +3305,10 @@ function goHomeScreen() {
       safeLocalSet(GEO_NOTICE_STORAGE_KEY, 'dismissed');
       safeLocalSet(GEO_ENABLED_STORAGE_KEY, 'off');
     }
+    if (prevType === 'zone-activity') {
+      clearZoneActivityTimers();
+      app.zoneActivity = createZaUi();
+    }
     app.modal = null;
   }
 
@@ -3518,8 +3548,10 @@ function recordRecipe(itemId) {
     app.state.discoveredRecipes.push(itemId);
     const meta = getMergeItemMeta(itemId);
     if (meta) {
-      app.state.stars += 3;
-      showToast(`새 레시피 발견! '${meta.name}' (★+3)`);
+      // v99: 행운 별빛 포션(별 획득 +50%) 반영
+      const recipeStars = Math.round(3 * getStarGainMultiplier(app.state));
+      app.state.stars += recipeStars;
+      showToast(`새 레시피 발견! '${meta.name}' (★+${recipeStars})`);
       logUserActivity('recipe', `새로운 마법 레시피 '${meta.name}(Lv.${meta.level})' 최초 발견!`);
     }
   }
@@ -3984,7 +4016,8 @@ function deliverOrder(orderId, opts = {}) {
   app.state.orderCombo = nextCombo;
   const comboMult = getOrderComboMult(nextCombo);
 
-  const gainedStars = Math.round(order.rewardStars * starMult * comboMult);
+  // v99: 행운 별빛 포션(별 획득 +50%) 반영
+  const gainedStars = Math.round(order.rewardStars * starMult * comboMult * getStarGainMultiplier(app.state));
 
   app.state.stars += gainedStars;
   app.state.stats.ordersCompleted = (app.state.stats.ordersCompleted || 0) + 1;
@@ -4223,6 +4256,11 @@ function closeActiveModal() {
     safeLocalSet(GEO_NOTICE_STORAGE_KEY, 'dismissed');
     safeLocalSet(GEO_ENABLED_STORAGE_KEY, 'off');
   }
+  if (prevType === 'zone-activity') {
+    // v99: 진행 중인 낚시·공연 타이머와 임시 결과를 정리 (보상은 이미 반영된 것만 유지)
+    clearZoneActivityTimers();
+    app.zoneActivity = createZaUi();
+  }
   app.modal = null;
   if (prevType === 'arcade-result') {
     stopArcadeGame();
@@ -4233,6 +4271,213 @@ function closeActiveModal() {
   }
   render();
   showNextStartupModal();
+}
+
+// ===== v99: 존 DLC 전용 활동 도우미 (낚시 타이밍 · 노래방 리듬 탭 · 마을 버프 칩 제자리 갱신) =====
+function clearZoneActivityTimers() {
+  if (!app.zoneActivity) return;
+  clearTimeout(app.zoneActivity.fishTimer);
+  clearTimeout(app.zoneActivity.karaokeTimer);
+  app.zoneActivity.fishTimer = null;
+  app.zoneActivity.karaokeTimer = null;
+  app.zoneActivity.fishStartAt = 0;
+  app.zoneActivity.karaoke = null;
+}
+
+// 낚시: 1.5초 동안 마커가 0→100%→0%로 핑퐁. 가운데 반짝 구역(±)에 가까울수록 희귀 확률 UP
+function finishFishingTap(auto) {
+  const start = app.zoneActivity.fishStartAt;
+  if (!start) return;
+  clearTimeout(app.zoneActivity.fishTimer);
+  app.zoneActivity.fishTimer = null;
+  const elapsed = Math.max(0, Math.min(FISHING_WINDOW_MS, Date.now() - start));
+  const t = elapsed / FISHING_WINDOW_MS;
+  const pos = t <= 0.5 ? t * 2 : (1 - t) * 2;
+  const accuracy = Math.max(0, 1 - Math.abs(pos - 0.5) * 2);
+  app.zoneActivity.fishStartAt = 0;
+  const res = resolveFishing(app.state, accuracy, Date.now());
+  if (!res.ok) {
+    audio.miss();
+    showToast(res.reason === 'energy' ? '마법 에너지가 부족해요!' : '지금은 낚시할 수 없어요!');
+    renderModal();
+    return;
+  }
+  const st = ensureZoneDlcState(app.state).stats.tent;
+  const tier = auto
+    ? '낚싯대를 늦게 당겼어요. '
+    : res.bigBonus ? '빅 찬스 성공! ' : accuracy >= 0.4 ? '좋은 타이밍! ' : '아쉬운 타이밍이었지만… ';
+  if (res.fish.id === 'fish_gold') audio.fanfare(); else audio.chime();
+  app.zoneActivity.result = {
+    zoneId: 'tent', tone: 'good', icon: res.fish.icon,
+    title: `${res.fish.name}를 낚았어요!`,
+    sub: `${tier}${res.fish.desc} · 누적 낚시 ${st.fished}회 · 보유 ×${res.count}`
+  };
+  logUserActivity('zone', `캠핑장 호수에서 '${res.fish.name}'을 낚았어요!`);
+  saveState(app.state);
+  updateHeaderOnly();
+  syncZoneActivityChipsDOM();
+  renderModal();
+}
+
+// 노래방: 7초 공연 시작 — 전체 innerHTML 재렌더 없이 CSS 진행바만 움직이고 판정은 DOM만 제자리 갱신
+function startKaraokePerformance() {
+  clearTimeout(app.zoneActivity.karaokeTimer);
+  const notes = KARAOKE_NOTE_TIMES.map(() => ({ hit: false, miss: false, judge: '' }));
+  app.zoneActivity.karaoke = { startAt: Date.now(), notes, score: 0, combo: 0, maxCombo: 0 };
+  app.zoneActivity.karaokeResult = null;
+  app.zoneActivity.result = null;
+  renderModal();
+  app.zoneActivity.karaokeTimer = setTimeout(() => finishKaraokePerformance(), KARAOKE_DURATION_MS + 60);
+}
+
+function handleKaraokeTap() {
+  const perf = app.zoneActivity.karaoke;
+  if (!perf) return;
+  const elapsed = Date.now() - perf.startAt;
+  if (elapsed < 0 || elapsed > KARAOKE_DURATION_MS + 120) return;
+  let bestIdx = -1;
+  let bestDelta = Infinity;
+  KARAOKE_NOTE_TIMES.forEach((t, i) => {
+    const st = perf.notes[i];
+    if (st.hit || st.miss) return;
+    const delta = Math.abs(elapsed - t * KARAOKE_DURATION_MS);
+    if (delta < bestDelta) { bestDelta = delta; bestIdx = i; }
+  });
+  if (bestIdx < 0) return;
+  const judgeEl = document.getElementById('zaKJudge');
+  if (bestDelta > KARAOKE_GOOD_MS) {
+    if (judgeEl) {
+      judgeEl.textContent = elapsed < KARAOKE_NOTE_TIMES[bestIdx] * KARAOKE_DURATION_MS ? '조금 더 기다려요~' : '아쉬워요!';
+      judgeEl.className = 'za-k-judge miss';
+    }
+    return;
+  }
+  const st = perf.notes[bestIdx];
+  const perfect = bestDelta <= KARAOKE_PERFECT_MS;
+  st.hit = true;
+  st.judge = perfect ? 'perfect' : 'good';
+  perf.score += perfect ? 2 : 1;
+  perf.combo += 1;
+  perf.maxCombo = Math.max(perf.maxCombo, perf.combo);
+  const noteEl = document.querySelector(`.za-k-note[data-note-idx="${bestIdx}"]`);
+  if (noteEl) {
+    noteEl.classList.add('is-hit', st.judge);
+    noteEl.textContent = perfect ? '★' : '♪';
+  }
+  const scoreEl = document.getElementById('zaKScore');
+  if (scoreEl) scoreEl.textContent = String(perf.score);
+  const comboEl = document.getElementById('zaKCombo');
+  if (comboEl) comboEl.textContent = String(perf.combo);
+  if (judgeEl) {
+    judgeEl.textContent = perfect ? 'PERFECT! ✨' : 'GOOD! 🎵';
+    judgeEl.className = `za-k-judge ${st.judge}`;
+  }
+  if (perfect) audio.chime(); else audio.pop();
+}
+
+function finishKaraokePerformance() {
+  clearTimeout(app.zoneActivity.karaokeTimer);
+  app.zoneActivity.karaokeTimer = null;
+  const perf = app.zoneActivity.karaoke;
+  if (!perf) return;
+  perf.notes.forEach(st => { if (!st.hit) st.miss = true; });
+  app.zoneActivity.karaoke = null;
+  const res = finishKaraoke(app.state, perf.score, Date.now());
+  if (!res.ok) {
+    audio.miss();
+    showToast(res.reason === 'cooldown' ? `목이 쉬었어요! ${Math.ceil(res.remainMs / 1000)}초 후 다시 불러요.` : '공연을 마무리하지 못했어요.');
+    renderModal();
+    return;
+  }
+  if (res.grade.grade === 'S' || res.grade.grade === 'A') audio.fanfare(); else audio.chime();
+  app.zoneActivity.karaokeResult = { ...res, maxCombo: perf.maxCombo, score: perf.score };
+  logUserActivity('zone', `노래방 응원 미니공연 ${res.grade.grade}등급 (${perf.score}점) · ★+${res.starsGained} · 전체 수익 +${Math.round((res.grade.buffMult - 1) * 100)}%`);
+  saveState(app.state);
+  updateHeaderOnly();
+  syncVillageBuffUI();
+  syncZoneActivityChipsDOM();
+  renderModal();
+}
+
+function updateVillageRateBadge() {
+  const rateEl = document.querySelector('.wm-house-landmark .rate-badge');
+  if (rateEl) rateEl.innerHTML = `${icon('paw')} +${getIncomePerSec(app.state)}/s`;
+}
+
+// 메인 마을 셰어하우스의 활성 버프 칩을 월드 전체 재렌더 없이 제자리에서 맞춘다
+function syncVillageBuffUI() {
+  const roof = document.querySelector('.wm-house-landmark .wm-house-roof');
+  if (!roof) return;
+  const buffs = getActiveBuffs(app.state);
+  let box = document.getElementById('wmBuffChips');
+  if (!buffs.length) {
+    if (box) box.remove();
+    updateVillageRateBadge();
+    return;
+  }
+  if (!box) {
+    box = document.createElement('div');
+    box.id = 'wmBuffChips';
+    box.className = 'wm-buff-chips';
+    roof.appendChild(box);
+  }
+  const sig = buffs.map(b => `${b.id}:${b.mult}:${b.endsAt}`).join('|');
+  if (box.dataset.sig !== sig) {
+    box.innerHTML = renderActiveBuffChipsInner(app.state);
+    box.dataset.sig = sig;
+  }
+  updateVillageRateBadge();
+}
+
+// 각 존 활동 칩의 동적 배지(조제 가능/낚시 가능/공연 가능/무료 1회/쿨타임 초)를 제자리 갱신
+function syncZoneActivityChipsDOM() {
+  const now = Date.now();
+  document.querySelectorAll('.zone-activity-chip').forEach(chipBtn => {
+    const zoneId = chipBtn.dataset.zone;
+    const badge = getZoneActivityChipBadge(app.state, zoneId, now);
+    const el = chipBtn.querySelector('[data-za-chip-badge]');
+    if (!el || !badge) return;
+    if (el.textContent !== badge.text) el.textContent = badge.text;
+    el.classList.toggle('ready', badge.tone === 'ready');
+    el.classList.toggle('free', badge.tone === 'free');
+    el.classList.toggle('wait', badge.tone === 'wait');
+  });
+}
+
+// 1초 틱: 일일 무료 리셋·만료 버프 정리·버프 카운트다운·쿨타임 버튼 갱신 (월드 innerHTML 재렌더 없음)
+function syncZoneDlcTick() {
+  const now = Date.now();
+  let stateChanged = false;
+  if (ensureZoneDlcDaily(app.state, now)) stateChanged = true;
+  if (pruneExpiredBuffs(app.state, now) > 0) stateChanged = true;
+
+  document.querySelectorAll('[data-buff-ends]').forEach(el => {
+    const ends = Number(el.dataset.buffEnds) || 0;
+    const timeEl = el.querySelector('[data-buff-time]');
+    if (timeEl) timeEl.textContent = formatBuffRemaining(ends - now);
+  });
+
+  syncZoneActivityChipsDOM();
+  if (stateChanged) {
+    syncVillageBuffUI();
+    if (app.modal && app.modal.type === 'zone-activity' && !app.zoneActivity.karaoke && !app.zoneActivity.fishStartAt) renderModal();
+  } else {
+    updateVillageRateBadge();
+  }
+
+  let needRerender = false;
+  document.querySelectorAll('[data-za-cd-until]').forEach(el => {
+    const until = Number(el.dataset.zaCdUntil) || 0;
+    const remain = until - now;
+    if (remain > 0) {
+      el.textContent = `${el.dataset.zaCdPrefix || '잠시 후'} ${Math.ceil(remain / 1000)}${el.dataset.zaCdSuffix || 's'}`;
+    } else {
+      needRerender = true;
+    }
+  });
+  if (needRerender && app.modal && app.modal.type === 'zone-activity' && !app.zoneActivity.karaoke && !app.zoneActivity.fishStartAt) {
+    renderModal();
+  }
 }
 
 // ===== 글로벌 클릭 이벤트 위임 =====
@@ -4491,6 +4736,206 @@ document.addEventListener('click', (e) => {
         app.previewCostumeId = null;
         render();
         return;
+
+      // ===== v99: 존 DLC 전용 활동 (실험실 물약 · 캠핑 낚시/요리 · 노래방 공연 · 게임존 뽑기) =====
+      case 'open-zone-activity': {
+        const zone = getZoneById(btn.dataset.zone);
+        if (!zone || zone.id === 'village') return;
+        if (!isZoneUnlocked(app.state, zone.id)) {
+          audio.miss();
+          showToast('먼저 이 존을 열어야 해요!');
+          return;
+        }
+        clearZoneActivityTimers();
+        app.zoneActivity = createZaUi();
+        ensureZoneDlcDaily(app.state);
+        audio.pop();
+        app.modal = { type: 'zone-activity', zoneId: zone.id };
+        renderModal();
+        return;
+      }
+
+      case 'za-dismiss-result':
+        audio.pop();
+        app.zoneActivity.result = null;
+        renderModal();
+        return;
+
+      case 'za-craft-potion': {
+        const res = craftPotion(app.state, btn.dataset.potionId, Date.now());
+        if (!res.ok) {
+          audio.miss();
+          if (res.reason === 'cooldown') showToast(`아직 조제 중이에요! ${Math.ceil(res.remainMs / 1000)}초 후 다시 만들 수 있어요.`);
+          else if (res.reason === 'cap') showToast('보관함이 가득 찼어요! 먼저 사용해 주세요.');
+          else if (res.reason === 'cost') showToast(`${res.missingJelly ? `🐾 ${formatNum(res.missingJelly)}개 ` : ''}${res.missingStars ? `★ ${res.missingStars}개 ` : ''}더 필요해요!`);
+          return;
+        }
+        audio.chime();
+        const active = res.potion.buffId && getActiveBuffs(app.state).some(b => b.id === res.potion.buffId);
+        const energyFull = res.potion.kind === 'energy' && (app.state.energy || 0) >= getMaxEnergy(app.state);
+        app.zoneActivity.result = {
+          zoneId: 'lab', tone: 'good', icon: res.potion.icon,
+          title: `${res.potion.name} 완성!`,
+          sub: energyFull
+            ? '보관했어요. 에너지가 가득 차서 지금은 바로 쓸 수 없어요.'
+            : active ? '보관했어요. 같은 효과가 이미 켜져 있어요.' : '보관함에 담았어요. 지금 바로 사용할 수 있어요.',
+          potionId: res.potion.id,
+          canUse: !active && !energyFull
+        };
+        logUserActivity('zone', `실험실에서 '${res.potion.name}'을 조제했어요!`);
+        saveState(app.state);
+        updateHeaderOnly();
+        syncZoneActivityChipsDOM();
+        renderModal();
+        return;
+      }
+
+      case 'za-use-potion': {
+        const res = usePotion(app.state, btn.dataset.potionId, Date.now(), { maxEnergy: getMaxEnergy(app.state) });
+        if (!res.ok) {
+          audio.miss();
+          if (res.reason === 'empty') showToast('보관 중인 물약이 없어요. 먼저 조제해 주세요.');
+          else if (res.reason === 'energy_full') showToast('마법 에너지가 이미 가득 차 있어요!');
+          else if (res.reason === 'active') showToast('같은 물약 효과가 이미 켜져 있어요!');
+          renderModal();
+          return;
+        }
+        audio.fanfare();
+        app.zoneActivity.result = res.buff
+          ? { zoneId: 'lab', tone: 'buff', icon: res.potion.icon, title: `${res.potion.name} 효과 발동!`, sub: `${res.potion.short} · 메인 마을 활성 버프 칩에서 남은 시간을 볼 수 있어요.` }
+          : { zoneId: 'lab', tone: 'good', icon: res.potion.icon, title: `${res.potion.name} 사용!`, sub: `마법 에너지 +${res.energyGained} 회복!` };
+        logUserActivity('zone', `'${res.potion.name}'을 사용했어요!`);
+        saveState(app.state);
+        updateHeaderOnly();
+        syncVillageBuffUI();
+        syncZoneActivityChipsDOM();
+        renderModal();
+        return;
+      }
+
+      case 'za-fish-start': {
+        const check = canFish(app.state, Date.now());
+        if (!check.ok) {
+          audio.miss();
+          showToast(check.reason === 'energy' ? '마법 에너지가 부족해요 (⚡2 필요)' : `물고기가 쉬는 중이에요! ${Math.ceil(check.remainMs / 1000)}초 후 다시 던져 주세요.`);
+          return;
+        }
+        ensureZoneDlcState(app.state);
+        audio.pop();
+        clearTimeout(app.zoneActivity.fishTimer);
+        app.zoneActivity.fishStartAt = Date.now();
+        app.zoneActivity.result = null;
+        renderModal();
+        app.zoneActivity.fishTimer = setTimeout(() => {
+          if (app.modal && app.modal.type === 'zone-activity' && app.zoneActivity.fishStartAt) {
+            finishFishingTap(true);
+          }
+        }, FISHING_WINDOW_MS + 120);
+        return;
+      }
+
+      case 'za-fish-tap': {
+        if (!app.zoneActivity.fishStartAt) return;
+        finishFishingTap(false);
+        return;
+      }
+
+      case 'za-cook-snack': {
+        const res = cookCampSnack(app.state, btn.dataset.snackId, Date.now());
+        if (!res.ok) {
+          audio.miss();
+          showToast(`재료가 부족해요! ${res.missingText || ''}`);
+          return;
+        }
+        audio.chime();
+        app.zoneActivity.result = {
+          zoneId: 'tent', tone: 'good', icon: res.snack.icon,
+          title: `${res.snack.name} 조리 완료!`,
+          sub: '보관한 간식에 담았어요. 냠냠 주기로 고양이에게 선물하세요.'
+        };
+        logUserActivity('zone', `모닥불 캠핑장에서 '${res.snack.name}'을 조리했어요!`);
+        saveState(app.state);
+        updateHeaderOnly();
+        renderModal();
+        return;
+      }
+
+      case 'za-feed-snack': {
+        const res = feedCampSnack(app.state, btn.dataset.snackId, Date.now());
+        if (!res.ok) {
+          audio.miss();
+          showToast('보관 중인 간식이 없어요. 먼저 조리해 주세요.');
+          renderModal();
+          return;
+        }
+        audio.fanfare();
+        const now = Date.now();
+        // 기존 '간식 챙겨주기'와 같은 고양이 반응 + 친밀도(EXP)
+        if (!app.state.catCare) app.state.catCare = {};
+        app.state.ownedCats.forEach(id => {
+          app.state.catCare[id] = { lastFedAt: now, lastPetAt: now };
+          app.happyCats.add(id);
+          triggerCatAffection(id, 'wink', 2200);
+        });
+        grantCatExp(app.state.ownedCats, res.exp);
+        app.state.stats.snacksGiven = (app.state.stats.snacksGiven || 0) + 1;
+        app.state.daily.snacks = (app.state.daily.snacks || 0) + 1;
+        trackDailyEvent(app.state, 'merge_or_snack', 1, { noSave: true });
+        clearTimeout(app.speechTimer);
+        app.speechTimer = setTimeout(() => { app.happyCats.clear(); }, 2400);
+        app.zoneActivity.result = {
+          zoneId: 'tent', tone: 'buff', icon: res.snack.icon,
+          title: `냥이들이 ${res.snack.name} 간식을 맛있게 먹었어요!`,
+          sub: `♥ +${res.hearts} · ★ +${formatNum(res.starsGained)} · 🐾 +${formatNum(res.jelly)}${res.buff ? ` · ${buffValueLabel({ ...res.buff, mult: res.snack.buffMult })} ${Math.round(res.buff.durationSec / 60)}분` : ''}`
+        };
+        logUserActivity('zone', `캠핑장 특별 간식 '${res.snack.name}'을 고양이들에게 챙겨줬어요!`);
+        saveState(app.state);
+        updateHeaderOnly();
+        syncVillageBuffUI();
+        renderModal();
+        return;
+      }
+
+      case 'za-karaoke-start': {
+        const now = Date.now();
+        const z = ensureZoneDlcState(app.state);
+        const remain = Math.max(0, (z.cooldowns.karaokeUntil || 0) - now);
+        if (remain > 0) {
+          audio.miss();
+          showToast(`목이 쉬었어요! ${Math.ceil(remain / 1000)}초 후 다시 불러요.`);
+          return;
+        }
+        audio.pop();
+        startKaraokePerformance();
+        return;
+      }
+
+      case 'za-karaoke-tap':
+        handleKaraokeTap();
+        return;
+
+      case 'za-gacha-pull': {
+        const count = Number(btn.dataset.count) === 5 ? 5 : 1;
+        const free = btn.dataset.free === '1';
+        const res = pullGacha(app.state, count, { free, now: Date.now(), maxEnergy: getMaxEnergy(app.state) });
+        if (!res.ok) {
+          audio.miss();
+          if (res.reason === 'daily') showToast('오늘의 무료 뽑기는 이미 사용했어요! 내일 다시 열려요.');
+          else if (res.reason === 'cost') showToast(`발바닥 젤리가 ${formatNum(res.missingJelly)}개 더 필요해요!`);
+          else showToast('지금은 뽑을 수 없어요.');
+          return;
+        }
+        const hasLegend = res.results.some(r => r.rarity === 'legend');
+        if (hasLegend) audio.fanfare(); else audio.chime();
+        app.zoneActivity.gacha = { count: res.results.length, free: res.free, results: res.results, hasLegend };
+        logUserActivity('zone', `게임존 캡슐 뽑기 ${res.results.length}회${res.free ? ' (무료)' : ''}: ${res.results.map(r => `${r.name}${r.type === 'jelly' || r.type === 'stars' || r.type === 'energy' ? ` ${r.amount}` : ''}`).join(', ')}`);
+        saveState(app.state);
+        updateHeaderOnly();
+        syncVillageBuffUI();
+        syncZoneActivityChipsDOM();
+        renderModal();
+        return;
+      }
 
       case 'close-modal':
         audio.pop();
@@ -4905,7 +5350,8 @@ document.addEventListener('click', (e) => {
         }
         app.state.mergeBoard[pos] = null;
         app.state.daily.guestClaimed = true;
-        app.state.stars += guest.rewardStars;
+        const guestStars = Math.round(guest.rewardStars * getStarGainMultiplier(app.state));
+        app.state.stars += guestStars;
         app.state.jelly += guest.rewardJelly;
         app.state.hearts += 5;
         app.state.stats.totalJellyEarned += guest.rewardJelly;
@@ -4917,7 +5363,7 @@ document.addEventListener('click', (e) => {
           badge: '오늘의 손님 감사 선물',
           title: `${guest.itemName} 선물 완료!`,
           desc: '오늘의 손님 고양이가 행복해하며 보답 선물을 남겼어요.',
-          stars: guest.rewardStars,
+          stars: guestStars,
           jelly: guest.rewardJelly,
           hearts: 5,
           btnText: '확인'
@@ -4930,9 +5376,10 @@ document.addEventListener('click', (e) => {
         if (!Array.isArray(app.state.unlockedCoupons)) app.state.unlockedCoupons = [];
         const cp = FAMILY_COUPONS.find(c => c.id === 'coupon_secret_cat');
         const isFirst = !app.state.unlockedCoupons.includes('coupon_secret_cat');
+        const secretStars = isFirst ? Math.round(15 * getStarGainMultiplier(app.state)) : 0;
         if (isFirst) {
           app.state.unlockedCoupons.push('coupon_secret_cat');
-          app.state.stars += 15;
+          app.state.stars += secretStars;
           app.state.jelly += 300;
           saveState(app.state);
         }
@@ -4942,7 +5389,7 @@ document.addEventListener('click', (e) => {
           badge: isFirst ? '비밀 이스터에그 발견!' : '언제나 간직하는 응원 티켓',
           title: cp?.title || '비밀의 반짝이 티켓',
           desc: cp?.desc || '마을에 숨겨진 반짝이를 찾았어요! 언제나 행운이 가득하길 바랄게요.',
-          stars: isFirst ? 15 : 0,
+          stars: secretStars,
           jelly: isFirst ? 300 : 0,
           btnText: '고마워!'
         });
@@ -4976,7 +5423,8 @@ document.addEventListener('click', (e) => {
           } else {
             if (!app.state.ownedFurniture.includes(nextHidden.id)) app.state.ownedFurniture.push(nextHidden.id);
           }
-          app.state.stars += 25;
+          const hiddenStars = Math.round(25 * getStarGainMultiplier(app.state));
+          app.state.stars += hiddenStars;
           app.state.jelly += 500;
           app.state.hearts += 20;
           app.state.stats.totalJellyEarned += 500;
@@ -4986,7 +5434,7 @@ document.addEventListener('click', (e) => {
             badge: `히든 전설 획득 (${app.state.unlockedHiddenItems.length}/${HIDDEN_REWARD_POOL.length})`,
             title: nextHidden.name,
             desc: `[${nextHidden.sub}] 아이템이 보관함에 추가되었어요!`,
-            stars: 25,
+            stars: hiddenStars,
             jelly: 500,
             hearts: 20,
             btnText: '확인'
@@ -4995,7 +5443,8 @@ document.addEventListener('click', (e) => {
           const hiddenCostumePool = HIDDEN_REWARD_POOL.filter(h => h.kind === 'costume');
           const bonusItem = hiddenCostumePool[Math.floor(Math.random() * hiddenCostumePool.length)];
           app.state.costumeCounts[bonusItem.id] = (app.state.costumeCounts[bonusItem.id] || 1) + 1;
-          app.state.stars += 45;
+          const hiddenBonusStars = Math.round(45 * getStarGainMultiplier(app.state));
+          app.state.stars += hiddenBonusStars;
           app.state.jelly += 1200;
           app.state.energy = Math.min(getMaxEnergy(app.state) + 30, app.state.energy + 30);
           app.state.hearts += 35;
@@ -5006,7 +5455,7 @@ document.addEventListener('click', (e) => {
             badge: `히든 코스튬 +1 추가 획득 (보유 ×${app.state.costumeCounts[bonusItem.id]})`,
             title: `${bonusItem.name} ×1 추가!`,
             desc: `이제 여러 고양이에게 '${bonusItem.name}'을(를) 동시에 입혀줄 수 있어요!`,
-            stars: 45,
+            stars: hiddenBonusStars,
             jelly: 1200,
             energy: 30,
             hearts: 35,
@@ -5379,7 +5828,8 @@ document.addEventListener('click', (e) => {
         if (!q || app.state.daily.claimedQuests.includes(q.id) || q.getVal(app.state) < q.target) return;
         audio.fanfare();
         app.state.daily.claimedQuests.push(q.id);
-        app.state.stars += q.rewardStars;
+        const qStars = Math.round(q.rewardStars * getStarGainMultiplier(app.state));
+        app.state.stars += qStars;
         app.state.jelly += q.rewardJelly;
         app.state.energy = Math.min(getMaxEnergy(app.state) + 20, app.state.energy + q.rewardEnergy);
         app.state.stats.totalJellyEarned += q.rewardJelly;
@@ -5389,7 +5839,7 @@ document.addEventListener('click', (e) => {
           badge: `일일 미션 완료 (${app.state.daily.claimedQuests.length}/${DAILY_QUESTS.length})`,
           title: q.title,
           desc: '오늘의 미션을 달성했어요! 완료 개수를 모아 상단 보물상자도 열어보세요.',
-          stars: q.rewardStars,
+          stars: qStars,
           jelly: q.rewardJelly,
           energy: q.rewardEnergy,
           btnText: '확인'
@@ -5404,7 +5854,8 @@ document.addEventListener('click', (e) => {
         if (!ms || claimedQ < ms.need || app.state.daily.claimedMilestones.includes(ms.id)) return;
         audio.fanfare();
         app.state.daily.claimedMilestones.push(ms.id);
-        app.state.stars += ms.rewardStars;
+        const msStars = Math.round(ms.rewardStars * getStarGainMultiplier(app.state));
+        app.state.stars += msStars;
         app.state.jelly += ms.rewardJelly;
         app.state.energy = Math.min(getMaxEnergy(app.state) + 25, app.state.energy + ms.rewardEnergy);
         app.state.hearts += ms.rewardHearts;
@@ -5422,7 +5873,7 @@ document.addEventListener('click', (e) => {
           desc: ms.id === 'ms_6'
             ? '오늘의 모든 일일 미션을 완수했어요!'
             : '꾸준한 플레이로 보물상자 선물을 획득했어요.',
-          stars: ms.rewardStars,
+          stars: msStars,
           jelly: ms.rewardJelly,
           energy: ms.rewardEnergy,
           hearts: ms.rewardHearts,
@@ -5438,7 +5889,8 @@ document.addEventListener('click', (e) => {
         audio.fanfare();
         app.state.claimedAchievements.push(ach.id);
         app.state.jelly += ach.rewardJelly;
-        app.state.stars += (ach.rewardStars || 10);
+        const achStars = Math.round((ach.rewardStars || 10) * getStarGainMultiplier(app.state));
+        app.state.stars += achStars;
         app.state.hearts += ach.rewardHearts;
         app.state.stats.totalJellyEarned += ach.rewardJelly;
         saveState(app.state);
@@ -5447,7 +5899,7 @@ document.addEventListener('click', (e) => {
           badge: '마스터 업적 달성',
           title: ach.title,
           desc: `${ach.desc} 목표를 달성했어요!`,
-          stars: ach.rewardStars || 10,
+          stars: achStars,
           jelly: ach.rewardJelly,
           hearts: ach.rewardHearts,
           btnText: '확인'
@@ -5602,6 +6054,7 @@ let tickCount = 0;
 setInterval(() => {
   updateLimitedShopCountdown();
   updateDailyBoardCountdown();
+  syncZoneDlcTick();
   const rate = getIncomePerSec(app.state);
   app.state.jelly += rate;
   app.state.stats.totalJellyEarned += rate;

@@ -6,6 +6,8 @@ import { getTodayKey } from './art/hiddenStages.js';
 import { createDailyBoardState, sanitizeDailyBoard, ensureDailyBoardState } from './dailyBoard.js';
 // v84: 맵 확장 존 상태 정제 (순수 로직 모듈)
 import { sanitizeZoneState, createDefaultZoneState, grantUnlockedZoneCats, ZONE_CAT_IDS } from './zones.js';
+// v99: 존 DLC 전용 활동(물약·낚시·공연·뽑기) 상태 기본값·정제 — 기존 세이브에는 빈 기본값으로 안전 병합
+import { createDefaultZoneDlcState, sanitizeZoneDlcState } from './zoneActivities.js';
 
 const SAVE_KEY = 'nyang_attic_save_v1';
 export const MAX_OFFLINE_SEC = 4 * 3600; // v74: 오프라인 보상 최대 누적 4시간(14,400초)
@@ -385,6 +387,8 @@ export function sanitizeLoadedState(parsed) {
     daily: parsed.daily || createDailyState(),
     // v76: 일일 퀘스트 & 7일 출석 보드 — 새 필드만 추가하고 기존 필드는 건드리지 않는다
     dailyBoard: sanitizeDailyBoard(parsed.dailyBoard),
+    // v99: 존 DLC 1단계 전용 활동 상태 — 구세이브(필드 없음)는 기본값으로 병합, 만료 버프는 정리
+    zoneDlc: sanitizeZoneDlcState(parsed.zoneDlc),
     lastSavedAt: safeNum(parsed.lastSavedAt, Date.now())
   };
 
@@ -435,6 +439,7 @@ export function createInitialState() {
     },
     furniturePlacements: { kitchen: {}, study: {}, terrace: {}, lounge: {} },
     limitedShop: { dateKey: '', bought: [] },
+    zoneDlc: createDefaultZoneDlcState(),
     mergeBoard: createInitialBoard(),
     discoveredRecipes: ['soup_1', 'bakery_1', 'tea_1'],
     orders: [],

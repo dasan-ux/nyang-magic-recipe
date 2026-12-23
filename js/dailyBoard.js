@@ -3,6 +3,8 @@
 
 import { getKstDateKey } from './limitedShop.js';
 import { saveState } from './storage.js';
+// v99: 행운 별빛 포션(별 획득 +50%)을 출석·퀘스트 보상에도 반영
+import { getStarGainMultiplier } from './zoneActivities.js';
 
 // 7일 출석 도장 보상 곡선 (1일차 → 7일차). 7일을 완주한 다음 날은 다시 1일차로 순환한다.
 export const STAMP_REWARDS = [
@@ -178,7 +180,8 @@ export function claimAttendance(state, dateKey = getKstDateKey()) {
   db.stampCount = day === 1 ? 1 : db.stampCount + 1;
   db.attendanceDateKey = dateKey;
 
-  state.stars = (state.stars || 0) + reward.stars;
+  const starsGained = Math.round(reward.stars * getStarGainMultiplier(state));
+  state.stars = (state.stars || 0) + starsGained;
   state.jelly = (state.jelly || 0) + reward.jelly;
   if (!state.stats) state.stats = {};
   state.stats.totalJellyEarned = (state.stats.totalJellyEarned || 0) + reward.jelly;
@@ -186,7 +189,7 @@ export function claimAttendance(state, dateKey = getKstDateKey()) {
   return {
     ok: true,
     day,
-    stars: reward.stars,
+    stars: starsGained,
     jelly: reward.jelly,
     weekComplete: day === STAMP_REWARDS.length
   };
@@ -202,7 +205,8 @@ export function claimQuest(state, questId, dateKey = getKstDateKey()) {
   if ((db.counts[questId] || 0) < def.target) return { ok: false, reason: 'incomplete' };
 
   db.claimedQuests.push(questId);
-  state.stars = (state.stars || 0) + def.rewardStars;
+  const questStars = Math.round(def.rewardStars * getStarGainMultiplier(state));
+  state.stars = (state.stars || 0) + questStars;
   state.jelly = (state.jelly || 0) + def.rewardJelly;
   if (!state.stats) state.stats = {};
   state.stats.totalJellyEarned = (state.stats.totalJellyEarned || 0) + def.rewardJelly;
@@ -210,7 +214,7 @@ export function claimQuest(state, questId, dateKey = getKstDateKey()) {
   return {
     ok: true,
     quest: def,
-    stars: def.rewardStars,
+    stars: questStars,
     jelly: def.rewardJelly,
     allQuestsDone: db.claimedQuests.length >= BOARD_QUESTS.length
   };
@@ -224,11 +228,12 @@ export function claimAllClear(state, dateKey = getKstDateKey()) {
   if (db.claimedQuests.length < BOARD_QUESTS.length) return { ok: false, reason: 'incomplete' };
 
   db.allClearClaimed = true;
-  state.stars = (state.stars || 0) + ALL_CLEAR_REWARD.stars;
+  const allClearStars = Math.round(ALL_CLEAR_REWARD.stars * getStarGainMultiplier(state));
+  state.stars = (state.stars || 0) + allClearStars;
   state.jelly = (state.jelly || 0) + ALL_CLEAR_REWARD.jelly;
   if (!state.stats) state.stats = {};
   state.stats.totalJellyEarned = (state.stats.totalJellyEarned || 0) + ALL_CLEAR_REWARD.jelly;
   saveState(state);
-  return { ok: true, stars: ALL_CLEAR_REWARD.stars, jelly: ALL_CLEAR_REWARD.jelly };
+  return { ok: true, stars: allClearStars, jelly: ALL_CLEAR_REWARD.jelly };
 }
 

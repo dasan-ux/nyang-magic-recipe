@@ -14,15 +14,15 @@ import { createInitialState, sanitizeLoadedState, importSaveCode, exportSaveCode
 
 const VALID_CATS = new Set(['mochi', 'oreo', 'kong', 'cloud', 'latte', 'snow', 'bori', 'peach']);
 
-test('존 구성: 마을 중앙 + 실험실 동/캠핑장 서/노래방 북/게임존 남, 전체 4200x3780', () => {
+test('존 구성: 마을 중앙 + 실험실 동/캠핑장 서/노래방 북/게임존 남, 전체 5400x3780', () => {
   assert.deepEqual(ZONES.map(z => z.id), ['village', 'lab', 'tent', 'karaoke', 'arcade']);
   assert.deepEqual(ZONES.map(z => z.dir), ['center', 'east', 'west', 'north', 'south']);
-  assert.equal(TOTAL_WORLD_WIDTH, 4200);
+  assert.equal(TOTAL_WORLD_WIDTH, 5400);
   assert.equal(TOTAL_WORLD_HEIGHT, 3780);
   const v = getZoneById('village');
   assert.deepEqual([v.x, v.y, v.width, v.height], [VILLAGE_X, VILLAGE_Y, 1800, 1260]);
   for (const zone of ZONES.slice(1)) {
-    assert.equal(zone.width, 1200, zone.id);
+    assert.equal(zone.width, 1800, zone.id); // 마을과 같은 크기
     assert.equal(zone.height, 1260, zone.id);
     assert.ok(zone.tabIcon?.endsWith('.svg'), `${zone.id} 탭 아이콘`);
     assert.ok(zone.mascot.img?.endsWith('.svg'), `${zone.id} 마스코트 이미지`);
@@ -91,7 +91,7 @@ test('카메라 경계: 오픈 존 + 다음 존 방향별 미리보기 560', () 
   // 실험실 오픈: 서쪽 캠핑장 미리보기까지 서쪽 확장
   const b2 = getCameraBounds({ unlockedZones: ['village', 'lab'] });
   assert.equal(b2.minX, VILLAGE_X - ZONE_PREVIEW_WIDTH);
-  assert.equal(b2.maxX, 4200);
+  assert.equal(b2.maxX, 5400);
   // 캠핑장까지 오픈: 북쪽 노래방 미리보기
   const b3 = getCameraBounds({ unlockedZones: ['village', 'lab', 'tent'] });
   assert.equal(b3.minX, 0);
@@ -101,7 +101,7 @@ test('카메라 경계: 오픈 존 + 다음 존 방향별 미리보기 560', () 
   assert.equal(b4.minY, 0);
   assert.equal(b4.maxY, VILLAGE_Y + 1260 + ZONE_PREVIEW_WIDTH);
   const all = { unlockedZones: ['village', 'lab', 'tent', 'karaoke', 'arcade'] };
-  assert.deepEqual(getCameraBounds(all), { minX: 0, minY: 0, maxX: 4200, maxY: 3780 });
+  assert.deepEqual(getCameraBounds(all), { minX: 0, minY: 0, maxX: 5400, maxY: 3780 });
   assert.equal(getNextLockedZone(all), null);
   assert.equal(getNextLockedZone({ unlockedZones: ['village', 'lab'] }).id, 'tent');
   // 미리보기 영역은 마을 맞닿은 쪽 560px

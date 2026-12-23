@@ -1,16 +1,16 @@
-// 냥이네 마법의 레시피 - 맵 확장 존 시스템 (v87 4방향 배치)
+// 냥이네 마법의 레시피 - 맵 확장 존 시스템 (v92: 존도 마을과 같은 1800x1260, 전체 5400x3780)
 // 마을(기존 1800x1260)을 중앙에 두고 실험실=동쪽, 캠핑장=서쪽, 노래방=북쪽, 게임존=남쪽에 배치한다.
 // 이 모듈은 DOM에 의존하지 않는 순수 데이터·로직만 담아 node:test로 단위 테스트할 수 있다.
 // 아트·이름·문구는 모두 이 프로젝트를 위해 새로 만든 오리지널이다. 존 배경은 assets/zones/*.svg 수채화 이미지.
 
 export const ZONE_WORLD_HEIGHT = 1260;
 export const VILLAGE_WIDTH = 1800;
-export const ZONE_WIDTH = 1200;
+export const ZONE_WIDTH = 1800; // v92: 마을(1800x1260)과 같은 크기
 export const ZONE_HEIGHT = 1260;
 // 마을의 월드 좌표 오프셋 (서쪽·북쪽 존이 들어갈 자리만큼 밀어 둔다)
-export const VILLAGE_X = ZONE_WIDTH;        // 1200
+export const VILLAGE_X = ZONE_WIDTH;        // 1800
 export const VILLAGE_Y = ZONE_HEIGHT;       // 1260
-export const TOTAL_WORLD_WIDTH = VILLAGE_X + VILLAGE_WIDTH + ZONE_WIDTH;   // 4200
+export const TOTAL_WORLD_WIDTH = VILLAGE_X + VILLAGE_WIDTH + ZONE_WIDTH;   // 5400
 export const TOTAL_WORLD_HEIGHT = VILLAGE_Y + ZONE_WORLD_HEIGHT + ZONE_HEIGHT; // 3780
 // 다음 잠긴 존을 카메라가 미리 보여줄 수 있는 폭(px) — 안개 너머 해금 카드가 보이는 정도
 export const ZONE_PREVIEW_WIDTH = 560;
@@ -154,7 +154,7 @@ export const ZONES = [
     shortName: '노래방',
     icon: '🎤',
     desc: '마이크 잡고 신나게 노래하는 무대 존',
-    x: VILLAGE_X + 300,
+    x: VILLAGE_X,
     y: 0,
     width: ZONE_WIDTH,
     height: ZONE_HEIGHT,
@@ -210,7 +210,7 @@ export const ZONES = [
     shortName: '게임존',
     icon: '🕹️',
     desc: '반짝이는 게임기가 줄지어 선 오락 존',
-    x: VILLAGE_X + 300,
+    x: VILLAGE_X,
     y: VILLAGE_Y + ZONE_WORLD_HEIGHT,
     width: ZONE_WIDTH,
     height: ZONE_HEIGHT,

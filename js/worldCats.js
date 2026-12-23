@@ -84,7 +84,7 @@ export function isWorldCatWalkable(x, y, zoneId = 'village') {
     if (x < b.x1 || x > b.x2 || y < b.y1 || y > b.y2) return false;
     const zone = getZoneById(zoneId);
     // 존 안내판(상단 중앙)과 시설 슬롯 자리를 피해 다닌다
-    if (x >= zone.x + 380 && x <= zone.x + 820 && y <= zone.y + 560) return false;
+    if (x >= zone.x + zone.width * 0.32 && x <= zone.x + zone.width * 0.68 && y <= zone.y + 560) return false;
     return true;
   }
   if (x < WALK_BOUNDS.x1 || x > WALK_BOUNDS.x2 || y < WALK_BOUNDS.y1 || y > WALK_BOUNDS.y2) return false;

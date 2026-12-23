@@ -147,11 +147,11 @@ function renderWorldTerrainSVG(period) {
 // ===== v84: 맵 확장 존 스트립 렌더 =====
 // 존 배경은 CSS 그라데이션 + 인라인 SVG 오리지널 테마 아트만 사용한다 (외부 이미지 없음).
 const ZONE_SLOT_POS = [
-  { x: 215, y: 790 }, { x: 600, y: 850 }, { x: 985, y: 790 }
+  { x: 330, y: 790 }, { x: 900, y: 850 }, { x: 1470, y: 790 }
 ];
 
-// 존 배경: 마을과 같은 동화 수채화 톤의 전용 이미지 (assets/zones/*.webp, 1200x1200)
-// 스트립(1200x1260)에 cover로 깔고 지면·길이 마을과 이어지도록 아래쪽을 맞춘다.
+// 존 배경: 마을과 같은 크기(1800x1260)·같은 동화 수채화 톤의 와이드 이미지.
+// 경계는 CSS 마스크 페더링으로 부드럽게 녹아든다 (점선 경계 없음).
 function renderZoneBg(zone) {
   if (!zone.bg) return '';
   return `<img class="zone-bg-img" src="./${zone.bg}" alt="" draggable="false" loading="lazy" />`;
@@ -231,6 +231,23 @@ function renderZoneStrip(state, zone) {
         ${renderZoneMascotSvg(zone)}
       ` : lockHtml}
     </section>`;
+}
+
+// v92: 네 모서리(북동·북서·남동·남서)는 안개 낀 숲 가장자리로 표현한다.
+// 존과 같은 1800x1260 타일 4개를 모서리에 깔고, 겹겹의 안개 그라데이션+퍼프가
+// 마을·존 쪽으로 옅어지며 사라져 빈 사각형 경계가 보이지 않는다.
+function renderCornerFog() {
+  const corners = [
+    { id: 'nw', x: 0, y: 0 }, { id: 'ne', x: TOTAL_WORLD_WIDTH - 1800, y: 0 },
+    { id: 'sw', x: 0, y: TOTAL_WORLD_HEIGHT - 1260 }, { id: 'se', x: TOTAL_WORLD_WIDTH - 1800, y: TOTAL_WORLD_HEIGHT - 1260 }
+  ];
+  const puffs = Array.from({ length: 14 }, (_, i) => {
+    const px = (i * 137) % 92 + 4, py = (i * 89) % 88 + 6, ps = 260 + (i % 5) * 130;
+    return `<span class="corner-fog-puff" style="left:${px}%; top:${py}%; width:${ps}px; height:${Math.round(ps * 0.55)}px;"></span>`;
+  }).join('');
+  return corners.map(c =>
+    `<div class="corner-fog corner-${c.id}" style="left:${c.x}px; top:${c.y}px;" aria-hidden="true">${puffs}</div>`
+  ).join('');
 }
 
 // 오픈된 존 + 다음 잠긴 존(미리보기)까지만 렌더한다
@@ -618,6 +635,7 @@ export function renderWorldMap(ctx) {
   return `
     <div class="world-viewport period-${period}" id="worldViewport">
       <div class="world-canvas" id="worldCanvas" style="width:${TOTAL_WORLD_WIDTH}px; height:${TOTAL_WORLD_HEIGHT}px;">
+        ${renderCornerFog()}
         ${renderZoneStrips(state)}
         <div class="village-layer" style="left:${VILLAGE_X}px; top:${VILLAGE_Y}px; width:${WORLD_WIDTH}px; height:${WORLD_HEIGHT}px;">
         ${renderWorldTerrainSVG(period)}

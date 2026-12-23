@@ -4,6 +4,7 @@ import { CATS, getCatDisplayName, formatNum } from '../data.js';
 import { ARCADE_CATEGORIES, ARCADE_GAMES, getTodayBonusGameIds } from '../games/arcadeCatalog.js';
 import { getTodayKey } from '../art/hiddenStages.js';
 import { icon } from '../art/icons.js';
+import { getCatImgPath } from '../art/cats.js';
 
 export function renderMinigameView(ctx) {
   const { state, activeArcadeId, arcadeCatFilter = 'all' } = ctx;
@@ -82,7 +83,7 @@ export function renderMinigameView(ctx) {
       <!-- 상단 플레이어 냥이 선택 & 랜덤 플레이 바 -->
       <div class="arcade-top-row">
         <button type="button" class="arcade-cat-picker" data-action="cycle-arcade-player-cat" title="터치하여 출전 고양이 변경">
-          <img src="./assets/cats/${playerCat.id}.png" alt="${playerCatName}" class="acp-img" />
+          <img src="${getCatImgPath(playerCat.id)}" alt="${playerCatName}" class="acp-img" />
           <div class="acp-text">
             <small>출전 고양이 ${ownedIds.length > 1 ? '· 탭하여 변경' : ''}</small>
             <strong>${playerCatName}</strong>

@@ -4,8 +4,24 @@ import { COSTUMES } from '../catalog.js';
 
 const STORY_INK = '#5A3E30';
 
+// v93: 존 해금 고양이는 수채화 스프라이트를 SVG 래퍼로 싣는다 (텍스트 푸시 제약)
+const ZONE_CAT_IMG = {
+  podo: './assets/zones/cats/cat-podo.svg',
+  soli: './assets/zones/cats/cat-soli.svg',
+  melo: './assets/zones/cats/cat-melo.svg',
+  soda: './assets/zones/cats/cat-soda.svg'
+};
+
 export function getCatImgPath(catId) {
-  return `./assets/cats/${catId}.png`;
+  return ZONE_CAT_IMG[catId] || `./assets/cats/${catId}.png`;
+}
+export const ZONE_CAT_IDS_ART = Object.keys(ZONE_CAT_IMG);
+export function getPoseImgPath(catId, pose) {
+  if (ZONE_CAT_IMG[catId]) {
+    const p = ['sleep','wink','walk_a','walk_b','run'].includes(pose) ? pose : 'walk_a';
+    return `./assets/zones/cats/poses/${catId}_${p}.svg`;
+  }
+  return `./assets/cats/poses/${catId}_${pose}.png`;
 }
 
 // ===== 의상 262종 수채화 PNG (v65→v73) — COSTUMES(catalog.js) 262종 id ↔ assets/costumes/{id}.png 1:1 매핑 =====
@@ -368,6 +384,39 @@ export const CAT_ANCHORS = {
     glasses: { x: 56.2, y: 29.0, s: 0.45, rot: 0 },
     neck:    { x: 56.2, y: 46.0, s: 0.52, rot: 0 },
     aura:    { x: 56.0, y: 34.0, s: 0.94, rot: 0 }
+  },
+  // v93 존 고양이: 정면 스프라이트(머리 중앙 x≈48, 귀 끝 y≈8, 눈 y≈27, 목 y≈45) 기준 앵커
+  podo: {
+    hat:     { x: 48.0, y: 10.5, s: 0.44, rot: 0 },
+    ribbon:  { x: 37.0, y: 11.0, s: 0.35, rot: -22 },
+    flower:  { x: 48.0, y: 13.0, s: 0.47, rot: 0 },
+    glasses: { x: 48.0, y: 27.0, s: 0.42, rot: 0 },
+    neck:    { x: 48.0, y: 45.0, s: 0.50, rot: 0 },
+    aura:    { x: 48.0, y: 34.0, s: 0.92, rot: 0 }
+  },
+  soli: {
+    hat:     { x: 48.0, y: 10.5, s: 0.44, rot: 0 },
+    ribbon:  { x: 59.0, y: 11.0, s: 0.35, rot: 22 },
+    flower:  { x: 48.0, y: 13.0, s: 0.47, rot: 0 },
+    glasses: { x: 48.0, y: 27.0, s: 0.42, rot: 0 },
+    neck:    { x: 48.0, y: 45.0, s: 0.50, rot: 0 },
+    aura:    { x: 48.0, y: 34.0, s: 0.92, rot: 0 }
+  },
+  melo: {
+    hat:     { x: 48.0, y: 10.5, s: 0.44, rot: 0 },
+    ribbon:  { x: 37.0, y: 11.0, s: 0.35, rot: -22 },
+    flower:  { x: 48.0, y: 13.0, s: 0.47, rot: 0 },
+    glasses: { x: 48.0, y: 27.0, s: 0.42, rot: 0 },
+    neck:    { x: 48.0, y: 45.0, s: 0.50, rot: 0 },
+    aura:    { x: 48.0, y: 34.0, s: 0.92, rot: 0 }
+  },
+  soda: {
+    hat:     { x: 48.0, y: 10.5, s: 0.44, rot: 0 },
+    ribbon:  { x: 59.0, y: 11.0, s: 0.35, rot: 22 },
+    flower:  { x: 48.0, y: 13.0, s: 0.47, rot: 0 },
+    glasses: { x: 48.0, y: 27.0, s: 0.42, rot: 0 },
+    neck:    { x: 48.0, y: 45.0, s: 0.50, rot: 0 },
+    aura:    { x: 48.0, y: 34.0, s: 0.92, rot: 0 }
   }
 };
 
@@ -1106,16 +1155,40 @@ const POSE_SETS = {
   bori: buildStandardPoseSet('bori'),
   peach: buildStandardPoseSet('peach')
 };
+// v95 존 고양이 포즈 (walk_a/walk_b 교차 걸음 + run 도약, sleep/wink 유지)
+function buildZonePoseSet(catId) {
+  const walkAnchors = {
+    hat: { x: 70, y: 18, s: 0.36, rot: 4 }, ribbon: { x: 59, y: 17, s: 0.30, rot: -22 },
+    flower: { x: 70, y: 20, s: 0.38, rot: 4 }, glasses: { x: 76, y: 36, s: 0.34, rot: 0 },
+    neck: { x: 66, y: 52, s: 0.40, rot: -10 }, aura: { x: 50, y: 50, s: 0.92, rot: 0 } };
+  return {
+    wink: { src: getPoseImgPath(catId, 'wink'), anchors: {
+      hat: { x: 50, y: 12, s: 0.44, rot: 0 }, ribbon: { x: 38, y: 13, s: 0.35, rot: -22 },
+      flower: { x: 50, y: 15, s: 0.47, rot: 0 }, glasses: { x: 50, y: 30, s: 0.42, rot: 0 },
+      neck: { x: 50, y: 50, s: 0.50, rot: 0 }, aura: { x: 50, y: 40, s: 0.92, rot: 0 } } },
+    walkA: { src: getPoseImgPath(catId, 'walk_a'), anchors: walkAnchors },
+    walkB: { src: getPoseImgPath(catId, 'walk_b'), anchors: walkAnchors },
+    run: { src: getPoseImgPath(catId, 'run'), anchors: {
+      hat: { x: 74, y: 30, s: 0.34, rot: 6 }, ribbon: { x: 63, y: 33, s: 0.28, rot: -22 },
+      flower: { x: 74, y: 32, s: 0.36, rot: 6 }, glasses: { x: 80, y: 46, s: 0.33, rot: 0 },
+      neck: { x: 70, y: 60, s: 0.38, rot: -10 }, aura: { x: 52, y: 56, s: 0.92, rot: 0 } } },
+    sleep: { src: getPoseImgPath(catId, 'sleep'), anchors: {
+      hat: { x: 34, y: 34, s: 0.42, rot: -18 }, ribbon: { x: 46, y: 32, s: 0.34, rot: -8 },
+      flower: { x: 34, y: 36, s: 0.45, rot: -18 }, glasses: { x: 36, y: 52, s: 0.40, rot: -10 },
+      neck: { x: 48, y: 62, s: 0.45, rot: 40 }, aura: { x: 50, y: 55, s: 0.95, rot: 0 } } }
+  };
+}
+for (const id of ZONE_CAT_IDS_ART) POSE_SETS[id] = buildZonePoseSet(id);
 
 export const POSE_CAT_IDS = Object.keys(POSE_SETS);
 
 // 포즈 이미지 경로 → 포즈 키 (sit 원본 이미지는 null → 앉은 자세 앵커 사용)
 export function getPoseKeyFromSrc(src = '') {
-  if (/_sleep\.png$/.test(src)) return 'sleep';
-  if (/_wink\.png$/.test(src)) return 'wink';
-  if (/_walk_a\.png$/.test(src)) return 'walkA';
-  if (/_walk_b\.png$/.test(src)) return 'walkB';
-  if (/_run\.png$/.test(src)) return 'run';
+  if (/_sleep\.(png|svg)$/.test(src)) return 'sleep';
+  if (/_wink\.(png|svg)$/.test(src)) return 'wink';
+  if (/_walk(_a)?\.(png|svg)$/.test(src)) return 'walkA';
+  if (/_walk_b\.(png|svg)$/.test(src)) return 'walkB';
+  if (/_run\.(png|svg)$/.test(src)) return 'run';
   return null;
 }
 

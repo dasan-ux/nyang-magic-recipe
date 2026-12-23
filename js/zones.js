@@ -1,16 +1,16 @@
-// 냥이네 마법의 레시피 - 맵 확장 존 시스템 (v87 4방향 배치)
+// 냥이네 마법의 레시피 - 맵 확장 존 시스템 (v92: 존도 마을과 같은 1800x1260, 전체 5400x3780)
 // 마을(기존 1800x1260)을 중앙에 두고 실험실=동쪽, 캠핑장=서쪽, 노래방=북쪽, 게임존=남쪽에 배치한다.
 // 이 모듈은 DOM에 의존하지 않는 순수 데이터·로직만 담아 node:test로 단위 테스트할 수 있다.
 // 아트·이름·문구는 모두 이 프로젝트를 위해 새로 만든 오리지널이다. 존 배경은 assets/zones/*.svg 수채화 이미지.
 
 export const ZONE_WORLD_HEIGHT = 1260;
 export const VILLAGE_WIDTH = 1800;
-export const ZONE_WIDTH = 1200;
+export const ZONE_WIDTH = 1800; // v92: 마을(1800x1260)과 같은 크기
 export const ZONE_HEIGHT = 1260;
 // 마을의 월드 좌표 오프셋 (서쪽·북쪽 존이 들어갈 자리만큼 밀어 둔다)
-export const VILLAGE_X = ZONE_WIDTH;        // 1200
+export const VILLAGE_X = ZONE_WIDTH;        // 1800
 export const VILLAGE_Y = ZONE_HEIGHT;       // 1260
-export const TOTAL_WORLD_WIDTH = VILLAGE_X + VILLAGE_WIDTH + ZONE_WIDTH;   // 4200
+export const TOTAL_WORLD_WIDTH = VILLAGE_X + VILLAGE_WIDTH + ZONE_WIDTH;   // 5400
 export const TOTAL_WORLD_HEIGHT = VILLAGE_Y + ZONE_WORLD_HEIGHT + ZONE_HEIGHT; // 3780
 // 다음 잠긴 존을 카메라가 미리 보여줄 수 있는 폭(px) — 안개 너머 해금 카드가 보이는 정도
 export const ZONE_PREVIEW_WIDTH = 560;
@@ -154,7 +154,7 @@ export const ZONES = [
     shortName: '노래방',
     icon: '🎤',
     desc: '마이크 잡고 신나게 노래하는 무대 존',
-    x: VILLAGE_X + 300,
+    x: VILLAGE_X,
     y: 0,
     width: ZONE_WIDTH,
     height: ZONE_HEIGHT,
@@ -210,7 +210,7 @@ export const ZONES = [
     shortName: '게임존',
     icon: '🕹️',
     desc: '반짝이는 게임기가 줄지어 선 오락 존',
-    x: VILLAGE_X + 300,
+    x: VILLAGE_X,
     y: VILLAGE_Y + ZONE_WORLD_HEIGHT,
     width: ZONE_WIDTH,
     height: ZONE_HEIGHT,
@@ -373,6 +373,37 @@ export function getZoneIncomePerSec(state) {
     }
   }
   return Number(total.toFixed(1));
+}
+
+// v93: 존을 열어야만 만날 수 있는 신규 고양이 (존별 1마리, 마스코트와 별개 수집 고양이)
+export const ZONE_CAT_IDS = { lab: 'podo', tent: 'soli', karaoke: 'melo', arcade: 'soda' };
+
+// 열린 존의 신규 고양이를 가족으로 맞이한다. 이미 보유 중이면 건드리지 않는다.
+// 반환: 이번에 새로 맞이한 고양이 id 목록
+export function grantUnlockedZoneCats(state) {
+  if (!state || typeof state !== 'object') return [];
+  if (!Array.isArray(state.ownedCats)) state.ownedCats = [];
+  if (!state.catExp || typeof state.catExp !== 'object') state.catExp = {};
+  if (!state.catCostumes || typeof state.catCostumes !== 'object') state.catCostumes = {};
+  if (!state.catCare || typeof state.catCare !== 'object') state.catCare = {};
+  if (!state.catZones || typeof state.catZones !== 'object') state.catZones = {};
+  const granted = [];
+  if (Object.keys(ZONE_CAT_IDS).some(z => isZoneUnlocked(state, z))) {
+    if (!Array.isArray(state.unlockedFloors)) state.unlockedFloors = ['kitchen'];
+    if (!state.unlockedFloors.includes('lounge')) state.unlockedFloors.push('lounge');
+  }
+  for (const [zoneId, catId] of Object.entries(ZONE_CAT_IDS)) {
+    if (!isZoneUnlocked(state, zoneId)) continue;
+    if (!state.ownedCats.includes(catId)) {
+      state.ownedCats.push(catId);
+      granted.push(catId);
+    }
+    if (typeof state.catExp[catId] !== 'number') state.catExp[catId] = 0;
+    if (!state.catCostumes[catId]) state.catCostumes[catId] = 'none';
+    if (!state.catCare[catId]) state.catCare[catId] = { lastFedAt: Date.now(), lastPetAt: Date.now() };
+    if (!state.catZones[catId]) state.catZones[catId] = zoneId;
+  }
+  return granted;
 }
 
 // 고양이가 산책할 존: 배치 지정이 있고 그 존이 열려 있을 때만 해당 존, 아니면 마을

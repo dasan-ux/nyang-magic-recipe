@@ -14,15 +14,15 @@ import { createInitialState, sanitizeLoadedState, importSaveCode, exportSaveCode
 
 const VALID_CATS = new Set(['mochi', 'oreo', 'kong', 'cloud', 'latte', 'snow', 'bori', 'peach']);
 
-test('존 구성: 마을 중앙 + 실험실 동/캠핑장 서/노래방 북/게임존 남, 전체 4200x3780', () => {
+test('존 구성: 마을 중앙 + 실험실 동/캠핑장 서/노래방 북/게임존 남, 전체 5400x3780', () => {
   assert.deepEqual(ZONES.map(z => z.id), ['village', 'lab', 'tent', 'karaoke', 'arcade']);
   assert.deepEqual(ZONES.map(z => z.dir), ['center', 'east', 'west', 'north', 'south']);
-  assert.equal(TOTAL_WORLD_WIDTH, 4200);
+  assert.equal(TOTAL_WORLD_WIDTH, 5400);
   assert.equal(TOTAL_WORLD_HEIGHT, 3780);
   const v = getZoneById('village');
   assert.deepEqual([v.x, v.y, v.width, v.height], [VILLAGE_X, VILLAGE_Y, 1800, 1260]);
   for (const zone of ZONES.slice(1)) {
-    assert.equal(zone.width, 1200, zone.id);
+    assert.equal(zone.width, 1800, zone.id); // 마을과 같은 크기
     assert.equal(zone.height, 1260, zone.id);
     assert.ok(zone.tabIcon?.endsWith('.svg'), `${zone.id} 탭 아이콘`);
     assert.ok(zone.mascot.img?.endsWith('.svg'), `${zone.id} 마스코트 이미지`);
@@ -91,7 +91,7 @@ test('카메라 경계: 오픈 존 + 다음 존 방향별 미리보기 560', () 
   // 실험실 오픈: 서쪽 캠핑장 미리보기까지 서쪽 확장
   const b2 = getCameraBounds({ unlockedZones: ['village', 'lab'] });
   assert.equal(b2.minX, VILLAGE_X - ZONE_PREVIEW_WIDTH);
-  assert.equal(b2.maxX, 4200);
+  assert.equal(b2.maxX, 5400);
   // 캠핑장까지 오픈: 북쪽 노래방 미리보기
   const b3 = getCameraBounds({ unlockedZones: ['village', 'lab', 'tent'] });
   assert.equal(b3.minX, 0);
@@ -101,7 +101,7 @@ test('카메라 경계: 오픈 존 + 다음 존 방향별 미리보기 560', () 
   assert.equal(b4.minY, 0);
   assert.equal(b4.maxY, VILLAGE_Y + 1260 + ZONE_PREVIEW_WIDTH);
   const all = { unlockedZones: ['village', 'lab', 'tent', 'karaoke', 'arcade'] };
-  assert.deepEqual(getCameraBounds(all), { minX: 0, minY: 0, maxX: 4200, maxY: 3780 });
+  assert.deepEqual(getCameraBounds(all), { minX: 0, minY: 0, maxX: 5400, maxY: 3780 });
   assert.equal(getNextLockedZone(all), null);
   assert.equal(getNextLockedZone({ unlockedZones: ['village', 'lab'] }).id, 'tent');
   // 미리보기 영역은 마을 맞닿은 쪽 560px
@@ -227,7 +227,7 @@ test('스토리지 마이그레이션: 유효한 존 진행도는 보존, 오염
   });
   assert.deepEqual(state.unlockedZones, ['village', 'lab']);
   assert.deepEqual(state.zoneItems, { lab: { machine: 'lab_machine_pro' } });
-  assert.deepEqual(state.catZones, { kong: 'lab' });
+  assert.deepEqual(state.catZones, { kong: 'lab', podo: 'lab' }); // v93 존 고양이 자동 합류
   assert.ok(state.zoneOwnedItems.lab.includes('lab_machine_pro'));
 });
 
@@ -259,7 +259,7 @@ test('백업 코드 호환: 구버전 코드 가져오기 시 존 기본값, 새
     const importedNew = importSaveCode(exportSaveCode(progressed));
     assert.deepEqual(importedNew.unlockedZones, ['village', 'lab']);
     assert.deepEqual(importedNew.zoneItems, { lab: { flask: 'lab_flask_basic' } });
-    assert.deepEqual(importedNew.catZones, { mochi: 'lab' });
+    assert.deepEqual(importedNew.catZones, { mochi: 'lab', podo: 'lab' }); // v93: 실험실 고양이 자동 합류
   } finally {
     delete globalThis.localStorage;
   }
@@ -269,4 +269,67 @@ test('존 좌표 헬퍼: getZoneById', () => {
   assert.equal(getZoneById('lab').x, VILLAGE_X + 1800);
   assert.equal(getZoneById('arcade').y + getZoneById('arcade').height, TOTAL_WORLD_HEIGHT);
   assert.equal(getZoneById('nope'), null);
+});
+
+import { ZONE_CAT_IDS, grantUnlockedZoneCats } from '../js/zones.js';
+import { CATS } from '../js/data.js';
+
+test('v93 존 고양이: 존별 1마리, 존 해금 시에만 지급, 기존 세이브 자동 지급', () => {
+  assert.deepEqual(ZONE_CAT_IDS, { lab: 'podo', tent: 'soli', karaoke: 'melo', arcade: 'soda' });
+  for (const [zoneId, catId] of Object.entries(ZONE_CAT_IDS)) {
+    const cat = CATS.find(c => c.id === catId);
+    assert.ok(cat, catId);
+    assert.equal(cat.zoneId, zoneId);
+    assert.ok(cat.floor && cat.spot && cat.quotes.length && cat.diaries.length, `${catId} 쉐어하우스 데이터`);
+  }
+  // 존이 잠겨 있으면 지급 없음
+  const fresh = createInitialState();
+  assert.deepEqual(grantUnlockedZoneCats(fresh), []);
+  assert.ok(!fresh.ownedCats.includes('podo'));
+  // 존 해금 시 지급 + 배치 존/의상/케어 초기화, 중복 지급 없음
+  fresh.unlockedZones.push('lab');
+  assert.deepEqual(grantUnlockedZoneCats(fresh), ['podo']);
+  assert.ok(fresh.ownedCats.includes('podo'));
+  assert.equal(fresh.catZones.podo, 'lab');
+  assert.equal(fresh.catCostumes.podo, 'none');
+  assert.deepEqual(grantUnlockedZoneCats(fresh), []);
+  // 기존 세이브(존만 열려 있고 고양이 없음) 로드 시 자동 지급
+  const loaded = sanitizeLoadedState({ ownedCats: ['mochi'], unlockedZones: ['village', 'lab', 'tent'] });
+  assert.ok(loaded.ownedCats.includes('podo') && loaded.ownedCats.includes('soli'));
+  assert.ok(!loaded.ownedCats.includes('melo'));
+  // 잠긴 존 고양이가 세이브에 있어도 제거
+  const hacked = sanitizeLoadedState({ ownedCats: ['mochi', 'soda'], unlockedZones: ['village'] });
+  assert.ok(!hacked.ownedCats.includes('soda'));
+  // 백업 코드 왕복 보존
+  const code = exportSaveCode(loaded);
+  const restored = importSaveCode(code);
+  assert.ok(restored.ownedCats.includes('podo') && restored.ownedCats.includes('soli'));
+});
+
+import { HOUSE_FLOORS } from '../js/data.js';
+import { POSE_CAT_IDS, getPoseImgPath, getPoseKeyFromSrc } from '../js/art/cats.js';
+import fs from 'node:fs';
+test('v94 존 고양이 포즈 + 4층 존 라운지', () => {
+  for (const catId of Object.values(ZONE_CAT_IDS)) {
+    assert.ok(POSE_CAT_IDS.includes(catId), catId);
+    assert.equal(CATS.find(c => c.id === catId).floor, 'lounge');
+    for (const pose of ['walk_a', 'walk_b', 'run', 'sleep', 'wink']) {
+      const p = getPoseImgPath(catId, pose);
+      assert.ok(fs.existsSync(new URL('../' + p.replace('./', ''), import.meta.url)), p);
+    }
+    assert.equal(getPoseKeyFromSrc(getPoseImgPath(catId, 'walk_a')), 'walkA');
+    assert.equal(getPoseKeyFromSrc(getPoseImgPath(catId, 'walk_b')), 'walkB');
+    assert.equal(getPoseKeyFromSrc(getPoseImgPath(catId, 'run')), 'run');
+    assert.notEqual(getPoseImgPath(catId, 'walk_a'), getPoseImgPath(catId, 'walk_b'));
+    assert.notEqual(getPoseImgPath(catId, 'run'), getPoseImgPath(catId, 'walk_a'));
+  }
+  const lounge = HOUSE_FLOORS.find(f => f.id === 'lounge');
+  assert.deepEqual(lounge.cats, ['podo', 'soli', 'melo', 'soda']);
+  const loaded = sanitizeLoadedState({ ownedCats: ['mochi'], unlockedZones: ['village', 'lab'] });
+  assert.ok(loaded.unlockedFloors.includes('lounge'));
+  assert.ok(loaded.equippedByFloor.lounge.wallpaper);
+  const restored = importSaveCode(exportSaveCode(loaded));
+  assert.ok(restored.unlockedFloors.includes('lounge') && restored.ownedCats.includes('podo'));
+  const fresh = createInitialState();
+  assert.ok(!fresh.unlockedFloors.includes('lounge'));
 });

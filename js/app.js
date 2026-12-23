@@ -57,6 +57,11 @@ import {
   tickZoneEvents, claimZoneEvent, getActiveZoneEvent, getActiveZoneEventForZone,
   renderZoneEventModal, renderZoneEventChip, renderVillageEventBanner, formatEventRemaining
 } from './zoneEvents.js';
+// v102: 존 DLC 4단계 — 마스코트 스토리·전용 퀘스트
+import {
+  ZONE_QUEST_ORDER, claimZoneQuest, renderZoneQuestModal, syncZoneQuestReady,
+  getZoneQuestsSummary, getZoneQuestZoneSummary
+} from './zoneQuests.js';
 import { renderMergeView, canFulfillOrder } from './views/mergeView.js';
 import { renderCatsView } from './views/catsView.js';
 import { renderMinigameView } from './views/minigameView.js';
@@ -69,7 +74,7 @@ import { initWeatherSkyFx, setWeatherSnapshot, cycleWeatherPreview, syncWeatherF
 import { mountWorldCats, syncWorldCatsPaused, stepWorldCats, stepZoneMascots, reactWorldCat } from './worldCats.js';
 
 // ===== 앱 버전 · 패치 노트 (새 버전 배포 시 APP_VERSION과 sw.js CACHE_NAME을 함께 올려요) =====
-const APP_VERSION = 'v101';
+const APP_VERSION = 'v102';
 const APP_VERSION_STORAGE_KEY = 'nyang_seen_version';
 const NEWS_DATE_STORAGE_KEY = 'nyang_last_news_date';
 const GUESTBOOK_NICK_KEY = 'nyang_guestbook_nick_v1';
@@ -77,11 +82,11 @@ const GUESTBOOK_CAT_KEY = 'nyang_guestbook_cat_v1';
 const PHOTO_FRAME_KEY = 'nyang_photo_frame_v1';
 const PHOTO_MEMO_KEY = 'nyang_photo_memo_v1';
 const PATCH_NOTES = [
-  { icon: '🎪', text: '「돌발 깜짝 이벤트」가 찾아와요! 해금한 4개 존(실험실·캠핑장·노래방·게임존) 중 한 곳에 3~5분 간격으로 시간 한정 이벤트가 열려요. (첫 접속 시 바로 1건!)' },
-  { icon: '🔔', text: '이벤트가 열리면 하단 독 존 탭에 반짝이는 빨간/골드 `!` 배지가 뜨고, 메인 마을 위에는 1줄 안내 칩(예: 🔥 캠핑장 깜짝 이벤트 · 9:42)이 떠요. 칩을 누르면 그 존으로 바로 이동!' },
-  { icon: '✨', text: '존 테마별 이벤트 8종 — 🧚 반짝 요정 연구원의 방문 · 🫧 황금 버블 폭주 타임 · 🐈 희귀 손님 고양이 · 🏆 황금 어군 떼 · 🎸 깜짝 게릴라 콘서트 · 🌙 달빛 앙코르 타임 · 🎁 럭키 캡슐 보너스 타임 · 🧰 레트로 대박 보물상자!' },
-  { icon: '⏳', text: '이벤트는 10~15분 한정! 존의 `✨ 이벤트 참여` 버튼을 눌러 원탭으로 별·젤리·에너지·하트·물약·간식·물고기·응원/기분 버프를 받고, v100 존 수집 도감 신규 등록과 NEW 배지도 함께 챙겨요.' },
-  { icon: '💾', text: '새로고침해도 진행 중인 이벤트·남은 시간·참여 횟수가 그대로 유지되고, 잠긴 존에는 이벤트가 절대 나타나지 않아요. 다음 v102에서는 이벤트 참여 횟수로 마스코트 퀘스트를 이어가요!' }
+  { icon: '📜', text: '「마스코트 스토리」가 열렸어요! 🧪 비커 · 🔥 모닥이 · 🎤 에코 · 🕹️ 픽셀이 각 3화(총 12개) 스토리 미니 퀘스트를 들려줘요.' },
+  { icon: '📜', text: '존의 마스코트를 톡 누르거나, 존 활동 모달 헤더의 `📜 퀘스트` 버튼(보상 대기 시 빨간 `!` 배지!)으로 열 수 있어요. 물약 조제·낚시·공연·캡슐 뽑기와 수집 도감, 깜짝 이벤트 참여 기록이 그대로 진행도가 돼요!' },
+  { icon: '🎁', text: '1화 → 2화 → 3화 순서대로 `🎁 보상 받기`! 별·젤리·에너지·물약·간식·물고기·무료 뽑기권을 받아요.' },
+  { icon: '🏅', text: '3화 완주 시 영구 칭호 — 수석 연금술사 · 별빛 캠프장지기 · 냥냥 슈퍼스타 · 레트로 챔피언! 칭호마다 전체 수익 +5%, 네 마스코트 올클리어 시 +20% CPS가 실제 수익에 반영돼요.' },
+  { icon: '📖', text: '마을 게시판 도감·쿠폰 탭에 「📜 마스코트 스토리 X/12 · 칭호 Y/4」 요약 배너를 추가했어요. 진행 상황은 새로고침해도 그대로 유지돼요!' }
 ];
 
 const { state: initialState, offlineReward: initialOffline } = loadState();
@@ -196,7 +201,10 @@ const app = {
   zoneCodexTab: 'all',
   zoneCodexFresh: [],
   // v101 돌발 깜짝 이벤트 참여 결과 (모달 결과 화면용, 닫으면 비운다)
-  zoneEventResult: null
+  zoneEventResult: null,
+  // v102 마스코트 스토리 퀘스트 모달 탭 · 방금 받은 보상 결과
+  zoneQuestTab: 'lab',
+  zoneQuestResult: null
 };
 
 function createZaUi() {
@@ -2663,6 +2671,8 @@ function renderModal() {
     modalRoot.innerHTML = renderZoneCodexModal(app.state, { tab: app.zoneCodexTab, freshIds: app.zoneCodexFresh }, { now: Date.now() });
   } else if (m.type === 'zone-event') {
     modalRoot.innerHTML = renderZoneEventModal(app.state, m, { now: Date.now(), result: app.zoneEventResult });
+  } else if (m.type === 'zone-quest') {
+    modalRoot.innerHTML = renderZoneQuestModal(app.state, { zoneId: app.zoneQuestTab }, { now: Date.now(), result: app.zoneQuestResult });
   } else if (m.type === 'photo-card') {
     modalRoot.innerHTML = renderPhotoCardModal({
       frame: app.photoCard.frame,
@@ -3332,6 +3342,7 @@ function goHomeScreen() {
     }
     if (prevType === 'zone-codex') app.zoneCodexFresh = [];
     if (prevType === 'zone-event') app.zoneEventResult = null;
+    if (prevType === 'zone-quest') app.zoneQuestResult = null;
     app.modal = null;
   }
 
@@ -4295,6 +4306,16 @@ function closeActiveModal() {
     }
   }
   if (prevType === 'zone-event') app.zoneEventResult = null;
+  if (prevType === 'zone-quest') {
+    // v102: 존 활동 모달에서 퀘스트를 열었으면 닫을 때 그 모달로 되돌아간다
+    const ret = app.modal && app.modal.returnTo;
+    app.zoneQuestResult = null;
+    if (ret && ret.type === 'zone-activity') {
+      app.modal = ret;
+      renderModal();
+      return;
+    }
+  }
   app.modal = null;
   if (prevType === 'arcade-result') {
     stopArcadeGame();
@@ -4494,6 +4515,7 @@ function syncZoneDlcTick() {
   let stateChanged = false;
   if (ensureZoneDlcDaily(app.state, now)) stateChanged = true;
   if (pruneExpiredBuffs(app.state, now) > 0) stateChanged = true;
+  if (syncZoneQuestReady(app.state)) stateChanged = true;
 
   document.querySelectorAll('[data-buff-ends]').forEach(el => {
     const ends = Number(el.dataset.buffEnds) || 0;
@@ -4502,6 +4524,7 @@ function syncZoneDlcTick() {
   });
 
   syncZoneActivityChipsDOM();
+  syncZoneQuestUI(now);
   if (stateChanged) {
     syncVillageBuffUI();
     if (app.modal && app.modal.type === 'zone-activity' && !app.zoneActivity.karaoke && !app.zoneActivity.fishStartAt) renderModal();
@@ -4522,6 +4545,33 @@ function syncZoneDlcTick() {
   if (needRerender && app.modal && app.modal.type === 'zone-activity' && !app.zoneActivity.karaoke && !app.zoneActivity.fishStartAt) {
     renderModal();
   }
+}
+
+// ===== v102: 마스코트 스토리 퀘스트 — 마스코트/버튼 배지·진행도 제자리 동기화 =====
+function syncZoneQuestUI() {
+  document.querySelectorAll('[data-mascot-quest-badge]').forEach(el => {
+    const zoneId = el.dataset.mascotQuestBadge;
+    const zs = getZoneQuestZoneSummary(app.state, zoneId);
+    el.hidden = !(zs && zs.readyCount > 0);
+  });
+  document.querySelectorAll('.zone-mascot[data-mascot-zone]').forEach(el => {
+    const zs = getZoneQuestZoneSummary(app.state, el.dataset.mascotZone);
+    el.classList.toggle('has-quest-ready', !!(zs && zs.readyCount > 0));
+  });
+  document.querySelectorAll('.za-quest-btn').forEach(btn => {
+    const zs = getZoneQuestZoneSummary(app.state, btn.dataset.zone);
+    if (!zs) return;
+    const hasReady = zs.readyCount > 0;
+    let badge = btn.querySelector('[data-zone-quest-badge]');
+    if (hasReady && !badge) {
+      btn.insertAdjacentHTML('beforeend', '<span class="za-quest-badge" data-zone-quest-badge>!</span>');
+    } else if (!hasReady && badge) {
+      badge.remove();
+    }
+    btn.classList.toggle('has-ready', hasReady);
+    const prog = btn.querySelector('.za-quest-btn-prog');
+    if (prog) prog.textContent = zs.cleared ? '✓' : `${zs.claimedCount}/${zs.total}`;
+  });
 }
 
 // ===== v101: 돌발 깜짝 이벤트 — 배지·칩·안내 칩을 월드 재렌더 없이 제자리 동기화 =====
@@ -5122,6 +5172,75 @@ document.addEventListener('click', (e) => {
         renderModal();
         return;
       }
+
+      // ===== v102: 마스코트 스토리·전용 퀘스트 =====
+      case 'open-zone-quest': {
+        const wantZone = btn.dataset.zone || '';
+        const zone = getZoneById(wantZone);
+        let targetZone = zone && zone.id !== 'village' ? zone.id : '';
+        if (targetZone && !isZoneUnlocked(app.state, targetZone)) {
+          audio.miss();
+          showToast('먼저 이 존을 열어야 해요!');
+          return;
+        }
+        if (!targetZone) {
+          // 게시판 요약 배너에서 열면: 보상 받을 준비가 된 마스코트 → 진행 중인 마스코트 순
+          const summary = getZoneQuestsSummary(app.state);
+          const unlocked = ZONE_QUEST_ORDER.filter(zid => isZoneUnlocked(app.state, zid));
+          targetZone = unlocked.find(zid => summary.zones[zid].readyCount > 0)
+            || unlocked.find(zid => !summary.zones[zid].cleared)
+            || unlocked[0] || 'lab';
+        }
+        audio.pop();
+        const prevActivity = app.modal && app.modal.type === 'zone-activity' ? app.modal : null;
+        app.zoneQuestTab = targetZone;
+        app.zoneQuestResult = null;
+        app.modal = { type: 'zone-quest', zoneId: targetZone, returnTo: prevActivity };
+        renderModal();
+        return;
+      }
+
+      case 'zone-quest-tab': {
+        const zid = btn.dataset.zone;
+        if (!ZONE_QUEST_ORDER.includes(zid) || !isZoneUnlocked(app.state, zid)) return;
+        audio.pop();
+        app.zoneQuestTab = zid;
+        app.zoneQuestResult = null;
+        renderModal();
+        return;
+      }
+
+      case 'claim-zone-quest': {
+        const res = claimZoneQuest(app.state, btn.dataset.questId, Date.now(), { maxEnergy: getMaxEnergy(app.state) });
+        if (!res.ok) {
+          audio.miss();
+          if (res.reason === 'claimed') showToast('이미 보상을 받은 퀘스트예요!');
+          else if (res.reason === 'locked') showToast('이전 화를 먼저 완료해 주세요!');
+          else if (res.reason === 'locked_zone') showToast('먼저 이 존을 열어야 해요!');
+          else if (res.reason === 'not_ready') showToast(`아직 조건을 채우지 못했어요 (${res.progress}/${res.total})`);
+          else showToast('지금은 보상을 받을 수 없어요.');
+          renderModal();
+          return;
+        }
+        if (res.title || res.newCodex.length) audio.fanfare(); else audio.chime();
+        announceNewCodex(res.newCodex);
+        if (res.title) showToast(`🏅 영구 칭호 「${res.title.name}」 획득! 전체 수익 +${res.title.cpsPct}%`);
+        else showToast(`📜 ${res.quest.episode}화 「${res.quest.title}」 완료!`);
+        app.zoneQuestResult = res;
+        logUserActivity('zone', `마스코트 퀘스트 ${res.quest.episode}화 '${res.quest.title}' 보상을 받았어요!`);
+        saveState(app.state);
+        updateHeaderOnly();
+        syncVillageBuffUI();
+        syncZoneQuestUI();
+        renderModal();
+        return;
+      }
+
+      case 'zone-quest-dismiss-result':
+        audio.pop();
+        app.zoneQuestResult = null;
+        renderModal();
+        return;
 
       case 'close-modal':
         audio.pop();

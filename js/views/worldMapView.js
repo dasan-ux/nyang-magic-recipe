@@ -22,6 +22,8 @@ import {
 import { renderZoneActivityChip, renderActiveBuffChips } from '../zoneActivities.js';
 // v101: 돌발 방문·깜짝 이벤트 — 존 안 참여 칩 + 메인 마을 1줄 안내 칩
 import { renderZoneEventChip, renderVillageEventBanner, getActiveZoneEvent } from '../zoneEvents.js';
+// v102: 마스코트 스토리 퀘스트 — 마스코트 클릭 진입 + 보상 대기 `!` 배지
+import { renderZoneQuestMascotBadge } from '../zoneQuests.js';
 
 // 수채화 아이콘 이미지 (없으면 이모지 폴백)
 function zoneIconHtml(img, emoji, cls = 'zone-ico-img') {
@@ -68,13 +70,16 @@ export function getZoneMascotPoseSrc(zoneId, pose) {
 // 기존 고양이와 같은 pose-layer(걷기 2프레임·윙크·낮잠) 구조를 써서
 // JS 상태 머신(worldCats.js stepZoneMascots)이 state-walk/wink/sleep을 토글한다.
 // 걷는 동안은 CSS zoneMascotWander로 존 안을 오가고, 쉴 때는 is-resting으로 멈춘다.
-function renderZoneMascotSvg(zone) {
+// v102: 마스코트를 누르면 그 마스코트의 3화 스토리 퀘스트 모달이 열린다 (`open-zone-quest`).
+// 보상 받을 준비가 된 퀘스트가 있으면 마스코트 위에 빨간 `!` 배지가 뜬다.
+function renderZoneMascotSvg(state, zone) {
   const m = zone.mascot;
   if (!m) return '';
   const poseLayer = (cls, pose) => `
           <div class="pose-layer pose-${cls}"><img class="pose-img" src="${getZoneMascotPoseSrc(zone.id, pose)}" alt="" draggable="false" decoding="sync" /></div>`;
   return `
-    <div class="zone-mascot state-walk" data-mascot-zone="${zone.id}" aria-hidden="true">
+    <button type="button" class="zone-mascot state-walk" data-mascot-zone="${zone.id}" data-action="open-zone-quest" data-zone="${zone.id}" aria-label="${m.mark} ${m.name} 마스코트 스토리 열기">
+      ${renderZoneQuestMascotBadge(state, zone.id)}
       <div class="zone-mascot-stage">
         <div class="cat-3d-torso has-poses">
           <div class="pose-layer pose-sit"><img class="room-cat-img zone-mascot-img" src="./${m.img}" alt="" draggable="false" decoding="sync" /></div>
@@ -85,7 +90,7 @@ function renderZoneMascotSvg(zone) {
         </div>
       </div>
       <span class="zone-mascot-name">${m.mark} ${m.name}</span>
-    </div>`;
+    </button>`;
 }
 
 function renderZoneStrip(state, zone, renderNow = Date.now()) {
@@ -149,7 +154,7 @@ function renderZoneStrip(state, zone, renderNow = Date.now()) {
         ${renderZoneEventChip(state, zone.id, renderNow)}
         ${decorHtml}
         ${facilityHtml}
-        ${renderZoneMascotSvg(zone)}
+        ${renderZoneMascotSvg(state, zone)}
       ` : lockHtml}
     </section>`;
 }

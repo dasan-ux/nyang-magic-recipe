@@ -1,5 +1,5 @@
-const CACHE_NAME = 'nyang-magic-recipe-v101';
-// v101: 존 DLC 3단계 — 돌발 방문·깜짝 이벤트 8종 · 하단 독 ! 알림 배지 · 마을 1줄 안내 칩 · 이벤트 참여 카드 모달. 구버전 캐시는 activate에서 삭제된다.
+const CACHE_NAME = 'nyang-magic-recipe-v102';
+// v102: 존 DLC 4단계 — 마스코트 스토리 3화×4(총 12개) · 전용 퀘스트 모달/배지 · 영구 칭호(+5% CPS씩 최대 +20%) · 게시판 요약 배너. 구버전 캐시는 activate에서 삭제된다.
 const ASSETS = [
   './',
   './index.html',
@@ -20,6 +20,7 @@ const ASSETS = [
   './js/zoneActivities.js',
   './js/zoneCodex.js',
   './js/zoneEvents.js',
+  './js/zoneQuests.js',
   './js/audio.js',
   './js/art/icons.js',
   './js/art/cats.js',

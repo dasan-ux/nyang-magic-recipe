@@ -12271,3 +12271,504 @@ body.room-split-open .decor-grid > .decor-card .decor-btn {
     animation-iteration-count: 1 !important;
   }
 }
+
+/* ===== v102: 마스코트 스토리 · 전용 퀘스트 (수채화 크림 톤) ===== */
+/* 존 마스코트 = 클릭 가능한 버튼 (기존 absolute 배치·산책 애니메이션 유지) */
+button.zone-mascot {
+  appearance: none;
+  -webkit-appearance: none;
+  border: 0;
+  background: none;
+  padding: 0;
+  margin: 0 0 0 -74px;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  text-align: center;
+  -webkit-tap-highlight-color: transparent;
+}
+button.zone-mascot:active { filter: brightness(1.04); }
+button.zone-mascot:focus-visible { outline: 3px solid #E2A84C; outline-offset: 4px; border-radius: 18px; }
+.zm-quest-badge {
+  position: absolute;
+  top: 2px;
+  right: 6px;
+  z-index: 5;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #FF7A5C 0%, #E4452E 100%);
+  color: #FFFFFF;
+  font-family: inherit;
+  font-size: 18px;
+  font-weight: 900;
+  line-height: 1;
+  box-shadow: 0 0 0 2.5px #FFF7E8, 0 3px 8px rgba(160, 40, 20, 0.35);
+  animation: zmQuestBadgePulse 1.15s ease-in-out infinite, zoneMascotNameFlip 16s ease-in-out infinite alternate;
+  pointer-events: none;
+}
+.zm-quest-badge[hidden] { display: none; }
+@keyframes zmQuestBadgePulse {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.14); opacity: 0.86; }
+}
+
+/* 존 활동 모달 헤더의 `📜 퀘스트` 버튼 */
+.za-quest-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 9px;
+  border-radius: 999px;
+  border: 1.5px solid #C9A37D;
+  background: linear-gradient(180deg, #FFFBF2, #FFF2DC);
+  color: #5F4334;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 2px 0 rgba(95, 67, 52, 0.15);
+}
+.za-quest-btn:active { transform: translateY(1px); box-shadow: 0 1px 0 rgba(95, 67, 52, 0.15); }
+.za-quest-btn.has-ready { border-color: #E8745A; background: linear-gradient(180deg, #FFF6EE, #FFE4D4); }
+.za-quest-btn-ico { font-size: 13px; line-height: 1; }
+.za-quest-btn-prog { font-size: 10px; font-weight: 800; color: #9A6310; font-variant-numeric: tabular-nums; }
+.za-quest-badge {
+  position: absolute;
+  top: -8px;
+  right: -7px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  background: #E44D3A;
+  color: #FFFFFF;
+  font-size: 10px;
+  font-weight: 900;
+  line-height: 1;
+  box-shadow: 0 0 0 2px #FFF7E8;
+  animation: zcNewPulse 1.4s ease-in-out infinite;
+}
+
+/* 마을 게시판 '도감·쿠폰' 탭 상단 요약 배너 */
+.zq-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  text-align: left;
+  padding: 11px 12px;
+  margin-bottom: 10px;
+  border-radius: 16px;
+  border: 1.5px solid #D9B98C;
+  background: linear-gradient(135deg, #FFFBF1 0%, #FFF3DE 55%, #FDF1F6 100%);
+  box-shadow: 0 2px 0 rgba(95, 67, 52, 0.12);
+  cursor: pointer;
+  font-family: inherit;
+  box-sizing: border-box;
+}
+.zq-banner:active { transform: translateY(1px); }
+.zq-banner.has-ready { border-color: #E8745A; }
+.zq-banner-ico {
+  flex: 0 0 auto;
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 21px;
+  line-height: 1;
+  background: #FFF6E2;
+  border: 1.5px solid #D9B98C;
+}
+.zq-banner-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.zq-banner-main strong {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--ink);
+  line-height: 1.25;
+}
+.zq-banner-main em { font-style: normal; font-size: 11.5px; font-weight: 800; color: #9A6310; font-variant-numeric: tabular-nums; }
+.zq-banner-main small { font-size: 10.5px; color: var(--ink-sub); line-height: 1.35; word-break: keep-all; }
+.zq-banner-arrow { flex: 0 0 auto; font-size: 20px; font-weight: 800; color: #B08A5D; }
+
+/* 마스코트 스토리 퀘스트 모달 */
+.modal-card.zone-quest-modal {
+  width: min(460px, calc(100vw - 24px));
+  max-width: 460px;
+  max-height: calc(100dvh - 92px - env(safe-area-inset-top, 0px));
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  padding: 15px 14px 12px;
+  box-sizing: border-box;
+  overflow: hidden;
+  background: linear-gradient(180deg, #FFFDF8 0%, #FFF8EC 100%);
+  border: 1.5px solid #D9B98C;
+}
+.zqm-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; flex: 0 0 auto; }
+.zqm-head-title { display: flex; align-items: center; gap: 9px; min-width: 0; }
+.zqm-head-ico {
+  flex: 0 0 auto;
+  width: 40px;
+  height: 40px;
+  border-radius: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 22px;
+  line-height: 1;
+  background: #FFF1D8;
+  border: 1.5px solid #D9B98C;
+}
+.zqm-head-badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 800;
+  margin-bottom: 2px;
+  background: #FFF1D8;
+  color: #9A6310;
+}
+.zqm-head h3 { margin: 0; font-family: var(--font-display); font-size: 18px; font-weight: 800; line-height: 1.2; color: var(--ink); word-break: keep-all; }
+.zqm-head .icon-close-btn { flex: 0 0 auto; border-color: #C9A37D; background: #FFF7E8; color: #5F4334; }
+.zqm-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; margin: 8px -4px 0; padding: 0 4px 6px; -webkit-overflow-scrolling: touch; }
+
+.zqm-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; margin-bottom: 9px; }
+.zqm-tab {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  padding: 6px 2px 5px;
+  border-radius: 12px;
+  border: 1.5px solid #E2C593;
+  background: #FFFBF3;
+  color: #6B4E38;
+  font-family: inherit;
+  cursor: pointer;
+  min-width: 0;
+}
+.zqm-tab.active { border-color: #C27E22; background: linear-gradient(180deg, #FFF1CF, #FFE4AE); color: #5A3100; box-shadow: 0 2px 0 rgba(150, 96, 24, 0.25); }
+.zqm-tab.is-locked { opacity: 0.55; cursor: default; }
+.zqm-tab-mark { font-size: 15px; line-height: 1.1; }
+.zqm-tab-name { font-size: 10.5px; font-weight: 800; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.zqm-tab em { font-style: normal; font-size: 9.5px; font-weight: 800; color: #9A6310; font-variant-numeric: tabular-nums; }
+.zqm-tab-dot {
+  position: absolute;
+  top: -6px;
+  right: -4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 17px;
+  height: 17px;
+  border-radius: 999px;
+  background: #E44D3A;
+  color: #FFF;
+  font-size: 10px;
+  font-weight: 900;
+  line-height: 1;
+  box-shadow: 0 0 0 2px #FFF7E8;
+}
+
+/* 보상 수령 결과 카드 */
+.zqm-result {
+  position: relative;
+  border-radius: 16px;
+  border: 1.5px solid #E2A84C;
+  background: linear-gradient(170deg, #FFFDF4 0%, #FFF1CE 100%);
+  padding: 11px 11px 10px;
+  margin-bottom: 10px;
+  text-align: center;
+  overflow: hidden;
+}
+.zqm-result-burst { position: absolute; inset: 0 0 auto 0; height: 54px; pointer-events: none; }
+.zqm-result-burst span { position: absolute; font-size: 14px; color: #F0A93A; opacity: 0.9; animation: zoneEventSparkle 1.4s ease-in-out infinite; }
+.zqm-result-burst span:nth-child(1) { left: 10%; top: 4px; }
+.zqm-result-burst span:nth-child(2) { left: 26%; top: 22px; font-size: 12px; animation-delay: 0.2s; }
+.zqm-result-burst span:nth-child(3) { left: 50%; top: 0; font-size: 17px; animation-delay: 0.1s; }
+.zqm-result-burst span:nth-child(4) { right: 26%; top: 22px; font-size: 12px; animation-delay: 0.3s; }
+.zqm-result-burst span:nth-child(5) { right: 10%; top: 4px; animation-delay: 0.15s; }
+.zqm-result-badge {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #FFE9B5;
+  border: 1.5px solid #E2A84C;
+  color: #8A5200;
+  font-size: 11px;
+  font-weight: 900;
+  margin-bottom: 4px;
+}
+.zqm-result-title { margin: 0 0 7px; font-family: var(--font-display); font-size: 17px; font-weight: 800; color: var(--ink); word-break: keep-all; }
+.zqm-result-pills { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; margin-bottom: 7px; }
+.zqm-result .zeum-pill.type-title { border-color: #E2A84C; background: #FFE9B5; color: #8A5200; }
+.zqm-title-earned {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  text-align: left;
+  padding: 8px 10px;
+  margin-bottom: 7px;
+  border-radius: 13px;
+  border: 2px solid #E2A84C;
+  background: linear-gradient(135deg, #FFF8DF, #FFEAB0);
+  box-shadow: 0 3px 10px rgba(170, 110, 20, 0.18);
+}
+.zqm-title-medal { flex: 0 0 auto; font-size: 30px; line-height: 1; animation: zoneEventPop 0.45s ease-out; }
+.zqm-title-earned small { display: block; font-size: 10px; font-weight: 800; color: #9A6310; line-height: 1.2; }
+.zqm-title-earned strong { display: block; font-family: var(--font-display); font-size: 16px; font-weight: 800; color: #6B3B00; line-height: 1.25; }
+.zqm-title-earned em { display: block; font-style: normal; font-size: 10.5px; font-weight: 800; color: #B4621F; line-height: 1.3; }
+.zqm-result-note { margin: 0 2px 8px; font-size: 11px; line-height: 1.45; color: #6B4E38; word-break: keep-all; font-weight: 700; }
+.zqm-result-ok {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 9px 12px;
+  border-radius: 13px;
+  border: 2px solid #C27E22;
+  background: linear-gradient(180deg, #FFE9A8 0%, #F9C25A 55%, #EE9F36 100%);
+  color: #5A3100;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 900;
+  cursor: pointer;
+  box-shadow: 0 3px 0 rgba(150, 96, 24, 0.4);
+}
+.zqm-result-ok:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(150, 96, 24, 0.4); }
+
+/* 마스코트 아바타 + 말풍선 */
+.zqm-hero {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 10px;
+  border-radius: 16px;
+  border: 1.5px solid #E6CBA0;
+  background: linear-gradient(160deg, #FFFBF2 0%, #FFF3DF 100%);
+  margin-bottom: 9px;
+}
+.zqm-avatar-wrap {
+  position: relative;
+  flex: 0 0 auto;
+  width: 74px;
+  height: 74px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 42%, #FFFDF6 0%, #FFEFD2 72%, #F5DDB3 100%);
+  border: 2px solid #D9B98C;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.zqm-avatar-ring { position: absolute; inset: -5px; border-radius: 50%; border: 2px dashed rgba(194, 126, 34, 0.45); animation: zqmRingSpin 18s linear infinite; pointer-events: none; }
+@keyframes zqmRingSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+.zqm-avatar { width: 62px; height: 62px; object-fit: contain; display: block; filter: drop-shadow(0 4px 5px rgba(70, 46, 24, 0.22)); }
+.zqm-avatar-mark {
+  position: absolute;
+  right: -3px;
+  bottom: -2px;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  background: #FFF7E8;
+  border: 1.5px solid #D9B98C;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  line-height: 1;
+}
+.zqm-bubble { flex: 1 1 auto; min-width: 0; }
+.zqm-bubble-name { display: flex; align-items: baseline; gap: 5px; flex-wrap: wrap; font-size: 11.5px; font-weight: 900; color: #6B4E38; }
+.zqm-bubble-name small { font-size: 9.5px; font-weight: 700; color: #A08260; }
+.zqm-bubble-line {
+  position: relative;
+  margin: 4px 0 7px;
+  padding: 7px 9px;
+  border-radius: 12px;
+  background: #FFFDF8;
+  border: 1.5px solid #E0BE85;
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1.45;
+  color: #5F4334;
+  word-break: keep-all;
+}
+.zqm-zone-progress-top { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; font-size: 10px; font-weight: 800; color: #8A6A4A; }
+.zqm-zone-progress-top strong { font-size: 12.5px; font-weight: 900; color: #B4621F; font-variant-numeric: tabular-nums; }
+.zqm-ready-chip { display: inline-block; padding: 1px 6px; border-radius: 999px; background: #E44D3A; color: #FFF; font-size: 9.5px; font-weight: 900; animation: zcNewPulse 1.4s ease-in-out infinite; }
+.zqm-zone-bar { height: 8px; border-radius: 999px; background: #F3E4C8; border: 1px solid #E2C593; overflow: hidden; margin-top: 3px; }
+.zqm-zone-bar span { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, #F9C25A, #E8833A); }
+
+/* 칭호 스트립 */
+.zqm-titles {
+  border-radius: 16px;
+  border: 1.5px solid #E6CBA0;
+  background: #FFFBF2;
+  padding: 8px 9px;
+  margin-bottom: 9px;
+}
+.zqm-titles-head { display: flex; align-items: baseline; justify-content: space-between; font-size: 11.5px; font-weight: 900; color: #8A6420; margin-bottom: 6px; }
+.zqm-titles-head strong { font-size: 13px; color: #B4621F; font-variant-numeric: tabular-nums; }
+.zqm-title-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
+.zqm-title {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  padding: 5px 2px;
+  border-radius: 10px;
+  border: 1.5px solid #EAD6B4;
+  background: #FFFDF8;
+  min-width: 0;
+  text-align: center;
+}
+.zqm-title.is-earned { border-color: #E2A84C; background: linear-gradient(180deg, #FFF6DA, #FFEAB0); }
+.zqm-title.is-locked { opacity: 0.68; }
+.zqm-title-ico { font-size: 16px; line-height: 1.15; }
+.zqm-title-name { font-size: 9.5px; font-weight: 900; color: #6B3B00; line-height: 1.2; word-break: keep-all; }
+.zqm-title small { font-size: 8.5px; font-weight: 800; color: #9A6310; line-height: 1.2; word-break: keep-all; }
+.zqm-title.is-locked small { color: #A08260; }
+.zqm-titles-note { margin-top: 5px; font-size: 10px; font-weight: 800; color: #8A6420; text-align: center; line-height: 1.35; }
+
+/* 3화 타임라인 */
+.zqm-timeline { display: flex; flex-direction: column; gap: 0; }
+.zqm-arrow { text-align: center; font-size: 13px; line-height: 1; color: #C9A37D; margin: 2px 0; }
+.zqm-step {
+  border-radius: 15px;
+  border: 1.5px solid #E6CBA0;
+  background: #FFFDF8;
+  padding: 9px 10px 9px;
+  box-sizing: border-box;
+}
+.zqm-step.is-ready { border-color: #E8745A; background: linear-gradient(175deg, #FFFDF6 0%, #FFF0E4 100%); box-shadow: 0 2px 8px rgba(190, 90, 50, 0.12); }
+.zqm-step.is-claimed { opacity: 0.86; background: #F7F1E5; border-color: #DCC6A2; }
+.zqm-step.is-locked { opacity: 0.68; background: #FBF7EE; }
+.zqm-step.is-finale { border-width: 2px; }
+.zqm-step.is-finale.is-ready { border-color: #D9962F; background: linear-gradient(175deg, #FFFDF2 0%, #FFEFC4 100%); }
+.zqm-step-head { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
+.zqm-ep {
+  flex: 0 0 auto;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #FFE9B5;
+  border: 1px solid #E2A84C;
+  color: #8A5200;
+  font-size: 10px;
+  font-weight: 900;
+  line-height: 1.2;
+}
+.zqm-step-title { flex: 1 1 auto; min-width: 0; font-family: var(--font-display); font-size: 14px; font-weight: 800; color: var(--ink); line-height: 1.25; word-break: keep-all; }
+.zqm-state {
+  flex: 0 0 auto;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 9.5px;
+  font-weight: 900;
+  line-height: 1.25;
+  background: #F3E7D2;
+  color: #8A6A4A;
+  white-space: nowrap;
+}
+.zqm-state.is-ready { background: #E44D3A; color: #FFF; animation: zcNewPulse 1.4s ease-in-out infinite; }
+.zqm-state.is-claimed { background: #DCEBD9; color: #2F6B3A; }
+.zqm-state.is-active { background: #FFF1CF; color: #9A6310; }
+.zqm-story { margin: 0 0 4px; font-size: 10.5px; line-height: 1.4; color: var(--ink-sub); word-break: keep-all; }
+.zqm-line { margin: 0 0 7px; font-size: 11px; font-weight: 700; line-height: 1.45; color: #6B4E38; word-break: keep-all; }
+.zqm-parts { display: flex; flex-direction: column; gap: 5px; margin-bottom: 7px; }
+.zqm-part-top { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; margin-bottom: 2px; }
+.zqm-part-lbl { font-size: 10.5px; font-weight: 800; color: #6B4E38; word-break: keep-all; }
+.zqm-part-num { font-size: 10.5px; font-weight: 900; color: #B4621F; font-variant-numeric: tabular-nums; }
+.zqm-part.is-done .zqm-part-num { color: #2F6B3A; }
+.zqm-part-bar { height: 9px; border-radius: 999px; background: #F3E4C8; border: 1px solid #E2C593; overflow: hidden; }
+.zqm-part-bar span { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, #F9C25A, #E8833A); }
+.zqm-part.is-done .zqm-part-bar span { background: linear-gradient(90deg, #9BD3A8, #4E9E63); }
+.zqm-rewards-row { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 7px; }
+.zqm-reward-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 7px;
+  border-radius: 999px;
+  border: 1px solid #E6CFA0;
+  background: #FFF8E8;
+  font-size: 10px;
+  font-weight: 800;
+  color: #6B4A1E;
+  line-height: 1.25;
+}
+.zqm-claim {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 9px 12px;
+  border-radius: 12px;
+  border: 2px solid #C27E22;
+  background: linear-gradient(180deg, #FFE9A8 0%, #F9C25A 55%, #EE9F36 100%);
+  color: #5A3100;
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 900;
+  line-height: 1.2;
+  cursor: pointer;
+  box-shadow: 0 3px 0 rgba(150, 96, 24, 0.4);
+}
+.zqm-claim:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(150, 96, 24, 0.4); }
+.zqm-claim.is-disabled {
+  border-color: #DCC6A2;
+  background: #F5EBD9;
+  color: #A08260;
+  box-shadow: none;
+  cursor: default;
+  font-size: 11.5px;
+}
+.zqm-claimed-note {
+  text-align: center;
+  padding: 6px 8px;
+  border-radius: 11px;
+  background: #EDF6EC;
+  border: 1.5px solid #B7D8BC;
+  font-size: 11px;
+  font-weight: 900;
+  color: #2F6B3A;
+}
+.zqm-foot { margin: 9px 2px 2px; font-size: 10px; line-height: 1.5; color: var(--ink-sub); word-break: keep-all; text-align: center; }
+.zqm-foot strong { color: #B4621F; }
+
+/* 존 테마 액센트 */
+.zone-quest-modal.zqm-theme-lab .zqm-head-ico { background: #D9F2EE; border-color: #2BB3A3; }
+.zone-quest-modal.zqm-theme-tent .zqm-head-ico { background: #FDEBD2; border-color: #E8833A; }
+.zone-quest-modal.zqm-theme-karaoke .zqm-head-ico { background: #F6E0EE; border-color: #E05A9C; }
+.zone-quest-modal.zqm-theme-arcade .zqm-head-ico { background: #DCE9FB; border-color: #4A5E9E; }
+.zqm-tab.zqm-theme-lab.active { background: linear-gradient(180deg, #E4F8F4, #C9EEE7); border-color: #2BB3A3; color: #145A52; }
+.zqm-tab.zqm-theme-tent.active { background: linear-gradient(180deg, #FFF1DD, #FBD9AE); border-color: #E8833A; color: #6B3B10; }
+.zqm-tab.zqm-theme-karaoke.active { background: linear-gradient(180deg, #FDECF6, #F7CFE4); border-color: #E05A9C; color: #6B2248; }
+.zqm-tab.zqm-theme-arcade.active { background: linear-gradient(180deg, #EAF1FE, #CADBFA); border-color: #4A5E9E; color: #2A3A6B; }
+
+@media (max-width: 380px) {
+  .zqm-head h3 { font-size: 16px; }
+  .zqm-avatar-wrap { width: 64px; height: 64px; }
+  .zqm-avatar { width: 54px; height: 54px; }
+  .zqm-step-title { font-size: 13px; }
+  .zqm-tab-name { font-size: 9.5px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .zm-quest-badge, .za-quest-badge, .zqm-avatar-ring, .zqm-result-burst span, .zqm-title-medal, .zqm-ready-chip, .zqm-state.is-ready {
+    animation-duration: 0.01s !important;
+    animation-iteration-count: 1 !important;
+  }
+}

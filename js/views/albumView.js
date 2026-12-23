@@ -9,6 +9,8 @@ import { icon } from '../art/icons.js';
 import { STAMP_REWARDS, BOARD_QUESTS, ALL_CLEAR_REWARD, getDailyBoardStatus, getClaimableBoardCount } from '../dailyBoard.js';
 import { getMsUntilKstMidnight, formatHms } from '../limitedShop.js';
 import { renderZoneCodexBanner } from '../zoneCodex.js';
+// v102: 마스코트 스토리 요약 배너
+import { renderZoneQuestBanner } from '../zoneQuests.js';
 
 export function getReadyMissionCounts(state) {
   const dailyClaimed = state.daily?.claimedQuests || [];
@@ -400,6 +402,7 @@ function renderStamps(state) {
 
   return `
     ${renderZoneCodexBanner(state)}
+    ${renderZoneQuestBanner(state)}
     <div class="card stats-card">
       <div class="rank-banner">
         <span class="rank-lv">Lv.${rank.lv}</span>

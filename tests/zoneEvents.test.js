@@ -102,7 +102,7 @@ test('타이밍 상수: 다음 이벤트 3~5분 · 유지 10~15분 · 시간 표
 
 test('zoneDlc v3 확장: 구세이브(v1/v2)에 events 기본값 병합 · 기존 데이터 100% 보존', () => {
   const base = createDefaultZoneDlcState();
-  assert.equal(base.version, 3);
+  assert.equal(base.version, 4);
   assert.deepEqual(base.events, createDefaultZoneEventsState());
   assert.deepEqual(Object.keys(base.events).sort(), ['active', 'byZone', 'historyCount', 'lastZoneId', 'nextSpawnAt'].sort());
   assert.deepEqual(base.events.byZone, { lab: 0, tent: 0, karaoke: 0, arcade: 0 });
@@ -123,7 +123,7 @@ test('zoneDlc v3 확장: 구세이브(v1/v2)에 events 기본값 병합 · 기�
     daily: { dateKey: '2026-12-24', arcadeFreeUsed: true }
   };
   const merged = sanitizeZoneDlcState(v2, NOW);
-  assert.equal(merged.version, 3);
+  assert.equal(merged.version, 4);
   assert.deepEqual(merged.inventory, { potion_gold: 2 });
   assert.deepEqual(merged.ingredients, { fish_gold: 1 });
   assert.equal(merged.codex.discovered.potion_gold.count, 2);
@@ -490,7 +490,7 @@ test('새로고침 유지: 활성 이벤트·남은 시간·완료 여부·누�
   const ev = withEvent(s, 'tent_guest', { endsAt: NOW + 600000 });
   const saveObj = JSON.parse(JSON.stringify(s));
   const loaded = sanitizeLoadedState(saveObj);
-  assert.equal(loaded.zoneDlc.version, 3);
+  assert.equal(loaded.zoneDlc.version, 4);
   assert.deepEqual(loaded.zoneDlc.events.active, ev);
   const act = getActiveZoneEvent(loaded, NOW + 60000);
   assert.ok(act && act.id === ev.id && act.template.id === 'tent_guest');
@@ -514,7 +514,7 @@ test('새로고침 유지: 활성 이벤트·남은 시간·완료 여부·누�
   old.unlockedZones = ['village', 'lab'];
   old.zoneDlc = { version: 2, buffs: [], inventory: {}, ingredients: {}, trophies: {}, codex: { discovered: {}, unseen: [] } };
   const oldLoaded = sanitizeLoadedState(old);
-  assert.equal(oldLoaded.zoneDlc.version, 3);
+  assert.equal(oldLoaded.zoneDlc.version, 4);
   assert.deepEqual(oldLoaded.zoneDlc.events, createDefaultZoneEventsState());
 });
 

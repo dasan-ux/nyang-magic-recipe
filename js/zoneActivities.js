@@ -16,9 +16,12 @@ import {
   getCodexItems, recordCodexItem, rollLabResearchDrop, rollChanceDrop,
   CAMP_FISH_DROP, CAMP_COOK_DROP,
   sanitizeCodexState, createDefaultCodexState,
-  getZoneCodexIncomeMultiplier, getZoneCodexStarMultiplier,
+  getZoneCodexBonuses, getZoneCodexStarMultiplier,
   renderZoneCodexButton
 } from './zoneCodex.js';
+// v102: 마스코트 스토리·전용 퀘스트 — 존 활동 모달 헤더의 `📜 퀘스트` 버튼(보상 대기 `!` 배지)
+// (zoneQuests.js는 이 모듈의 함수를 호출 시점에만 사용하므로 순환 참조가 안전하다)
+import { renderZoneQuestButton } from './zoneQuests.js';
 
 // ===== 존별 활동 메타 =====
 export const ZONE_ACTIVITY_INFO = {
@@ -189,6 +192,44 @@ export function createDefaultZoneEventsShape() {
   };
 }
 
+// v102: 마스코트 스토리 퀘스트 상태 기본 골격 (상세 정제는 zoneQuests.js의 sanitizeZoneQuestsState)
+export const ZONE_QUEST_TITLE_CPS_PCT = 5; // 칭호 1개당 영구 전체 수익 +5% (4개 올클리어 +20%)
+export const ZONE_QUEST_IDS = [
+  'lab_1', 'lab_2', 'lab_3',
+  'tent_1', 'tent_2', 'tent_3',
+  'karaoke_1', 'karaoke_2', 'karaoke_3',
+  'arcade_1', 'arcade_2', 'arcade_3'
+];
+export const ZONE_QUEST_TITLE_IDS = ['lab_master', 'tent_master', 'karaoke_master', 'arcade_master'];
+const ZONE_QUEST_FINALE_TITLE = { lab_3: 'lab_master', tent_3: 'tent_master', karaoke_3: 'karaoke_master', arcade_3: 'arcade_master' };
+
+export function createDefaultZoneQuestsShape() {
+  return { claimed: {}, titles: [], unseenReady: [] };
+}
+
+function sanitizeZoneQuestsShallow(raw) {
+  const out = createDefaultZoneQuestsShape();
+  if (!raw || typeof raw !== 'object') return out;
+  const rc = raw.claimed && typeof raw.claimed === 'object' ? raw.claimed : {};
+  for (const id of ZONE_QUEST_IDS) {
+    const t = Number(rc[id]);
+    if (Number.isFinite(t) && t > 0) out.claimed[id] = t;
+  }
+  if (Array.isArray(raw.titles)) {
+    for (const tid of ZONE_QUEST_TITLE_IDS) if (raw.titles.includes(tid) && !out.titles.includes(tid)) out.titles.push(tid);
+  }
+  // 3화 수령 기록이 있으면 칭호도 함께 보정한다 (무손실)
+  for (const [qid, tid] of Object.entries(ZONE_QUEST_FINALE_TITLE)) {
+    if (out.claimed[qid] && !out.titles.includes(tid)) out.titles.push(tid);
+  }
+  if (Array.isArray(raw.unseenReady)) {
+    for (const id of raw.unseenReady) {
+      if (ZONE_QUEST_IDS.includes(id) && !out.claimed[id] && !out.unseenReady.includes(id)) out.unseenReady.push(id);
+    }
+  }
+  return out;
+}
+
 function sanitizeZoneEventsShallow(raw, now) {
   const out = createDefaultZoneEventsShape();
   if (!raw || typeof raw !== 'object') return out;
@@ -226,13 +267,14 @@ function sanitizeZoneEventsShallow(raw, now) {
 
 export function createDefaultZoneDlcState() {
   return {
-    version: 3,
+    version: 4,
     buffs: [],
     inventory: {},
     ingredients: {},
     trophies: {},
     codex: createDefaultCodexState(),
     events: createDefaultZoneEventsShape(),
+    quests: createDefaultZoneQuestsShape(),
     stats: {
       lab: { crafted: 0, used: 0 },
       tent: { fished: 0, cooked: 0, fed: 0 },
@@ -314,6 +356,7 @@ export function sanitizeZoneDlcState(raw, now = Date.now()) {
   const rrc = rarc.rarityCounts && typeof rarc.rarityCounts === 'object' ? rarc.rarityCounts : {};
   out.codex = sanitizeCodexState(raw.codex, now);
   out.events = sanitizeZoneEventsShallow(raw.events, now);
+  out.quests = sanitizeZoneQuestsShallow(raw.quests);
 
   out.stats = {
     lab: { crafted: toNonNegInt(rlab.crafted), used: toNonNegInt(rlab.used) },
@@ -365,7 +408,7 @@ export function ensureZoneDlcState(state) {
   }
   const z = state.zoneDlc;
   const def = createDefaultZoneDlcState();
-  if (typeof z.version !== 'number' || z.version < 3) z.version = 3;
+  if (typeof z.version !== 'number' || z.version < 4) z.version = 4;
   if (!Array.isArray(z.buffs)) z.buffs = [];
   if (!z.inventory || typeof z.inventory !== 'object') z.inventory = {};
   if (!z.ingredients || typeof z.ingredients !== 'object') z.ingredients = {};
@@ -382,6 +425,10 @@ export function ensureZoneDlcState(state) {
     if (!Number.isFinite(Number(z.events.byZone[zid])) || z.events.byZone[zid] < 0) z.events.byZone[zid] = 0;
   }
   if (typeof z.events.lastZoneId !== 'string') z.events.lastZoneId = '';
+  if (!z.quests || typeof z.quests !== 'object') z.quests = createDefaultZoneQuestsShape();
+  if (!z.quests.claimed || typeof z.quests.claimed !== 'object') z.quests.claimed = {};
+  if (!Array.isArray(z.quests.titles)) z.quests.titles = [];
+  if (!Array.isArray(z.quests.unseenReady)) z.quests.unseenReady = [];
   if (!z.stats || typeof z.stats !== 'object') z.stats = def.stats;
   for (const key of ['lab', 'tent', 'karaoke', 'arcade']) {
     if (!z.stats[key] || typeof z.stats[key] !== 'object') z.stats[key] = def.stats[key];
@@ -426,14 +473,30 @@ export function getActiveBuffs(state, now = Date.now()) {
     .sort((a, b) => a.endsAt - b.endsAt);
 }
 
+// v102: 획득한 마스코트 칭호 수 × 5% (영구 전체 수익 보너스) — 4개 올클리어 +20%
+export function getZoneQuestTitleCpsPct(state) {
+  const q = state && state.zoneDlc && state.zoneDlc.quests;
+  if (!q || !Array.isArray(q.titles)) return 0;
+  let count = 0;
+  for (const tid of ZONE_QUEST_TITLE_IDS) if (q.titles.includes(tid)) count += 1;
+  return count * ZONE_QUEST_TITLE_CPS_PCT;
+}
+
+export function getZoneQuestIncomeMultiplier(state) {
+  const pct = getZoneQuestTitleCpsPct(state);
+  return pct > 0 ? Math.round((1 + pct / 100) * 1000) / 1000 : 1;
+}
+
 // 실제 CPS 계산(getIncomePerSec)에 곱해지는 배율 — 켜진 수익 버프를 모두 곱하고,
-// v100 도감 영구 보너스(각 존 3종 +5% · 5종 +12%)를 합연산 배율로 곱한다 (×2 · +30% → ×2.6)
+// v100 도감 영구 보너스(각 존 3종 +5% · 5종 +12%)와 v102 마스코트 칭호 보너스(칭호당 +5%)를
+// 합연산(백분율 합) 배율로 곱한다 (×2 · 도감 +30% · 칭호 +20% → ×3.0)
 export function getZoneDlcIncomeMultiplier(state, now = Date.now()) {
   let mult = 1;
   for (const b of getActiveBuffs(state, now)) {
     if (b.kind === 'cps') mult *= (Number(b.mult) || 1);
   }
-  mult *= getZoneCodexIncomeMultiplier(state);
+  const permPct = getZoneCodexBonuses(state).cpsPct + getZoneQuestTitleCpsPct(state);
+  mult *= Math.round((1 + permPct / 100) * 1000) / 1000;
   return Math.round(mult * 1000) / 1000;
 }
 
@@ -1350,6 +1413,7 @@ export function renderZoneActivityModal(state, modal, ui = {}, ctx = {}) {
             </div>
           </div>
           <div class="za-head-actions">
+            ${renderZoneQuestButton(state, zoneId)}
             ${renderZoneCodexButton(state)}
             <button type="button" class="icon-close-btn" data-action="close-modal" aria-label="닫기">${icon('close')}</button>
           </div>

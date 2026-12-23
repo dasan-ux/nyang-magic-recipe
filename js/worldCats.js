@@ -65,6 +65,14 @@ const actors = new Map(); // catId -> { el, st, costume, name }
 let layerPaused = false;
 
 function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+// v97: 새로 만든 고양이 요소의 포즈 이미지를 즉시 디코드해 첫 프레임 깜빡임을 막는다
+function decodePoseImages(root) {
+  if (!root || typeof root.querySelectorAll !== 'function') return;
+  root.querySelectorAll('img.pose-img, img.room-cat-img').forEach((img) => {
+    const run = () => { if (typeof img.decode === 'function') img.decode().catch(() => {}); };
+    if (img.complete) run(); else img.addEventListener('load', run, { once: true });
+  });
+}
 function escapeHtml(v) {
   return String(v == null ? '' : v)
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -324,6 +332,7 @@ function createActor(catId, cat, costume, dispName, idx, now, zoneId = 'village'
   el.title = `${dispName} 쓰다듬기`;
   el.style.width = `${BASE_CAT_W}px`;
   el.innerHTML = buildActorInner(catId, dispName, costume);
+  decodePoseImages(el);
 
   const bounds = getZoneWalkBounds(zoneId);
   const spawn = zoneId === 'village' ? SPAWN_POINTS[idx % SPAWN_POINTS.length] : zoneSpawnPoint(zoneId, idx);
@@ -375,6 +384,7 @@ function rebuildActor(a, cat, costume, dispName) {
   a.st.state = '';
   setPose(a, prevState, prevEmote, a.st.until);
   applyActorTransform(a);
+  decodePoseImages(a.el);
 }
 
 function syncActors(app) {
@@ -479,9 +489,16 @@ export function stepWorldCats(dt, now, app, period) {
 const MASCOT_STATE_CLASSES = ['state-idle', 'state-walk', 'state-wink', 'state-sleep'];
 const mascotStates = new Map(); // zoneId -> { state, until }
 
+let mascotElsCache = null;
+function getMascotEls() {
+  if (mascotElsCache && mascotElsCache.every(el => el.isConnected)) return mascotElsCache;
+  mascotElsCache = Array.from(document.querySelectorAll('.zone-mascot[data-mascot-zone]'));
+  return mascotElsCache;
+}
+
 export function stepZoneMascots(now, app, period) {
   if (!isLive(app)) return;
-  const els = document.querySelectorAll('.zone-mascot[data-mascot-zone]');
+  const els = getMascotEls();
   if (!els.length) return;
   const isNight = period === 'night';
   const isSunset = period === 'sunset';

@@ -36,8 +36,8 @@ import {
 } from './views/worldMapView.js';
 import {
   getZoneById, isZoneUnlocked, getNextLockedZone, canUnlockZone,
-  getCameraBounds, VILLAGE_X, VILLAGE_Y, findZoneFacilityOption, findZoneDecorOption,
-  grantUnlockedZoneCats, ZONE_CAT_IDS
+  getCameraBounds, clampCameraCenterToZones, ZONE_OVERLAP, VILLAGE_X, VILLAGE_Y,
+  findZoneFacilityOption, findZoneDecorOption, grantUnlockedZoneCats, ZONE_CAT_IDS
 } from './zones.js';
 import { renderMergeView, canFulfillOrder } from './views/mergeView.js';
 import { renderCatsView } from './views/catsView.js';
@@ -51,7 +51,7 @@ import { initWeatherSkyFx, setWeatherSnapshot, cycleWeatherPreview, syncWeatherF
 import { mountWorldCats, syncWorldCatsPaused, stepWorldCats, stepZoneMascots, reactWorldCat } from './worldCats.js';
 
 // ===== 앱 버전 · 패치 노트 (새 버전 배포 시 APP_VERSION과 sw.js CACHE_NAME을 함께 올려요) =====
-const APP_VERSION = 'v96';
+const APP_VERSION = 'v97';
 const APP_VERSION_STORAGE_KEY = 'nyang_seen_version';
 const NEWS_DATE_STORAGE_KEY = 'nyang_last_news_date';
 const GUESTBOOK_NICK_KEY = 'nyang_guestbook_nick_v1';
@@ -59,12 +59,10 @@ const GUESTBOOK_CAT_KEY = 'nyang_guestbook_cat_v1';
 const PHOTO_FRAME_KEY = 'nyang_photo_frame_v1';
 const PHOTO_MEMO_KEY = 'nyang_photo_memo_v1';
 const PATCH_NOTES = [
-  { icon: '🎨', text: '동서남북 4개 존 배경과 신규 고양이(포도·솔이·멜로·소다·마스코트)가 마을과 같은 수채화풍으로 새로 그려졌어요' },
-  { icon: '🐾', text: '존 마스코트도 걷기·윙크·낮잠 포즈와 모션으로 살아 움직여요' },
-  { icon: '🐱', text: '포도·솔이·멜로·소다는 손발을 교차하며 걷고, 뛸 땐 폴짝 도약해요' },
-  { icon: '🪟', text: '모바일에서 4층 라운지 잠금 표시가 잘리지 않게 다듬었어요' },
-  { icon: '🗺️', text: '하단 탭 하나로 마을·실험실·캠핑장·노래방·게임존을 오갈 수 있어요' },
-  { icon: '🏗️', text: '존마다 시설 3곳과 꾸미기 2곳을 지으면 초당 젤리가 늘어나요' }
+  { icon: '🗺️', text: '동서남북 존을 마을 쪽으로 바짝 당겨 빈 모서리를 줄이고, 네 모서리에 수채화 구름 안개 숲을 채웠어요' },
+  { icon: '🌫️', text: '카메라가 빈 모서리 깊숙이 들어가지 않도록 다듬어 어디로 움직여도 아늑한 마을 경계로 보여요' },
+  { icon: '⚡', text: '마을·존 배경과 고양이 포즈를 가벼운 WebP로 바꿔 첫 화면 로딩이 훨씬 빨라졌어요' },
+  { icon: '✨', text: '고양이 포즈를 미리 불러오고 레이어로 전환해 화면을 움직여도 깜빡임이 사라졌어요' }
 ];
 
 const { state: initialState, offlineReward: initialOffline } = loadState();
@@ -255,6 +253,11 @@ function clampWorldCamera() {
   } else {
     worldCam.y = Math.max(b.minY + halfH, Math.min(b.maxY - halfH, worldCam.y));
   }
+
+  // v97: 빈 모서리(북서·북동·남서·남동) 쪽으로는 카메라 중심이 들어가지 못하게 활성 존 안쪽으로 당긴다
+  const c = clampCameraCenterToZones(worldCam.x, worldCam.y, app.state);
+  worldCam.x = c.x;
+  worldCam.y = c.y;
 }
 
 function applyWorldCamera() {
@@ -299,13 +302,14 @@ function focusZone(zoneId) {
     worldCam.targetX = zone.x + zone.width / 2;
     worldCam.targetY = zone.y + zone.height / 2 + 30;
   } else {
-    // 잠긴 존은 마을과 맞닿은 쪽 해금 카드가 보이는 미리보기 지점을 비춘다
+    // 잠긴 존은 마을과 맞닿은 쪽 해금 카드가 보이는 미리보기 지점을 비춘다 (v97: 겹침 보정)
     const cx = zone.x + zone.width / 2;
     const cy = zone.y + zone.height / 2;
-    if (zone.dir === 'east') { worldCam.targetX = zone.x + 280; worldCam.targetY = cy; }
-    else if (zone.dir === 'west') { worldCam.targetX = zone.x + zone.width - 280; worldCam.targetY = cy; }
-    else if (zone.dir === 'north') { worldCam.targetX = cx; worldCam.targetY = zone.y + zone.height - 280; }
-    else { worldCam.targetX = cx; worldCam.targetY = zone.y + 280; }
+    const cardDist = ZONE_OVERLAP + 280;
+    if (zone.dir === 'east') { worldCam.targetX = zone.x + cardDist; worldCam.targetY = cy; }
+    else if (zone.dir === 'west') { worldCam.targetX = zone.x + zone.width - cardDist; worldCam.targetY = cy; }
+    else if (zone.dir === 'north') { worldCam.targetX = cx; worldCam.targetY = zone.y + zone.height - cardDist; }
+    else { worldCam.targetX = cx; worldCam.targetY = zone.y + cardDist; }
   }
   worldCam.targetScale = Math.min(0.92, Math.max(getDefaultCamScale(), 0.66));
 }
@@ -1964,12 +1968,26 @@ function resolveCatActionPoseSrc(catId, m, isHappy) {
   return baseSrc;
 }
 
+// v97: 방 안 고양이도 포즈 레이어(5장)를 미리 올려 두고 상태 클래스로만 전환한다.
+// (예전에는 걷기 한 걸음마다 img.src를 갈아끼워 매 프레임 재요청·디코드 깜빡임이 있었다)
+const roomCatElCache = new Map();
+function getRoomCatEl(catId) {
+  let el = roomCatElCache.get(catId);
+  if (el && el.isConnected) return el;
+  el = document.querySelector(`#roomSvg .room-cat-actor[data-cat-id="${catId}"]`);
+  if (el) roomCatElCache.set(catId, el);
+  return el;
+}
+
 function syncSingleCatDOM(catId, m) {
-  const el = document.querySelector(`#roomSvg .room-cat-actor[data-cat-id="${catId}"]`);
+  const el = getRoomCatEl(catId);
   if (!el) return;
-  el.style.left = `${m.x.toFixed(2)}%`;
-  el.style.top = `${m.y.toFixed(2)}%`;
-  el.style.zIndex = `${Math.round(m.y)}`;
+  const left = `${m.x.toFixed(2)}%`;
+  const top = `${m.y.toFixed(2)}%`;
+  if (el.style.left !== left) el.style.left = left;
+  if (el.style.top !== top) el.style.top = top;
+  const zi = `${Math.round(m.y)}`;
+  if (el.style.zIndex !== zi) el.style.zIndex = zi;
 
   const states = ['state-idle', 'state-walk', 'state-run', 'state-jump', 'state-wink', 'state-nuzzle', 'state-roll', 'state-sleep', 'state-groom', 'state-stretch'];
   const targetCls = `state-${m.state}`;
@@ -1984,36 +2002,20 @@ function syncSingleCatDOM(catId, m) {
   }
 
   const emoteEl = el.querySelector('.cat-emote-pop');
-  if (emoteEl && emoteEl.textContent !== (m.emote || '')) {
-    emoteEl.textContent = m.emote || '';
+  const emoteText = m.emote || '';
+  if (emoteEl && emoteEl.textContent !== emoteText) {
+    emoteEl.textContent = emoteText;
   }
+}
 
-  const imgEl = el.querySelector('.room-cat-img');
-  if (imgEl) {
-    const isHappy = Boolean(app.happyCats && app.happyCats.has(catId));
-    const nextSrc = resolveCatActionPoseSrc(catId, m, isHappy);
-    const fallbackSrc = getCatImgPath(catId);
-    if (imgEl.dataset.currentPoseSrc !== nextSrc) {
-      imgEl.dataset.currentPoseSrc = nextSrc;
-      imgEl.onerror = () => {
-        imgEl.onerror = null;
-        imgEl.src = fallbackSrc;
-      };
-      imgEl.src = nextSrc;
-    }
-    // v65: 포즈가 바뀌면(걷기·달리기·윙크·낮잠) 수채화 의상 오버레이도 그 포즈의 머리·목 앵커로 다시 배치
-    if (el.dataset.poseSrc !== nextSrc) {
-      el.dataset.poseSrc = nextSrc;
-      const costumeId = el.dataset.costume || 'none';
-      const ovHost = el.querySelector('.cat-costume-overlay');
-      if (ovHost && costumeId !== 'none') {
-        const tpl = document.createElement('template');
-        tpl.innerHTML = renderCostumeOverlay(costumeId, catId, getCostumePoseAnchors(catId, nextSrc)).trim();
-        const nextOv = tpl.content.firstElementChild;
-        if (nextOv) ovHost.replaceWith(nextOv);
-      }
-    }
-  }
+// v97: 포즈·배경 이미지를 미리 decode() 해 두어 처음 상태가 바뀔 때도 빈 프레임이 보이지 않게 한다
+export function predecodeImages(root) {
+  if (!root) return;
+  root.querySelectorAll('img.pose-img, img.room-cat-img, img.zone-bg-img, img.zone-mascot-img').forEach((img) => {
+    const run = () => { if (typeof img.decode === 'function') img.decode().catch(() => {}); };
+    if (img.complete) run();
+    else img.addEventListener('load', run, { once: true });
+  });
 }
 
 function syncAllCatsDOM() {
@@ -3380,6 +3382,7 @@ function renderWorld() {
   app.houseRestoreAnim = false;
   applyWorldCamera();
   syncAllCatsDOM();
+  predecodeImages(worldRoot);
   syncFurnitureGizmo();
 }
 

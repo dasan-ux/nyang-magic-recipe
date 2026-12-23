@@ -14,7 +14,7 @@ import { canFulfillOrder } from './mergeView.js';
 import { getReadyMissionCounts } from './albumView.js';
 import { renderWorldWeatherFx, renderWeatherBadge } from '../weatherSky.js';
 import {
-  ZONES, VILLAGE_X, VILLAGE_Y, TOTAL_WORLD_WIDTH, TOTAL_WORLD_HEIGHT,
+  ZONES, VILLAGE_X, VILLAGE_Y, TOTAL_WORLD_WIDTH, TOTAL_WORLD_HEIGHT, WORLD_CORNERS,
   getZoneById, isZoneUnlocked, getNextLockedZone, canUnlockZone,
   getZoneIncomePerSec, getCatZoneId
 } from '../zones.js';
@@ -154,7 +154,8 @@ const ZONE_SLOT_POS = [
 // 경계는 CSS 마스크 페더링으로 부드럽게 녹아든다 (점선 경계 없음).
 function renderZoneBg(zone) {
   if (!zone.bg) return '';
-  return `<img class="zone-bg-img" src="./${zone.bg}" alt="" draggable="false" loading="lazy" />`;
+  // v97: 배경은 주소 그대로의 WebP를 즉시(eager) 불러오고, 마운트 뒤 JS가 미리 decode()한다
+  return `<img class="zone-bg-img" src="./${zone.bg}" alt="" draggable="false" loading="eager" decoding="sync" fetchpriority="high" />`;
 }
 
 // v96: 존 마스코트 포즈 이미지 경로 (기존 고양이와 같은 pose-layer 세트)
@@ -162,7 +163,7 @@ function renderZoneBg(zone) {
 const ZONE_MASCOT_FILE_KEY = { lab: 'lab', tent: 'camp', karaoke: 'karaoke', arcade: 'arcade' };
 export function getZoneMascotPoseSrc(zoneId, pose) {
   const key = ZONE_MASCOT_FILE_KEY[zoneId] || zoneId;
-  return `./assets/zones/cats/poses/mascot-${key}_${pose}.svg`;
+  return `./assets/zones/cats/poses/mascot-${key}_${pose}.webp`;
 }
 
 // 존 전용 마스코트 고양이: 털 무늬·귀·꼬리·얼굴·존 액세서리까지 그린 오리지널 수채화.
@@ -173,12 +174,12 @@ function renderZoneMascotSvg(zone) {
   const m = zone.mascot;
   if (!m) return '';
   const poseLayer = (cls, pose) => `
-          <div class="pose-layer pose-${cls}"><img class="pose-img" src="${getZoneMascotPoseSrc(zone.id, pose)}" alt="" draggable="false" /></div>`;
+          <div class="pose-layer pose-${cls}"><img class="pose-img" src="${getZoneMascotPoseSrc(zone.id, pose)}" alt="" draggable="false" decoding="sync" /></div>`;
   return `
     <div class="zone-mascot state-walk" data-mascot-zone="${zone.id}" aria-hidden="true">
       <div class="zone-mascot-stage">
         <div class="cat-3d-torso has-poses">
-          <div class="pose-layer pose-sit"><img class="room-cat-img zone-mascot-img" src="./${m.img}" alt="" draggable="false" /></div>
+          <div class="pose-layer pose-sit"><img class="room-cat-img zone-mascot-img" src="./${m.img}" alt="" draggable="false" decoding="sync" /></div>
           ${poseLayer('wink', 'wink')}
           ${poseLayer('walk-a', 'walk_a')}
           ${poseLayer('walk-b', 'walk_b')}
@@ -253,20 +254,12 @@ function renderZoneStrip(state, zone) {
     </section>`;
 }
 
-// v92: 네 모서리(북동·북서·남동·남서)는 안개 낀 숲 가장자리로 표현한다.
-// 존과 같은 1800x1260 타일 4개를 모서리에 깔고, 겹겹의 안개 그라데이션+퍼프가
-// 마을·존 쪽으로 옅어지며 사라져 빈 사각형 경계가 보이지 않는다.
+// v97: 북서·북동·남서·남동 빈 모서리는 수채화 '구름 바다 · 안개 숲' 한 장(assets/world/corner-mist.webp)을
+// 네 모서리에 미러 배치해 채운다. 그림 안의 숲 능선이 안쪽 모서리(마을·존 쪽)를 향하고, 가장자리는
+// 투명하게 페더링돼 있어 월드 바탕의 안개 톤과 이음매 없이 이어진다. (블러 필터·마스크 없이 GPU 친화적)
 function renderCornerFog() {
-  const corners = [
-    { id: 'nw', x: 0, y: 0 }, { id: 'ne', x: TOTAL_WORLD_WIDTH - 1800, y: 0 },
-    { id: 'sw', x: 0, y: TOTAL_WORLD_HEIGHT - 1260 }, { id: 'se', x: TOTAL_WORLD_WIDTH - 1800, y: TOTAL_WORLD_HEIGHT - 1260 }
-  ];
-  const puffs = Array.from({ length: 14 }, (_, i) => {
-    const px = (i * 137) % 92 + 4, py = (i * 89) % 88 + 6, ps = 260 + (i % 5) * 130;
-    return `<span class="corner-fog-puff" style="left:${px}%; top:${py}%; width:${ps}px; height:${Math.round(ps * 0.55)}px;"></span>`;
-  }).join('');
-  return corners.map(c =>
-    `<div class="corner-fog corner-${c.id}" style="left:${c.x}px; top:${c.y}px;" aria-hidden="true">${puffs}</div>`
+  return WORLD_CORNERS.map(c =>
+    `<div class="corner-scene corner-${c.id}" style="left:${c.x}px; top:${c.y}px; width:${c.width}px; height:${c.height}px;" aria-hidden="true"></div>`
   ).join('');
 }
 
@@ -671,7 +664,7 @@ export function renderWorldMap(ctx) {
           <div class="wm-spot-art cauldron-art">
             <span class="wm-spark s1">✦</span>
             <span class="wm-spark s2">✨</span>
-            <img src="./assets/furniture/cauldron_main.png" alt="마법의 가마솥" class="wm-cauldron-img" draggable="false"
+            <img src="./assets/furniture/cauldron_main.webp" alt="마법의 가마솥" class="wm-cauldron-img" draggable="false"
                  onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';" />
             <span class="wm-emoji-fallback" style="display:none;">🍲</span>
           </div>

@@ -29,7 +29,7 @@ const MAT_RECT = { x: 72, y: 80, w: 936, h: 651 };
 const STORY_INK = '#5A3E30';
 const FONT_DISPLAY = '"Jua", "Noto Sans KR", "Apple SD Gothic Neo", sans-serif';
 const FONT_BODY = '"Noto Sans KR", "Apple SD Gothic Neo", sans-serif';
-const PARCHMENT_BG_SRC = './assets/world/bg-parchment.png';
+const PARCHMENT_BG_SRC = './assets/world/bg-parchment.webp';
 
 export const PHOTO_CARD_FRAMES = [
   { id: 'parchment', label: '양피지 클래식', swatch: '#F6E9D0' },

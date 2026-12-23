@@ -1,7 +1,7 @@
 // 냥이네 마법의 레시피 - 고양이와 스프 수채화 동화책 톤 1/2/3층 인테리어 & 액션 포즈 룸 렌더러
 
 import { CATS, FURNITURE, getCatDisplayName, getCatCareStatus, getEquippedForFloor } from '../data.js';
-import { renderCostumeOverlay, getCostumePoseAnchors, getCatImgPath, POSE_CAT_IDS, getPoseImgPath } from './cats.js';
+import { renderCostumeOverlay, getCostumePoseAnchors, getCatImgPath, POSE_CAT_IDS, getPoseImgPath, render3DCatActorInner } from './cats.js';
 import { renderRoomWeatherFx } from '../weatherSky.js';
 
 // 고양이와 스프 수채화 손그림 톤 공통 상수
@@ -10,13 +10,13 @@ const SOFT_SHADOW = 'drop-shadow(0 5px 8px rgba(90, 62, 48, 0.22))';
 const WARM_GLOW = 'drop-shadow(0 0 10px rgba(255, 224, 138, 0.55))';
 
 // 1층 중앙 마법 가마솥 수채화 PNG 경로
-export const CAULDRON_PNG = './assets/furniture/cauldron_main.png';
+export const CAULDRON_PNG = './assets/furniture/cauldron_main.webp';
 
 // 실제 catalog.js ID 기준 수채화 가구 PNG 매핑 테이블
 // (해당 경로에 PNG 파일을 올리면 코드 수정 없이 자동 반영, 아직 없으면 기존 SVG 자동 유지)
 export const FURNITURE_PNG_MAP = {
   // 창문 · 커튼
-  win_basic:                  './assets/furniture/win_basic.png',
+  win_basic:                  './assets/furniture/win_basic.webp',
   win_lace:                   './assets/furniture/win_lace.png',
   win_arch:                   './assets/furniture/win_arch.png',
   win_flower:                 './assets/furniture/win_flower.png',
@@ -60,7 +60,7 @@ export const FURNITURE_PNG_MAP = {
   win_wreath:                 './assets/furniture/win_wreath.png',
 
   // 캣타워 · 숨숨집
-  tower_box:                  './assets/furniture/tower_box.png',
+  tower_box:                  './assets/furniture/tower_box.webp',
   tower_wood:                 './assets/furniture/tower_wood.png',
   tower_berry:                './assets/furniture/tower_berry.png',
   tower_cloud:                './assets/furniture/tower_cloud.png',
@@ -190,7 +190,7 @@ export const FURNITURE_PNG_MAP = {
   plant_aurora:               './assets/furniture/plant_aurora.png',
 
   // 작은 소품
-  prop_yarn:                  './assets/furniture/prop_yarn.png',
+  prop_yarn:                  './assets/furniture/prop_yarn.webp',
   prop_tea:                   './assets/furniture/prop_tea.png',
   prop_books:                 './assets/furniture/prop_books.png',
   prop_musicbox:              './assets/furniture/prop_musicbox.png',
@@ -233,7 +233,7 @@ export const FURNITURE_PNG_MAP = {
   prop_treasure:              './assets/furniture/prop_treasure.png',
   prop_potion:                './assets/furniture/prop_potion.png',
   // 벽지 · 테마 (v63 수채화 PNG 21종)
-  wall_cream:                './assets/furniture/wall_cream.png',
+  wall_cream:                './assets/furniture/wall_cream.webp',
   wall_peach:                './assets/furniture/wall_peach.png',
   wall_mint:                 './assets/furniture/wall_mint.png',
   wall_lavender:             './assets/furniture/wall_lavender.png',
@@ -1204,22 +1204,18 @@ export function renderRoomSVG(state, happyCatIds = new Set(), floorId = 'kitchen
     const dispName = getCatDisplayName(cat, state);
     const care = getCatCareStatus(cat.id, state);
     const motionState = isHappy ? 'jump' : (isSleep ? 'sleep' : 'idle');
-    const fallbackSrc = getCatImgPath(cat.id);
-    const poseSrc = getCatPoseImgPath(cat.id, { isHappy, isSleep, motionState, walkToggle });
 
+    // v97: 한 장의 img.src를 갈아끼우지 않고 포즈 5장을 레이어로 미리 둔 뒤 상태 클래스로만 전환한다.
+    // (worldCats.js의 마을 산책 고양이와 같은 render3DCatActorInner 구조 — 의상 앵커도 포즈별로 맞춰짐)
     return `
       <div class="room-cat-actor cat-interactive state-${motionState} ${isHappy ? 'is-happy' : ''} ${isSleep ? 'is-sleep' : ''}"
-           data-cat-id="${cat.id}" data-costume="${costume}" data-pose-src="${poseSrc}"
+           data-cat-id="${cat.id}" data-costume="${costume}"
            style="left:${pos.left}%; top:${pos.top}%; width:${pos.size * scaleBaby}%; z-index:${Math.round(pos.top)};"
            title="${dispName} 쓰다듬기">
         <div class="room-cat-shadow"></div>
         <div class="room-cat-body">
           <div class="room-cat-flip">
-            <div class="cat-3d-torso">
-              <img src="${poseSrc}" alt="${dispName}" class="room-cat-img" draggable="false"
-                   onerror="this.onerror=null;this.src='${fallbackSrc}';" />
-              ${renderCostumeOverlay(costume, cat.id, getCostumePoseAnchors(cat.id, poseSrc))}
-            </div>
+            ${render3DCatActorInner(cat.id, dispName, costume)}
           </div>
         </div>
         <div class="cat-emote-pop">${isHappy ? '💕' : (!isHappy && care.cls === 'hungry' ? '🐟' : (isSleep ? 'zZ' : ''))}</div>

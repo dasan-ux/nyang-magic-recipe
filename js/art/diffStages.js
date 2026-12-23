@@ -12,14 +12,14 @@ function shuffleWithRng(arr, rng) {
 }
 
 const CAT_POOL = [
-  { img: './assets/cats/mochi.png', name: '모찌' },
-  { img: './assets/cats/oreo.png', name: '오레오' },
-  { img: './assets/cats/kong.png', name: '콩이' },
-  { img: './assets/cats/cloud.png', name: '구름이' },
-  { img: './assets/cats/latte.png', name: '라떼' },
-  { img: './assets/cats/snow.png', name: '눈송이' },
-  { img: './assets/cats/bori.png', name: '보리' },
-  { img: './assets/cats/peach.png', name: '복숭아' }
+  { img: './assets/cats/mochi.webp', name: '모찌' },
+  { img: './assets/cats/oreo.webp', name: '오레오' },
+  { img: './assets/cats/kong.webp', name: '콩이' },
+  { img: './assets/cats/cloud.webp', name: '구름이' },
+  { img: './assets/cats/latte.webp', name: '라떼' },
+  { img: './assets/cats/snow.webp', name: '눈송이' },
+  { img: './assets/cats/bori.webp', name: '보리' },
+  { img: './assets/cats/peach.webp', name: '복숭아' }
 ];
 
 // 각 배경의 실제 건축 구조(벽면·창밖·선반·테이블·러그·전구)에 자연스럽게 붙는 정통 환경 슬롯!

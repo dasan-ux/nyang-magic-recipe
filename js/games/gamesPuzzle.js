@@ -1046,7 +1046,7 @@ export function createPuzzleGame(id, env) {
   // 냥이 사목 대결 (300/600/900 난이도)
   // =========================================================================
   if (id === 'connect_four') {
-    const rivalImg = getSprite('./assets/cats/bori.png');
+    const rivalImg = getSprite('./assets/cats/bori.webp');
     const COLS = 7, ROWS = 6;
     const CELL = 42;
     const GX = Math.floor((CW - COLS * CELL) / 2);

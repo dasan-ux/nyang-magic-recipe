@@ -6,22 +6,22 @@ const STORY_INK = '#5A3E30';
 
 // v93: 존 해금 고양이는 수채화 스프라이트를 SVG 래퍼로 싣는다 (텍스트 푸시 제약)
 const ZONE_CAT_IMG = {
-  podo: './assets/zones/cats/cat-podo.svg',
-  soli: './assets/zones/cats/cat-soli.svg',
-  melo: './assets/zones/cats/cat-melo.svg',
-  soda: './assets/zones/cats/cat-soda.svg'
+  podo: './assets/zones/cats/cat-podo.webp',
+  soli: './assets/zones/cats/cat-soli.webp',
+  melo: './assets/zones/cats/cat-melo.webp',
+  soda: './assets/zones/cats/cat-soda.webp'
 };
 
 export function getCatImgPath(catId) {
-  return ZONE_CAT_IMG[catId] || `./assets/cats/${catId}.png`;
+  return ZONE_CAT_IMG[catId] || `./assets/cats/${catId}.webp`;
 }
 export const ZONE_CAT_IDS_ART = Object.keys(ZONE_CAT_IMG);
 export function getPoseImgPath(catId, pose) {
   if (ZONE_CAT_IMG[catId]) {
     const p = ['sleep','wink','walk_a','walk_b','run'].includes(pose) ? pose : 'walk_a';
-    return `./assets/zones/cats/poses/${catId}_${p}.svg`;
+    return `./assets/zones/cats/poses/${catId}_${p}.webp`;
   }
-  return `./assets/cats/poses/${catId}_${pose}.png`;
+  return `./assets/cats/poses/${catId}_${pose}.webp`;
 }
 
 // ===== 의상 262종 수채화 PNG (v65→v73) — COSTUMES(catalog.js) 262종 id ↔ assets/costumes/{id}.png 1:1 매핑 =====
@@ -1088,7 +1088,7 @@ export function renderCatSVG(catId, options = {}) {
 function buildStandardPoseSet(catId) {
   return {
     wink: {
-      src: `./assets/cats/poses/${catId}_wink.png`,
+      src: `./assets/cats/poses/${catId}_wink.webp`,
       anchors: {
         hat:     { x: 54.0, y: 11.0, s: 0.45, rot: 0 },
         ribbon:  { x: 43.0, y: 12.0, s: 0.36, rot: -22 },
@@ -1099,7 +1099,7 @@ function buildStandardPoseSet(catId) {
       }
     },
     walkA: {
-      src: `./assets/cats/poses/${catId}_walk_a.png`,
+      src: `./assets/cats/poses/${catId}_walk_a.webp`,
       anchors: {
         hat:     { x: 71.5, y: 28.0, s: 0.36, rot: 5 },
         ribbon:  { x: 60.0, y: 27.0, s: 0.30, rot: -22 },
@@ -1110,7 +1110,7 @@ function buildStandardPoseSet(catId) {
       }
     },
     walkB: {
-      src: `./assets/cats/poses/${catId}_walk_b.png`,
+      src: `./assets/cats/poses/${catId}_walk_b.webp`,
       anchors: {
         hat:     { x: 72.0, y: 30.0, s: 0.36, rot: 5 },
         ribbon:  { x: 61.0, y: 29.0, s: 0.30, rot: -22 },
@@ -1121,7 +1121,7 @@ function buildStandardPoseSet(catId) {
       }
     },
     run: {
-      src: `./assets/cats/poses/${catId}_run.png`,
+      src: `./assets/cats/poses/${catId}_run.webp`,
       anchors: {
         hat:     { x: 74.5, y: 39.0, s: 0.33, rot: 6 },
         ribbon:  { x: 63.0, y: 43.0, s: 0.28, rot: -22 },
@@ -1132,7 +1132,7 @@ function buildStandardPoseSet(catId) {
       }
     },
     sleep: {
-      src: `./assets/cats/poses/${catId}_sleep.png`,
+      src: `./assets/cats/poses/${catId}_sleep.webp`,
       anchors: {
         hat:     { x: 23.6, y: 50.0, s: 0.45, rot: -30 },
         ribbon:  { x: 41.0, y: 44.0, s: 0.36, rot: -10 },
@@ -1184,11 +1184,11 @@ export const POSE_CAT_IDS = Object.keys(POSE_SETS);
 
 // 포즈 이미지 경로 → 포즈 키 (sit 원본 이미지는 null → 앉은 자세 앵커 사용)
 export function getPoseKeyFromSrc(src = '') {
-  if (/_sleep\.(png|svg)$/.test(src)) return 'sleep';
-  if (/_wink\.(png|svg)$/.test(src)) return 'wink';
-  if (/_walk(_a)?\.(png|svg)$/.test(src)) return 'walkA';
-  if (/_walk_b\.(png|svg)$/.test(src)) return 'walkB';
-  if (/_run\.(png|svg)$/.test(src)) return 'run';
+  if (/_sleep\.(png|webp|svg)$/.test(src)) return 'sleep';
+  if (/_wink\.(png|webp|svg)$/.test(src)) return 'wink';
+  if (/_walk(_a)?\.(png|webp|svg)$/.test(src)) return 'walkA';
+  if (/_walk_b\.(png|webp|svg)$/.test(src)) return 'walkB';
+  if (/_run\.(png|webp|svg)$/.test(src)) return 'run';
   return null;
 }
 
@@ -1203,7 +1203,7 @@ export function getCostumePoseAnchors(catId, poseSrc) {
 function renderPoseLayer(cls, pose, catId, costume, alt) {
   return `
     <div class="pose-layer ${cls}">
-      <img src="${pose.src}" alt="${alt}" class="pose-img" draggable="false" />
+      <img src="${pose.src}" alt="${alt}" class="pose-img" draggable="false" decoding="sync" />
       ${renderCostumeOverlay(costume, catId, pose.anchors)}
     </div>
   `;
@@ -1215,7 +1215,7 @@ export function render3DCatActorInner(catId, dispName, costume = 'none') {
   const set = POSE_SETS[catId];
   const sit = `
     <div class="pose-layer pose-sit">
-      <img src="${getCatImgPath(catId)}" alt="${dispName}" class="room-cat-img" draggable="false" />
+      <img src="${getCatImgPath(catId)}" alt="${dispName}" class="room-cat-img" draggable="false" decoding="sync" />
       ${renderCostumeOverlay(costume, catId)}
     </div>
   `;

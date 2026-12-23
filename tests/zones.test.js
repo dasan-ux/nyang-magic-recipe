@@ -4,9 +4,9 @@ import assert from 'node:assert/strict';
 
 import {
   ZONES, TOTAL_WORLD_WIDTH, TOTAL_WORLD_HEIGHT, ZONE_PREVIEW_WIDTH,
-  VILLAGE_X, VILLAGE_Y,
+  VILLAGE_X, VILLAGE_Y, ZONE_OVERLAP, WORLD_CORNERS,
   getZoneById, isZoneUnlocked, getNextLockedZone, canUnlockZone,
-  getCameraBounds, getZonePreviewRect, getZoneIncomePerSec,
+  getCameraBounds, getZonePreviewRect, clampCameraCenterToZones, getZoneIncomePerSec,
   getCatZoneId, sanitizeZoneState, createDefaultZoneState
 } from '../js/zones.js';
 import { getIncomePerSec } from '../js/data.js';
@@ -14,24 +14,36 @@ import { createInitialState, sanitizeLoadedState, importSaveCode, exportSaveCode
 
 const VALID_CATS = new Set(['mochi', 'oreo', 'kong', 'cloud', 'latte', 'snow', 'bori', 'peach']);
 
-test('존 구성: 마을 중앙 + 실험실 동/캠핑장 서/노래방 북/게임존 남, 전체 5400x3780', () => {
+test('존 구성(v97): 마을 중앙 + 4방향 존이 280px 겹쳐 전체 4840x3220, 모서리 4타일', () => {
   assert.deepEqual(ZONES.map(z => z.id), ['village', 'lab', 'tent', 'karaoke', 'arcade']);
   assert.deepEqual(ZONES.map(z => z.dir), ['center', 'east', 'west', 'north', 'south']);
-  assert.equal(TOTAL_WORLD_WIDTH, 5400);
-  assert.equal(TOTAL_WORLD_HEIGHT, 3780);
+  assert.equal(ZONE_OVERLAP, 280);
+  assert.equal(VILLAGE_X, 1520);
+  assert.equal(VILLAGE_Y, 980);
+  assert.equal(TOTAL_WORLD_WIDTH, 4840);
+  assert.equal(TOTAL_WORLD_HEIGHT, 3220);
   const v = getZoneById('village');
   assert.deepEqual([v.x, v.y, v.width, v.height], [VILLAGE_X, VILLAGE_Y, 1800, 1260]);
   for (const zone of ZONES.slice(1)) {
     assert.equal(zone.width, 1800, zone.id); // 마을과 같은 크기
     assert.equal(zone.height, 1260, zone.id);
-    assert.ok(zone.tabIcon?.endsWith('.svg'), `${zone.id} 탭 아이콘`);
-    assert.ok(zone.mascot.img?.endsWith('.svg'), `${zone.id} 마스코트 이미지`);
+    assert.ok(zone.tabIcon?.endsWith('.webp'), `${zone.id} 탭 아이콘`);
+    assert.ok(zone.mascot.img?.endsWith('.webp'), `${zone.id} 마스코트 이미지`);
+    assert.ok(zone.bg?.endsWith('.webp'), `${zone.id} 배경`);
   }
-  // 각 존이 마을과 해당 방향으로 맞닿는다
-  assert.equal(getZoneById('lab').x, v.x + v.width);
-  assert.equal(getZoneById('tent').x + getZoneById('tent').width, v.x);
-  assert.equal(getZoneById('karaoke').y + getZoneById('karaoke').height, v.y);
-  assert.equal(getZoneById('arcade').y, v.y + v.height);
+  // 각 존이 마을과 해당 방향으로 ZONE_OVERLAP만큼 겹쳐 들어온다
+  assert.equal(getZoneById('lab').x, v.x + v.width - ZONE_OVERLAP);
+  assert.equal(getZoneById('tent').x + getZoneById('tent').width, v.x + ZONE_OVERLAP);
+  assert.equal(getZoneById('karaoke').y + getZoneById('karaoke').height, v.y + ZONE_OVERLAP);
+  assert.equal(getZoneById('arcade').y, v.y + v.height - ZONE_OVERLAP);
+  // 네 모서리는 VILLAGE_X x VILLAGE_Y 타일로 빈틈없이 채워진다
+  assert.deepEqual(WORLD_CORNERS.map(c => c.id), ['nw', 'ne', 'sw', 'se']);
+  for (const c of WORLD_CORNERS) {
+    assert.equal(c.width, VILLAGE_X, c.id);
+    assert.equal(c.height, VILLAGE_Y, c.id);
+  }
+  assert.deepEqual([WORLD_CORNERS[0].x, WORLD_CORNERS[0].y], [0, 0]);
+  assert.deepEqual([WORLD_CORNERS[3].x + WORLD_CORNERS[3].width, WORLD_CORNERS[3].y + WORLD_CORNERS[3].height], [TOTAL_WORLD_WIDTH, TOTAL_WORLD_HEIGHT]);
 });
 
 test('존 카탈로그: 신규 존마다 시설 3슬롯×2종, 꾸미기 2슬롯×2종, 마스코트, 고유 id', () => {
@@ -91,7 +103,7 @@ test('카메라 경계: 오픈 존 + 다음 존 방향별 미리보기 560', () 
   // 실험실 오픈: 서쪽 캠핑장 미리보기까지 서쪽 확장
   const b2 = getCameraBounds({ unlockedZones: ['village', 'lab'] });
   assert.equal(b2.minX, VILLAGE_X - ZONE_PREVIEW_WIDTH);
-  assert.equal(b2.maxX, 5400);
+  assert.equal(b2.maxX, TOTAL_WORLD_WIDTH);
   // 캠핑장까지 오픈: 북쪽 노래방 미리보기
   const b3 = getCameraBounds({ unlockedZones: ['village', 'lab', 'tent'] });
   assert.equal(b3.minX, 0);
@@ -101,7 +113,7 @@ test('카메라 경계: 오픈 존 + 다음 존 방향별 미리보기 560', () 
   assert.equal(b4.minY, 0);
   assert.equal(b4.maxY, VILLAGE_Y + 1260 + ZONE_PREVIEW_WIDTH);
   const all = { unlockedZones: ['village', 'lab', 'tent', 'karaoke', 'arcade'] };
-  assert.deepEqual(getCameraBounds(all), { minX: 0, minY: 0, maxX: 5400, maxY: 3780 });
+  assert.deepEqual(getCameraBounds(all), { minX: 0, minY: 0, maxX: TOTAL_WORLD_WIDTH, maxY: TOTAL_WORLD_HEIGHT });
   assert.equal(getNextLockedZone(all), null);
   assert.equal(getNextLockedZone({ unlockedZones: ['village', 'lab'] }).id, 'tent');
   // 미리보기 영역은 마을 맞닿은 쪽 560px
@@ -332,4 +344,26 @@ test('v94 존 고양이 포즈 + 4층 존 라운지', () => {
   assert.ok(restored.unlockedFloors.includes('lounge') && restored.ownedCats.includes('podo'));
   const fresh = createInitialState();
   assert.ok(!fresh.unlockedFloors.includes('lounge'));
+});
+
+test('v97 카메라 모서리 락: 빈 모서리(북서 등)로는 중심이 들어가지 않고, 활성 존 합집합 안으로 당겨진다', () => {
+  const all = { unlockedZones: ['village', 'lab', 'tent', 'karaoke', 'arcade'] };
+  // 모서리 한가운데(0~1520 x 0~980)는 활성 존 밖 → 합집합 경계로 당겨진다 (여기서는 서쪽 캠핑장 윗변)
+  const c = clampCameraCenterToZones(300, 300, all);
+  assert.deepEqual(c, { x: 300, y: VILLAGE_Y });
+  // 각 활성 존 안의 점은 그대로 유지
+  const inside = clampCameraCenterToZones(VILLAGE_X + 900, VILLAGE_Y + 630, all);
+  assert.deepEqual(inside, { x: VILLAGE_X + 900, y: VILLAGE_Y + 630 });
+  const lab = clampCameraCenterToZones(getZoneById('lab').x + 900, getZoneById('lab').y + 630, all);
+  assert.deepEqual(lab, { x: getZoneById('lab').x + 900, y: getZoneById('lab').y + 630 });
+  // 마을만 열린 상태에서도 빈 모서리로 나가지 않는다
+  const only = clampCameraCenterToZones(200, 200, { unlockedZones: ['village'] });
+  assert.ok(only.x >= VILLAGE_X && only.y >= VILLAGE_Y);
+  // 다음 잠긴 존 미리보기(동쪽 실험실) 안쪽은 허용 — 잠긴 존 해금 카드로 카메라가 갈 수 있어야 한다
+  const prev = clampCameraCenterToZones(VILLAGE_X + 1800 + 280, VILLAGE_Y + 630, { unlockedZones: ['village'] });
+  assert.equal(prev.x, VILLAGE_X + 1800 + 280);
+  assert.equal(prev.y, VILLAGE_Y + 630);
+  // 잠긴 존 미리보기 밖(더 동쪽)은 미리보기 끝으로 당겨진다
+  const farPreview = clampCameraCenterToZones(VILLAGE_X + 1800 + 900, VILLAGE_Y + 630, { unlockedZones: ['village'] });
+  assert.equal(farPreview.x, VILLAGE_X + 1800 + ZONE_PREVIEW_WIDTH);
 });

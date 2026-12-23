@@ -535,9 +535,9 @@ export function createActionGame(id, env) {
     const GOOD_WIN = 0.17;
 
     // 선택한 입양 고양이의 윙크 수채화 포즈 (없으면 평소 표정 유지)
-    const idMatch = ((catImg && catImg.src) || '').match(/\/assets\/cats\/([a-z0-9_-]+)\.png/i);
+    const idMatch = ((catImg && catImg.src) || '').match(/\/assets\/cats\/([a-z0-9_-]+)\.(?:png|webp)/i);
     const winkCatId = idMatch ? idMatch[1] : 'mochi';
-    const winkImg = getSprite(`./assets/cats/poses/${winkCatId}_wink.png`);
+    const winkImg = getSprite(`./assets/cats/poses/${winkCatId}_wink.webp`);
 
     // 칼림바 / 마림바 풍 펜타토닉 음계
     const KALIMBA_SCALE = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66, 1318.51];

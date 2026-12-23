@@ -5,7 +5,7 @@ import { getTodayKey } from './art/hiddenStages.js';
 // v76: 일일 퀘스트 & 7일 출석 보드 전용 state.dailyBoard 기본값·sanitize (기존 세이브 필드는 그대로 보존)
 import { createDailyBoardState, sanitizeDailyBoard, ensureDailyBoardState } from './dailyBoard.js';
 // v84: 맵 확장 존 상태 정제 (순수 로직 모듈)
-import { sanitizeZoneState, createDefaultZoneState } from './zones.js';
+import { sanitizeZoneState, createDefaultZoneState, grantUnlockedZoneCats, ZONE_CAT_IDS } from './zones.js';
 
 const SAVE_KEY = 'nyang_attic_save_v1';
 export const MAX_OFFLINE_SEC = 4 * 3600; // v74: 오프라인 보상 최대 누적 4시간(14,400초)
@@ -316,6 +316,10 @@ export function sanitizeLoadedState(parsed) {
     : [];
 
   const zoneState = sanitizeZoneState(parsed, VALID_CAT_IDS);
+  // v93: 존 고양이는 해당 존이 열렸을 때만 보유 가능 — 잠긴 존 고양이는 제거하고,
+  // 이미 열린 존의 고양이는 기존 세이브에도 자동 지급한다 (백업 코드 복원 포함)
+  const zoneCatZoneById = Object.fromEntries(Object.entries(ZONE_CAT_IDS).map(([z, c]) => [c, z]));
+  const ownedCatsFinal = ownedCats.filter(id => !zoneCatZoneById[id] || zoneState.unlockedZones.includes(zoneCatZoneById[id]));
 
   const state = {
     ...base,
@@ -327,7 +331,7 @@ export function sanitizeLoadedState(parsed) {
     hearts: safeNum(parsed.hearts, base.hearts),
     stars: safeNum(parsed.stars, base.stars),
     energy: safeNum(parsed.energy, base.energy),
-    ownedCats,
+    ownedCats: ownedCatsFinal,
     catCostumes: { ...base.catCostumes, ...(parsed.catCostumes || {}) },
     ownedCostumes: Array.isArray(parsed.ownedCostumes) ? parsed.ownedCostumes : base.ownedCostumes,
     costumeCounts: { ...(parsed.costumeCounts || {}) },
@@ -370,7 +374,7 @@ export function sanitizeLoadedState(parsed) {
     arcadeHighScores: (parsed.arcadeHighScores && typeof parsed.arcadeHighScores === 'object')
       ? { ...parsed.arcadeHighScores }
       : {},
-    arcadeSelectedCat: ownedCats.includes(parsed.arcadeSelectedCat) ? parsed.arcadeSelectedCat : ownedCats[0],
+    arcadeSelectedCat: ownedCatsFinal.includes(parsed.arcadeSelectedCat) ? parsed.arcadeSelectedCat : ownedCatsFinal[0],
     unlockedHiddenItems: Array.isArray(parsed.unlockedHiddenItems) ? parsed.unlockedHiddenItems : [],
     unlockedCoupons: Array.isArray(parsed.unlockedCoupons) ? parsed.unlockedCoupons : [],
     claimedAchievements: Array.isArray(parsed.claimedAchievements) ? parsed.claimedAchievements : [],
@@ -380,6 +384,7 @@ export function sanitizeLoadedState(parsed) {
     lastSavedAt: safeNum(parsed.lastSavedAt, Date.now())
   };
 
+  grantUnlockedZoneCats(state);
   normalizeCostumeInventory(state);
   ensureDailyState(state);
   ensureDailyBoardState(state);

@@ -24,7 +24,7 @@ import {
   claimAllClear as claimDailyBoardAllClear
 } from './dailyBoard.js';
 import { audio } from './audio.js';
-import { renderCatSVG, renderCostumeOverlay, getCostumePoseAnchors, renderCostumePixelBadge } from './art/cats.js';
+import { renderCatSVG, renderCostumeOverlay, getCostumePoseAnchors, renderCostumePixelBadge, getCatImgPath, POSE_CAT_IDS } from './art/cats.js';
 import { FLOOR_SPOTS, FURN_BOXES, getTimePeriod, clampFurniturePos, clampFurnitureScale, clampFurnitureRotate, renderFurniturePixelBadge } from './art/room.js';
 import { getTodayKey, getTodayDisplayLabel } from './art/hiddenStages.js';
 import { icon } from './art/icons.js';
@@ -36,7 +36,8 @@ import {
 } from './views/worldMapView.js';
 import {
   getZoneById, isZoneUnlocked, getNextLockedZone, canUnlockZone,
-  getCameraBounds, VILLAGE_X, VILLAGE_Y, findZoneFacilityOption, findZoneDecorOption
+  getCameraBounds, VILLAGE_X, VILLAGE_Y, findZoneFacilityOption, findZoneDecorOption,
+  grantUnlockedZoneCats, ZONE_CAT_IDS
 } from './zones.js';
 import { renderMergeView, canFulfillOrder } from './views/mergeView.js';
 import { renderCatsView } from './views/catsView.js';
@@ -50,7 +51,7 @@ import { initWeatherSkyFx, setWeatherSnapshot, cycleWeatherPreview, syncWeatherF
 import { mountWorldCats, syncWorldCatsPaused, stepWorldCats, reactWorldCat } from './worldCats.js';
 
 // ===== 앱 버전 · 패치 노트 (새 버전 배포 시 APP_VERSION과 sw.js CACHE_NAME을 함께 올려요) =====
-const APP_VERSION = 'v92';
+const APP_VERSION = 'v93';
 const APP_VERSION_STORAGE_KEY = 'nyang_seen_version';
 const NEWS_DATE_STORAGE_KEY = 'nyang_last_news_date';
 const GUESTBOOK_NICK_KEY = 'nyang_guestbook_nick_v1';
@@ -58,6 +59,8 @@ const GUESTBOOK_CAT_KEY = 'nyang_guestbook_cat_v1';
 const PHOTO_FRAME_KEY = 'nyang_photo_frame_v1';
 const PHOTO_MEMO_KEY = 'nyang_photo_memo_v1';
 const PATCH_NOTES = [
+  { icon: '🐱', text: '존을 열 때마다 새 고양이 가족이 셰어하우스에 합류해요 (포도·솔이·멜로·소다)' },
+  { icon: '🌧️', text: '날씨 효과는 비·눈·별만 남기고 뿌연 빛을 걷어냈어요' },
   { icon: '🗺️', text: '하단 탭 하나로 마을·실험실·캠핑장·노래방·게임존을 오갈 수 있어요' },
   { icon: '🍲', text: '가마솥·의상실·오락실·게시판은 마을 랜드마크를 눌러 들어가요' },
   { icon: '🏗️', text: '존마다 시설 3곳과 꾸미기 2곳을 지으면 초당 젤리가 늘어나요' },
@@ -1922,8 +1925,8 @@ function callNearestCatTo(xPct, yPct) {
 }
 
 function getCatPoseSrcByMotion(catId, m, isHappy) {
-  const baseSrc = `./assets/cats/${catId}.png`;
-  if (!m) return baseSrc;
+  const baseSrc = getCatImgPath(catId);
+  if (!m || !POSE_CAT_IDS.includes(catId)) return baseSrc;
 
   if (m.state === 'sleep') {
     return `./assets/cats/poses/${catId}_sleep.png`;
@@ -1942,8 +1945,8 @@ function getCatPoseSrcByMotion(catId, m, isHappy) {
 }
 
 function resolveCatActionPoseSrc(catId, m, isHappy) {
-  const baseSrc = `./assets/cats/${catId}.png`;
-  if (!m) return baseSrc;
+  const baseSrc = getCatImgPath(catId);
+  if (!m || !POSE_CAT_IDS.includes(catId)) return baseSrc;
 
   if (m.state === 'sleep') {
     return `./assets/cats/poses/${catId}_sleep.png`;
@@ -1989,7 +1992,7 @@ function syncSingleCatDOM(catId, m) {
   if (imgEl) {
     const isHappy = Boolean(app.happyCats && app.happyCats.has(catId));
     const nextSrc = resolveCatActionPoseSrc(catId, m, isHappy);
-    const fallbackSrc = `./assets/cats/${catId}.png`;
+    const fallbackSrc = getCatImgPath(catId);
     if (imgEl.dataset.currentPoseSrc !== nextSrc) {
       imgEl.dataset.currentPoseSrc = nextSrc;
       imgEl.onerror = () => {
@@ -4644,13 +4647,15 @@ document.addEventListener('click', (e) => {
         app.state.stars -= zone.unlockCost.stars;
         if (!Array.isArray(app.state.unlockedZones)) app.state.unlockedZones = ['village'];
         app.state.unlockedZones.push(zone.id);
+        const grantedCats = grantUnlockedZoneCats(app.state)
+          .map(id => CATS.find(c => c.id === id)).filter(Boolean);
         logUserActivity('zone', `새 존 '${zone.name}' 확장 오픈!`);
         saveState(app.state);
         openRewardModal({
           hero: zone.icon,
           badge: '맵 확장 완료',
           title: `${zone.name} 오픈!`,
-          desc: `${zone.desc} 마스코트 ${zone.mascot ? zone.mascot.name : ''}가 기다리고 있어요. 시설을 지어 수익을 늘려 보세요!`,
+          desc: `${zone.desc} 마스코트 ${zone.mascot ? zone.mascot.name : ''}가 기다리고 있어요.${grantedCats.length ? ` 새 가족 ${grantedCats.map(c => c.name).join('·')}도 셰어하우스에 합류했어요!` : ''} 시설을 지어 수익을 늘려 보세요!`,
           btnText: '새 존 둘러보기'
         });
         app.focusedZoneId = zone.id;
@@ -5212,6 +5217,12 @@ document.addEventListener('click', (e) => {
       case 'adopt-cat': {
         const cat = CATS.find(c => c.id === btn.dataset.catId);
         if (!cat || app.state.ownedCats.includes(cat.id)) return;
+        if (cat.zoneId && !isZoneUnlocked(app.state, cat.zoneId)) {
+          audio.miss();
+          const zone = getZoneById(cat.zoneId);
+          showToast(`'${zone ? zone.name : ''}'을(를) 열면 ${cat.name}를 만날 수 있어요!`);
+          return;
+        }
         if (cat.requireFloor && !(app.state.unlockedFloors || []).includes(cat.requireFloor)) {
           audio.miss();
           showToast('먼저 해당 층을 소망 별로 확장해 주세요!');

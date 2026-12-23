@@ -12,7 +12,7 @@ import {
   clampFurnitureScale, clampFurnitureRotate, clampFurniturePos, getTimePeriod
 } from './art/room.js';
 import {
-  COSTUME_PNG_MAP, CAT_ANCHORS, COSTUME_PNG_GEOM, COSTUME_PNG_OVERRIDES
+  COSTUME_PNG_MAP, CAT_ANCHORS, COSTUME_PNG_GEOM, COSTUME_PNG_OVERRIDES, getCatImgPath
 } from './art/cats.js';
 import { icon } from './art/icons.js';
 
@@ -614,7 +614,7 @@ function collectPhotoAssetSources(snap) {
   if (FURNITURE_PNG_MAP[wallId]) srcs.push(FURNITURE_PNG_MAP[wallId]);
   snap.furniture.forEach(f => srcs.push(f.png));
   snap.cats.forEach(cat => {
-    srcs.push(`./assets/cats/${cat.id}.png`);
+    srcs.push(getCatImgPath(cat.id));
     const coId = (snap.state?.catCostumes && snap.state.catCostumes[cat.id]) || 'none';
     const co = COSTUMES.find(c => c.id === coId);
     if (co && co.shape !== 'none') {
@@ -804,7 +804,7 @@ async function drawRoomScene(ctx, state, floorId, snap) {
     const isBehind = Boolean(co && co.slot === 'aura');
     if (isBehind) drawCostumeLayer();
 
-    const catImg = await loadPhotoImage(`./assets/cats/${cat.id}.png`);
+    const catImg = await loadPhotoImage(getCatImgPath(cat.id));
     if (catImg) {
       ctx.save();
       ctx.shadowColor = 'rgba(68,44,24,0.24)';

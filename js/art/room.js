@@ -1,7 +1,7 @@
 // 냥이네 마법의 레시피 - 고양이와 스프 수채화 동화책 톤 1/2/3층 인테리어 & 액션 포즈 룸 렌더러
 
 import { CATS, FURNITURE, getCatDisplayName, getCatCareStatus, getEquippedForFloor } from '../data.js';
-import { renderCostumeOverlay, getCostumePoseAnchors } from './cats.js';
+import { renderCostumeOverlay, getCostumePoseAnchors, getCatImgPath, POSE_CAT_IDS } from './cats.js';
 import { renderRoomWeatherFx } from '../weatherSky.js';
 
 // 고양이와 스프 수채화 손그림 톤 공통 상수
@@ -1148,7 +1148,8 @@ function renderEquippedDecorProps(equipped = {}, floorId, period, options = {}) 
 
 // 고양이 상태 & 걸음 프레임에 맞는 액션 포즈 이미지 경로 선택
 function getCatPoseImgPath(catId, { isHappy = false, isSleep = false, motionState = 'idle', walkToggle = false } = {}) {
-  const baseSrc = `./assets/cats/${catId}.png`;
+  const baseSrc = getCatImgPath(catId);
+  if (!POSE_CAT_IDS.includes(catId)) return baseSrc;
   if (isSleep || motionState === 'sleep') {
     return `./assets/cats/poses/${catId}_sleep.png`;
   }
@@ -1195,7 +1196,7 @@ export function renderRoomSVG(state, happyCatIds = new Set(), floorId = 'kitchen
     const dispName = getCatDisplayName(cat, state);
     const care = getCatCareStatus(cat.id, state);
     const motionState = isHappy ? 'jump' : (isSleep ? 'sleep' : 'idle');
-    const fallbackSrc = `./assets/cats/${cat.id}.png`;
+    const fallbackSrc = getCatImgPath(cat.id);
     const poseSrc = getCatPoseImgPath(cat.id, { isHappy, isSleep, motionState, walkToggle });
 
     return `

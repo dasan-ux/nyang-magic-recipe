@@ -10468,3 +10468,59 @@ body.room-split-open .decor-grid > .decor-card .decor-btn {
 .corner-ne { -webkit-mask-image: linear-gradient(to left, #000 62%, transparent 100%), linear-gradient(to bottom, #000 62%, transparent 100%); -webkit-mask-composite: source-in; mask-image: linear-gradient(to left, #000 62%, transparent 100%), linear-gradient(to bottom, #000 62%, transparent 100%); mask-composite: intersect; }
 .corner-sw { -webkit-mask-image: linear-gradient(to right, #000 62%, transparent 100%), linear-gradient(to top, #000 62%, transparent 100%); -webkit-mask-composite: source-in; mask-image: linear-gradient(to right, #000 62%, transparent 100%), linear-gradient(to top, #000 62%, transparent 100%); mask-composite: intersect; }
 .corner-se { -webkit-mask-image: linear-gradient(to left, #000 62%, transparent 100%), linear-gradient(to top, #000 62%, transparent 100%); -webkit-mask-composite: source-in; mask-image: linear-gradient(to left, #000 62%, transparent 100%), linear-gradient(to top, #000 62%, transparent 100%); mask-composite: intersect; }
+
+/* ==========================================================================
+   v93: 뿌연 빛 완전 제거 · 존 경계 녹색 띠 제거 · 존 해금 고양이
+   - 날씨 효과는 비·눈·별 파티클만 유지 (베일/구름/먼지/글로우/빛줄기/시간대 틴트 전부 제거)
+   - 경계 페더 아래 깔리는 바탕을 따뜻한 길·크림 톤으로 바꾸고 페더를 넓힌다
+   ========================================================================== */
+.weather-fx .wfx-light,
+.weather-fx .wfx-veil,
+.weather-fx .wfx-rays,
+.weather-fx .wfx-motes,
+.weather-fx .wfx-clouds { display: none !important; }
+.world-canvas::before { background-color: transparent !important; }
+.world-viewport.period-morning,
+.world-viewport.period-afternoon,
+.world-viewport.period-sunset,
+.world-viewport.period-night { background: transparent; }
+
+/* 경계 바탕: 포화 녹색(#96C976) 대신 따뜻한 크림·길 톤 */
+.world-canvas { background-color: #E9DCBA; }
+.zone-strip { background: #E9DCBA; }
+.zone-strip.dir-east { background: linear-gradient(to right, #EFE2C0 0, #E4D6AC 320px, rgba(228, 214, 172, 0) 560px); }
+.zone-strip.dir-west { background: linear-gradient(to left, #EFE2C0 0, #E4D6AC 320px, rgba(228, 214, 172, 0) 560px); }
+.zone-strip.dir-north { background: linear-gradient(to top, #EFE2C0 0, #E4D6AC 280px, rgba(228, 214, 172, 0) 480px); }
+.zone-strip.dir-south { background: linear-gradient(to bottom, #EFE2C0 0, #E4D6AC 280px, rgba(228, 214, 172, 0) 480px); }
+
+/* 페더 확장 + 다단계 그라데이션으로 경계가 더 부드럽게 녹아들게 */
+.zone-strip.dir-east .zone-bg-img {
+  -webkit-mask-image: linear-gradient(to right, transparent 0, rgba(0,0,0,0.25) 160px, rgba(0,0,0,0.65) 320px, #000 480px);
+          mask-image: linear-gradient(to right, transparent 0, rgba(0,0,0,0.25) 160px, rgba(0,0,0,0.65) 320px, #000 480px);
+}
+.zone-strip.dir-west .zone-bg-img {
+  -webkit-mask-image: linear-gradient(to left, transparent 0, rgba(0,0,0,0.25) 160px, rgba(0,0,0,0.65) 320px, #000 480px);
+          mask-image: linear-gradient(to left, transparent 0, rgba(0,0,0,0.25) 160px, rgba(0,0,0,0.65) 320px, #000 480px);
+}
+.zone-strip.dir-north .zone-bg-img {
+  -webkit-mask-image: linear-gradient(to top, transparent 0, rgba(0,0,0,0.25) 140px, rgba(0,0,0,0.65) 280px, #000 420px);
+          mask-image: linear-gradient(to top, transparent 0, rgba(0,0,0,0.25) 140px, rgba(0,0,0,0.65) 280px, #000 420px);
+}
+.zone-strip.dir-south .zone-bg-img {
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, rgba(0,0,0,0.25) 140px, rgba(0,0,0,0.65) 280px, #000 420px);
+          mask-image: linear-gradient(to bottom, transparent 0, rgba(0,0,0,0.25) 140px, rgba(0,0,0,0.65) 280px, #000 420px);
+}
+.zone-strip.dir-east .zone-lock-overlay { -webkit-mask-image: linear-gradient(to right, transparent 0, #000 480px); mask-image: linear-gradient(to right, transparent 0, #000 480px); }
+.zone-strip.dir-west .zone-lock-overlay { -webkit-mask-image: linear-gradient(to left, transparent 0, #000 480px); mask-image: linear-gradient(to left, transparent 0, #000 480px); }
+.zone-strip.dir-north .zone-lock-overlay { -webkit-mask-image: linear-gradient(to top, transparent 0, #000 420px); mask-image: linear-gradient(to top, transparent 0, #000 420px); }
+.zone-strip.dir-south .zone-lock-overlay { -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 420px); mask-image: linear-gradient(to bottom, transparent 0, #000 420px); }
+
+/* 모서리 안개: 녹색 숲 대신 크림·세이지 톤으로 낮춘다 */
+.corner-fog {
+  background:
+    radial-gradient(ellipse 90% 80% at 50% 50%, rgba(240, 238, 220, 0.0) 30%, rgba(232, 234, 210, 0.55) 72%, rgba(216, 222, 192, 0.92) 100%),
+    linear-gradient(180deg, #DDE2BE 0%, #CBD6AC 45%, #B3C493 100%);
+}
+
+/* 존 해금 전 신규 고양이는 실루엣으로만 보인다 */
+.zone-cat-silhouette .anime-cat-img { filter: brightness(0) opacity(0.32); }

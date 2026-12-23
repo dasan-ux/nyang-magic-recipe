@@ -4,8 +4,16 @@ import { COSTUMES } from '../catalog.js';
 
 const STORY_INK = '#5A3E30';
 
+// v93: 존 해금 고양이는 수채화 스프라이트를 SVG 래퍼로 싣는다 (텍스트 푸시 제약)
+const ZONE_CAT_IMG = {
+  podo: './assets/zones/cats/cat-podo.svg',
+  soli: './assets/zones/cats/cat-soli.svg',
+  melo: './assets/zones/cats/cat-melo.svg',
+  soda: './assets/zones/cats/cat-soda.svg'
+};
+
 export function getCatImgPath(catId) {
-  return `./assets/cats/${catId}.png`;
+  return ZONE_CAT_IMG[catId] || `./assets/cats/${catId}.png`;
 }
 
 // ===== 의상 262종 수채화 PNG (v65→v73) — COSTUMES(catalog.js) 262종 id ↔ assets/costumes/{id}.png 1:1 매핑 =====
@@ -368,6 +376,39 @@ export const CAT_ANCHORS = {
     glasses: { x: 56.2, y: 29.0, s: 0.45, rot: 0 },
     neck:    { x: 56.2, y: 46.0, s: 0.52, rot: 0 },
     aura:    { x: 56.0, y: 34.0, s: 0.94, rot: 0 }
+  },
+  // v93 존 고양이: 정면 스프라이트(머리 중앙 x≈48, 귀 끝 y≈8, 눈 y≈27, 목 y≈45) 기준 앵커
+  podo: {
+    hat:     { x: 48.0, y: 10.5, s: 0.44, rot: 0 },
+    ribbon:  { x: 37.0, y: 11.0, s: 0.35, rot: -22 },
+    flower:  { x: 48.0, y: 13.0, s: 0.47, rot: 0 },
+    glasses: { x: 48.0, y: 27.0, s: 0.42, rot: 0 },
+    neck:    { x: 48.0, y: 45.0, s: 0.50, rot: 0 },
+    aura:    { x: 48.0, y: 34.0, s: 0.92, rot: 0 }
+  },
+  soli: {
+    hat:     { x: 48.0, y: 10.5, s: 0.44, rot: 0 },
+    ribbon:  { x: 59.0, y: 11.0, s: 0.35, rot: 22 },
+    flower:  { x: 48.0, y: 13.0, s: 0.47, rot: 0 },
+    glasses: { x: 48.0, y: 27.0, s: 0.42, rot: 0 },
+    neck:    { x: 48.0, y: 45.0, s: 0.50, rot: 0 },
+    aura:    { x: 48.0, y: 34.0, s: 0.92, rot: 0 }
+  },
+  melo: {
+    hat:     { x: 48.0, y: 10.5, s: 0.44, rot: 0 },
+    ribbon:  { x: 37.0, y: 11.0, s: 0.35, rot: -22 },
+    flower:  { x: 48.0, y: 13.0, s: 0.47, rot: 0 },
+    glasses: { x: 48.0, y: 27.0, s: 0.42, rot: 0 },
+    neck:    { x: 48.0, y: 45.0, s: 0.50, rot: 0 },
+    aura:    { x: 48.0, y: 34.0, s: 0.92, rot: 0 }
+  },
+  soda: {
+    hat:     { x: 48.0, y: 10.5, s: 0.44, rot: 0 },
+    ribbon:  { x: 59.0, y: 11.0, s: 0.35, rot: 22 },
+    flower:  { x: 48.0, y: 13.0, s: 0.47, rot: 0 },
+    glasses: { x: 48.0, y: 27.0, s: 0.42, rot: 0 },
+    neck:    { x: 48.0, y: 45.0, s: 0.50, rot: 0 },
+    aura:    { x: 48.0, y: 34.0, s: 0.92, rot: 0 }
   }
 };
 

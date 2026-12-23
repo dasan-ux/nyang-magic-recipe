@@ -227,7 +227,7 @@ test('스토리지 마이그레이션: 유효한 존 진행도는 보존, 오염
   });
   assert.deepEqual(state.unlockedZones, ['village', 'lab']);
   assert.deepEqual(state.zoneItems, { lab: { machine: 'lab_machine_pro' } });
-  assert.deepEqual(state.catZones, { kong: 'lab' });
+  assert.deepEqual(state.catZones, { kong: 'lab', podo: 'lab' }); // v93 존 고양이 자동 합류
   assert.ok(state.zoneOwnedItems.lab.includes('lab_machine_pro'));
 });
 
@@ -259,7 +259,7 @@ test('백업 코드 호환: 구버전 코드 가져오기 시 존 기본값, 새
     const importedNew = importSaveCode(exportSaveCode(progressed));
     assert.deepEqual(importedNew.unlockedZones, ['village', 'lab']);
     assert.deepEqual(importedNew.zoneItems, { lab: { flask: 'lab_flask_basic' } });
-    assert.deepEqual(importedNew.catZones, { mochi: 'lab' });
+    assert.deepEqual(importedNew.catZones, { mochi: 'lab', podo: 'lab' }); // v93: 실험실 고양이 자동 합류
   } finally {
     delete globalThis.localStorage;
   }
@@ -269,4 +269,39 @@ test('존 좌표 헬퍼: getZoneById', () => {
   assert.equal(getZoneById('lab').x, VILLAGE_X + 1800);
   assert.equal(getZoneById('arcade').y + getZoneById('arcade').height, TOTAL_WORLD_HEIGHT);
   assert.equal(getZoneById('nope'), null);
+});
+
+import { ZONE_CAT_IDS, grantUnlockedZoneCats } from '../js/zones.js';
+import { CATS } from '../js/data.js';
+
+test('v93 존 고양이: 존별 1마리, 존 해금 시에만 지급, 기존 세이브 자동 지급', () => {
+  assert.deepEqual(ZONE_CAT_IDS, { lab: 'podo', tent: 'soli', karaoke: 'melo', arcade: 'soda' });
+  for (const [zoneId, catId] of Object.entries(ZONE_CAT_IDS)) {
+    const cat = CATS.find(c => c.id === catId);
+    assert.ok(cat, catId);
+    assert.equal(cat.zoneId, zoneId);
+    assert.ok(cat.floor && cat.spot && cat.quotes.length && cat.diaries.length, `${catId} 쉐어하우스 데이터`);
+  }
+  // 존이 잠겨 있으면 지급 없음
+  const fresh = createInitialState();
+  assert.deepEqual(grantUnlockedZoneCats(fresh), []);
+  assert.ok(!fresh.ownedCats.includes('podo'));
+  // 존 해금 시 지급 + 배치 존/의상/케어 초기화, 중복 지급 없음
+  fresh.unlockedZones.push('lab');
+  assert.deepEqual(grantUnlockedZoneCats(fresh), ['podo']);
+  assert.ok(fresh.ownedCats.includes('podo'));
+  assert.equal(fresh.catZones.podo, 'lab');
+  assert.equal(fresh.catCostumes.podo, 'none');
+  assert.deepEqual(grantUnlockedZoneCats(fresh), []);
+  // 기존 세이브(존만 열려 있고 고양이 없음) 로드 시 자동 지급
+  const loaded = sanitizeLoadedState({ ownedCats: ['mochi'], unlockedZones: ['village', 'lab', 'tent'] });
+  assert.ok(loaded.ownedCats.includes('podo') && loaded.ownedCats.includes('soli'));
+  assert.ok(!loaded.ownedCats.includes('melo'));
+  // 잠긴 존 고양이가 세이브에 있어도 제거
+  const hacked = sanitizeLoadedState({ ownedCats: ['mochi', 'soda'], unlockedZones: ['village'] });
+  assert.ok(!hacked.ownedCats.includes('soda'));
+  // 백업 코드 왕복 보존
+  const code = exportSaveCode(loaded);
+  const restored = importSaveCode(code);
+  assert.ok(restored.ownedCats.includes('podo') && restored.ownedCats.includes('soli'));
 });

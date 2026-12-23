@@ -314,15 +314,17 @@ export function renderCatsView(ctx) {
     `;
   }).join('');
 
+  const zoneNameById = { lab: '반짝 실험실', tent: '모닥불 캠핑장', karaoke: '냥냥 노래방', arcade: '레트로 게임존' };
   const lockedHtml = lockedList.map(cat => {
     const needFloor = cat.requireFloor && !unlockedFloors.includes(cat.requireFloor);
     const floorObj = HOUSE_FLOORS.find(f => f.id === cat.requireFloor);
-    const canAdopt = !needFloor && state.jelly >= cat.cost;
+    const isZoneCat = !!cat.zoneId;
+    const canAdopt = !isZoneCat && !needFloor && state.jelly >= cat.cost;
 
     return `
       <div class="cat-card locked">
         <div class="cat-card-top">
-          <div class="cat-avatar-box locked-avatar">${renderCatSVG(cat.id, { mood: 'idle' })}</div>
+          <div class="cat-avatar-box locked-avatar${isZoneCat ? ' zone-cat-silhouette' : ''}">${renderCatSVG(cat.id, { mood: 'idle' })}</div>
           <div class="cat-info">
             <div class="cat-name-row">
               <strong>${cat.name}</strong>
@@ -335,7 +337,9 @@ export function renderCatsView(ctx) {
           </div>
         </div>
         <div class="cat-card-actions">
-          ${needFloor
+          ${isZoneCat
+            ? `<button type="button" class="mini-btn outline disabled" disabled>${icon('lock')} ${zoneNameById[cat.zoneId] || '새 존'} 오픈 시 만나요</button>`
+            : needFloor
             ? `<button type="button" class="mini-btn outline disabled" disabled>${icon('lock')} ${floorObj?.shortName || '상위 층'} 확장 필요</button>`
             : `<button type="button" class="mini-btn adopt ${canAdopt ? '' : 'disabled'}" data-action="adopt-cat" data-cat-id="${cat.id}">
                  ${icon('paw')} ${formatNum(cat.cost)} 입양하기
@@ -366,7 +370,7 @@ export function renderCatsView(ctx) {
           ${lockedHtml}
         </div>
       ` : `
-        <div class="all-done-banner">8마리 고양이 가족이 모두 모였어요!</div>
+        <div class="all-done-banner">${CATS.length}마리 고양이 가족이 모두 모였어요!</div>
       `}
     </section>
   `;

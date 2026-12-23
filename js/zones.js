@@ -375,6 +375,33 @@ export function getZoneIncomePerSec(state) {
   return Number(total.toFixed(1));
 }
 
+// v93: 존을 열어야만 만날 수 있는 신규 고양이 (존별 1마리, 마스코트와 별개 수집 고양이)
+export const ZONE_CAT_IDS = { lab: 'podo', tent: 'soli', karaoke: 'melo', arcade: 'soda' };
+
+// 열린 존의 신규 고양이를 가족으로 맞이한다. 이미 보유 중이면 건드리지 않는다.
+// 반환: 이번에 새로 맞이한 고양이 id 목록
+export function grantUnlockedZoneCats(state) {
+  if (!state || typeof state !== 'object') return [];
+  if (!Array.isArray(state.ownedCats)) state.ownedCats = [];
+  if (!state.catExp || typeof state.catExp !== 'object') state.catExp = {};
+  if (!state.catCostumes || typeof state.catCostumes !== 'object') state.catCostumes = {};
+  if (!state.catCare || typeof state.catCare !== 'object') state.catCare = {};
+  if (!state.catZones || typeof state.catZones !== 'object') state.catZones = {};
+  const granted = [];
+  for (const [zoneId, catId] of Object.entries(ZONE_CAT_IDS)) {
+    if (!isZoneUnlocked(state, zoneId)) continue;
+    if (!state.ownedCats.includes(catId)) {
+      state.ownedCats.push(catId);
+      granted.push(catId);
+    }
+    if (typeof state.catExp[catId] !== 'number') state.catExp[catId] = 0;
+    if (!state.catCostumes[catId]) state.catCostumes[catId] = 'none';
+    if (!state.catCare[catId]) state.catCare[catId] = { lastFedAt: Date.now(), lastPetAt: Date.now() };
+    if (!state.catZones[catId]) state.catZones[catId] = zoneId;
+  }
+  return granted;
+}
+
 // 고양이가 산책할 존: 배치 지정이 있고 그 존이 열려 있을 때만 해당 존, 아니면 마을
 export function getCatZoneId(state, catId) {
   const zoneId = state?.catZones?.[catId];

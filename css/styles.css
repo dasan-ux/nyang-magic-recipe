@@ -11506,3 +11506,392 @@ body.room-split-open .decor-grid > .decor-card .decor-btn {
     animation-iteration-count: 1 !important;
   }
 }
+
+/* ===== v100: 존 수집 도감 & 영구 보너스 (수채화 크림 톤) ===== */
+.za-head-actions { display: flex; align-items: center; gap: 9px; flex: 0 0 auto; padding-right: 2px; }
+.za-codex-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 9px;
+  border-radius: 999px;
+  border: 1.5px solid #C9A37D;
+  background: linear-gradient(180deg, #FFFBF2, #FFF2DC);
+  color: #5F4334;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: 0 2px 0 rgba(95, 67, 52, 0.15);
+}
+.za-codex-btn:active { transform: translateY(1px); box-shadow: 0 1px 0 rgba(95, 67, 52, 0.15); }
+.za-codex-btn-ico { font-size: 13px; line-height: 1; }
+.za-codex-btn-prog { font-size: 10px; font-weight: 800; color: #9A6310; font-variant-numeric: tabular-nums; }
+.za-codex-new {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #E44D3A;
+  color: #FFFFFF;
+  font-size: 9.5px;
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: -0.2px;
+  box-shadow: 0 0 0 2px #FFF7E8;
+  animation: zcNewPulse 1.4s ease-in-out infinite;
+}
+.za-codex-btn .za-codex-new { position: absolute; top: -8px; right: -7px; }
+.za-flash.has-codex { border-color: #8FB7E8; background: #F1F8FF; }
+.za-flash-codex {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  margin-top: 2px;
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #2F6FB2;
+  line-height: 1.3;
+  word-break: keep-all;
+}
+.za-codex-register {
+  margin: 6px 0 8px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  background: #EEF6FF;
+  border: 1.5px solid #A9C9EC;
+  color: #2F5F96;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1.35;
+  text-align: center;
+  word-break: keep-all;
+}
+
+/* 마을 게시판 '도감·쿠폰' 탭 상단 입구 배너 */
+.zc-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  text-align: left;
+  padding: 11px 12px;
+  margin-bottom: 10px;
+  border-radius: 16px;
+  border: 1.5px solid #D9B98C;
+  background: linear-gradient(135deg, #FFFBF1 0%, #FFF3DE 55%, #F3FAF3 100%);
+  box-shadow: 0 2px 0 rgba(95, 67, 52, 0.12);
+  cursor: pointer;
+  font-family: inherit;
+  box-sizing: border-box;
+}
+.zc-banner:active { transform: translateY(1px); }
+.zc-banner-ico {
+  flex: 0 0 auto;
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 21px;
+  line-height: 1;
+  background: #FFF6E2;
+  border: 1.5px solid #D9B98C;
+}
+.zc-banner-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.zc-banner-main strong {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--ink);
+  line-height: 1.25;
+}
+.zc-banner-main em { font-style: normal; font-size: 11.5px; font-weight: 800; color: #9A6310; font-variant-numeric: tabular-nums; }
+.zc-banner-main small { font-size: 10.5px; color: var(--ink-sub); line-height: 1.35; word-break: keep-all; }
+.zc-banner-arrow { flex: 0 0 auto; font-size: 20px; font-weight: 800; color: #B08A5D; }
+
+/* 존 수집 도감 모달 */
+.modal-card.zone-codex-modal {
+  width: min(460px, calc(100vw - 24px));
+  max-width: 460px;
+  max-height: calc(100dvh - 92px - env(safe-area-inset-top, 0px));
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  padding: 15px 14px 12px;
+  box-sizing: border-box;
+  overflow: hidden;
+  background: linear-gradient(180deg, #FFFDF8 0%, #FFF8EC 100%);
+  border: 1.5px solid #D9B98C;
+}
+.zc-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; flex: 0 0 auto; }
+.zc-head-title { display: flex; align-items: center; gap: 9px; min-width: 0; }
+.zc-head-ico {
+  flex: 0 0 auto;
+  width: 40px;
+  height: 40px;
+  border-radius: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 23px;
+  line-height: 1;
+  background: #FFF1D8;
+  border: 1.5px solid #D9B98C;
+}
+.zc-head-badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 800;
+  margin-bottom: 2px;
+  background: #FFF1D8;
+  color: #9A6310;
+}
+.zc-head h3 { margin: 0; font-family: var(--font-display); font-size: 18px; font-weight: 800; line-height: 1.2; color: var(--ink); }
+.zc-head .icon-close-btn { flex: 0 0 auto; border-color: #C9A37D; background: #FFF7E8; color: #5F4334; }
+.zc-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; margin: 8px -4px 0; padding: 0 4px 6px; -webkit-overflow-scrolling: touch; }
+
+.zc-summary {
+  border-radius: 16px;
+  border: 1.5px solid #E6CBA0;
+  background: linear-gradient(160deg, #FFFBF2 0%, #FFF3DF 100%);
+  padding: 10px 11px;
+}
+.zc-summary-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.zc-progress-label { font-size: 12px; font-weight: 800; color: #6B4E38; }
+.zc-progress-label strong { font-size: 15px; color: #B4621F; font-variant-numeric: tabular-nums; }
+.zc-progress-pct { font-size: 12px; font-weight: 800; color: #9A6310; font-variant-numeric: tabular-nums; }
+.zc-progress-bar {
+  height: 10px;
+  border-radius: 999px;
+  background: #F3E4C8;
+  border: 1px solid #E2C593;
+  overflow: hidden;
+  margin: 5px 0 8px;
+}
+.zc-progress-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #F6C15A, #E88F3A 55%, #D9703A);
+  transition: width 0.25s ease;
+}
+.zc-bonus-total {
+  border-radius: 12px;
+  background: #FFFDF8;
+  border: 1.5px dashed #E0C08D;
+  padding: 8px 9px;
+}
+.zc-bonus-total.is-active { border-style: solid; border-color: #E2A84C; background: #FFF8E6; box-shadow: inset 0 0 0 1px rgba(226, 168, 76, 0.2); }
+.zc-bonus-total-head { font-size: 11px; font-weight: 800; color: #8A6420; margin-bottom: 5px; }
+.zc-bonus-numbers { display: flex; gap: 6px; }
+.zc-bonus-num {
+  flex: 1 1 0;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  border: 1.5px solid #E6CFA0;
+  background: #FFFDF9;
+}
+.zc-bonus-num small { font-size: 10px; font-weight: 700; color: var(--ink-sub); }
+.zc-bonus-num strong { font-size: 17px; font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; }
+.zc-bonus-num.is-cps strong { color: #C96A1E; }
+.zc-bonus-num.is-star strong { color: #6B62C9; }
+.zc-bonus-num.is-cps { border-color: #EBC78F; background: #FFF6E6; }
+.zc-bonus-num.is-star { border-color: #C7C2EE; background: #F4F2FF; }
+.zc-bonus-note { margin: 6px 0 0; font-size: 10px; line-height: 1.4; color: var(--ink-sub); word-break: keep-all; }
+.zc-bonus-counters { display: flex; flex-wrap: wrap; gap: 5px 12px; margin-top: 5px; font-size: 10px; font-weight: 700; color: #7A5A3A; }
+.zc-bonus-counters strong { color: #B4621F; font-variant-numeric: tabular-nums; }
+
+.zc-zone-milestones { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
+.zc-mzone {
+  display: flex;
+  align-items: center;
+  gap: 4px 5px;
+  flex-wrap: wrap;
+  padding: 4px 6px;
+  border-radius: 9px;
+  background: #FFFDF8;
+  border: 1px solid #EAD8BA;
+  font-size: 9.5px;
+  font-weight: 700;
+  color: #8A7360;
+}
+.zc-mzone.is-three { border-color: #E8C385; background: #FFF7E4; }
+.zc-mzone.is-clear { border-color: #D9A54A; background: #FFF1CF; }
+.zc-mzone-name { display: inline-flex; align-items: center; gap: 3px; font-size: 10.5px; font-weight: 800; color: #5F4334; margin-right: auto; }
+.zc-mzone-name em { font-style: normal; font-size: 10px; color: #B4621F; font-variant-numeric: tabular-nums; }
+.zc-mstone {
+  padding: 1px 6px;
+  border-radius: 999px;
+  border: 1px solid #E2D2B8;
+  background: #FAF4E8;
+  color: #A08B74;
+  white-space: nowrap;
+}
+.zc-mstone.done { border-color: #E2A84C; background: #FFE9B5; color: #8A5200; font-weight: 800; }
+
+.zc-tabs {
+  display: flex;
+  gap: 5px;
+  overflow-x: auto;
+  margin: 9px 0 8px;
+  padding-bottom: 2px;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+.zc-tabs::-webkit-scrollbar { display: none; }
+.zc-tab {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 6px 10px;
+  border-radius: 999px;
+  border: 1.5px solid #DDC49E;
+  background: #FFFBF3;
+  color: #7A5A3A;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.zc-tab em { font-style: normal; font-size: 9.5px; color: #A48660; font-variant-numeric: tabular-nums; }
+.zc-tab.active {
+  border-color: #D69A3C;
+  background: linear-gradient(180deg, #FFE9B8, #FFD98A);
+  color: #6B3F00;
+  box-shadow: 0 2px 0 rgba(170, 110, 30, 0.25);
+}
+.zc-tab.active em { color: #8A5200; }
+
+.zc-content { display: flex; flex-direction: column; gap: 10px; }
+.zc-zone-block { display: flex; flex-direction: column; gap: 6px; }
+.zc-zone-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 0 2px;
+  font-size: 11.5px;
+  color: #7A5A3A;
+}
+.zc-zone-head strong { font-size: 12.5px; font-weight: 800; color: var(--ink); }
+.zc-zone-head span { font-size: 10px; font-weight: 800; color: #B4621F; }
+.zc-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+
+.zc-item {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 8px 8px 7px;
+  border-radius: 13px;
+  border: 1.5px solid #E6D3B4;
+  background: #FFFCF6;
+  min-height: 92px;
+  box-sizing: border-box;
+}
+.zc-item.is-locked {
+  border-style: dashed;
+  background: #F9F3E8;
+}
+.zc-item.is-found { border-color: var(--zc-grade, #D9B98C); background: linear-gradient(170deg, var(--zc-grade-bg, #FFF8E6) 0%, #FFFDF8 70%); }
+.zc-item.is-fresh { box-shadow: 0 0 0 2px rgba(228, 77, 58, 0.35); animation: zcFreshPop 0.4s ease-out; }
+.zc-item-top { display: flex; align-items: center; gap: 5px; }
+.zc-item-ico { font-size: 22px; line-height: 1; }
+.zc-item-ico.is-silhouette { filter: grayscale(1) brightness(0.25); opacity: 0.26; }
+.zc-grade {
+  margin-left: auto;
+  padding: 2px 6px;
+  border-radius: 999px;
+  font-size: 9px;
+  font-weight: 800;
+  line-height: 1.1;
+  color: var(--zc-grade, #8A7A68);
+  background: #FFFFFF;
+  border: 1px solid var(--zc-grade, #D9C8B0);
+}
+.zc-grade.is-mystery { color: #A08B74; border-color: #DCCBB3; background: #F7F1E5; }
+.zc-new-chip {
+  position: absolute;
+  top: -6px;
+  right: -4px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: #E44D3A;
+  color: #FFFFFF;
+  font-size: 9px;
+  font-weight: 900;
+  line-height: 1.1;
+  box-shadow: 0 0 0 2px #FFFCF6;
+}
+.zc-item-name { font-size: 11.5px; font-weight: 800; color: var(--ink); line-height: 1.25; word-break: keep-all; }
+.zc-item.is-locked .zc-item-name { color: #A08B74; letter-spacing: 1px; }
+.zc-item-desc { margin: 0; font-size: 9.5px; line-height: 1.35; color: var(--ink-sub); word-break: keep-all; }
+.zc-item-hint {
+  margin: 1px 0 0;
+  padding: 4px 6px;
+  border-radius: 8px;
+  background: #FFF6E4;
+  border: 1px dashed #E2C593;
+  font-size: 9.5px;
+  font-weight: 700;
+  line-height: 1.35;
+  color: #9A6B2C;
+  word-break: keep-all;
+}
+.zc-item-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  margin-top: auto;
+  padding-top: 3px;
+  font-size: 9px;
+  font-weight: 700;
+  color: #8A7360;
+  font-variant-numeric: tabular-nums;
+}
+.zc-foot {
+  margin: 10px 2px 2px;
+  font-size: 10px;
+  line-height: 1.45;
+  color: var(--ink-sub);
+  text-align: center;
+  word-break: keep-all;
+}
+.zc-foot strong { color: #B4621F; }
+
+@keyframes zcNewPulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.12); } }
+@keyframes zcFreshPop { 0% { opacity: 0; transform: scale(0.94); } 100% { opacity: 1; transform: scale(1); } }
+
+@media (max-width: 380px) {
+  .zc-grid { grid-template-columns: 1fr 1fr; gap: 5px; }
+  .zc-item { padding: 7px 6px 6px; min-height: 88px; }
+  .zc-item-name { font-size: 10.5px; }
+  .zc-item-desc { font-size: 9px; }
+  .za-codex-btn { padding: 5px 7px; font-size: 10px; }
+  .za-codex-btn-lbl { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .za-codex-new, .zc-item.is-fresh { animation-duration: 0.01s !important; animation-iteration-count: 1 !important; }
+}

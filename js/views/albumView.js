@@ -8,6 +8,7 @@ import {
 import { icon } from '../art/icons.js';
 import { STAMP_REWARDS, BOARD_QUESTS, ALL_CLEAR_REWARD, getDailyBoardStatus, getClaimableBoardCount } from '../dailyBoard.js';
 import { getMsUntilKstMidnight, formatHms } from '../limitedShop.js';
+import { renderZoneCodexBanner } from '../zoneCodex.js';
 
 export function getReadyMissionCounts(state) {
   const dailyClaimed = state.daily?.claimedQuests || [];
@@ -398,6 +399,7 @@ function renderStamps(state) {
   const totalBestSum = Object.values(state.arcadeHighScores || {}).reduce((acc, v) => acc + (v || 0), 0);
 
   return `
+    ${renderZoneCodexBanner(state)}
     <div class="card stats-card">
       <div class="rank-banner">
         <span class="rank-lv">Lv.${rank.lv}</span>

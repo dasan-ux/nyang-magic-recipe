@@ -11,6 +11,14 @@
 
 import { getKstDateKey } from './limitedShop.js';
 import { icon } from './art/icons.js';
+// v100: 존 한정 수집품 도감 · 영구 보너스 (순수 데이터/로직 모듈)
+import {
+  getCodexItems, recordCodexItem, rollLabResearchDrop, rollChanceDrop,
+  CAMP_FISH_DROP, CAMP_COOK_DROP,
+  sanitizeCodexState, createDefaultCodexState,
+  getZoneCodexIncomeMultiplier, getZoneCodexStarMultiplier,
+  renderZoneCodexButton
+} from './zoneCodex.js';
 
 // ===== 존별 활동 메타 =====
 export const ZONE_ACTIVITY_INFO = {
@@ -141,14 +149,8 @@ export const GACHA_RARITIES = {
 };
 const RARITY_ORDER = ['common', 'rare', 'epic', 'legend'];
 
-// v100 수집 도감과 바로 이어지는 게임존 한정 스페셜 기념품 (고유 ID 고정)
-export const TROPHIES = [
-  { id: 'trophy_arcade_pixel_cat', name: '픽셀 고양이 트로피', icon: '🏆', desc: '게임존 한정 · 반짝이는 픽셀 트로피' },
-  { id: 'trophy_arcade_golden_claw', name: '황금 집게 인형', icon: '🧸', desc: '게임존 한정 · 황금 집게가 잡아 올린 인형' },
-  { id: 'trophy_arcade_neon_open', name: '네온 OPEN 간판', icon: '🪧', desc: '게임존 한정 · 밤마다 반짝이는 네온 간판' },
-  { id: 'trophy_arcade_retro_cart', name: '레트로 게임팩', icon: '💾', desc: '게임존 한정 · 추억의 8비트 게임팩' },
-  { id: 'trophy_arcade_lucky_paw', name: '행운의 발바닥 메달', icon: '🥇', desc: '게임존 한정 · 행운을 부르는 금빛 메달' }
-];
+// v100 수집 도감과 바로 이어지는 게임존 한정 스페셜 기념품 (고유 ID 고정 — 도감 게임존 5종과 동일)
+export const TROPHIES = getCodexItems('arcade');
 
 // ===== 공통 유틸 =====
 function fmtNum(n) {
@@ -176,15 +178,16 @@ function pickOne(arr, rng) {
 // ===== 상태 기본값 · 정제 =====
 export function createDefaultZoneDlcState() {
   return {
-    version: 1,
+    version: 2,
     buffs: [],
     inventory: {},
     ingredients: {},
     trophies: {},
+    codex: createDefaultCodexState(),
     stats: {
       lab: { crafted: 0, used: 0 },
       tent: { fished: 0, cooked: 0, fed: 0 },
-      karaoke: { performances: 0, bestScore: 0, bestGrade: '' },
+      karaoke: { performances: 0, bestScore: 0, bestGrade: '', sGrades: 0 },
       arcade: {
         pulls: 0, paidPulls: 0, freePulls: 0, legendCount: 0,
         rarityCounts: { common: 0, rare: 0, epic: 0, legend: 0 }
@@ -260,13 +263,16 @@ export function sanitizeZoneDlcState(raw, now = Date.now()) {
   const rkar = rs.karaoke && typeof rs.karaoke === 'object' ? rs.karaoke : {};
   const rarc = rs.arcade && typeof rs.arcade === 'object' ? rs.arcade : {};
   const rrc = rarc.rarityCounts && typeof rarc.rarityCounts === 'object' ? rarc.rarityCounts : {};
+  out.codex = sanitizeCodexState(raw.codex, now);
+
   out.stats = {
     lab: { crafted: toNonNegInt(rlab.crafted), used: toNonNegInt(rlab.used) },
     tent: { fished: toNonNegInt(rtent.fished), cooked: toNonNegInt(rtent.cooked), fed: toNonNegInt(rtent.fed) },
     karaoke: {
       performances: toNonNegInt(rkar.performances),
       bestScore: toNonNegInt(rkar.bestScore, 999),
-      bestGrade: ['S', 'A', 'B', 'C'].includes(rkar.bestGrade) ? rkar.bestGrade : ''
+      bestGrade: ['S', 'A', 'B', 'C'].includes(rkar.bestGrade) ? rkar.bestGrade : '',
+      sGrades: toNonNegInt(rkar.sGrades, 9999)
     },
     arcade: {
       pulls: toNonNegInt(rarc.pulls),
@@ -314,6 +320,9 @@ export function ensureZoneDlcState(state) {
   if (!z.inventory || typeof z.inventory !== 'object') z.inventory = {};
   if (!z.ingredients || typeof z.ingredients !== 'object') z.ingredients = {};
   if (!z.trophies || typeof z.trophies !== 'object') z.trophies = {};
+  if (!z.codex || typeof z.codex !== 'object') z.codex = createDefaultCodexState();
+  if (!z.codex.discovered || typeof z.codex.discovered !== 'object') z.codex.discovered = {};
+  if (!Array.isArray(z.codex.unseen)) z.codex.unseen = [];
   if (!z.stats || typeof z.stats !== 'object') z.stats = def.stats;
   for (const key of ['lab', 'tent', 'karaoke', 'arcade']) {
     if (!z.stats[key] || typeof z.stats[key] !== 'object') z.stats[key] = def.stats[key];
@@ -321,6 +330,7 @@ export function ensureZoneDlcState(state) {
   if (!z.stats.arcade.rarityCounts || typeof z.stats.arcade.rarityCounts !== 'object') {
     z.stats.arcade.rarityCounts = { common: 0, rare: 0, epic: 0, legend: 0 };
   }
+  if (!Number.isFinite(Number(z.stats.karaoke.sGrades))) z.stats.karaoke.sGrades = 0;
   if (!z.cooldowns || typeof z.cooldowns !== 'object') z.cooldowns = { ...def.cooldowns };
   if (!z.daily || typeof z.daily !== 'object') z.daily = { ...def.daily };
   return z;
@@ -357,22 +367,25 @@ export function getActiveBuffs(state, now = Date.now()) {
     .sort((a, b) => a.endsAt - b.endsAt);
 }
 
-// 실제 CPS 계산(getIncomePerSec)에 곱해지는 배율 — 켜진 수익 버프를 모두 곱한다 (×2 · +30% → ×2.6)
+// 실제 CPS 계산(getIncomePerSec)에 곱해지는 배율 — 켜진 수익 버프를 모두 곱하고,
+// v100 도감 영구 보너스(각 존 3종 +5% · 5종 +12%)를 합연산 배율로 곱한다 (×2 · +30% → ×2.6)
 export function getZoneDlcIncomeMultiplier(state, now = Date.now()) {
   let mult = 1;
   for (const b of getActiveBuffs(state, now)) {
     if (b.kind === 'cps') mult *= (Number(b.mult) || 1);
   }
+  mult *= getZoneCodexIncomeMultiplier(state);
   return Math.round(mult * 1000) / 1000;
 }
 
-// 별 획득량 배율 (행운 별빛 포션 +50%)
+// 별 획득량 배율 (행운 별빛 포션 +50% × v100 도감 영구 보너스 별 +0~40%)
 export function getStarGainMultiplier(state, now = Date.now()) {
   let mult = 1;
   for (const b of getActiveBuffs(state, now)) {
     if (b.kind === 'star') mult *= (Number(b.mult) || 1);
   }
-  return Math.round(mult * 100) / 100;
+  mult *= getZoneCodexStarMultiplier(state);
+  return Math.round(mult * 1000) / 1000;
 }
 
 export function applyBuff(state, def, mult = 1, now = Date.now()) {
@@ -413,7 +426,7 @@ export function buffValueLabel(buff) {
 }
 
 // ===== 🧪 실험실: 물약 조제 / 사용 =====
-export function craftPotion(state, potionId, now = Date.now()) {
+export function craftPotion(state, potionId, now = Date.now(), rng = Math.random) {
   const potion = POTIONS.find(p => p.id === potionId);
   if (!potion) return { ok: false, reason: 'unknown' };
   const z = ensureZoneDlcState(state);
@@ -435,7 +448,21 @@ export function craftPotion(state, potionId, now = Date.now()) {
   z.inventory[potionId] = owned + 1;
   z.cooldowns.labCraftUntil = now + LAB_CRAFT_COOLDOWN_MS;
   z.stats.lab.crafted += 1;
-  return { ok: true, potion, owned: z.inventory[potionId] };
+
+  // v100 도감: 조제한 물약 자체를 기록 + 1회당 연구 수집품 희귀 발견 기회
+  const newCodex = [];
+  const ownRec = recordCodexItem(state, potionId, now);
+  if (ownRec.ok && ownRec.isNew) newCodex.push(ownRec.item);
+  let codexDrop = null;
+  const dropId = rollLabResearchDrop(rng);
+  if (dropId) {
+    const dropRec = recordCodexItem(state, dropId, now);
+    if (dropRec.ok) {
+      codexDrop = dropRec.item;
+      if (dropRec.isNew) newCodex.push(dropRec.item);
+    }
+  }
+  return { ok: true, potion, owned: z.inventory[potionId], codexDrop, newCodex };
 }
 
 export function usePotion(state, potionId, now = Date.now(), opts = {}) {
@@ -494,10 +521,24 @@ export function resolveFishing(state, accuracy = 0.5, now = Date.now(), rng = Ma
   z.ingredients[picked.id] = (z.ingredients[picked.id] || 0) + 1;
   z.cooldowns.tentFishUntil = now + FISHING_COOLDOWN_MS;
   z.stats.tent.fished += 1;
-  return { ok: true, fish: picked, accuracy: acc, bigBonus: acc >= 0.75, count: z.ingredients[picked.id] };
+
+  // v100 도감: 낚은 물고기 자동 기록 + 아주 가끔 별빛 솔방울 배지 발견
+  const newCodex = [];
+  const fishRec = recordCodexItem(state, picked.id, now);
+  if (fishRec.ok && fishRec.isNew) newCodex.push(fishRec.item);
+  let codexDrop = null;
+  const dropId = rollChanceDrop(CAMP_FISH_DROP, rng);
+  if (dropId) {
+    const dropRec = recordCodexItem(state, dropId, now);
+    if (dropRec.ok) {
+      codexDrop = dropRec.item;
+      if (dropRec.isNew) newCodex.push(dropRec.item);
+    }
+  }
+  return { ok: true, fish: picked, accuracy: acc, bigBonus: acc >= 0.75, count: z.ingredients[picked.id], codexDrop, newCodex };
 }
 
-export function cookCampSnack(state, snackId, now = Date.now()) {
+export function cookCampSnack(state, snackId, now = Date.now(), rng = Math.random) {
   const snack = CAMP_SNACKS.find(s => s.id === snackId);
   if (!snack) return { ok: false, reason: 'unknown' };
   const z = ensureZoneDlcState(state);
@@ -523,7 +564,19 @@ export function cookCampSnack(state, snackId, now = Date.now()) {
   state.stars = stars - snack.costStars;
   z.inventory[snackId] = (z.inventory[snackId] || 0) + 1;
   z.stats.tent.cooked += 1;
-  return { ok: true, snack, owned: z.inventory[snackId] };
+
+  // v100 도감: 모닥불 요리 완성 시 가끔 황금 모닥불 랜턴 발견
+  const newCodex = [];
+  let codexDrop = null;
+  const dropId = rollChanceDrop(CAMP_COOK_DROP, rng);
+  if (dropId) {
+    const dropRec = recordCodexItem(state, dropId, now);
+    if (dropRec.ok) {
+      codexDrop = dropRec.item;
+      if (dropRec.isNew) newCodex.push(dropRec.item);
+    }
+  }
+  return { ok: true, snack, owned: z.inventory[snackId], codexDrop, newCodex };
 }
 
 export function feedCampSnack(state, snackId, now = Date.now()) {
@@ -577,9 +630,22 @@ export function finishKaraoke(state, score, now = Date.now()) {
     z.stats.karaoke.bestScore = safeScore;
     z.stats.karaoke.bestGrade = grade.grade;
   }
+  if (grade.grade === 'S') z.stats.karaoke.sGrades = (Number(z.stats.karaoke.sGrades) || 0) + 1;
+
+  // v100 도감: 노래방 공연 등급·누적 달성으로 트로피·응원 수집품 자동 기록
+  const codexIds = ['karaoke_mic_silver'];                              // 공연 완료
+  if (grade.grade === 'A' || grade.grade === 'S') codexIds.push('karaoke_ticket_gold'); // A등급 이상
+  if (grade.grade === 'S') codexIds.push('karaoke_ribbon_s');           // S등급
+  if (z.stats.karaoke.performances >= 5) codexIds.push('karaoke_vinyl_moon'); // 누적 5회
+  if ((Number(z.stats.karaoke.sGrades) || 0) >= 3) codexIds.push('karaoke_crown_idol'); // S등급 누적 3회
+  const newCodex = [];
+  for (const id of codexIds) {
+    const rec = recordCodexItem(state, id, now);
+    if (rec.ok && rec.isNew) newCodex.push(rec.item);
+  }
   return {
     ok: true, grade, score: safeScore, jelly: grade.jelly, starsGained, starMult,
-    buffMult: grade.buffMult, buffEndsAt: buff.endsAt
+    buffMult: grade.buffMult, buffEndsAt: buff.endsAt, newCodex
   };
 }
 
@@ -681,9 +747,12 @@ function grantTrophyItem(state, rarity, trophy, now) {
   const prev = z.trophies[trophy.id];
   const count = (prev && prev.count ? prev.count : 0) + 1;
   z.trophies[trophy.id] = { count, firstAt: (prev && prev.firstAt) || now };
+  // v100 도감: 게임존 기념품도 도감 게임존 5종에 자동 등록
+  const rec = recordCodexItem(state, trophy.id, now);
   return rewardBase(rarity, {
     type: 'trophy', itemId: trophy.id, icon: trophy.icon, name: trophy.name, amount: 1,
-    isNewTrophy: !prev, desc: prev ? `${trophy.desc} · 보유 ×${count}` : trophy.desc
+    isNewTrophy: !prev, codexItem: rec.ok && rec.isNew ? rec.item : null,
+    desc: prev ? `${trophy.desc} · 보유 ×${count}` : trophy.desc
   });
 }
 
@@ -754,11 +823,13 @@ export function pullGacha(state, count = 1, opts = {}) {
   } else {
     z.stats.arcade.paidPulls += n;
   }
+  const newCodex = [];
   for (const res of results) {
     z.stats.arcade.rarityCounts[res.rarity] = (z.stats.arcade.rarityCounts[res.rarity] || 0) + 1;
     if (res.rarity === 'legend') z.stats.arcade.legendCount += 1;
+    if (res.codexItem) newCodex.push(res.codexItem);
   }
-  return { ok: true, results, free: check.free, cost: check.cost, count: n };
+  return { ok: true, results, free: check.free, cost: check.cost, count: n, newCodex };
 }
 
 // ===== 월드/모달 렌더 =====
@@ -854,13 +925,18 @@ function renderCost(costJelly, costStars) {
   return parts.join(' <i>·</i> ');
 }
 
+function renderCodexRegisterLine(newCodex) {
+  if (!Array.isArray(newCodex) || !newCodex.length) return '';
+  return `<span class="za-flash-codex">📖 도감 신규 등록! ${newCodex.map(i => `${i.icon} ${i.name}`).join(' · ')}</span>`;
+}
+
 function renderResultFlash(res) {
   const useBtn = res.potionId && res.canUse !== false
     ? `<button type="button" class="za-flash-btn" data-action="za-use-potion" data-potion-id="${res.potionId}">지금 사용</button>`
     : '';
-  return `<div class="za-flash ${res.tone || 'good'}">
+  return `<div class="za-flash ${res.tone || 'good'}${Array.isArray(res.codexNew) && res.codexNew.length ? ' has-codex' : ''}">
     <span class="za-flash-ico" aria-hidden="true">${res.icon || '✨'}</span>
-    <div class="za-flash-text"><strong>${res.title}</strong><small>${res.sub || ''}</small></div>
+    <div class="za-flash-text"><strong>${res.title}</strong><small>${res.sub || ''}</small>${renderCodexRegisterLine(res.codexNew)}</div>
     ${useBtn}
     <button type="button" class="za-flash-close" data-action="za-dismiss-result" aria-label="결과 닫기">✕</button>
   </div>`;
@@ -1040,7 +1116,8 @@ function renderKaraokeResult(state, res, now) {
         <span class="za-pill jelly">🐾 +${fmtNum(res.jelly)}</span>
         <span class="za-pill buff">🎤 응원 버프 · 수익 +${Math.round((g.buffMult - 1) * 100)}% · 10분</span>
       </div>
-      ${res.starMult > 1 ? `<p class="za-note">✨ 행운 별빛 포션 효과로 별 보상에 +50%가 더해졌어요!</p>` : ''}
+      ${res.starMult > 1 ? `<p class="za-note">✨ 별 획득 배율 ×${res.starMult}이 적용됐어요!</p>` : ''}
+      ${Array.isArray(res.newCodex) && res.newCodex.length ? `<div class="za-codex-register">📖 도감 신규 등록! ${res.newCodex.map(i => `${i.icon} ${i.name}`).join(' · ')}</div>` : ''}
       <div class="za-btn-row">
         <button type="button" class="za-btn outline" data-action="close-modal">마을로 돌아가기</button>
         <button type="button" class="za-btn primary ${cdRemain > 0 ? 'disabled' : ''}" data-action="za-karaoke-start" ${cdRemain > 0 ? 'disabled' : ''}${retryAttrs}>${cdRemain > 0 ? `🎤 목 쉬는 시간 ${Math.ceil(cdRemain / 1000)}초` : '🎵 한 곡 더!'}</button>
@@ -1126,6 +1203,7 @@ function renderGachaResults(gacha) {
         ${gacha.hasLegend ? '<span class="za-legend-flash">✨ 전설 등장! ✨</span>' : ''}
       </div>
       <div class="za-gacha-results ${gacha.results.length === 1 ? 'is-single' : ''}">${cards}</div>
+      ${Array.isArray(gacha.newCodex) && gacha.newCodex.length ? `<div class="za-codex-register">📖 도감 신규 등록! ${gacha.newCodex.map(i => `${i.icon} ${i.name}`).join(' · ')}</div>` : ''}
     </div>`;
 }
 
@@ -1212,7 +1290,10 @@ export function renderZoneActivityModal(state, modal, ui = {}, ctx = {}) {
               <h3>${info.title}</h3>
             </div>
           </div>
-          <button type="button" class="icon-close-btn" data-action="close-modal" aria-label="닫기">${icon('close')}</button>
+          <div class="za-head-actions">
+            ${renderZoneCodexButton(state)}
+            <button type="button" class="icon-close-btn" data-action="close-modal" aria-label="닫기">${icon('close')}</button>
+          </div>
         </div>
         <p class="za-intro">${info.desc}</p>
         <div class="za-body" id="zaBody">${body}</div>

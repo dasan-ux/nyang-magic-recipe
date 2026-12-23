@@ -61,7 +61,7 @@ test('존 활동 메타: 4개 존(lab/tent/karaoke/arcade) 모두 정의되고 �
 
 test('zoneDlc 정제: 구세이브에 없어도 기본값 병합, 알 수 없는 키·만료 버프는 버린다', () => {
   const base = createDefaultZoneDlcState();
-  assert.deepEqual(Object.keys(base).sort(), ['buffs', 'cooldowns', 'daily', 'ingredients', 'inventory', 'stats', 'trophies', 'version'].sort());
+  assert.deepEqual(Object.keys(base).sort(), ['buffs', 'codex', 'cooldowns', 'daily', 'ingredients', 'inventory', 'stats', 'trophies', 'version'].sort());
   const empty = sanitizeZoneDlcState(undefined, NOW);
   assert.deepEqual(empty, base);
 
@@ -128,7 +128,7 @@ test('실험실: 조제 → 쿨타임/상한/재화 검사 → 즉시 사용(에
   const beforeCps = getIncomePerSec(s);
   const jelly0 = s.jelly, stars0 = s.stars;
 
-  const r1 = craftPotion(s, 'potion_gold', NOW);
+  const r1 = craftPotion(s, 'potion_gold', NOW, fixedRng(0.99));
   assert.equal(r1.ok, true);
   assert.equal(s.jelly, jelly0 - 500);
   assert.equal(s.stars, stars0 - 5);
@@ -143,11 +143,11 @@ test('실험실: 조제 → 쿨타임/상한/재화 검사 → 즉시 사용(에
   // 쿨타임이 지나면 다른 물약 조제 가능, 보관 상한 5
   let t = NOW + LAB_CRAFT_COOLDOWN_MS;
   for (let i = 0; i < POTION_INVENTORY_CAP - 1; i++) {
-    assert.equal(craftPotion(s, 'potion_gold', t).ok, true);
+    assert.equal(craftPotion(s, 'potion_gold', t, fixedRng(0.99)).ok, true);
     t += LAB_CRAFT_COOLDOWN_MS;
   }
   assert.equal(s.zoneDlc.inventory.potion_gold, POTION_INVENTORY_CAP);
-  const cap = craftPotion(s, 'potion_gold', t);
+  const cap = craftPotion(s, 'potion_gold', t, fixedRng(0.99));
   assert.equal(cap.ok, false);
   assert.equal(cap.reason, 'cap');
 
@@ -168,7 +168,7 @@ test('실험실: 조제 → 쿨타임/상한/재화 검사 → 즉시 사용(에
 
   // 에너지 엘릭서: +30 즉시 회복 (최대 에너지 상한)
   s.energy = 20;
-  assert.equal(craftPotion(s, 'potion_energy', t + 700000).ok, true);
+  assert.equal(craftPotion(s, 'potion_energy', t + 700000, fixedRng(0.99)).ok, true);
   const e = usePotion(s, 'potion_energy', t + 700000, { maxEnergy: 70 });
   assert.equal(e.ok, true);
   assert.equal(e.energyGained, 30);
@@ -190,8 +190,9 @@ test('실험실: 조제 → 쿨타임/상한/재화 검사 → 즉시 사용(에
   assert.equal(getZoneDlcIncomeMultiplier(s, t + 900000), 2);
   // 다른 존 버프까지 합산: 응원 버프 +80% → ×2 × 1.8 = 3.6
   finishKaraoke(s, 10, t + 900000);
-  assert.equal(getZoneDlcIncomeMultiplier(s, t + 900000), 3.6);
-  assert.ok(Math.abs(getIncomePerSec(s) - beforeCps * 3.6) <= 0.5, 'CPS ×3.6 반영');
+  // v100: 노래방 S등급 첫 공연에서 도감 3종(은빛 마이크·황금 티켓·S 리본)이 등록돼 +5% CPS가 함께 적용된다
+  assert.equal(getZoneDlcIncomeMultiplier(s, t + 900000), 3.78);
+  assert.ok(Math.abs(getIncomePerSec(s) - beforeCps * 3.78) <= 0.5, 'CPS ×3.78 반영');
 
   // 재화 부족
   const poor = freshState({ jelly: 10, stars: 0 });
@@ -217,8 +218,8 @@ test('캠핑장: 원탭 낚시(정확도별 확률) → 재료 획득 → 요리
   const cd = resolveFishing(s, 1.0, NOW + 1000, fixedRng(0.8));
   assert.equal(cd.ok, false);
   assert.equal(cd.reason, 'cooldown');
-  // 쿨타임 후 정확도 0 → rng 0이면 은빛 붕어
-  const silver = resolveFishing(s, 0.0, NOW + FISHING_COOLDOWN_MS, fixedRng(0));
+  // 쿨타임 후 정확도 0 → rng 0.5이면 은빛 붕어 (0.08 이상이라 도감 드롭 없음)
+  const silver = resolveFishing(s, 0.0, NOW + FISHING_COOLDOWN_MS, fixedRng(0.5));
   assert.equal(silver.ok, true);
   assert.equal(silver.fish.id, 'fish_silver');
   // 에너지 부족
@@ -231,23 +232,23 @@ test('캠핑장: 원탭 낚시(정확도별 확률) → 재료 획득 → 요리
   // 요리: 마시멜로 꼬치(젤리만) / 호수 생선구이(은빛 붕어 1) / 별빛 스튜(별빛 송어 1 + 황금 잉어 1 + 별 2)
   const t = NOW + FISHING_COOLDOWN_MS * 3;
   const j0 = s.jelly;
-  const c1 = cookCampSnack(s, 'camp_marshmallow', t);
+  const c1 = cookCampSnack(s, 'camp_marshmallow', t, fixedRng(0.99));
   assert.equal(c1.ok, true);
   assert.equal(s.jelly, j0 - 180);
   assert.equal(s.zoneDlc.inventory.camp_marshmallow, 1);
 
-  const c2 = cookCampSnack(s, 'camp_fishgrill', t);
+  const c2 = cookCampSnack(s, 'camp_fishgrill', t, fixedRng(0.99));
   assert.equal(c2.ok, true);
   assert.equal(s.zoneDlc.ingredients.fish_silver || 0, 0);
   assert.equal(s.zoneDlc.inventory.camp_fishgrill, 1);
 
   // 별빛 스튜는 별빛 송어가 없어 실패
-  const noFish = cookCampSnack(s, 'camp_starstew', t);
+  const noFish = cookCampSnack(s, 'camp_starstew', t, fixedRng(0.99));
   assert.equal(noFish.ok, false);
   assert.equal(noFish.reason, 'cost');
   assert.ok(noFish.missingText.includes('별빛 송어'));
   s.zoneDlc.ingredients.fish_star = 1;
-  const c3 = cookCampSnack(s, 'camp_starstew', t);
+  const c3 = cookCampSnack(s, 'camp_starstew', t, fixedRng(0.99));
   assert.equal(c3.ok, true);
   assert.equal(s.zoneDlc.inventory.camp_starstew, 1);
   assert.equal(s.zoneDlc.stats.tent.cooked, 3);
@@ -284,7 +285,8 @@ test('노래방: 리듬 점수 → C/B/A/S 등급 보상 + 등급별 응원 버�
   assert.equal(s.jelly, j0 + 1200);
   assert.equal(s.stars, st0 + 22);
   assert.equal(c.buffMult, 1.8);
-  assert.equal(getZoneDlcIncomeMultiplier(s, NOW), 1.8);
+  // v100: S등급 공연으로 노래방 도감 3종(마이크·티켓·리본)이 모여 +5% CPS가 함께 적용된다
+  assert.equal(getZoneDlcIncomeMultiplier(s, NOW), 1.89);
   assert.equal(s.zoneDlc.stats.karaoke.performances, 1);
   assert.equal(s.zoneDlc.stats.karaoke.bestScore, 10);
   assert.equal(s.zoneDlc.stats.karaoke.bestGrade, 'S');
@@ -294,9 +296,9 @@ test('노래방: 리듬 점수 → C/B/A/S 등급 보상 + 등급별 응원 버�
   const c2 = finishKaraoke(s, 1, NOW + KARAOKE_COOLDOWN_MS); // C등급
   assert.equal(c2.grade.grade, 'C');
   assert.equal(s.zoneDlc.stats.karaoke.bestScore, 10);
-  assert.equal(getZoneDlcIncomeMultiplier(s, NOW + KARAOKE_COOLDOWN_MS), 1.8);
-  // 10분 뒤 만료
-  assert.equal(getZoneDlcIncomeMultiplier(s, NOW + KARAOKE_COOLDOWN_MS + 600001), 1);
+  assert.equal(getZoneDlcIncomeMultiplier(s, NOW + KARAOKE_COOLDOWN_MS), 1.89);
+  // 10분 뒤 만료 (도감 +5% 영구 보너스만 남는다)
+  assert.equal(getZoneDlcIncomeMultiplier(s, NOW + KARAOKE_COOLDOWN_MS + 600001), 1.05);
   // 행운 별빛 포션과 함께면 별 +50%
   s.zoneDlc.buffs.push({ id: 'lab_luck', name: '행운 별빛 포션', icon: '✨', kind: 'star', source: 'lab', mult: 1.5, endsAt: NOW + 9999999, appliedAt: NOW });
   const c3 = finishKaraoke(s, 7, NOW + KARAOKE_COOLDOWN_MS * 2); // A등급 ★14

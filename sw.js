@@ -1,5 +1,5 @@
-const CACHE_NAME = 'nyang-magic-recipe-v99';
-// v99: 존 DLC 1단계 — 4개 존 전용 활동·보상 루프(실험실 물약 / 캠핑 낚시·요리 / 노래방 미니공연 / 게임존 뽑기) + 활성 버프 칩. 구버전 캐시는 activate에서 삭제된다.
+const CACHE_NAME = 'nyang-magic-recipe-v100';
+// v100: 존 DLC 2단계 — 존 한정 수집품 20종(존당 5종) · 수집 도감 모달 · 도감 영구 보너스(전체 수익·별 획득). 구버전 캐시는 activate에서 삭제된다.
 const ASSETS = [
   './',
   './index.html',
@@ -18,6 +18,7 @@ const ASSETS = [
   './js/worldCats.js',
   './js/zones.js',
   './js/zoneActivities.js',
+  './js/zoneCodex.js',
   './js/audio.js',
   './js/art/icons.js',
   './js/art/cats.js',

@@ -313,11 +313,15 @@ test('v94 존 고양이 포즈 + 4층 존 라운지', () => {
   for (const catId of Object.values(ZONE_CAT_IDS)) {
     assert.ok(POSE_CAT_IDS.includes(catId), catId);
     assert.equal(CATS.find(c => c.id === catId).floor, 'lounge');
-    for (const pose of ['walk', 'sleep', 'wink']) {
+    for (const pose of ['walk_a', 'walk_b', 'run', 'sleep', 'wink']) {
       const p = getPoseImgPath(catId, pose);
       assert.ok(fs.existsSync(new URL('../' + p.replace('./', ''), import.meta.url)), p);
     }
-    assert.equal(getPoseKeyFromSrc(getPoseImgPath(catId, 'walk')), 'walkA');
+    assert.equal(getPoseKeyFromSrc(getPoseImgPath(catId, 'walk_a')), 'walkA');
+    assert.equal(getPoseKeyFromSrc(getPoseImgPath(catId, 'walk_b')), 'walkB');
+    assert.equal(getPoseKeyFromSrc(getPoseImgPath(catId, 'run')), 'run');
+    assert.notEqual(getPoseImgPath(catId, 'walk_a'), getPoseImgPath(catId, 'walk_b'));
+    assert.notEqual(getPoseImgPath(catId, 'run'), getPoseImgPath(catId, 'walk_a'));
   }
   const lounge = HOUSE_FLOORS.find(f => f.id === 'lounge');
   assert.deepEqual(lounge.cats, ['podo', 'soli', 'melo', 'soda']);

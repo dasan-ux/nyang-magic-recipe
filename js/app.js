@@ -51,7 +51,7 @@ import { initWeatherSkyFx, setWeatherSnapshot, cycleWeatherPreview, syncWeatherF
 import { mountWorldCats, syncWorldCatsPaused, stepWorldCats, reactWorldCat } from './worldCats.js';
 
 // ===== 앱 버전 · 패치 노트 (새 버전 배포 시 APP_VERSION과 sw.js CACHE_NAME을 함께 올려요) =====
-const APP_VERSION = 'v94';
+const APP_VERSION = 'v95';
 const APP_VERSION_STORAGE_KEY = 'nyang_seen_version';
 const NEWS_DATE_STORAGE_KEY = 'nyang_last_news_date';
 const GUESTBOOK_NICK_KEY = 'nyang_guestbook_nick_v1';
@@ -59,6 +59,7 @@ const GUESTBOOK_CAT_KEY = 'nyang_guestbook_cat_v1';
 const PHOTO_FRAME_KEY = 'nyang_photo_frame_v1';
 const PHOTO_MEMO_KEY = 'nyang_photo_memo_v1';
 const PATCH_NOTES = [
+  { icon: '🐾', text: '포도·솔이·멜로·소다가 손발을 교차하며 걷고, 뛸 땐 폴짝 도약해요' },
   { icon: '🐱', text: '존을 열 때마다 새 고양이 가족이 셰어하우스에 합류해요 (포도·솔이·멜로·소다)' },
   { icon: '🌧️', text: '날씨 효과는 비·눈·별만 남기고 뿌연 빛을 걷어냈어요' },
   { icon: '🗺️', text: '하단 탭 하나로 마을·실험실·캠핑장·노래방·게임존을 오갈 수 있어요' },

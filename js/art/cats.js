@@ -18,7 +18,7 @@ export function getCatImgPath(catId) {
 export const ZONE_CAT_IDS_ART = Object.keys(ZONE_CAT_IMG);
 export function getPoseImgPath(catId, pose) {
   if (ZONE_CAT_IMG[catId]) {
-    const p = pose === 'sleep' ? 'sleep' : pose === 'wink' ? 'wink' : 'walk';
+    const p = ['sleep','wink','walk_a','walk_b','run'].includes(pose) ? pose : 'walk_a';
     return `./assets/zones/cats/poses/${catId}_${p}.svg`;
   }
   return `./assets/cats/poses/${catId}_${pose}.png`;
@@ -1155,18 +1155,23 @@ const POSE_SETS = {
   bori: buildStandardPoseSet('bori'),
   peach: buildStandardPoseSet('peach')
 };
-// v94 존 고양이 포즈 (walk/sleep/wink, walk_b·run은 walk 재사용)
+// v95 존 고양이 포즈 (walk_a/walk_b 교차 걸음 + run 도약, sleep/wink 유지)
 function buildZonePoseSet(catId) {
-  const walk = { src: getPoseImgPath(catId, 'walk'), anchors: {
-    hat: { x: 26, y: 16, s: 0.36, rot: -4 }, ribbon: { x: 36, y: 15, s: 0.30, rot: 22 },
-    flower: { x: 26, y: 18, s: 0.38, rot: -4 }, glasses: { x: 20, y: 34, s: 0.34, rot: 0 },
-    neck: { x: 30, y: 50, s: 0.40, rot: 10 }, aura: { x: 50, y: 50, s: 0.92, rot: 0 } } };
+  const walkAnchors = {
+    hat: { x: 70, y: 18, s: 0.36, rot: 4 }, ribbon: { x: 59, y: 17, s: 0.30, rot: -22 },
+    flower: { x: 70, y: 20, s: 0.38, rot: 4 }, glasses: { x: 76, y: 36, s: 0.34, rot: 0 },
+    neck: { x: 66, y: 52, s: 0.40, rot: -10 }, aura: { x: 50, y: 50, s: 0.92, rot: 0 } };
   return {
     wink: { src: getPoseImgPath(catId, 'wink'), anchors: {
       hat: { x: 50, y: 12, s: 0.44, rot: 0 }, ribbon: { x: 38, y: 13, s: 0.35, rot: -22 },
       flower: { x: 50, y: 15, s: 0.47, rot: 0 }, glasses: { x: 50, y: 30, s: 0.42, rot: 0 },
       neck: { x: 50, y: 50, s: 0.50, rot: 0 }, aura: { x: 50, y: 40, s: 0.92, rot: 0 } } },
-    walkA: walk, walkB: walk, run: walk,
+    walkA: { src: getPoseImgPath(catId, 'walk_a'), anchors: walkAnchors },
+    walkB: { src: getPoseImgPath(catId, 'walk_b'), anchors: walkAnchors },
+    run: { src: getPoseImgPath(catId, 'run'), anchors: {
+      hat: { x: 74, y: 30, s: 0.34, rot: 6 }, ribbon: { x: 63, y: 33, s: 0.28, rot: -22 },
+      flower: { x: 74, y: 32, s: 0.36, rot: 6 }, glasses: { x: 80, y: 46, s: 0.33, rot: 0 },
+      neck: { x: 70, y: 60, s: 0.38, rot: -10 }, aura: { x: 52, y: 56, s: 0.92, rot: 0 } } },
     sleep: { src: getPoseImgPath(catId, 'sleep'), anchors: {
       hat: { x: 34, y: 34, s: 0.42, rot: -18 }, ribbon: { x: 46, y: 32, s: 0.34, rot: -8 },
       flower: { x: 34, y: 36, s: 0.45, rot: -18 }, glasses: { x: 36, y: 52, s: 0.40, rot: -10 },
@@ -1182,8 +1187,8 @@ export function getPoseKeyFromSrc(src = '') {
   if (/_sleep\.(png|svg)$/.test(src)) return 'sleep';
   if (/_wink\.(png|svg)$/.test(src)) return 'wink';
   if (/_walk(_a)?\.(png|svg)$/.test(src)) return 'walkA';
-  if (/_walk_b\.png$/.test(src)) return 'walkB';
-  if (/_run\.png$/.test(src)) return 'run';
+  if (/_walk_b\.(png|svg)$/.test(src)) return 'walkB';
+  if (/_run\.(png|svg)$/.test(src)) return 'run';
   return null;
 }
 

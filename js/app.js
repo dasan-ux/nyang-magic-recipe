@@ -74,7 +74,7 @@ import { initWeatherSkyFx, setWeatherSnapshot, cycleWeatherPreview, syncWeatherF
 import { mountWorldCats, syncWorldCatsPaused, stepWorldCats, stepZoneMascots, reactWorldCat } from './worldCats.js';
 
 // ===== 앱 버전 · 패치 노트 (새 버전 배포 시 APP_VERSION과 sw.js CACHE_NAME을 함께 올려요) =====
-const APP_VERSION = 'v104';
+const APP_VERSION = 'v105';
 const APP_VERSION_STORAGE_KEY = 'nyang_seen_version';
 const NEWS_DATE_STORAGE_KEY = 'nyang_last_news_date';
 const GUESTBOOK_NICK_KEY = 'nyang_guestbook_nick_v1';
@@ -82,10 +82,9 @@ const GUESTBOOK_CAT_KEY = 'nyang_guestbook_cat_v1';
 const PHOTO_FRAME_KEY = 'nyang_photo_frame_v1';
 const PHOTO_MEMO_KEY = 'nyang_photo_memo_v1';
 const PATCH_NOTES = [
-  { icon: '🐈', text: '신규 4개 존의 마스코트(비커·모닥이·에코·픽셀)도 마을 고양이 8종과 똑같이 걷고·달리고·윙크·그룸·기지개·낮잠 저요 — 같은 5포즈 레이어·속도·타이밍·방향 반전으로 움직여요.' },
-  { icon: '🪴', text: '존에 비치한 시설·꾸미기 아이템이 이제 흰 버튼 대신 실제 배경 위에 물건으로 놓입니다. 러그·카펫·벽화·새 아이템 그림 27종을 수채화로 새로 그렸어요.' },
-  { icon: '🔎', text: '모바일에도 화면 축소를 더 세밀하게 — 오른쪽 원목 컨트롤(＋/－/전체)과 슬라이더, 핀치 줌으로 마을과 4개 존 전체를 한눈에 볼 수 있어요.' },
-  { icon: '🪧', text: '존 제목을 원목 간판으로 바꿨고, 흰 점선 시설 버튼들은 없폈어요. 간판을 누르면 그 존의 활동·도감·퀘스트·시설·꾸미기 메뉴가 열려요.' }
+  { icon: '🧪', text: '4개 존 배경을 아이템이 없는 깔끔한 빈 무대로 새로 그렸어요 — 실험실은 텅 빈 유리 온실, 노래방은 빈 원목 무대, 캠핑장은 호숫가 빈 잔디 공터, 게임존은 빈 숲 광장.' },
+  { icon: '📐', text: '이제 비치한 아이템이 빈 배경의 실제 자리에 딱 맞게 놓여요 — 모닥불은 공터 중앙, 해먹은 소나무 사이, 가랜드는 두 소나무를 잇는 높이, 주기율표는 온실 창 옆, 무대·스피커·LED 타일은 무대 위와 앞 잔디에.' },
+  { icon: '✨', text: '노래방 음표 네온·레코딩 부스·LED 타일·미니 무대와 캠핑장 전구 가랜드 등에 남아 있던 흰 테두리·배경 자국을 모두 정리했어요.' }
 ];
 
 const { state: initialState, offlineReward: initialOffline } = loadState();

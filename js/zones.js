@@ -70,11 +70,11 @@ export const ZONES = [
     theme: { sky: '#D9F2EE', ground: '#BFE3D8', deep: '#3E8E7E', accent: '#2BB3A3' },
     bg: 'assets/zones/zone-lab.webp',
     mascot: { name: '비커', img: 'assets/zones/cats/cat-lab.webp', body: '#F4FBF8', fur: '#BFE8DC', stripe: '#7FC8B8', accent: '#2BB3A3', mark: '🧪' },
-    mascotLane: { x1: 560, x2: 1240, y1: 885, y2: 1020 },
+    mascotLane: { x1: 500, x2: 1160, y1: 965, y2: 1015 },
     facilities: [
       {
         id: 'flask', name: '실험 플라스크', icon: '🧪', img: 'assets/zones/icons/flask.webp',
-        place: { x: 290, y: 1055, w: 150 },
+        place: { x: 880, y: 1055, w: 150 },
         options: [
           { id: 'lab_flask_basic', name: '보글 플라스크', icon: '🧪', img: 'assets/zones/icons/flask.webp', art: 'assets/zones/icons/flask.webp', costJelly: 1500, jellyPerSec: 1.6, desc: '가끔 반짝이는 거품이 올라와요' },
           { id: 'lab_flask_pro', name: '무지개 플라스크', icon: '⚗️', img: 'assets/zones/icons/rainbow-flask.webp', art: 'assets/zones/icons/rainbow-flask.webp', costJelly: 5200, jellyPerSec: 4.6, desc: '거품 색이 일곱 가지로 변해요' }
@@ -82,7 +82,7 @@ export const ZONES = [
       },
       {
         id: 'herb', name: '허브 온실', icon: '🌿', img: 'assets/zones/icons/herb-pot.webp',
-        place: { x: 1565, y: 1150, w: 190 },
+        place: { x: 1320, y: 1005, w: 175 },
         options: [
           { id: 'lab_herb_basic', name: '캣닢 화분 선반', icon: '🌿', img: 'assets/zones/icons/herb-pot.webp', art: 'assets/zones/icons/herb-pot.webp', costJelly: 2200, jellyPerSec: 2.2, desc: '싱그러운 캣닢 향이 솔솔' },
           { id: 'lab_herb_pro', name: '달빛 허브 온실', icon: '🪴', img: 'assets/zones/icons/moon-flower.webp', art: 'assets/zones/icons/moon-flower.webp', costJelly: 7400, jellyPerSec: 6.2, desc: '밤에만 피는 꽃이 있어요' }
@@ -90,7 +90,7 @@ export const ZONES = [
       },
       {
         id: 'machine', name: '연구 기기', icon: '🔬', img: 'assets/zones/icons/microscope.webp',
-        place: { x: 1555, y: 905, w: 160 },
+        place: { x: 1480, y: 1015, w: 170 },
         options: [
           { id: 'lab_machine_basic', name: '돋보기 현미경', icon: '🔬', img: 'assets/zones/icons/microscope.webp', art: 'assets/zones/icons/microscope.webp', costJelly: 3200, jellyPerSec: 3.0, desc: '젤리 결정 구조를 관찰해요' },
           { id: 'lab_machine_pro', name: '젤리 분석기', icon: '🧬', img: 'assets/zones/icons/crystal-ball.webp', art: 'assets/zones/items/lab_machine_pro.webp', costJelly: 9800, jellyPerSec: 8.4, desc: '맛의 비밀을 수치로 보여줘요' }
@@ -100,7 +100,7 @@ export const ZONES = [
     decor: [
       {
         id: 'wall', kind: 'wall', name: '벽 장식', icon: '🖼️',
-        place: { x: 1120, y: 545, w: 205, anchor: 'center' },
+        place: { x: 912, y: 722, w: 158, anchor: 'center' },
         options: [
           { id: 'lab_wall_basic', name: '원소표 포스터', icon: '🧾', img: 'assets/zones/icons/crystal-ball.webp', art: 'assets/zones/items/lab_wall_basic.webp', costStars: 12, jellyPerSec: 0.3 },
           { id: 'lab_wall_pro', name: '빛나는 분자 모형', icon: '✨', img: 'assets/zones/icons/rainbow-flask.webp', art: 'assets/zones/items/lab_wall_pro.webp', costStars: 30, jellyPerSec: 0.8 }
@@ -108,10 +108,10 @@ export const ZONES = [
       },
       {
         id: 'floor', kind: 'floor', name: '바닥 장식', icon: '🧶',
-        place: { x: 640, y: 1120, w: 440, anchor: 'center', z: 2 },
+        place: { x: 570, y: 1040, w: 400, anchor: 'center', z: 2 },
         options: [
           { id: 'lab_floor_basic', name: '민트 체크 러그', icon: '🟩', img: 'assets/zones/icons/herb-pot.webp', art: 'assets/zones/items/lab_floor_basic.webp', costJelly: 900, jellyPerSec: 0.2 },
-          { id: 'lab_floor_pro', name: '거품 무늬 카펫', icon: '🫧', img: 'assets/zones/icons/moon-flower.webp', art: 'assets/zones/items/lab_floor_pro.webp', costJelly: 2600, jellyPerSec: 0.6 }
+          { id: 'lab_floor_pro', name: '거품 무늬 카펫', icon: '🫧', img: 'assets/zones/icons/moon-flower.webp', art: 'assets/zones/items/lab_floor_pro.webp', artScale: 0.84, costJelly: 2600, jellyPerSec: 0.6 }
         ]
       }
     ]
@@ -132,11 +132,11 @@ export const ZONES = [
     theme: { sky: '#FDEBD2', ground: '#A9C98A', deep: '#6B8F4E', accent: '#E8833A' },
     bg: 'assets/zones/zone-camp.webp',
     mascot: { name: '모닥이', img: 'assets/zones/cats/cat-camp.webp', body: '#FFF1DE', fur: '#F2B879', stripe: '#D97F35', accent: '#E8833A', mark: '🔥' },
-    mascotLane: { x1: 560, x2: 1240, y1: 880, y2: 1015 },
+    mascotLane: { x1: 600, x2: 1230, y1: 950, y2: 1015 },
     facilities: [
       {
         id: 'tent', name: '캠핑 텐트', icon: '⛺', img: 'assets/zones/icons/tent.webp',
-        place: { x: 250, y: 1130, w: 280 },
+        place: { x: 640, y: 905, w: 320 },
         options: [
           { id: 'tent_tent_basic', name: '포근한 삼각 텐트', icon: '⛺', img: 'assets/zones/icons/tent.webp', art: 'assets/zones/icons/tent.webp', costJelly: 5200, jellyPerSec: 4.4, desc: '낮잠 자기에 딱 좋은 그늘' },
           { id: 'tent_tent_pro', name: '별빛 돔 텐트', icon: '🏕️', img: 'assets/zones/icons/tent.webp', art: 'assets/zones/items/tent_tent_pro.webp', costJelly: 16500, jellyPerSec: 12.0, desc: '천장에서 별이 보여요' }
@@ -144,7 +144,7 @@ export const ZONES = [
       },
       {
         id: 'fire', name: '모닥불 자리', icon: '🔥', img: 'assets/zones/icons/campfire.webp',
-        place: { x: 1000, y: 1215, w: 170 },
+        place: { x: 930, y: 1030, w: 195 },
         options: [
           { id: 'tent_fire_basic', name: '돌 모닥불', icon: '🔥', img: 'assets/zones/icons/campfire.webp', art: 'assets/zones/icons/campfire.webp', costJelly: 6800, jellyPerSec: 5.6, desc: '마시멜로 굽기 좋은 불꽃' },
           { id: 'tent_fire_pro', name: '무지개 캠프파이어', icon: '🌈', img: 'assets/zones/icons/campfire.webp', art: 'assets/zones/items/tent_fire_pro.webp', costJelly: 21000, jellyPerSec: 15.2, desc: '불꽃 색이 노래에 맞춰 변해요' }
@@ -152,7 +152,7 @@ export const ZONES = [
       },
       {
         id: 'hammock', name: '쉼터', icon: '🌳', img: 'assets/zones/icons/hammock.webp',
-        place: { x: 1545, y: 1125, w: 300 },
+        place: { x: 385, y: 810, w: 300 },
         options: [
           { id: 'tent_hammock_basic', name: '나무 해먹', icon: '🌳', img: 'assets/zones/icons/hammock.webp', art: 'assets/zones/icons/hammock.webp', costJelly: 8600, jellyPerSec: 7.0, desc: '바람에 살랑살랑 흔들려요' },
           { id: 'tent_hammock_pro', name: '구름 해먹 그네', icon: '☁️', img: 'assets/zones/icons/hammock.webp', art: 'assets/zones/items/tent_hammock_pro.webp', costJelly: 27000, jellyPerSec: 19.0, desc: '구름 위에 누운 기분이에요' }
@@ -162,15 +162,15 @@ export const ZONES = [
     decor: [
       {
         id: 'wall', kind: 'wall', name: '벽 장식', icon: '🏮',
-        place: { x: 900, y: 300, w: 460, anchor: 'center' },
+        place: { x: 945, y: 540, w: 900, anchor: 'center' },
         options: [
-          { id: 'tent_wall_basic', name: '종이 랜턴 줄', icon: '🏮', img: 'assets/zones/icons/string-lights.webp', art: 'assets/zones/icons/string-lights.webp', costStars: 24, jellyPerSec: 0.7 },
+          { id: 'tent_wall_basic', name: '종이 랜턴 줄', icon: '🏮', img: 'assets/zones/icons/string-lights.webp', art: 'assets/zones/items/tent_wall_basic.webp', costStars: 24, jellyPerSec: 0.7 },
           { id: 'tent_wall_pro', name: '반딧불 유리병 가랜드', icon: '🫙', img: 'assets/zones/icons/string-lights.webp', art: 'assets/zones/items/tent_wall_pro.webp', costStars: 55, jellyPerSec: 1.6 }
         ]
       },
       {
         id: 'floor', kind: 'floor', name: '바닥 장식', icon: '🪵',
-        place: { x: 620, y: 1140, w: 400, anchor: 'center', z: 2 },
+        place: { x: 1210, y: 1010, w: 380, anchor: 'center', z: 2 },
         options: [
           { id: 'tent_floor_basic', name: '통나무 의자 세트', icon: '🪵', img: 'assets/zones/icons/signpost.webp', art: 'assets/zones/items/tent_floor_basic.webp', costJelly: 3400, jellyPerSec: 0.5 },
           { id: 'tent_floor_pro', name: '체크 피크닉 매트', icon: '🧺', img: 'assets/zones/icons/hammock.webp', art: 'assets/zones/items/tent_floor_pro.webp', costJelly: 9200, jellyPerSec: 1.3 }
@@ -194,19 +194,19 @@ export const ZONES = [
     theme: { sky: '#F3E2F7', ground: '#D9B8E6', deep: '#8E5EA8', accent: '#E05A9C' },
     bg: 'assets/zones/zone-karaoke.webp',
     mascot: { name: '에코', img: 'assets/zones/cats/cat-karaoke.webp', body: '#FFF0F7', fur: '#F4B8D4', stripe: '#DE7FAE', accent: '#E05A9C', mark: '🎤' },
-    mascotLane: { x1: 560, x2: 1240, y1: 900, y2: 1025 },
+    mascotLane: { x1: 470, x2: 1240, y1: 962, y2: 1012 },
     facilities: [
       {
         id: 'stage', name: '노래 무대', icon: '🎤', img: 'assets/zones/icons/mic.webp',
-        place: { x: 900, y: 1235, w: 260 },
+        place: { x: 665, y: 890, w: 250 },
         options: [
           { id: 'karaoke_stage_basic', name: '작은 원형 무대', icon: '🎤', img: 'assets/zones/icons/mic.webp', art: 'assets/zones/items/karaoke_stage_basic.webp', costJelly: 15000, jellyPerSec: 11.0, desc: '마이크 하나면 준비 완료' },
-          { id: 'karaoke_stage_pro', name: '미러볼 콘서트 무대', icon: '🪩', img: 'assets/zones/icons/disco-ball.webp', art: 'assets/zones/icons/disco-ball.webp', costJelly: 46000, jellyPerSec: 30.0, desc: '조명이 박자에 맞춰 반짝여요' }
+          { id: 'karaoke_stage_pro', name: '미러볼 콘서트 무대', icon: '🪩', img: 'assets/zones/icons/disco-ball.webp', art: 'assets/zones/icons/disco-ball.webp', place: { x: 890, y: 478, w: 160, anchor: 'center', z: 700 }, costJelly: 46000, jellyPerSec: 30.0, desc: '조명이 박자에 맞춰 반짝여요' }
         ]
       },
       {
         id: 'speaker', name: '음향 기기', icon: '🔊', img: 'assets/zones/icons/speaker.webp',
-        place: { x: 1560, y: 1120, w: 190 },
+        place: { x: 1405, y: 965, w: 195 },
         options: [
           { id: 'karaoke_speaker_basic', name: '둥둥 스피커', icon: '🔊', img: 'assets/zones/icons/speaker.webp', art: 'assets/zones/icons/speaker.webp', costJelly: 19000, jellyPerSec: 14.0, desc: '저음이 발바닥까지 울려요' },
           { id: 'karaoke_speaker_pro', name: '서라운드 사운드 타워', icon: '🎛️', img: 'assets/zones/icons/speaker.webp', art: 'assets/zones/items/karaoke_speaker_pro.webp', costJelly: 58000, jellyPerSec: 38.0, desc: '마을 끝까지 노랫소리가 퍼져요' }
@@ -214,7 +214,7 @@ export const ZONES = [
       },
       {
         id: 'booth', name: '녹음 부스', icon: '🎧', img: 'assets/zones/icons/disco-ball.webp',
-        place: { x: 235, y: 1125, w: 215 },
+        place: { x: 350, y: 1010, w: 225 },
         options: [
           { id: 'karaoke_booth_basic', name: '헤드폰 부스', icon: '🎧', img: 'assets/zones/icons/mic.webp', art: 'assets/zones/items/karaoke_booth_basic.webp', costJelly: 24000, jellyPerSec: 17.5, desc: '내 노래를 바로 들어볼 수 있어요' },
           { id: 'karaoke_booth_pro', name: '골든 레코드 부스', icon: '💿', img: 'assets/zones/icons/disco-ball.webp', art: 'assets/zones/items/karaoke_booth_pro.webp', costJelly: 72000, jellyPerSec: 47.0, desc: '명곡 앨범이 탄생하는 곳' }
@@ -224,18 +224,18 @@ export const ZONES = [
     decor: [
       {
         id: 'wall', kind: 'wall', name: '벽 장식', icon: '🎵',
-        place: { x: 265, y: 450, w: 230, anchor: 'center' },
+        place: { x: 895, y: 650, w: 250, anchor: 'center' },
         options: [
           { id: 'karaoke_wall_basic', name: '음표 네온사인', icon: '🎵', img: 'assets/zones/icons/disco-ball.webp', art: 'assets/zones/items/karaoke_wall_basic.webp', costStars: 45, jellyPerSec: 1.5 },
-          { id: 'karaoke_wall_pro', name: '무지개 오선지 벽화', icon: '🌈', img: 'assets/zones/icons/mic.webp', art: 'assets/zones/items/karaoke_wall_pro.webp', costStars: 95, jellyPerSec: 3.4 }
+          { id: 'karaoke_wall_pro', name: '무지개 오선지 벽화', icon: '🌈', img: 'assets/zones/icons/mic.webp', art: 'assets/zones/items/karaoke_wall_pro.webp', artScale: 1.28, costStars: 95, jellyPerSec: 3.4 }
         ]
       },
       {
         id: 'floor', kind: 'floor', name: '바닥 장식', icon: '💃',
-        place: { x: 1230, y: 1105, w: 420, anchor: 'center', z: 2 },
+        place: { x: 895, y: 1012, w: 220, anchor: 'center', z: 2 },
         options: [
           { id: 'karaoke_floor_basic', name: '반짝 댄스 플로어', icon: '✨', img: 'assets/zones/icons/speaker.webp', art: 'assets/zones/items/karaoke_floor_basic.webp', costJelly: 9800, jellyPerSec: 1.1 },
-          { id: 'karaoke_floor_pro', name: '무지개 LED 타일', icon: '🟪', img: 'assets/zones/icons/disco-ball.webp', art: 'assets/zones/items/karaoke_floor_pro.webp', costJelly: 26000, jellyPerSec: 2.8 }
+          { id: 'karaoke_floor_pro', name: '무지개 LED 타일', icon: '🟪', img: 'assets/zones/icons/disco-ball.webp', art: 'assets/zones/items/karaoke_floor_pro.webp', artScale: 0.92, costJelly: 26000, jellyPerSec: 2.8 }
         ]
       }
     ]
@@ -256,11 +256,11 @@ export const ZONES = [
     theme: { sky: '#DCE9FB', ground: '#A9BEE0', deep: '#4A5E9E', accent: '#F2B134' },
     bg: 'assets/zones/zone-arcade.webp',
     mascot: { name: '픽셀', img: 'assets/zones/cats/cat-arcade.webp', body: '#EEF3FE', fur: '#B9C9EC', stripe: '#7E97D4', accent: '#4A5E9E', mark: '🕹️' },
-    mascotLane: { x1: 560, x2: 1240, y1: 900, y2: 1020 },
+    mascotLane: { x1: 980, x2: 1430, y1: 900, y2: 1005 },
     facilities: [
       {
         id: 'cabinet', name: '게임기', icon: '🕹️', img: 'assets/zones/icons/arcade-cabinet.webp',
-        place: { x: 1390, y: 1015, w: 230 },
+        place: { x: 350, y: 1035, w: 215 },
         options: [
           { id: 'arcade_cabinet_basic', name: '레트로 오락기', icon: '🕹️', img: 'assets/zones/icons/arcade-cabinet.webp', art: 'assets/zones/icons/arcade-cabinet.webp', costJelly: 40000, jellyPerSec: 28.0, desc: '동전 넣는 소리가 경쾌해요' },
           { id: 'arcade_cabinet_pro', name: '네온 아케이드 캐비닛', icon: '👾', img: 'assets/zones/icons/arcade-cabinet.webp', art: 'assets/zones/items/arcade_cabinet_pro.webp', costJelly: 120000, jellyPerSec: 76.0, desc: '화면 속 모험이 살아 움직여요' }
@@ -268,7 +268,7 @@ export const ZONES = [
       },
       {
         id: 'claw', name: '뽑기 기계', icon: '🧸', img: 'assets/zones/icons/claw-machine.webp',
-        place: { x: 1630, y: 1020, w: 215 },
+        place: { x: 590, y: 1030, w: 215 },
         options: [
           { id: 'arcade_claw_basic', name: '인형 뽑기 기계', icon: '🧸', img: 'assets/zones/icons/claw-machine.webp', art: 'assets/zones/icons/claw-machine.webp', costJelly: 50000, jellyPerSec: 35.0, desc: '젤리 인형이 가득 들어 있어요' },
           { id: 'arcade_claw_pro', name: '황금 집게 크레인', icon: '🏗️', img: 'assets/zones/icons/claw-machine.webp', art: 'assets/zones/items/arcade_claw_pro.webp', costJelly: 150000, jellyPerSec: 95.0, desc: '집게 힘이 남달라요' }
@@ -276,7 +276,7 @@ export const ZONES = [
       },
       {
         id: 'racing', name: '레이싱 코너', icon: '🏎️', img: 'assets/zones/icons/star-neon.webp',
-        place: { x: 690, y: 1225, w: 220 },
+        place: { x: 850, y: 1040, w: 250 },
         options: [
           { id: 'arcade_racing_basic', name: '미니 레이싱 시트', icon: '🏎️', img: 'assets/zones/icons/star-neon.webp', art: 'assets/zones/items/arcade_racing_basic.webp', costJelly: 62000, jellyPerSec: 43.0, desc: '핸들을 돌리면 의자가 기울어요' },
           { id: 'arcade_racing_pro', name: 'VR 레이싱 캡슐', icon: '🥽', img: 'assets/zones/icons/paw-neon.webp', art: 'assets/zones/items/arcade_racing_pro.webp', costJelly: 185000, jellyPerSec: 118.0, desc: '구름 위를 달리는 기분이에요' }
@@ -286,7 +286,7 @@ export const ZONES = [
     decor: [
       {
         id: 'wall', kind: 'wall', name: '벽 장식', icon: '👾',
-        place: { x: 1440, y: 470, w: 230, anchor: 'center' },
+        place: { x: 470, y: 640, w: 240, anchor: 'center' },
         options: [
           { id: 'arcade_wall_basic', name: '픽셀 아트 액자', icon: '🖼️', img: 'assets/zones/icons/star-neon.webp', art: 'assets/zones/items/arcade_wall_basic.webp', costStars: 80, jellyPerSec: 3.2 },
           { id: 'arcade_wall_pro', name: '홀로그램 랭킹 보드', icon: '🏆', img: 'assets/zones/icons/paw-neon.webp', art: 'assets/zones/items/arcade_wall_pro.webp', costStars: 160, jellyPerSec: 7.0 }
@@ -294,10 +294,10 @@ export const ZONES = [
       },
       {
         id: 'floor', kind: 'floor', name: '바닥 장식', icon: '🟦',
-        place: { x: 300, y: 1095, w: 300, anchor: 'center', z: 2 },
+        place: { x: 1120, y: 1020, w: 360, anchor: 'center', z: 2 },
         options: [
           { id: 'arcade_floor_basic', name: '격자 네온 카펫', icon: '🟦', img: 'assets/zones/icons/string-lights.webp', art: 'assets/zones/items/arcade_floor_basic.webp', costJelly: 26000, jellyPerSec: 2.4 },
-          { id: 'arcade_floor_pro', name: '우주 무늬 러그', icon: '🌌', img: 'assets/zones/icons/signpost.webp', art: 'assets/zones/items/arcade_floor_pro.webp', costJelly: 68000, jellyPerSec: 6.0 }
+          { id: 'arcade_floor_pro', name: '우주 무늬 러그', icon: '🌌', img: 'assets/zones/icons/signpost.webp', art: 'assets/zones/items/arcade_floor_pro.webp', artScale: 0.76, costJelly: 68000, jellyPerSec: 6.0 }
         ]
       }
     ]

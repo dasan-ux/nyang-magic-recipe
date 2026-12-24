@@ -1,5 +1,5 @@
-const CACHE_NAME = 'nyang-magic-recipe-v104';
-// v104: 존 마스코트·고양이 모션 통일(5포즈 레이어) · 아이템 실배치(27종 수채화) · 모바일 축소/전체보기 · 원목 간판 메뉴. 구버전 캐시는 activate에서 삭제된다.
+const CACHE_NAME = 'nyang-magic-recipe-v105';
+// v105: 4개 존 빈 무대 배경 4종 재제작 · 아이템 알파/흰 테두리 정리 · 실제 지형에 맞춘 적재적소 1:1 재배치 · 옵션별 예외 배치. 구버전 캐시는 activate에서 삭제된다.
 const ASSETS = [
   './',
   './index.html',
@@ -224,6 +224,7 @@ const ASSETS = [
   './assets/zones/items/tent_floor_pro.webp',
   './assets/zones/items/tent_hammock_pro.webp',
   './assets/zones/items/tent_tent_pro.webp',
+  './assets/zones/items/tent_wall_basic.webp',
   './assets/zones/items/tent_wall_pro.webp',
 ];
 

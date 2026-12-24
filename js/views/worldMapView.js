@@ -96,7 +96,8 @@ function renderZoneMascotSvg(state, zone) {
 // 자리는 zones.js의 slot.place(존 로컬 1800x1260 좌표), 그림은 option.art(투명 RGBA WebP).
 function renderZonePlacedItem(slot, opt) {
   if (!opt || !slot || !slot.place) return '';
-  const place = slot.place;
+  // v105: 옵션별 예외 배치(opt.place)를 슬롯 기본 배치 위에 덮어쓴다 (예: 미러볼은 무대 지붕 중앙에 매달림)
+  const place = opt.place ? { ...slot.place, ...opt.place } : slot.place;
   const art = opt.art || opt.img;
   const w = Math.round((place.w || 180) * (opt.artScale || 1));
   const center = place.anchor === 'center';

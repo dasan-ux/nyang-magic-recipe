@@ -403,3 +403,33 @@ test('v104 존 아이템 실배치: 모든 시설·꾸미기 옵션에 배치 �
     assert.ok(fs.existsSync(new URL('../' + p, import.meta.url)), p);
   }
 });
+
+test('v105 빈 무대 배경·적재적소 재배치: 모든 옵션의 실제 배치가 페더 안쪽 보이는 무대 안에 들어오고, 바닥 장식은 깔개(z=2)·예외 배치는 앵커가 유효하다', () => {
+  // 존 배경은 가로 15.5%·세로 19% 코사인 페더가 구워져 있어, 그 안쪽(불투명 구간)에 배치해야 반투명 안개 위에 뜨지 않는다.
+  const SAFE = { minX: 280, maxX: 1520, minY: 240, maxY: 1120 };
+  for (const zone of ZONES.slice(1)) {
+    for (const slot of [...zone.facilities, ...zone.decor]) {
+      for (const opt of slot.options) {
+        const p = opt.place ? { ...slot.place, ...opt.place } : slot.place;
+        const w = p.w * (opt.artScale || 1);
+        const half = w / 2;
+        assert.ok(p.x >= SAFE.minX && p.x <= SAFE.maxX, `${zone.id}/${slot.id}/${opt.id} x=${p.x}`);
+        assert.ok(p.y >= SAFE.minY && p.y <= SAFE.maxY, `${zone.id}/${slot.id}/${opt.id} y=${p.y}`);
+        assert.ok(p.anchor === 'center' || p.x - half >= 180 && p.x + half <= 1620, `${zone.id}/${slot.id}/${opt.id} span`);
+        assert.ok(fs.existsSync(new URL('../' + opt.art, import.meta.url)), opt.art);
+      }
+      if (slot.kind === 'floor') assert.equal(slot.place.z, 2, `${zone.id}/${slot.id} floor z=2`);
+    }
+  }
+  // 빈 배경 4종 파일 존재 (둥근 모서리 페더 베이크된 zone-*.webp)
+  for (const id of ['lab', 'tent', 'karaoke', 'arcade']) {
+    const z = getZoneById(id);
+    assert.ok(fs.existsSync(new URL('../' + z.bg, import.meta.url)), z.bg);
+  }
+  // 캠핑장 가랜드는 두 소나무 사이(중앙 앵커, 하늘 높이), 무대 미러볼은 옵션 예외 배치(무대 지붕 아래 매달림)
+  const tentWall = getZoneById('tent').decor.find(d => d.id === 'wall');
+  assert.equal(tentWall.place.anchor, 'center');
+  assert.ok(tentWall.place.y < 650 && tentWall.place.w >= 800, 'camp garland span');
+  const stagePro = getZoneById('karaoke').facilities.find(f => f.id === 'stage').options.find(o => o.id === 'karaoke_stage_pro');
+  assert.ok(stagePro.place && stagePro.place.anchor === 'center' && stagePro.place.y < 600, 'disco ball hangs from roof');
+});

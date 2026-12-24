@@ -13055,7 +13055,7 @@ button.zone-mascot:focus-visible { outline: 3px solid #E2A84C; outline-offset: 4
    - 존 마스코트: room-cat-actor + 5포즈 opacity 레이어 (마을 고양이 8종과 같은 파이프라인)
    - 비치 아이템: 흰 점선 버튼 대신 배경 위 물건(.zone-placed)으로
    - 구역 제목: 원목 간판(.zone-sign) 하나가 존 기능 메뉴 입구
-   - 모바일: 원목 축소 컨트롤(.world-zoom-ctrl) + 전체보기 배율
+   - 모바일 전체보기 배율 (우측 줌 바는 v108에서 제거, 핀치·휠 유지)
    ========================================================================== */
 
 /* ----- 1) 원목 간판 구역 제목 (점선/흰 박스 제거) ----- */
@@ -13258,83 +13258,6 @@ button.zone-mascot.room-cat-actor {
 .zp-tile-badge.ready { background: #FFE9B5; color: #8A5200; border-color: #E2A84C; }
 .zp-tile-badge.free { background: #FFE9B5; color: #8A5200; border-color: #E2A84C; }
 .zp-tile-badge.wait { background: #F1ECE3; color: #8A7662; border-color: #D8C7AE; }
-
-/* ----- 6) 모바일 축소·전체보기 컨트롤 (원목·양피지 톤) ----- */
-.world-zoom-ctrl {
-  position: absolute;
-  right: 8px;
-  top: 50%;
-  transform: translateY(-50%);
-  z-index: 42;
-  display: none;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  padding: 6px 4px 7px;
-  border-radius: 18px;
-  border: 2px solid #7A502E;
-  background: linear-gradient(180deg, #FBF0D8 0%, #F0DDB8 55%, #D9B782 100%);
-  box-shadow: 0 4px 0 #7A502E, 0 8px 16px rgba(40, 24, 10, 0.25);
-  touch-action: none;
-}
-@media (max-width: 820px), (hover: none) {
-  .world-zoom-ctrl { display: flex; }
-}
-.wzc-btn {
-  width: 34px;
-  height: 34px;
-  padding: 0;
-  border-radius: 12px;
-  border: 1.5px solid #7A502E;
-  background: linear-gradient(180deg, #FFFBF2 0%, #F3E2C2 100%);
-  box-shadow: 0 2px 0 rgba(122, 80, 46, 0.45);
-  color: #4A2C14;
-  font-family: inherit;
-  font-size: 20px;
-  font-weight: 900;
-  line-height: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-}
-.wzc-btn:active { transform: translateY(1px); box-shadow: 0 1px 0 rgba(122, 80, 46, 0.45); }
-.wzc-btn:disabled { opacity: 0.4; }
-.wzc-slider {
-  width: 26px;
-  height: 104px;
-  margin: 0;
-  padding: 0;
-  -webkit-appearance: slider-vertical;
-  writing-mode: vertical-lr;
-  direction: rtl;
-  accent-color: #8B5E3C;
-  cursor: pointer;
-  touch-action: none;
-}
-.wzc-fit {
-  min-width: 36px;
-  height: 30px;
-  padding: 0 3px;
-  border-radius: 10px;
-  border: 1.5px solid #5B391E;
-  background: linear-gradient(180deg, #C08A54 0%, #8A5A32 100%);
-  color: #FFF6E6;
-  font-family: inherit;
-  font-size: 11px;
-  font-weight: 800;
-  cursor: pointer;
-  box-shadow: 0 2px 0 #4A2C16;
-}
-.wzc-fit:active { transform: translateY(1px); box-shadow: 0 1px 0 #4A2C16; }
-.wzc-fit.is-active { background: linear-gradient(180deg, #E2B273 0%, #B9824E 100%); color: #3D210E; }
-
-@media (max-width: 380px) {
-  .world-zoom-ctrl { right: 5px; padding: 5px 3px 6px; gap: 3px; }
-  .wzc-btn { width: 30px; height: 30px; font-size: 18px; }
-  .wzc-slider { height: 88px; }
-  .wzc-fit { min-width: 32px; height: 28px; font-size: 10px; }
-}
 
 /* ===== v107: 크리스마스 기간 한정 이벤트 (수채화 트리 4단계 + 산타냥 6포즈) ===== */
 /* --- 마을 크리스마스 트리 스팟: 셰어하우스·수다 버튼·방명록·가마솥과 겹치지 않는 빈 자리 --- */

@@ -569,17 +569,7 @@ export function renderWorldDrawer(ctx) {
   `;
 }
 
-// v104: 모바일 화면 축소·전체보기 컴팩트 컨트롤 (원목·양피지 갈색톤)
-// PC는 마우스 휠 줌을 쓰고, 좁은 화면·터치 기기에서만 CSS로 보인다.
-function renderWorldZoomCtrl() {
-  return `
-    <div class="world-zoom-ctrl" id="worldZoomCtrl" role="group" aria-label="화면 축소·확대">
-      <button type="button" class="wzc-btn" data-action="zoom-in" aria-label="확대">＋</button>
-      <input type="range" class="wzc-slider" data-world-zoom-slider min="0" max="100" step="1" value="50" aria-label="화면 축소 비율" />
-      <button type="button" class="wzc-btn" data-action="zoom-out" aria-label="축소">－</button>
-      <button type="button" class="wzc-fit" data-action="zoom-fit" aria-label="마을과 4개 구역 전체 보기">전체</button>
-    </div>`;
-}
+// v108: 우측 확대/축소 바 제거 — 모바일은 핀치, PC는 마우스 휠로 조절한다.
 
 // 크리스마스 이벤트 모달 — 트리 장식 단계 올리기 + 산타냥 만나기
 export function renderChristmasModal(state) {
@@ -900,7 +890,6 @@ export function renderWorldMap(ctx) {
       </div>
       </div>
       ${renderWorldWeatherFx()}
-      ${splitPanel ? '' : renderWorldZoomCtrl()}
       ${splitPanel ? `<div class="split-ladder-layer" id="splitLadderLayer" aria-hidden="true">${renderSplitLadderSvg('left')}${renderSplitLadderSvg('right')}</div>` : ''}
       ${splitPanel ? `<div class="decor-split-top" id="decorSplitTop">${houseLandmarkHtml}</div>` : ''}
     </div>

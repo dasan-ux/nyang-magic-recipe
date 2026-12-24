@@ -6,6 +6,7 @@ import { getTodayKey } from './art/hiddenStages.js';
 import { createDailyBoardState, sanitizeDailyBoard, ensureDailyBoardState } from './dailyBoard.js';
 // v84: 맵 확장 존 상태 정제 (순수 로직 모듈)
 import { sanitizeZoneState, createDefaultZoneState, grantUnlockedZoneCats, ZONE_CAT_IDS } from './zones.js';
+import { sanitizeChristmasState, createDefaultChristmasState } from './christmas.js';
 // v99: 존 DLC 전용 활동(물약·낚시·공연·뽑기) 상태 기본값·정제 — 기존 세이브에는 빈 기본값으로 안전 병합
 import { createDefaultZoneDlcState, sanitizeZoneDlcState } from './zoneActivities.js';
 // v101: 돌발 방문·깜짝 이벤트 상태 정제 (잠긴 존·모르는 템플릿 이벤트는 버린다)
@@ -336,6 +337,7 @@ export function sanitizeLoadedState(parsed) {
     ...parsed,
     // v84: 맵 확장 존 — 오염/구세이브 모두 화이트리스트 정제 결과로 덮어쓴다
     ...zoneState,
+    ...sanitizeChristmasState(parsed),
     version: 6,
     jelly: safeNum(parsed.jelly, base.jelly),
     hearts: safeNum(parsed.hearts, base.hearts),
@@ -428,6 +430,7 @@ export function createInitialState() {
     orderCombo: 0,
     unlockedFloors: ['kitchen'],
     ...createDefaultZoneState(),
+    ...createDefaultChristmasState(),
     ownedFurniture: [
       'wall_cream',
       'wall_vanilla',

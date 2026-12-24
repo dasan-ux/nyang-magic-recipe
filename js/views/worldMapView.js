@@ -16,8 +16,10 @@ import { renderWorldWeatherFx, renderWeatherBadge } from '../weatherSky.js';
 import {
   ZONES, VILLAGE_X, VILLAGE_Y, TOTAL_WORLD_WIDTH, TOTAL_WORLD_HEIGHT, WORLD_CORNERS, WORLD_RENDER_SCALE,
   getZoneById, isZoneUnlocked, getNextLockedZone, canUnlockZone,
-  getZoneIncomePerSec, getRoamZoneIds, getSeamMistCorners
+  getZoneIncomePerSec, getSeamMistCorners
 } from '../zones.js';
+import { isChristmasEventActive, getTreeStageInfo, getNextTreeCost, canMeetSanta, CHRISTMAS_PERIOD_LABEL, TREE_MAX_STAGE, CHRISTMAS_CAT_ID, XMAS_SPOT, XMAS_SPOT_SIZE } from '../christmas.js';
+export { XMAS_SPOT, XMAS_SPOT_SIZE };
 // v99: 존 전용 활동 버튼 칩 + 메인 마을 활성 버프 칩
 import { renderActiveBuffChips, ZONE_ACTIVITY_INFO, getZoneActivityChipBadge } from '../zoneActivities.js';
 // v101: 돌발 방문·깜짝 이벤트 — 존 안 참여 칩 + 메인 마을 1줄 안내 칩
@@ -351,24 +353,6 @@ export function renderZonePanelModal(state, zoneId) {
       </div>`;
   };
 
-  const ownedCats = (state.ownedCats || []).map(id => CATS.find(c => c.id === id)).filter(Boolean);
-  // v106: 통합 자유 산책 안내 — 지금 열린 산책 구역(마을+열린 존) 수와 산책하는 고양이 수
-  const roamZoneIds = getRoamZoneIds(state);
-  const roamAreas = roamZoneIds.map(id => getZoneById(id)).filter(Boolean);
-  const roamInfoHtml = `
-          <h4>🐾 통합 자유 산책</h4>
-          <div class="zone-roam-info">
-            <p>이제 고양이를 구역별로 따로 두지 않아요. 수집한 모든 고양이가 <strong>중앙 마을과 열린 모든 구역</strong>을 자유롭게 오가며 산책해요.</p>
-            <div class="zone-roam-stats">
-              <span class="zone-roam-stat">오픈된 산책 구역 <strong>${roamZoneIds.length}곳</strong></span>
-              <span class="zone-roam-stat">돌아다니는 고양이 <strong>${ownedCats.length}마리</strong></span>
-            </div>
-            <div class="zone-roam-areas">
-              ${roamAreas.map(z => `<span class="zone-roam-area ${z.id === zone.id ? 'is-here' : ''}">${z.icon} ${z.shortName}</span>`).join('')}
-            </div>
-            <small class="zone-roam-note">다른 구역을 열수록 산책 구역이 하나씩 넓어져요.</small>
-          </div>`;
-
   // v104: 구역 제목(간판)을 누르면 열리는 존 기능 메뉴 — 활동·도감·퀘스트·이벤트·시설·꾸미기를 한곳에 모은다
   const panelNow = Date.now();
   const actInfo = ZONE_ACTIVITY_INFO[zone.id];
@@ -423,7 +407,6 @@ export function renderZonePanelModal(state, zoneId) {
               <div class="zone-slot-group-name">${zoneIconHtml(slot.img, slot.icon, 'zone-group-ico')} ${slot.name}</div>
               ${slot.options.map(opt => optionCard('decor', slot, opt, decor[slot.id], ownedDecor)).join('')}
             </div>`).join('')}
-          ${roamInfoHtml}
         </div>
         <div class="modal-btn-row">
           <button type="button" class="mini-btn outline" data-action="focus-zone" data-zone="${zone.id}">존으로 이동</button>
@@ -596,6 +579,43 @@ function renderWorldZoomCtrl() {
       <button type="button" class="wzc-btn" data-action="zoom-out" aria-label="축소">－</button>
       <button type="button" class="wzc-fit" data-action="zoom-fit" aria-label="마을과 4개 구역 전체 보기">전체</button>
     </div>`;
+}
+
+// 크리스마스 이벤트 모달 — 트리 장식 단계 올리기 + 산타냥 만나기
+export function renderChristmasModal(state) {
+  const info = getTreeStageInfo(state);
+  const cost = getNextTreeCost(state);
+  const owned = (state.ownedCats || []).includes(CHRISTMAS_CAT_ID);
+  const meet = canMeetSanta(state);
+  const jelly = Math.floor(state.jelly || 0);
+  return `
+  <div class="modal-backdrop" data-modal-backdrop="true">
+    <div class="modal-card modal-pop christmas-modal" role="dialog" aria-label="크리스마스 이벤트">
+      <button type="button" class="icon-close-btn xmas-close" data-action="close-modal" aria-label="닫기">✕</button>
+      <div class="xmas-badge">🎄 기간 한정 · ${CHRISTMAS_PERIOD_LABEL}</div>
+      <h3>마을 크리스마스 트리 키우기</h3>
+      <div class="xmas-tree-wrap stage-${info.stage}">
+        <img src="${info.img}" alt="${info.name}" class="xmas-tree-img" draggable="false" decoding="sync" />
+        ${info.stage >= TREE_MAX_STAGE ? `<img src="./assets/christmas/poses/santany_wink.webp" alt="산타냥" class="xmas-tree-santa" draggable="false" decoding="sync" />` : ''}
+      </div>
+      <div class="xmas-stage-name">${info.name} <small>(${info.stage + 1}/${TREE_MAX_STAGE + 1}단계)</small></div>
+      <p class="modal-desc xmas-desc">${info.desc}</p>
+      <div class="xmas-progress" aria-label="트리 성장 단계">${[0,1,2,3].map(i => `<span class="${i <= info.stage ? 'on' : ''}"></span>`).join('')}</div>
+      ${cost !== null ? `
+        <button type="button" class="modal-primary-btn xmas-btn ${jelly >= cost ? '' : 'disabled'}" data-action="christmas-upgrade-tree">
+          🐾 젤리 ${formatNum(cost)}개로 장식하기 <small class="xmas-btn-sub">(보유 ${formatNum(jelly)})</small>
+        </button>` : ''}
+      ${meet ? `
+        <div class="xmas-santa">
+          <img src="./assets/christmas/santany.webp" alt="산타냥" class="xmas-santa-img" draggable="false" decoding="sync" />
+          <div class="xmas-santa-body">
+            <p>선물 상자를 안은 <strong>산타냥</strong>이 찾아왔어요!</p>
+            <button type="button" class="modal-primary-btn xmas-btn santa" data-action="christmas-meet-santa">🎁 산타냥 맞이하기</button>
+          </div>
+        </div>` : ''}
+      ${owned ? '<p class="xmas-owned">🎅 산타냥이 셰어하우스 가족이 됐어요. 4층 존 라운지와 마을 산책에서 만나요!</p>' : (cost !== null ? '<p class="xmas-hint">트리를 완성하면 기간 한정 고양이 산타냥을 만날 수 있어요.</p>' : '')}
+    </div>
+  </div>`;
 }
 
 // 메인 2D 자유 탐색 월드맵 렌더러
@@ -853,6 +873,22 @@ export function renderWorldMap(ctx) {
             <small>마을 이웃에게 한 줄</small>
           </div>
         </button>
+
+
+        ${isChristmasEventActive() ? (() => { const ti = getTreeStageInfo(state); const meetNow = canMeetSanta(state); return `
+        <button type="button" class="wm-landmark wm-xmas-spot stage-${ti.stage}"
+                style="left:${XMAS_SPOT.x}px; top:${XMAS_SPOT.y}px;"
+                data-action="open-christmas" aria-label="크리스마스 트리 이벤트 열기">
+          <span class="wm-xmas-pill ${meetNow ? 'rose' : 'amber'}">${meetNow ? '🎅 산타냥 도착!' : '🎄 기간 한정'}</span>
+          <div class="wm-xmas-art">
+            <img src="${ti.img}" alt="${ti.name}" class="wm-xmas-tree-img" draggable="false" decoding="sync" />
+            ${ti.stage >= TREE_MAX_STAGE ? `<img src="./assets/christmas/santany.webp" alt="산타냥" class="wm-xmas-cat-img" draggable="false" decoding="sync" />` : ''}
+          </div>
+          <div class="wm-spot-label">
+            <strong>크리스마스 트리</strong>
+            <small>눌러서 장식하기</small>
+          </div>
+        </button>`; })() : ''}
 
         <!-- 8) 숲속 구석 비밀 이스터에그 반짝이 -->
         <button type="button" class="wm-secret-star" style="left:1540px; top:325px;"

@@ -13199,65 +13199,6 @@ button.zone-mascot.room-cat-actor {
 /* ----- 4) 존 이벤트 칩은 간판·마스코트 위로 ----- */
 .zone-event-chip { z-index: 2601; }
 
-/* v106: 존 기능 메뉴 — 통합 자유 산책 안내 카드 */
-.zone-roam-info {
-  margin: 4px 0 12px;
-  padding: 12px 14px;
-  border-radius: 16px;
-  border: 1.5px solid #C9A37D;
-  background: linear-gradient(180deg, #FFFCF5 0%, #F7E9CF 100%);
-  color: #3D210E;
-}
-.zone-roam-info p {
-  margin: 0 0 8px;
-  font-size: 13.5px;
-  line-height: 1.5;
-  color: #5C381E;
-  word-break: keep-all;
-}
-.zone-roam-info p strong { color: #8A5A32; }
-.zone-roam-stats {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-bottom: 8px;
-}
-.zone-roam-stat {
-  flex: 1 1 140px;
-  padding: 7px 10px;
-  border-radius: 12px;
-  background: #FFF6E4;
-  border: 1.5px solid #D9B98C;
-  font-size: 12.5px;
-  font-weight: 700;
-  color: #6B4A2A;
-  text-align: center;
-  white-space: nowrap;
-}
-.zone-roam-stat strong { color: #3D210E; font-size: 14px; }
-.zone-roam-areas {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
-  margin-bottom: 6px;
-}
-.zone-roam-area {
-  padding: 4px 10px;
-  border-radius: 999px;
-  border: 1.5px solid #D9B98C;
-  background: #FFFBF2;
-  font-size: 12px;
-  font-weight: 700;
-  color: #5C381E;
-  white-space: nowrap;
-}
-.zone-roam-area.is-here {
-  border-color: #8A5D38;
-  background: #F1DDB8;
-  color: #3D210E;
-}
-.zone-roam-note { display: block; font-size: 11.5px; color: #7A5C40; }
-
 /* ----- 5) 존 기능 메뉴 타일 (원목 간판 클릭 → 모달 상단) ----- */
 .zp-menu {
   display: grid;
@@ -13393,4 +13334,214 @@ button.zone-mascot.room-cat-actor {
   .wzc-btn { width: 30px; height: 30px; font-size: 18px; }
   .wzc-slider { height: 88px; }
   .wzc-fit { min-width: 32px; height: 28px; font-size: 10px; }
+}
+
+/* ===== v107: 크리스마스 기간 한정 이벤트 (수채화 트리 4단계 + 산타냥 6포즈) ===== */
+/* --- 마을 크리스마스 트리 스팟: 셰어하우스·수다 버튼·방명록·가마솥과 겹치지 않는 빈 자리 --- */
+.wm-landmark.wm-xmas-spot {
+  z-index: 16;
+  width: 140px;
+  padding: 4px 4px 5px;
+  gap: 3px;
+  transform: translate(-50%, -50%);
+}
+.wm-landmark.wm-xmas-spot:hover { transform: translate(-50%, -50%) scale(1.03); }
+.wm-landmark.wm-xmas-spot:active { transform: translate(-50%, -50%) scale(0.97); }
+.wm-xmas-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px 10px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(255, 247, 232, 0.95);
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1.35;
+  color: #FFF;
+  white-space: nowrap;
+  box-shadow: 0 3px 8px rgba(45, 30, 20, 0.22);
+  pointer-events: none;
+}
+.wm-xmas-pill.amber { background: linear-gradient(135deg, #F59E0B, #D97706); }
+.wm-xmas-pill.rose { background: linear-gradient(135deg, #F45B7A, #DC3C5E); }
+.wm-xmas-art {
+  position: relative;
+  width: 112px;
+  height: 122px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  pointer-events: none;
+}
+.wm-xmas-tree-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  filter: drop-shadow(0 8px 10px rgba(60, 40, 20, 0.26));
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+.wm-xmas-cat-img {
+  position: absolute;
+  right: -8px;
+  bottom: 4px;
+  width: 50px;
+  height: 50px;
+  object-fit: contain;
+  display: block;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+.wm-xmas-spot .wm-spot-label {
+  padding: 3px 10px;
+  border-radius: 12px;
+  border-width: 1.5px;
+  box-shadow: 0 3px 8px rgba(58, 40, 24, 0.16);
+}
+.wm-xmas-spot .wm-spot-label strong { font-size: 13.5px; }
+.wm-xmas-spot .wm-spot-label small { font-size: 10px; margin-top: 0; }
+
+/* --- 트리 키우기 모달: PC·모바일 모두 한 화면에 깔끔하게 --- */
+.modal-card.christmas-modal {
+  width: min(420px, calc(100vw - 24px));
+  max-width: min(420px, calc(100vw - 24px));
+  box-sizing: border-box;
+  padding: 16px 16px 14px;
+  text-align: center;
+  word-break: keep-all;
+  overflow-wrap: break-word;
+  position: relative;
+  border: 2.5px solid #C99A66;
+  max-height: calc(100dvh - 92px - env(safe-area-inset-top, 0px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.christmas-modal .xmas-close { position: absolute; top: 10px; right: 10px; }
+.xmas-badge {
+  display: inline-block;
+  padding: 4px 12px;
+  border-radius: 999px;
+  border: 1.5px solid #EBC3B8;
+  background: linear-gradient(180deg, #FFF1EC 0%, #FBE1DA 100%);
+  color: #A8393A;
+  font-size: 12px;
+  font-weight: 800;
+  word-break: keep-all;
+}
+.christmas-modal h3 {
+  margin: 8px 0 2px;
+  font-size: 20px;
+  color: #5A3820;
+  word-break: keep-all;
+}
+.xmas-tree-wrap {
+  position: relative;
+  width: 196px;
+  height: 210px;
+  margin: 4px auto 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+.xmas-tree-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  filter: drop-shadow(0 8px 10px rgba(60, 40, 20, 0.2));
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+/* 트리 위에 겹쳐 붙이던 이모지 장식(🎀🔔⭐)은 없앴다 — 장식은 수채화 그림 안에 녹아 있다 */
+.xmas-tree-santa {
+  position: absolute;
+  right: -6px;
+  bottom: -2px;
+  width: 84px;
+  height: 84px;
+  object-fit: contain;
+  display: block;
+  pointer-events: none;
+  filter: drop-shadow(0 4px 6px rgba(60, 40, 20, 0.2));
+}
+.xmas-stage-name {
+  margin-top: 4px;
+  font-weight: 800;
+  font-size: 17px;
+  color: #5A3820;
+  word-break: keep-all;
+}
+.xmas-stage-name small { color: #8A7A68; font-weight: 700; font-size: 13px; }
+.xmas-desc {
+  margin: 4px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #6E5138;
+  word-break: keep-all;
+}
+.xmas-progress {
+  display: flex;
+  gap: 6px;
+  justify-content: center;
+  margin: 10px 0 12px;
+}
+.xmas-progress span {
+  width: 46px;
+  height: 8px;
+  border-radius: 999px;
+  background: #EADFCE;
+  box-shadow: inset 0 1px 2px rgba(90, 60, 30, 0.12);
+}
+.xmas-progress span.on { background: linear-gradient(90deg, #3F9E63, #D94F4F); }
+.xmas-btn {
+  width: 100%;
+  height: auto;
+  min-height: 42px;
+  padding: 9px 12px;
+  box-sizing: border-box;
+  word-break: keep-all;
+  white-space: normal;
+  line-height: 1.35;
+}
+.xmas-btn-sub { font-weight: 700; opacity: 0.9; font-size: 12px; }
+.xmas-btn.disabled { opacity: 0.55; }
+.xmas-santa {
+  margin-top: 4px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 16px;
+  border: 1.5px solid #F0D6AD;
+  background: linear-gradient(180deg, #FFF9EE 0%, #FCEED6 100%);
+  text-align: left;
+  word-break: keep-all;
+}
+.xmas-santa-img {
+  flex: 0 0 auto;
+  width: 78px;
+  height: 78px;
+  object-fit: contain;
+  display: block;
+  pointer-events: none;
+}
+.xmas-santa-body { flex: 1 1 auto; min-width: 0; }
+.xmas-santa p { margin: 0 0 8px; font-size: 13px; line-height: 1.4; color: #5A3820; word-break: keep-all; }
+.xmas-santa .xmas-btn.santa { min-height: 38px; padding: 7px 10px; font-size: 13.5px; }
+.xmas-hint, .xmas-owned {
+  font-size: 12.5px;
+  color: #7A6A58;
+  word-break: keep-all;
+  line-height: 1.5;
+  margin: 10px 0 0;
+}
+@media (max-width: 380px) {
+  .modal-card.christmas-modal { padding: 14px 12px 12px; }
+  .xmas-tree-wrap { width: 170px; height: 184px; }
+  .xmas-progress span { width: 34px; }
+  .xmas-santa-img { width: 64px; height: 64px; }
 }

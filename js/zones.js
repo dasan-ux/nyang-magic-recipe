@@ -132,7 +132,9 @@ export const ZONES = [
     theme: { sky: '#FDEBD2', ground: '#A9C98A', deep: '#6B8F4E', accent: '#E8833A' },
     bg: 'assets/zones/zone-camp.webp',
     mascot: { name: '모닥이', img: 'assets/zones/cats/cat-camp.webp', body: '#FFF1DE', fur: '#F2B879', stripe: '#D97F35', accent: '#E8833A', mark: '🔥' },
-    mascotLane: { x1: 600, x2: 1230, y1: 950, y2: 1015 },
+    // v107: 모닥불(자리 x=930, 바닥 y=1030 · z=1030) 앞·옆 반원 자리로 산책로를 옮긴다 —
+    //       모닥이의 발 y(≥1040)가 모닥불 z(1030)보다 항상 커서 불꽃·돌링에 가려지지 않는다.
+    mascotLane: { x1: 600, x2: 1230, y1: 1040, y2: 1096 },
     facilities: [
       {
         id: 'tent', name: '캠핑 텐트', icon: '⛺', img: 'assets/zones/icons/tent.webp',

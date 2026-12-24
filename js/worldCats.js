@@ -5,6 +5,7 @@
 import { CATS, getCatDisplayName } from './data.js';
 import { render3DCatActorInner } from './art/cats.js';
 import { getZoneById, getRoamZoneIds, VILLAGE_X, VILLAGE_Y, TOTAL_WORLD_WIDTH, TOTAL_WORLD_HEIGHT } from './zones.js';
+import { isChristmasEventActive, XMAS_SPOT_OBSTACLE } from './christmas.js';
 
 const WORLD_W = 1800;
 const WORLD_H = 1260;
@@ -110,6 +111,11 @@ function isVillageWalkable(x, y) {
     const r = OBSTACLE_RECTS[i];
     if (x >= r.x1 && x <= r.x2 && y >= r.y1 && y <= r.y2) return false;
   }
+  // v107: 크리스마스 기간 한정 — 마을 크리스마스 트리 스팟도 산책 장애물(트리 뒤로 파고들지 않게)
+  if (isChristmasEventActive()) {
+    const o = XMAS_SPOT_OBSTACLE;
+    if (x >= VILLAGE_X + o.x1 && x <= VILLAGE_X + o.x2 && y >= VILLAGE_Y + o.y1 && y <= VILLAGE_Y + o.y2) return false;
+  }
   for (let i = 0; i < OBSTACLE_CIRCLES.length; i++) {
     const c = OBSTACLE_CIRCLES[i];
     const dx = x - c.x;
@@ -119,8 +125,34 @@ function isVillageWalkable(x, y) {
   return true;
 }
 
+// v107: 존에 비치된 큰 시설(모닥불 등)의 발밑 점유 영역(월드 좌표).
+// 산책 고양이가 모닥불 불꽃·돌링 속에 파묻히지 않고 앞/옆으로 지나가도록 장애물로 막는다.
+// 캠핑장 모닥불 자리: place { x: 930, 바닥 y: 1030, w: 195 } — 기본/고급 두 그림 모두 이 자리를 쓴다.
+const ZONE_OBSTACLE_LOCAL = {
+  tent: [
+    { x1: 824, y1: 808, x2: 1036, y2: 1034, id: 'fire' }
+  ]
+};
+export function getZoneObstacleRects(zoneId) {
+  const zone = getZoneById(zoneId);
+  if (!zone || !ZONE_OBSTACLE_LOCAL[zoneId]) return [];
+  return ZONE_OBSTACLE_LOCAL[zoneId].map(r => ({
+    id: r.id,
+    x1: zone.x + r.x1, y1: zone.y + r.y1, x2: zone.x + r.x2, y2: zone.y + r.y2
+  }));
+}
+function isZoneObstacleHit(zoneId, x, y) {
+  const rects = getZoneObstacleRects(zoneId);
+  for (let i = 0; i < rects.length; i++) {
+    const r = rects[i];
+    if (x >= r.x1 && x <= r.x2 && y >= r.y1 && y <= r.y2) return true;
+  }
+  return false;
+}
+
 function isZoneWalkable(zone, x, y) {
   if (!zone) return false;
+  if (isZoneObstacleHit(zone.id, x, y)) return false;
   const b = getZoneWalkBounds(zone.id);
   const inSign = x >= zone.x + zone.width * 0.32 && x <= zone.x + zone.width * 0.68 && y <= zone.y + 560;
   if (x >= b.x1 && x <= b.x2 && y >= b.y1 && y <= b.y2) return !inSign;
@@ -150,6 +182,20 @@ export function isRoamWalkable(x, y, state) {
     if (zone && isZoneWalkable(zone, x, y)) return true;
   }
   return false;
+}
+
+// v107: 장애물(예: 크리스마스 트리 스팟) 안에 떨어진 좌표를 가까운 산책 가능 지점으로 옮긴다.
+// 스폰 지점이나 이전 위치가 새 장애물과 겹치면 고양이가 안에 갇히지 않도록.
+export function snapToWalkable(x, y, state) {
+  if (isRoamWalkable(x, y, state)) return { x, y };
+  for (let r = 18; r <= 360; r += 18) {
+    for (let a = 0; a < 12; a++) {
+      const ang = (a * Math.PI) / 6;
+      const nx = x + Math.cos(ang) * r, ny = y + Math.sin(ang) * r * 0.78;
+      if (isRoamWalkable(nx, ny, state)) return { x: nx, y: ny };
+    }
+  }
+  return { x, y };
 }
 
 // 이 좌표가 어느 산책 구역(마을/존)에 속하는지
@@ -552,7 +598,8 @@ function createActor(catId, cat, costume, dispName, idx, now) {
   const spread = 1 + Math.floor(idx / SPAWN_POINTS.length) * 1.6;
   let sx = clamp(spawn[0] + (Math.random() - 0.5) * 28 * spread, bounds.x1 + 10, bounds.x2 - 10);
   let sy = clamp(spawn[1] + (Math.random() - 0.5) * 22 * spread, bounds.y1 + 10, bounds.y2 - 10);
-  if (!isRoamWalkable(sx, sy, roamState)) { sx = spawn[0]; sy = spawn[1]; }
+  // v107: 스폰 지점이 계절 장애물(크리스마스 트리)과 겹치면 가까운 빈 잔디로 옮겨 갇히지 않게
+  { const sp = snapToWalkable(sx, sy, roamState); sx = sp.x; sy = sp.y; }
 
   const a = {
     el,

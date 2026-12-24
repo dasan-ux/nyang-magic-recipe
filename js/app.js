@@ -31,7 +31,7 @@ import { icon } from './art/icons.js';
 import { ARCADE_GAMES, getTodayBonusGameIds, calcArcadeRewards } from './games/arcadeCatalog.js';
 import { startArcadeGame, stopArcadeGame, finishArcadeGame } from './games/arcadeEngine.js';
 import {
-  renderWorldMap, renderWorldDrawer, renderZonePanelModal,
+  renderWorldMap, renderWorldDrawer, renderZonePanelModal, renderChristmasModal,
   WORLD_WIDTH, WORLD_HEIGHT, WORLD_LANDMARKS
 } from './views/worldMapView.js';
 import {
@@ -72,9 +72,10 @@ import {
 } from './photoCard.js';
 import { initWeatherSkyFx, setWeatherSnapshot, cycleWeatherPreview, syncWeatherFxDom } from './weatherSky.js';
 import { mountWorldCats, syncWorldCatsPaused, stepWorldCats, stepZoneMascots, reactWorldCat } from './worldCats.js';
+import { upgradeChristmasTree, CHRISTMAS_CAT_ID } from './christmas.js';
 
 // ===== 앱 버전 · 패치 노트 (새 버전 배포 시 APP_VERSION과 sw.js CACHE_NAME을 함께 올려요) =====
-const APP_VERSION = 'v106';
+const APP_VERSION = 'v107';
 const APP_VERSION_STORAGE_KEY = 'nyang_seen_version';
 const NEWS_DATE_STORAGE_KEY = 'nyang_last_news_date';
 const GUESTBOOK_NICK_KEY = 'nyang_guestbook_nick_v1';
@@ -82,9 +83,10 @@ const GUESTBOOK_CAT_KEY = 'nyang_guestbook_cat_v1';
 const PHOTO_FRAME_KEY = 'nyang_photo_frame_v1';
 const PHOTO_MEMO_KEY = 'nyang_photo_memo_v1';
 const PATCH_NOTES = [
-  { icon: '🐾', text: '구역별 고양이 따로 배치를 없앴어요 — 이제 수집한 모든 고양이가 중앙 마을과 열린 모든 구역을 자유롭게 오가며 산책해요. 구역을 열 때마다 산책 구역이 하나씩 넓어져요.' },
-  { icon: '🌤️', text: '마을과 열린 구역이 맞닿는 내부 경계의 안개·경계선을 걷어 냈어요 — 고양이가 경계를 건너갈 때 안개에 가려지지 않고 선명하게 보여요. 잠긴 구역과 바깥 모서리의 구름 안개는 그대로예요.' },
-  { icon: '🐈', text: '신규 구역 고양이 4마리(포도·솔리·멜로·소다)와 마스코트 4마리(비커·모닥이·에코·픽셀)의 걷는 자세를 고쳤어요 — 왼쪽 앞발+오른쪽 뒷발 / 오른쪽 앞발+왼쪽 뒷발이 번갈아 나오는 교차 보행이에요.' }
+  { icon: '🎄', text: '크리스마스 기간 한정(12/24~12/31): 마을 크리스마스 트리를 키우면 수채화 산타냥이 가족이 돼요 — 4층 존 라운지와 통합 자유 산책을 함께 누벼요.' },
+  { icon: '🎅', text: '산타냥을 수채화 6포즈(앉기·윙크·걷기 A/B 대각선 교차 보행·달리기·낮잠)로 새로 그렸어요.' },
+  { icon: '🔥', text: '캠핑장 모닥불 앞·옆으로 모닥이 산책로와 깊이(z-index)를 맞췄어요 — 이제 모닥불에 가려지지 않고, 산책 고양이들도 모닥불 자리를 피해 지나가요.' },
+  { icon: '🧹', text: '존 메뉴 모달 아래의 통합 자유 산책 안내 카드를 정리했어요 (산책 기능은 그대로예요).' }
 ];
 
 const { state: initialState, offlineReward: initialOffline } = loadState();
@@ -2739,6 +2741,8 @@ function renderModal() {
     modalRoot.innerHTML = renderGuestbookModal(m);
   } else if (m.type === 'zone-panel') {
     modalRoot.innerHTML = renderZonePanelModal(app.state, m.zoneId);
+  } else if (m.type === 'christmas') {
+    modalRoot.innerHTML = renderChristmasModal(app.state);
   } else if (m.type === 'zone-activity') {
     modalRoot.innerHTML = renderZoneActivityModal(app.state, m, app.zoneActivity, { now: Date.now(), maxEnergy: getMaxEnergy(app.state) });
   } else if (m.type === 'zone-codex') {
@@ -5592,6 +5596,56 @@ document.addEventListener('click', (e) => {
         return;
       }
 
+      case 'open-christmas': {
+        audio.pop();
+        app.modal = { type: 'christmas' };
+        renderModal();
+        return;
+      }
+
+      case 'christmas-upgrade-tree': {
+        const res = upgradeChristmasTree(app.state);
+        if (!res.ok) {
+          audio.miss();
+          showToast(res.reason === 'max' ? '트리가 이미 완성됐어요!' : `젤리가 ${formatNum(res.cost - Math.floor(app.state.jelly || 0))}개 더 필요해요.`);
+          return;
+        }
+        audio.fanfare();
+        saveState(app.state);
+        showToast(res.stage >= 3 ? '🎄 트리 완성! 산타냥이 찾아왔어요!' : '🎄 트리가 더 반짝여요!');
+        render();
+        renderModal();
+        return;
+      }
+
+      case 'christmas-meet-santa': {
+        if (app.state.ownedCats.includes(CHRISTMAS_CAT_ID)) return;
+        if (!app.state.christmas || app.state.christmas.treeStage < 3) {
+          audio.miss();
+          showToast('먼저 트리를 완성해 주세요!');
+          return;
+        }
+        audio.fanfare();
+        app.state.ownedCats.push(CHRISTMAS_CAT_ID);
+        app.state.catExp[CHRISTMAS_CAT_ID] = 0;
+        app.state.catCostumes[CHRISTMAS_CAT_ID] = 'none';
+        if (!app.state.catCare) app.state.catCare = {};
+        app.state.catCare[CHRISTMAS_CAT_ID] = { lastFedAt: Date.now(), lastPetAt: Date.now() };
+        app.state.christmas.metSanta = true;
+        if (!(app.state.unlockedFloors || []).includes('lounge')) app.state.unlockedFloors = [...(app.state.unlockedFloors || []), 'lounge'];
+        logUserActivity('adopt', "크리스마스 기간 한정 고양이 '산타냥' 맞이!", { catId: CHRISTMAS_CAT_ID });
+        saveState(app.state);
+        openRewardModal({
+          hero: '🎅',
+          badge: '크리스마스 기간 한정',
+          title: '산타냥이 가족이 됐어요!',
+          desc: '선물 상자를 안은 산타냥이 셰어하우스 4층 존 라운지에 자리 잡았어요. 메리 크리스마스!',
+          btnText: '반갑게 맞이하기'
+        });
+        render();
+        return;
+      }
+
       case 'buy-zone-item':
       case 'buy-zone-decor': {
         const isFacility = action === 'buy-zone-item';
@@ -6135,6 +6189,11 @@ document.addEventListener('click', (e) => {
       case 'adopt-cat': {
         const cat = CATS.find(c => c.id === btn.dataset.catId);
         if (!cat || app.state.ownedCats.includes(cat.id)) return;
+        if (cat.eventId) {
+          audio.miss();
+          showToast('마을 크리스마스 트리를 완성하면 산타냥을 만날 수 있어요!');
+          return;
+        }
         if (cat.zoneId && !isZoneUnlocked(app.state, cat.zoneId)) {
           audio.miss();
           const zone = getZoneById(cat.zoneId);

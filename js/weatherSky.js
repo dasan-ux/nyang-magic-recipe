@@ -3,6 +3,8 @@
 // - 모든 연출 레이어는 pointer-events: none — 가구·고양이 클릭/드래그/핸들 조작을 방해하지 않는다.
 // - 기본값은 항상 'auto'(실시간 소사동 날씨 + 지금 KST 시각). 미리보기 상태는 저장하지 않는다.
 
+import { isChristmasEventActive } from './christmas.js';
+
 export const WEATHER_FX_WEATHER_CACHE_KEY = 'nyang_weather_widget_v4';
 export const WEATHER_FX_MODES = ['auto', 'clear', 'cloudy', 'rain', 'snow', 'sunset', 'night', 'off'];
 
@@ -94,6 +96,8 @@ export function getWeatherFxState(now = new Date()) {
     cond = 'clear';
   } else if (previewMode !== 'auto') {
     cond = previewMode;
+  } else if (isChristmasEventActive(now)) {
+    cond = 'snow';
   }
   return { mode: previewMode, mood, cond, active, liveMood, liveCond, hasSnapshot: !!snapshot };
 }

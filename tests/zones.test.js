@@ -339,7 +339,7 @@ test('v94 존 고양이 포즈 + 4층 존 라운지', () => {
     assert.notEqual(getPoseImgPath(catId, 'run'), getPoseImgPath(catId, 'walk_a'));
   }
   const lounge = HOUSE_FLOORS.find(f => f.id === 'lounge');
-  assert.deepEqual(lounge.cats, ['podo', 'soli', 'melo', 'soda']);
+  assert.deepEqual(lounge.cats, ['podo', 'soli', 'melo', 'soda', 'santany']);
   const loaded = sanitizeLoadedState({ ownedCats: ['mochi'], unlockedZones: ['village', 'lab'] });
   assert.ok(loaded.unlockedFloors.includes('lounge'));
   assert.ok(loaded.equippedByFloor.lounge.wallpaper);
@@ -465,7 +465,8 @@ test('v106 통합 자유 산책: 열린 존이 늘수록 마을과 이어진 산
 
   // 서쪽 캠핑장도 범위가 겹쳐 연결된다
   const tentZone = getZoneById('tent');
-  const tentPt = { x: tentZone.x + 900, y: tentZone.y + 900 };
+  // v107: 캠핑장 표본 지점은 모닥불 자리(로컬 824..1036 × 808..1034)를 피한 왼쪽 잔디 (520, 900)
+  const tentPt = { x: tentZone.x + 520, y: tentZone.y + 900 };
   const withTent = { unlockedZones: ['village', 'tent'] };
   assert.ok(isRoamWalkable(tentPt.x, tentPt.y, withTent));
   assert.ok(planRoamPath(spawn.x, spawn.y, tentPt.x, tentPt.y, withTent), 'village -> tent path');

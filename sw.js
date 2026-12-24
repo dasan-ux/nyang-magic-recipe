@@ -1,5 +1,5 @@
-const CACHE_NAME = 'nyang-magic-recipe-v106';
-// v106: 통합 자유 산책(마을+열린 모든 존) · 내부 경계 안개 제거(열린 존 -open 배경) · 신규 고양이·마스코트 교차 보행 프레임. 구버전 캐시는 activate에서 삭제된다.
+const CACHE_NAME = 'nyang-magic-recipe-v107';
+// v107: 크리스마스 기간 한정(트리 키우기·수채화 산타냥 6포즈·4층 라운지+통합 산책) · 캠핑장 모닥불/모닥이 가림 수정 · 존 메뉴 통합 자유 산책 안내 카드 제거. 구버전 캐시는 activate에서 삭제된다.
 const ASSETS = [
   './',
   './index.html',
@@ -17,6 +17,7 @@ const ASSETS = [
   './js/weatherSky.js',
   './js/worldCats.js',
   './js/zones.js',
+  './js/christmas.js',
   './js/zoneActivities.js',
   './js/zoneCodex.js',
   './js/zoneEvents.js',
@@ -108,6 +109,16 @@ const ASSETS = [
   './assets/world/bg-boutique.webp',
   './assets/world/bg-arcade.webp',
   './assets/world/bg-parchment.webp',
+  './assets/christmas/tree-stage0.webp',
+  './assets/christmas/tree-stage1.webp',
+  './assets/christmas/tree-stage2.webp',
+  './assets/christmas/tree-stage3.webp',
+  './assets/christmas/santany.webp',
+  './assets/christmas/poses/santany_wink.webp',
+  './assets/christmas/poses/santany_walk_a.webp',
+  './assets/christmas/poses/santany_walk_b.webp',
+  './assets/christmas/poses/santany_run.webp',
+  './assets/christmas/poses/santany_sleep.webp',
   './assets/zones/zone-lab.webp',
   './assets/zones/zone-camp.webp',
   './assets/zones/zone-karaoke.webp',

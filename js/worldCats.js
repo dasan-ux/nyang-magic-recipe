@@ -109,8 +109,8 @@ export function isWorldCatWalkable(x, y, zoneId = 'village') {
   return true;
 }
 
-function depthScale(y) {
-  const t = clamp((y - WALK_BOUNDS.y1) / (WALK_BOUNDS.y2 - WALK_BOUNDS.y1), 0, 1);
+function depthScale(y, bounds = WALK_BOUNDS) {
+  const t = clamp((y - bounds.y1) / (bounds.y2 - bounds.y1), 0, 1);
   return 0.74 + t * 0.30; // 위(먼 쪽)는 작게, 아래(가까운 쪽)는 크게
 }
 
@@ -146,17 +146,18 @@ function isLive(app) {
 // ─────────────────────────────────────────────────────────────
 // 상태 머신
 // ─────────────────────────────────────────────────────────────
-function pickTarget(fromX, fromY, minD, maxD, zoneId = 'village') {
+function pickTarget(fromX, fromY, minD, maxD, zoneId = 'village', isWalkable = null) {
+  const ok = isWalkable || ((x, y) => isWorldCatWalkable(x, y, zoneId));
   for (let tries = 0; tries < 16; tries++) {
     const ang = Math.random() * Math.PI * 2;
     const dist = minD + Math.random() * (maxD - minD);
     const tx = fromX + Math.cos(ang) * dist;
     const ty = fromY + Math.sin(ang) * dist * 0.72; // 세로 이동은 살짝 덜 크게(마을 가로 폭이 넓어서)
-    if (!isWorldCatWalkable(tx, ty, zoneId)) continue;
+    if (!ok(tx, ty)) continue;
     // 중간 지점도 대략 확인해 건물을 가로지르는 목표를 줄인다
     const mx = (fromX + tx) / 2;
     const my = (fromY + ty) / 2;
-    if (!isWorldCatWalkable(mx, my, zoneId)) continue;
+    if (!ok(mx, my)) continue;
     return { tx, ty };
   }
   return null;
@@ -181,7 +182,7 @@ function setPose(a, state, emote, until) {
 
 function startWalk(a, now, minD, maxD, isRun) {
   const st = a.st;
-  const t = pickTarget(st.x, st.y, minD, maxD, a.zoneId || 'village');
+  const t = pickTarget(st.x, st.y, minD, maxD, a.zoneId || 'village', a.isWalkable || null);
   if (!t) {
     setPose(a, 'idle', '', now + 700 + Math.random() * 700);
     return;
@@ -258,7 +259,8 @@ function stepActor(a, dt, now, period) {
     }
     const nx = st.x + (dx / dist) * stepLen;
     const ny = st.y + (dy / dist) * stepLen;
-    if (!isWorldCatWalkable(nx, ny, a.zoneId || 'village')) {
+    const canWalk = a.isWalkable ? a.isWalkable(nx, ny) : isWorldCatWalkable(nx, ny, a.zoneId || 'village');
+    if (!canWalk) {
       // 장애물에 막히면 현재 자리에서 새 목표로 방향을 튼다
       const wasRun = st.state === 'run';
       startWalk(a, now, 90, wasRun ? 300 : 230, wasRun);
@@ -296,9 +298,9 @@ function buildActorInner(catId, dispName, costume) {
 
 function applyActorTransform(a) {
   const st = a.st;
-  const sc = depthScale(st.y);
+  const sc = depthScale(st.y, a.bounds || WALK_BOUNDS);
   a.el.style.transform = `translate3d(${st.x.toFixed(1)}px, ${st.y.toFixed(1)}px, 0) translate(-50%, -74%) scale(${sc.toFixed(3)})`;
-  const zi = Math.round(st.y);
+  const zi = Math.round(st.y - (a.zBase || 0));
   if (a.zi !== zi) {
     a.el.style.zIndex = String(zi);
     a.zi = zi;
@@ -349,6 +351,7 @@ function createActor(catId, cat, costume, dispName, idx, now, zoneId = 'village'
     },
     costume: costume || 'none',
     zoneId,
+    bounds,
     name: dispName,
     poseClass: '',
     zi: -1,
@@ -482,61 +485,105 @@ export function stepWorldCats(dt, now, app, period) {
 }
 
 // ─────────────────────────────────────────────────────────────
-// v96: 존 마스코트 모션 — 기존 고양이들과 같은 포즈 세트(걷기 A/B·윙크·낮잠)를
-// 상태 클래스로 토글한다. 걷는 동안은 CSS zoneMascotWander가 좌우로 산책하고,
-// 윙크·낮잠 중에는 is-resting으로 그 이동을 잠시 멈춘다.
+// v104: 존 마스코트 — 마을 산책 고양이(8종)와 완전히 같은 모션 파이프라인
+//   · 렌더: renderZoneMascotSvg가 room-cat-actor + 5포즈 opacity 레이어로 그린다
+//   · 구동: 같은 stepActor/decideNext 상태 머신 (걷기·달리기·윙크·그루밍·기지개·낮잠·idle,
+//           같은 속도·지속시간·바운스·플립 전환 → CSS 좌우 미끄러짐/찌그러지는 반전 제거)
+//   · 범위: zone.mascotLane(존 로컬 좌표) 안을 산책, 크기는 같은 depthScale(존 경계 기준)
 // ─────────────────────────────────────────────────────────────
-const MASCOT_STATE_CLASSES = ['state-idle', 'state-walk', 'state-wink', 'state-sleep'];
-const mascotStates = new Map(); // zoneId -> { state, until }
+const MASCOT_BASE_W = 122;   // 마을 고양이(104)보다 살짝 큰 마스코트 프레임
+const mascotActors = new Map(); // zoneId -> actor
 
-let mascotElsCache = null;
-function getMascotEls() {
-  if (mascotElsCache && mascotElsCache.every(el => el.isConnected)) return mascotElsCache;
-  mascotElsCache = Array.from(document.querySelectorAll('.zone-mascot[data-mascot-zone]'));
-  return mascotElsCache;
+function getMascotLane(zoneId) {
+  const zone = getZoneById(zoneId);
+  if (!zone) return null;
+  const lane = zone.mascotLane || { x1: 560, x2: 1240, y1: 890, y2: 1020 };
+  // 마스코트는 zone-strip(존 로컬 좌표계) 안에 있으므로 영역·위치 모두 존 로컬 좌표를 쓴다
+  return { zone, bounds: { x1: lane.x1, x2: lane.x2, y1: lane.y1, y2: lane.y2 } };
 }
 
-export function stepZoneMascots(now, app, period) {
+function getMascotEls() {
+  return Array.from(document.querySelectorAll('.zone-mascot[data-mascot-zone]'));
+}
+
+function createMascotActor(zoneId, el, now) {
+  const lane = getMascotLane(zoneId);
+  if (!lane) return null;
+  const b = lane.bounds;
+  const sx = (b.x1 + b.x2) / 2 + (Math.random() - 0.5) * 180;
+  const sy = b.y1 + (b.y2 - b.y1) * (0.3 + Math.random() * 0.4);
+  el.style.width = `${MASCOT_BASE_W}px`;
+  const a = {
+    el,
+    zoneId,
+    bounds: b,
+    zBase: 0,
+    isWalkable: (x, y) => x >= b.x1 && x <= b.x2 && y >= b.y1 && y <= b.y2,
+    st: {
+      x: sx, y: sy, tx: sx, ty: sy,
+      facing: Math.random() < 0.5 ? 1 : -1,
+      state: 'idle', emote: '', until: now, petUntil: 0
+    },
+    poseClass: '',
+    zi: -1,
+    faceLeft: null,
+    flipEl: el.querySelector('.room-cat-flip'),
+    emoteEl: el.querySelector('.cat-emote-pop')
+  };
+  setPose(a, 'idle', '', now + 200);
+  applyActorTransform(a);
+  // 화면에 들어오자마자 살아 움직이도록 바로 산책/달리기 목표를 잡는다 (마을 고양이와 같음)
+  if (Math.random() < 0.28) startWalk(a, now, 120, 300, true);
+  else startWalk(a, now, 100, 280, false);
+  applyActorTransform(a);
+  return a;
+}
+
+function rebindMascotActor(a, el) {
+  a.el = el;
+  a.flipEl = el.querySelector('.room-cat-flip');
+  a.emoteEl = el.querySelector('.cat-emote-pop');
+  a.poseClass = '';
+  a.faceLeft = null;
+  a.zi = -1;
+  el.style.width = `${MASCOT_BASE_W}px`;
+  setPose(a, a.st.state || 'idle', a.st.emote || '', a.st.until);
+  applyActorTransform(a);
+}
+
+export function stepZoneMascots(dt, now, app, period) {
   if (!isLive(app)) return;
   const els = getMascotEls();
   if (!els.length) return;
-  const isNight = period === 'night';
-  const isSunset = period === 'sunset';
+  const live = new Set();
   for (const el of els) {
     const zoneId = el.dataset.mascotZone;
-    let st = mascotStates.get(zoneId);
-    if (!st) {
-      st = { state: 'walk', until: now + 5000 + Math.random() * 4500 };
-      mascotStates.set(zoneId, st);
+    live.add(zoneId);
+    let a = mascotActors.get(zoneId);
+    if (!a) {
+      a = createMascotActor(zoneId, el, now);
+      if (a) mascotActors.set(zoneId, a);
+    } else if (a.el !== el) {
+      // renderWorld()가 존을 다시 그리면 새 요소에 기존 위치·상태를 이어 붙인다
+      rebindMascotActor(a, el);
     }
-    if (now >= st.until) {
-      if (st.state === 'walk') {
-        const r = Math.random();
-        const sleepP = isNight ? 0.5 : (isSunset ? 0.34 : 0.2);
-        if (r < sleepP) {
-          st.state = 'sleep';
-          st.until = now + 4200 + Math.random() * 3200;
-        } else {
-          st.state = 'wink';
-          st.until = now + 1500 + Math.random() * 900;
-        }
-      } else {
-        st.state = 'walk';
-        st.until = now + 4800 + Math.random() * 4800;
-      }
-    }
-    if (el.dataset.mascotState !== st.state) {
-      el.dataset.mascotState = st.state;
-      el.classList.remove(...MASCOT_STATE_CLASSES);
-      el.classList.add('state-' + st.state);
-      el.classList.toggle('is-resting', st.state !== 'walk');
-    }
+    if (!a) continue;
+    stepActor(a, dt, now, period);
+    applyActorTransform(a);
+  }
+  for (const [zoneId, a] of mascotActors) {
+    if (!live.has(zoneId) || !a.el.isConnected) mascotActors.delete(zoneId);
   }
 }
 
 export function getZoneMascotDebug() {
   const out = {};
-  for (const [zoneId, st] of mascotStates) out[zoneId] = { state: st.state, until: Math.round(st.until) };
+  for (const [zoneId, a] of mascotActors) {
+    out[zoneId] = {
+      state: a.st.state, until: Math.round(a.st.until),
+      x: +a.st.x.toFixed(1), y: +a.st.y.toFixed(1), facing: a.st.facing
+    };
+  }
   return out;
 }
 

@@ -19,11 +19,11 @@ import {
   getZoneIncomePerSec, getCatZoneId
 } from '../zones.js';
 // v99: 존 전용 활동 버튼 칩 + 메인 마을 활성 버프 칩
-import { renderZoneActivityChip, renderActiveBuffChips } from '../zoneActivities.js';
+import { renderActiveBuffChips, ZONE_ACTIVITY_INFO, getZoneActivityChipBadge } from '../zoneActivities.js';
 // v101: 돌발 방문·깜짝 이벤트 — 존 안 참여 칩 + 메인 마을 1줄 안내 칩
-import { renderZoneEventChip, renderVillageEventBanner, getActiveZoneEvent } from '../zoneEvents.js';
+import { renderZoneEventChip, renderVillageEventBanner, getActiveZoneEvent, getActiveZoneEventForZone } from '../zoneEvents.js';
 // v102: 마스코트 스토리 퀘스트 — 마스코트 클릭 진입 + 보상 대기 `!` 배지
-import { renderZoneQuestMascotBadge } from '../zoneQuests.js';
+import { renderZoneQuestMascotBadge, getZoneQuestZoneSummary } from '../zoneQuests.js';
 
 // 수채화 아이콘 이미지 (없으면 이모지 폴백)
 function zoneIconHtml(img, emoji, cls = 'zone-ico-img') {
@@ -45,9 +45,6 @@ export const WORLD_LANDMARKS = {
 
 
 // ===== v84: 맵 확장 존 스트립 렌더 =====
-const ZONE_SLOT_POS = [
-  { x: 330, y: 790 }, { x: 900, y: 850 }, { x: 1470, y: 790 }
-];
 
 // 존 배경: 마을과 같은 크기(1800x1260)·같은 동화 수채화 톤의 와이드 이미지.
 // v98: CSS mask-image / mask-composite를 전면 제거하고, 부드러운 알파 페더(네 변·둥근 모서리)를
@@ -66,31 +63,50 @@ export function getZoneMascotPoseSrc(zoneId, pose) {
   return `./assets/zones/cats/poses/mascot-${key}_${pose}.webp`;
 }
 
-// 존 전용 마스코트 고양이: 털 무늬·귀·꼬리·얼굴·존 액세서리까지 그린 오리지널 수채화.
-// 기존 고양이와 같은 pose-layer(걷기 2프레임·윙크·낮잠) 구조를 써서
-// JS 상태 머신(worldCats.js stepZoneMascots)이 state-walk/wink/sleep을 토글한다.
-// 걷는 동안은 CSS zoneMascotWander로 존 안을 오가고, 쉴 때는 is-resting으로 멈춘다.
-// v102: 마스코트를 누르면 그 마스코트의 3화 스토리 퀘스트 모달이 열린다 (`open-zone-quest`).
-// 보상 받을 준비가 된 퀘스트가 있으면 마스코트 위에 빨간 `!` 배지가 뜬다.
+// v104: 존 마스코트도 마을 산책 고양이(8종)와 똑같은 모션 파이프라인을 쓴다.
+// room-cat-actor + 5포즈 opacity 레이어(앉기·윙크·걷기A·걷기B·달리기·낮잠) 구조 그대로,
+// 움직임은 worldCats.js stepZoneMascots가 같은 상태 머신으로 구동한다(CSS 좌우 슬라이드/찢어지는 반전 제거).
 function renderZoneMascotSvg(state, zone) {
   const m = zone.mascot;
   if (!m) return '';
   const poseLayer = (cls, pose) => `
           <div class="pose-layer pose-${cls}"><img class="pose-img" src="${getZoneMascotPoseSrc(zone.id, pose)}" alt="" draggable="false" decoding="sync" /></div>`;
   return `
-    <button type="button" class="zone-mascot state-walk" data-mascot-zone="${zone.id}" data-action="open-zone-quest" data-zone="${zone.id}" aria-label="${m.mark} ${m.name} 마스코트 스토리 열기">
+    <button type="button" class="room-cat-actor world-cat-actor zone-mascot state-idle" data-mascot-zone="${zone.id}" data-action="open-zone-quest" data-zone="${zone.id}" aria-label="${m.mark} ${m.name} 마스코트 스토리 열기">
       ${renderZoneQuestMascotBadge(state, zone.id)}
-      <div class="zone-mascot-stage">
-        <div class="cat-3d-torso has-poses">
-          <div class="pose-layer pose-sit"><img class="room-cat-img zone-mascot-img" src="./${m.img}" alt="" draggable="false" decoding="sync" /></div>
-          ${poseLayer('wink', 'wink')}
-          ${poseLayer('walk-a', 'walk_a')}
-          ${poseLayer('walk-b', 'walk_b')}
-          ${poseLayer('sleep', 'sleep')}
+      <div class="room-cat-shadow"></div>
+      <div class="room-cat-body">
+        <div class="room-cat-flip">
+          <div class="cat-3d-torso has-poses">
+            <div class="pose-layer pose-sit"><img class="room-cat-img zone-mascot-img" src="./${m.img}" alt="" draggable="false" decoding="sync" /></div>
+            ${poseLayer('wink', 'wink')}
+            ${poseLayer('walk-a', 'walk_a')}
+            ${poseLayer('walk-b', 'walk_b')}
+            ${poseLayer('run', 'run')}
+            ${poseLayer('sleep', 'sleep')}
+          </div>
         </div>
       </div>
+      <span class="cat-emote-pop"></span>
       <span class="zone-mascot-name">${m.mark} ${m.name}</span>
     </button>`;
+}
+
+// v104: 비치한 시설·꾸미기 아이템을 흰색/점선 버튼 대신 실제 배경 위 물건으로 그린다.
+// 자리는 zones.js의 slot.place(존 로컬 1800x1260 좌표), 그림은 option.art(투명 RGBA WebP).
+function renderZonePlacedItem(slot, opt) {
+  if (!opt || !slot || !slot.place) return '';
+  const place = slot.place;
+  const art = opt.art || opt.img;
+  const w = Math.round((place.w || 180) * (opt.artScale || 1));
+  const center = place.anchor === 'center';
+  const z = place.z != null ? place.z : Math.round(place.y);
+  return `
+      <div class="zone-placed zone-placed-${slot.kind || 'facility'}${center ? ' is-center' : ''}"
+           data-placed-slot="${slot.id}" data-placed-item="${opt.id}"
+           style="left:${place.x}px; top:${place.y}px; width:${w}px; z-index:${z};">
+        <img class="zone-placed-img" src="./${art}" alt="${opt.name}" draggable="false" decoding="sync" />
+      </div>`;
 }
 
 function renderZoneStrip(state, zone, renderNow = Date.now(), renderedRects = []) {
@@ -98,27 +114,19 @@ function renderZoneStrip(state, zone, renderNow = Date.now(), renderedRects = []
   const items = state.zoneItems?.[zone.id] || {};
   const decor = state.zoneDecor?.[zone.id] || {};
 
-  const facilityHtml = zone.facilities.map((slot, i) => {
-    const pos = ZONE_SLOT_POS[i];
-    const equipped = slot.options.find(o => o.id === items[slot.id]);
-    return `
-      <button type="button" class="zone-slot ${equipped ? 'is-filled' : 'is-empty'}"
-              style="left:${pos.x}px; top:${pos.y}px;"
-              data-action="open-zone-panel" data-zone="${zone.id}"
-              aria-label="${zone.name} ${slot.name} ${equipped ? equipped.name : '비어 있음'}">
-        <span class="zone-slot-ico">${equipped ? zoneIconHtml(equipped.img, equipped.icon) : zoneIconHtml(slot.img, '＋', 'zone-ico-img is-ghost')}</span>
-        <span class="zone-slot-text">
-          <span class="zone-slot-label">${equipped ? equipped.name : slot.name}</span>
-          ${equipped ? `<span class="zone-slot-rate">+${equipped.jellyPerSec}/s</span>` : '<span class="zone-slot-rate muted">시설 짓기</span>'}
-        </span>
-      </button>`;
-  }).join('');
+  // v104: 슬롯별 '시설 짓기' 흰 점선 버튼 대신, 비치된 아이템만 배경 위 물건으로 놓는다
+  const placedHtml = [
+    ...zone.facilities.map(slot => renderZonePlacedItem(slot, slot.options.find(o => o.id === items[slot.id]))),
+    ...zone.decor.map(slot => renderZonePlacedItem(slot, slot.options.find(o => o.id === decor[slot.id])))
+  ].join('');
 
-  const decorHtml = zone.decor.map(slot => {
-    const equipped = slot.options.find(o => o.id === decor[slot.id]);
-    if (!equipped) return '';
-    return `<div class="zone-decor zone-decor-${slot.kind}" title="${equipped.name}">${zoneIconHtml(equipped.img, equipped.icon, 'zone-decor-img')}<small>${equipped.name}</small></div>`;
-  }).join('');
+  // v104: 구역 제목(원목 간판) 하나가 존 메뉴 입구. 활동/퀘스트 알림이 있으면 `!` 배지를 단다
+  const actBadge = unlocked ? getZoneActivityChipBadge(state, zone.id, renderNow) : null;
+  const qSum = unlocked ? getZoneQuestZoneSummary(state, zone.id) : null;
+  const signAlert = unlocked && (((actBadge && actBadge.tone !== 'wait')) || (qSum && qSum.readyCount > 0));
+  const signSub = unlocked
+    ? `${actBadge && actBadge.tone !== 'wait' ? actBadge.text + ' · ' : ''}메뉴 · +${getZoneIncomePerSec({ ...state, unlockedZones: [zone.id] })}/s`
+    : '';
 
   let lockHtml = '';
   if (!unlocked) {
@@ -148,14 +156,15 @@ function renderZoneStrip(state, zone, renderNow = Date.now(), renderedRects = []
       ${unlocked ? renderExposedMistRims(zone, renderedRects) : ''}
       ${unlocked ? `
         <button type="button" class="zone-sign" data-action="open-zone-panel" data-zone="${zone.id}"
-                aria-label="${zone.name} 관리 열기">
+                aria-label="${zone.name} 기능 메뉴 열기">
+          <span class="zone-sign-nail nl" aria-hidden="true"></span>
+          <span class="zone-sign-nail nr" aria-hidden="true"></span>
           <strong>${zoneIconHtml(zone.tabIcon, zone.icon, 'zone-title-ico')} ${zone.name}</strong>
-          <small>시설·꾸미기·고양이 배치 · +${getZoneIncomePerSec({ ...state, unlockedZones: [zone.id] })}/s</small>
+          <small>${signSub}</small>
+          <span class="zone-sign-badge" data-zone-sign-badge${signAlert ? '' : ' hidden'} aria-hidden="true">!</span>
         </button>
-        ${renderZoneActivityChip(state, zone.id)}
         ${renderZoneEventChip(state, zone.id, renderNow)}
-        ${decorHtml}
-        ${facilityHtml}
+        ${placedHtml}
         ${renderZoneMascotSvg(state, zone)}
       ` : lockHtml}
     </section>`;
@@ -317,7 +326,7 @@ export function renderZonePanelModal(state, zoneId) {
     else btn = `<button type="button" class="decor-btn buy ${afford ? '' : 'disabled'}" data-action="${action}" data-zone="${zone.id}" data-slot="${slot.id}" data-item="${opt.id}">${price}</button>`;
     return `
       <div class="zone-opt-card ${isEquipped ? 'is-equipped' : ''}">
-        <div class="zone-opt-ico">${zoneIconHtml(opt.img, opt.icon, 'zone-opt-img')}</div>
+        <div class="zone-opt-ico">${zoneIconHtml(opt.art || opt.img, opt.icon, 'zone-opt-img')}</div>
         <div class="zone-opt-body">
           <div class="zone-opt-name">${opt.name}</div>
           <div class="zone-opt-desc">${opt.desc || ''} <strong>+${opt.jellyPerSec}/s</strong></div>
@@ -327,6 +336,36 @@ export function renderZonePanelModal(state, zoneId) {
   };
 
   const ownedCats = (state.ownedCats || []).map(id => CATS.find(c => c.id === id)).filter(Boolean);
+
+  // v104: 구역 제목(간판)을 누르면 열리는 존 기능 메뉴 — 활동·도감·퀘스트·이벤트·시설·꾸미기·고양이 배치를 한곳에 모은다
+  const panelNow = Date.now();
+  const actInfo = ZONE_ACTIVITY_INFO[zone.id];
+  const actBadge = getZoneActivityChipBadge(state, zone.id, panelNow);
+  const activeEv = getActiveZoneEventForZone(state, zone.id, panelNow);
+  const qSum = getZoneQuestZoneSummary(state, zone.id);
+  const menuHtml = `
+        <div class="zp-menu" role="group" aria-label="${zone.name} 기능 메뉴">
+          ${actInfo ? `
+          <button type="button" class="zp-tile zp-tile-main" data-action="open-zone-activity" data-zone="${zone.id}">
+            <span class="zp-tile-ico" aria-hidden="true">${actInfo.icon}</span>
+            <span class="zp-tile-text"><strong>${actInfo.chipLabel}</strong><small>${actInfo.chipSub}</small></span>
+            ${actBadge ? `<span class="zp-tile-badge ${actBadge.tone}">${actBadge.text}</span>` : ''}
+          </button>` : ''}
+          <button type="button" class="zp-tile" data-action="open-zone-codex" data-tab="${zone.id}">
+            <span class="zp-tile-ico" aria-hidden="true">📖</span>
+            <span class="zp-tile-text"><strong>수집 도감</strong><small>${zone.shortName} 한정 수집품</small></span>
+          </button>
+          <button type="button" class="zp-tile" data-action="open-zone-quest" data-zone="${zone.id}">
+            <span class="zp-tile-ico" aria-hidden="true">📜</span>
+            <span class="zp-tile-text"><strong>마스코트 스토리</strong><small>${qSum ? `${qSum.claimedCount}/${qSum.total} 완료${qSum.readyCount ? ` · 보상 ${qSum.readyCount}` : ''}` : '3화 퀘스트'}</small></span>
+            ${qSum && qSum.readyCount > 0 ? '<span class="zp-tile-badge ready">!</span>' : ''}
+          </button>
+          ${activeEv ? `
+          <button type="button" class="zp-tile zp-tile-event" data-action="open-zone-event" data-zone="${zone.id}" data-event-id="${activeEv.id}">
+            <span class="zp-tile-ico" aria-hidden="true">${activeEv.template.icon}</span>
+            <span class="zp-tile-text"><strong>${activeEv.template.title}</strong><small>깜짝 이벤트 참여</small></span>
+          </button>` : ''}
+        </div>`;
 
   return `
     <div class="modal-backdrop" data-modal-backdrop="true">
@@ -339,6 +378,7 @@ export function renderZonePanelModal(state, zoneId) {
           <button type="button" class="icon-close-btn" data-action="close-modal" aria-label="닫기">${icon('close')}</button>
         </div>
         <div class="zone-panel-body">
+          ${menuHtml}
           <h4>🏗️ 시설 (슬롯마다 2종 중 택1 · 보유한 시설은 무료로 교체)</h4>
           ${zone.facilities.map(slot => `
             <div class="zone-slot-group">
@@ -527,6 +567,18 @@ export function renderWorldDrawer(ctx) {
       </div>
     </div>
   `;
+}
+
+// v104: 모바일 화면 축소·전체보기 컴팩트 컨트롤 (원목·양피지 갈색톤)
+// PC는 마우스 휠 줌을 쓰고, 좁은 화면·터치 기기에서만 CSS로 보인다.
+function renderWorldZoomCtrl() {
+  return `
+    <div class="world-zoom-ctrl" id="worldZoomCtrl" role="group" aria-label="화면 축소·확대">
+      <button type="button" class="wzc-btn" data-action="zoom-in" aria-label="확대">＋</button>
+      <input type="range" class="wzc-slider" data-world-zoom-slider min="0" max="100" step="1" value="50" aria-label="화면 축소 비율" />
+      <button type="button" class="wzc-btn" data-action="zoom-out" aria-label="축소">－</button>
+      <button type="button" class="wzc-fit" data-action="zoom-fit" aria-label="마을과 4개 구역 전체 보기">전체</button>
+    </div>`;
 }
 
 // 메인 2D 자유 탐색 월드맵 렌더러
@@ -794,6 +846,7 @@ export function renderWorldMap(ctx) {
       </div>
       </div>
       ${renderWorldWeatherFx()}
+      ${splitPanel ? '' : renderWorldZoomCtrl()}
       ${splitPanel ? `<div class="split-ladder-layer" id="splitLadderLayer" aria-hidden="true">${renderSplitLadderSvg('left')}${renderSplitLadderSvg('right')}</div>` : ''}
       ${splitPanel ? `<div class="decor-split-top" id="decorSplitTop">${houseLandmarkHtml}</div>` : ''}
     </div>

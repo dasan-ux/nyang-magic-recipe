@@ -74,7 +74,7 @@ import { initWeatherSkyFx, setWeatherSnapshot, cycleWeatherPreview, syncWeatherF
 import { mountWorldCats, syncWorldCatsPaused, stepWorldCats, stepZoneMascots, reactWorldCat } from './worldCats.js';
 
 // ===== 앱 버전 · 패치 노트 (새 버전 배포 시 APP_VERSION과 sw.js CACHE_NAME을 함께 올려요) =====
-const APP_VERSION = 'v103';
+const APP_VERSION = 'v104';
 const APP_VERSION_STORAGE_KEY = 'nyang_seen_version';
 const NEWS_DATE_STORAGE_KEY = 'nyang_last_news_date';
 const GUESTBOOK_NICK_KEY = 'nyang_guestbook_nick_v1';
@@ -82,10 +82,10 @@ const GUESTBOOK_CAT_KEY = 'nyang_guestbook_cat_v1';
 const PHOTO_FRAME_KEY = 'nyang_photo_frame_v1';
 const PHOTO_MEMO_KEY = 'nyang_photo_memo_v1';
 const PATCH_NOTES = [
-  { icon: '🌫️', text: '아직 열지 않은 존의 4변과 모서리를 구름·안개로 감싸 마감했어요. PC의 넓은 화면이나 최대로 축소·이동한 끝에서도 직각 절단면 없이 수채화 안개 속으로 부드럽게 이어져요.' },
-  { icon: '🍂', text: '신규 존 메뉴 버튼을 중앙 마을의 원목·양피지 갈색톤으로 통일했어요 — 하단 독의 활성 탭, 존의 활동 칩 · 깜짝 이벤트 칩, 도감 · 퀘스트 탭, 제작 · 수령 · 참여 버튼까지 모두 따뜻한 갈색 계열이에요.' },
-  { icon: '🔔', text: '빨간/골드 `!` 알림 배지와 완료 체크 · 등급/희귀도 색 같은 상태 표시는 시인성을 위해 그대로 유지했어요.' },
-  { icon: '🎭', text: '존을 열면 안개가 자연스럽게 걷혀요. 존 활동 모달 헤더(퀘스트 · 도감 · 닫기 버튼)도 좁은 화면에서 깔끔하게 정리됐어요.' }
+  { icon: '🐈', text: '신규 4개 존의 마스코트(비커·모닥이·에코·픽셀)도 마을 고양이 8종과 똑같이 걷고·달리고·윙크·그룸·기지개·낮잠 저요 — 같은 5포즈 레이어·속도·타이밍·방향 반전으로 움직여요.' },
+  { icon: '🪴', text: '존에 비치한 시설·꾸미기 아이템이 이제 흰 버튼 대신 실제 배경 위에 물건으로 놓입니다. 러그·카펫·벽화·새 아이템 그림 27종을 수채화로 새로 그렸어요.' },
+  { icon: '🔎', text: '모바일에도 화면 축소를 더 세밀하게 — 오른쪽 원목 컨트롤(＋/－/전체)과 슬라이더, 핀치 줌으로 마을과 4개 존 전체를 한눈에 볼 수 있어요.' },
+  { icon: '🪧', text: '존 제목을 원목 간판으로 바꿨고, 흰 점선 시설 버튼들은 없폈어요. 간판을 누르면 그 존의 활동·도감·퀘스트·시설·꾸미기 메뉴가 열려요.' }
 ];
 
 const { state: initialState, offlineReward: initialOffline } = loadState();
@@ -241,7 +241,7 @@ const worldCam = {
   x: VILLAGE_X + WORLD_LANDMARKS.room.x,
   y: VILLAGE_Y + WORLD_LANDMARKS.room.y,
   scale: 0.82,
-  minScale: 0.44,
+  minScale: 0.05,   // v104: 실제 최소 배율은 카메라 영역에 맞춘 전체보기 배율(getEffectiveMinScale)로 정해진다
   maxScale: 1.50,
   vx: 0,
   vy: 0,
@@ -274,14 +274,38 @@ function getRoomHomeY() {
   return Math.max(VILLAGE_Y + WORLD_LANDMARKS.room.y, ROOM_BOTTOM_LABEL_Y + 18 / scale - halfH);
 }
 
+// v104: 전체보기(마을+4개 존 전체가 한눈에) 배율 — 카메라 영역을 화면 안에 contain
+function getFitAllScale() {
+  const { vw, vh } = getViewportSize();
+  const b = getCameraBounds(app.state);
+  const bw = Math.max(1, b.maxX - b.minX);
+  const bh = Math.max(1, b.maxY - b.minY);
+  return Math.min(vw / bw, vh / bh) * 0.985;
+}
+
+// v104: 지금 상태에서 내릴 수 있는 가장 작은 배율 (열린 마을·존 전체가 화면에 들어오는 배율)
+function getEffectiveMinScale() {
+  return Math.min(0.85, Math.max(worldCam.minScale, Math.min(worldCam.maxScale * 0.5, getFitAllScale())));
+}
+
+// v104: 모바일 상단 헤더·이벤트 배너 / 하단 독에 월드가 가리지 않도록 카메라 여유(px)
+function getTopSafePx() {
+  const { vw } = getViewportSize();
+  return vw <= 640 ? 56 : 66;
+}
+function getBottomSafePx() {
+  const { vw } = getViewportSize();
+  return vw <= 640 ? 58 : 64;
+}
+
 function clampWorldCamera() {
   const { vw, vh } = getViewportSize();
   // v87: 마을 중앙 + 4방향 존. 카메라 영역은 오픈 존 + 다음 잠긴 존 미리보기의 합집합 경계
   const b = getCameraBounds(app.state);
   const boundsW = b.maxX - b.minX;
   const boundsH = b.maxY - b.minY;
-  const minFitScale = Math.max(vw / boundsW, vh / boundsH, 0.42);
-  const effMin = Math.min(0.85, Math.max(worldCam.minScale, minFitScale));
+  // v104: 모바일도 전체보기 배율까지 세밀하게 축소할 수 있다 (기존 0.44 / 0.42 하한 제거)
+  const effMin = getEffectiveMinScale();
   worldCam.scale = Math.max(effMin, Math.min(worldCam.maxScale, worldCam.scale));
 
   const halfW = vw / (2 * worldCam.scale);
@@ -296,13 +320,50 @@ function clampWorldCamera() {
   if (halfH * 2 >= boundsH) {
     worldCam.y = (b.minY + b.maxY) / 2;
   } else {
-    worldCam.y = Math.max(b.minY + halfH, Math.min(b.maxY - halfH, worldCam.y));
+    // v104: 모바일 상단 헤더/배너·하단 독에 가리지 않도록 세계 위·아래로 살짝 더 보여 줄 수 있게 한다
+    const minCenterY = b.minY + halfH - getTopSafePx() / worldCam.scale;
+    const maxCenterY = b.maxY - halfH + getBottomSafePx() / worldCam.scale;
+    worldCam.y = Math.max(minCenterY, Math.min(Math.max(minCenterY, maxCenterY), worldCam.y));
   }
 
   // v97: 빈 모서리(북서·북동·남서·남동) 쪽으로는 카메라 중심이 들어가지 못하게 활성 존 안쪽으로 당긴다
   const c = clampCameraCenterToZones(worldCam.x, worldCam.y, app.state);
   worldCam.x = c.x;
   worldCam.y = c.y;
+}
+
+// v104: 축소·전체보기 컨트롤(슬라이더·＋/－ 버튼)을 카메라 배율과 동기화한다
+function syncZoomControl() {
+  const ctrl = document.getElementById('worldZoomCtrl');
+  if (!ctrl) return;
+  const slider = ctrl.querySelector('[data-world-zoom-slider]');
+  if (slider) {
+    const lo = getEffectiveMinScale();
+    const hi = worldCam.maxScale;
+    const loStr = lo.toFixed(3);
+    if (slider.min !== loStr) slider.min = loStr;
+    if (slider.max !== String(hi)) slider.max = String(hi);
+    if (slider.step !== '0.005') slider.step = '0.005';
+    if (document.activeElement !== slider) {
+      const cur = Math.max(lo, Math.min(hi, worldCam.scale)).toFixed(3);
+      if (slider.value !== cur) slider.value = cur;
+    }
+    slider.setAttribute('aria-valuetext', `${Math.round((worldCam.scale / hi) * 100)}%`);
+  }
+  const outBtn = ctrl.querySelector('[data-action="zoom-out"]');
+  if (outBtn) outBtn.disabled = worldCam.scale <= getEffectiveMinScale() + 0.003;
+  const inBtn = ctrl.querySelector('[data-action="zoom-in"]');
+  if (inBtn) inBtn.disabled = worldCam.scale >= worldCam.maxScale - 0.003;
+}
+
+// v104: 마을 + 열린 존 전체가 한눈에 들어오는 배율로 부드럽게 이동
+function zoomToFitAll() {
+  const b = getCameraBounds(app.state);
+  worldCam.vx = 0;
+  worldCam.vy = 0;
+  worldCam.targetScale = getEffectiveMinScale();
+  worldCam.targetX = (b.minX + b.maxX) / 2;
+  worldCam.targetY = (b.minY + b.maxY) / 2;
 }
 
 function applyWorldCamera() {
@@ -323,6 +384,7 @@ function applyWorldCamera() {
   const inv = 1 / WORLD_RENDER_SCALE;
   canvasEl.style.transformOrigin = '0 0';
   canvasEl.style.transform = `translate(${(tx * inv).toFixed(2)}px, ${(ty * inv).toFixed(2)}px) scale(${(worldCam.scale * inv).toFixed(5)})`;
+  syncZoomControl();
 }
 
 function focusWorldLandmark(key, customOffsetY = 0) {
@@ -346,9 +408,20 @@ function focusZone(zoneId) {
   worldCam.vx = 0;
   worldCam.vy = 0;
   const unlocked = isZoneUnlocked(app.state, zoneId);
+  const { vw, vh } = getViewportSize();
   if (unlocked) {
     worldCam.targetX = zone.x + zone.width / 2;
-    worldCam.targetY = zone.y + zone.height / 2 + 30;
+    if (vw >= 900) {
+      // v104: PC에서는 존 전체(원목 간판·비치 아이템·마스코트 포함)가 상단 배너·하단 독 사이에 들어오는 배율로 포커스
+      const usableH = Math.max(360, vh - 150);
+      const zoneFit = Math.min(vw / zone.width, usableH / zone.height) * 0.97;
+      worldCam.targetScale = Math.min(0.92, Math.max(0.46, zoneFit));
+      worldCam.targetY = zone.y + zone.height / 2 - 66;
+    } else {
+      // v104: 모바일에서도 존 원목 간판이 상단 헤더·이벤트 배너 아래로 보이도록 시야를 살짝 올린다
+      worldCam.targetScale = Math.min(0.92, Math.max(getDefaultCamScale(), 0.66));
+      worldCam.targetY = zone.y + zone.height / 2 + 30 - 112;
+    }
   } else {
     // 잠긴 존은 마을과 맞닿은 쪽 해금 카드가 보이는 미리보기 지점을 비춘다 (v97: 겹침 보정)
     const cx = zone.x + zone.width / 2;
@@ -358,8 +431,8 @@ function focusZone(zoneId) {
     else if (zone.dir === 'west') { worldCam.targetX = zone.x + zone.width - cardDist; worldCam.targetY = cy; }
     else if (zone.dir === 'north') { worldCam.targetX = cx; worldCam.targetY = zone.y + zone.height - cardDist; }
     else { worldCam.targetX = cx; worldCam.targetY = zone.y + cardDist; }
+    worldCam.targetScale = Math.min(0.92, Math.max(getDefaultCamScale(), 0.66));
   }
-  worldCam.targetScale = Math.min(0.92, Math.max(getDefaultCamScale(), 0.66));
 }
 
 function zoomWorldBy(factor, anchorClientX = null, anchorClientY = null) {
@@ -385,7 +458,7 @@ function zoomWorldBy(factor, anchorClientX = null, anchorClientY = null) {
     worldCam.y = worldBeforeY - (sy - vh / 2) / worldCam.scale;
     applyWorldCamera();
   } else {
-    worldCam.targetScale = Math.max(worldCam.minScale, Math.min(worldCam.maxScale, prevScale * factor));
+    worldCam.targetScale = Math.max(getEffectiveMinScale(), Math.min(worldCam.maxScale, prevScale * factor));
     worldCam.targetX = worldCam.x;
     worldCam.targetY = worldCam.y;
   }
@@ -441,6 +514,7 @@ function bindWorldCameraGestures() {
   worldRoot.addEventListener('touchstart', (e) => {
     if (!canInteractMap()) return;
     if (e.target.closest('input, textarea')) return;
+    if (e.target.closest('.world-zoom-ctrl')) return;   // v104: 축소 컨트롤은 팬/줌 제스처에서 제외
 
     worldCam.targetX = null;
     worldCam.targetY = null;
@@ -560,6 +634,7 @@ function bindWorldCameraGestures() {
   worldRoot.addEventListener('mousedown', (e) => {
     if (e.button !== 0 || !canInteractMap()) return;
     if (e.target.closest('input, textarea')) return;
+    if (e.target.closest('.world-zoom-ctrl')) return;   // v104: 축소 컨트롤은 드래그에서 제외
     worldCam.targetX = null;
     worldCam.targetY = null;
     worldCam.targetScale = null;
@@ -2095,7 +2170,7 @@ function runCatMotionLoop(now) {
 
   const period = getTimePeriod(app.state.settings.timeOverride);
   stepWorldCats(dt, now, app, period);
-  stepZoneMascots(now, app, period);
+  stepZoneMascots(dt, now, app, period);
   const unlockedFloors = app.state.unlockedFloors || ['kitchen'];
   const catsOnFloor = app.state.ownedCats
     .map(id => CATS.find(c => c.id === id))
@@ -4493,9 +4568,23 @@ function syncVillageBuffUI() {
   updateVillageRateBadge();
 }
 
+// v104: 존 원목 간판의 `!` 배지 — 존 활동(조제/낚시/공연/뽑기 가능) 또는 마스코트 퀘스트 보상 대기 시에만 표시
+function syncZoneSignBadges(now = Date.now()) {
+  document.querySelectorAll('.zone-sign[data-zone]').forEach(btn => {
+    const zoneId = btn.dataset.zone;
+    const badgeEl = btn.querySelector('[data-zone-sign-badge]');
+    if (!badgeEl) return;
+    const ab = getZoneActivityChipBadge(app.state, zoneId, now);
+    const qs = getZoneQuestZoneSummary(app.state, zoneId);
+    const show = !!((ab && ab.tone !== 'wait') || (qs && qs.readyCount > 0));
+    if (badgeEl.hidden === show) badgeEl.hidden = !show;
+  });
+}
+
 // 각 존 활동 칩의 동적 배지(조제 가능/낚시 가능/공연 가능/무료 1회/쿨타임 초)를 제자리 갱신
 function syncZoneActivityChipsDOM() {
   const now = Date.now();
+  syncZoneSignBadges(now);
   document.querySelectorAll('.zone-activity-chip').forEach(chipBtn => {
     const zoneId = chipBtn.dataset.zone;
     const badge = getZoneActivityChipBadge(app.state, zoneId, now);
@@ -4557,6 +4646,7 @@ function syncZoneQuestUI() {
     const zs = getZoneQuestZoneSummary(app.state, el.dataset.mascotZone);
     el.classList.toggle('has-quest-ready', !!(zs && zs.readyCount > 0));
   });
+  syncZoneSignBadges();
   document.querySelectorAll('.za-quest-btn').forEach(btn => {
     const zs = getZoneQuestZoneSummary(app.state, btn.dataset.zone);
     if (!zs) return;
@@ -4633,6 +4723,21 @@ document.addEventListener('click', (e) => {
     audio.startBgm();
   }
 
+  // v104: 축소 슬라이더 — 드래그 중 카메라 배율을 바로 바꾼다 (화면 중심 기준)
+  document.addEventListener('input', (e) => {
+    const slider = e.target && e.target.closest ? e.target.closest('[data-world-zoom-slider]') : null;
+    if (!slider) return;
+    const s = Number(slider.value);
+    if (!Number.isFinite(s)) return;
+    worldCam.targetScale = null;
+    worldCam.targetX = null;
+    worldCam.targetY = null;
+    worldCam.vx = 0;
+    worldCam.vy = 0;
+    worldCam.scale = s;
+    applyWorldCamera();
+  });
+
   // 월드맵 드래그/핀치 직후 발생하는 오클릭 방지
   if (e.target.closest('#worldRoot') && Date.now() < worldCam.lastClickBlockedUntil) {
     return;
@@ -4693,6 +4798,23 @@ document.addEventListener('click', (e) => {
         audio.pop();
         focusWorldLandmark('room');
         return;
+
+      // v104: 모바일 화면 축소·확대·전체보기 컨트롤
+      case 'zoom-in':
+      case 'zoom-out': {
+        if (btn.disabled) return;
+        audio.pop();
+        worldCam.vx = 0;
+        worldCam.vy = 0;
+        zoomWorldBy(action === 'zoom-in' ? 1.22 : 1 / 1.22);
+        return;
+      }
+
+      case 'zoom-fit': {
+        audio.pop();
+        zoomToFitAll();
+        return;
+      }
 
       case 'open-cat-chat':
         audio.pop();

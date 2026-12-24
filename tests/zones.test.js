@@ -379,3 +379,27 @@ test('v97 카메라 모서리 락: 빈 모서리(북서 등)로는 중심이 들
   const farPreview = clampCameraCenterToZones(VILLAGE_X + 1800 + 900, VILLAGE_Y + 630, { unlockedZones: ['village'] });
   assert.equal(farPreview.x, VILLAGE_X + 1800 + ZONE_PREVIEW_WIDTH);
 });
+
+test('v104 존 아이템 실배치: 모든 시설·꾸미기 옵션에 배치 좌표(place)·그림(art)이 있고 파일이 존재', () => {
+  for (const zone of ZONES.slice(1)) {
+    assert.ok(zone.mascotLane, `${zone.id} mascotLane`);
+    const lane = zone.mascotLane;
+    assert.ok(lane.x1 < lane.x2 && lane.y1 < lane.y2, zone.id);
+    for (const slot of [...zone.facilities, ...zone.decor]) {
+      assert.ok(slot.place && slot.place.x > 0 && slot.place.y > 0 && slot.place.w > 0, `${zone.id}/${slot.id} place`);
+      assert.ok(slot.place.x >= 40 && slot.place.x <= 1760, `${zone.id}/${slot.id} place x`);
+      assert.ok(slot.place.y >= 80 && slot.place.y <= 1240, `${zone.id}/${slot.id} place y`);
+      for (const opt of slot.options) {
+        assert.ok(opt.art && opt.art.endsWith('.webp'), `${opt.id} art`);
+        assert.ok(fs.existsSync(new URL('../' + opt.art, import.meta.url)), opt.art);
+      }
+      // 같은 슬롯의 두 옵션은 서로 다른 그림
+      assert.notEqual(slot.options[0].art, slot.options[1].art, `${zone.id}/${slot.id} art distinct`);
+    }
+  }
+  // 마스코트 달리기 포즈 4종 파일 존재 (마을 고양이와 같은 5포즈 파이프라인)
+  for (const key of ['lab', 'camp', 'karaoke', 'arcade']) {
+    const p = `assets/zones/cats/poses/mascot-${key}_run.webp`;
+    assert.ok(fs.existsSync(new URL('../' + p, import.meta.url)), p);
+  }
+});

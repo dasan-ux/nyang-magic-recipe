@@ -1,5 +1,5 @@
-const CACHE_NAME = 'nyang-magic-recipe-v103';
-// v103: 미오픈 존 안개 경계 마감(4변·모서리 구름 안개) · 신규 존 메뉴 버튼 갈색톤 통일(하단 독·활동/이벤트 칩·모달 탭/버튼). 구버전 캐시는 activate에서 삭제된다.
+const CACHE_NAME = 'nyang-magic-recipe-v104';
+// v104: 존 마스코트·고양이 모션 통일(5포즈 레이어) · 아이템 실배치(27종 수채화) · 모바일 축소/전체보기 · 원목 간판 메뉴. 구버전 캐시는 activate에서 삭제된다.
 const ASSETS = [
   './',
   './index.html',
@@ -194,6 +194,37 @@ const ASSETS = [
   './assets/cats/poses/snow_walk_a.webp',
   './assets/cats/poses/snow_walk_b.webp',
   './assets/cats/poses/snow_wink.webp',
+  './assets/zones/cats/poses/mascot-lab_run.webp',
+  './assets/zones/cats/poses/mascot-camp_run.webp',
+  './assets/zones/cats/poses/mascot-karaoke_run.webp',
+  './assets/zones/cats/poses/mascot-arcade_run.webp',
+  './assets/zones/items/arcade_cabinet_pro.webp',
+  './assets/zones/items/arcade_claw_pro.webp',
+  './assets/zones/items/arcade_floor_basic.webp',
+  './assets/zones/items/arcade_floor_pro.webp',
+  './assets/zones/items/arcade_racing_basic.webp',
+  './assets/zones/items/arcade_racing_pro.webp',
+  './assets/zones/items/arcade_wall_basic.webp',
+  './assets/zones/items/arcade_wall_pro.webp',
+  './assets/zones/items/karaoke_booth_basic.webp',
+  './assets/zones/items/karaoke_booth_pro.webp',
+  './assets/zones/items/karaoke_floor_basic.webp',
+  './assets/zones/items/karaoke_floor_pro.webp',
+  './assets/zones/items/karaoke_speaker_pro.webp',
+  './assets/zones/items/karaoke_stage_basic.webp',
+  './assets/zones/items/karaoke_wall_basic.webp',
+  './assets/zones/items/karaoke_wall_pro.webp',
+  './assets/zones/items/lab_floor_basic.webp',
+  './assets/zones/items/lab_floor_pro.webp',
+  './assets/zones/items/lab_machine_pro.webp',
+  './assets/zones/items/lab_wall_basic.webp',
+  './assets/zones/items/lab_wall_pro.webp',
+  './assets/zones/items/tent_fire_pro.webp',
+  './assets/zones/items/tent_floor_basic.webp',
+  './assets/zones/items/tent_floor_pro.webp',
+  './assets/zones/items/tent_hammock_pro.webp',
+  './assets/zones/items/tent_tent_pro.webp',
+  './assets/zones/items/tent_wall_pro.webp',
 ];
 
 self.addEventListener('install', (event) => {

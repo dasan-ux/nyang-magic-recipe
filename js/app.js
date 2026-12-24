@@ -74,7 +74,7 @@ import { initWeatherSkyFx, setWeatherSnapshot, cycleWeatherPreview, syncWeatherF
 import { mountWorldCats, syncWorldCatsPaused, stepWorldCats, stepZoneMascots, reactWorldCat } from './worldCats.js';
 
 // ===== 앱 버전 · 패치 노트 (새 버전 배포 시 APP_VERSION과 sw.js CACHE_NAME을 함께 올려요) =====
-const APP_VERSION = 'v102';
+const APP_VERSION = 'v103';
 const APP_VERSION_STORAGE_KEY = 'nyang_seen_version';
 const NEWS_DATE_STORAGE_KEY = 'nyang_last_news_date';
 const GUESTBOOK_NICK_KEY = 'nyang_guestbook_nick_v1';
@@ -82,11 +82,10 @@ const GUESTBOOK_CAT_KEY = 'nyang_guestbook_cat_v1';
 const PHOTO_FRAME_KEY = 'nyang_photo_frame_v1';
 const PHOTO_MEMO_KEY = 'nyang_photo_memo_v1';
 const PATCH_NOTES = [
-  { icon: '📜', text: '「마스코트 스토리」가 열렸어요! 🧪 비커 · 🔥 모닥이 · 🎤 에코 · 🕹️ 픽셀이 각 3화(총 12개) 스토리 미니 퀘스트를 들려줘요.' },
-  { icon: '📜', text: '존의 마스코트를 톡 누르거나, 존 활동 모달 헤더의 `📜 퀘스트` 버튼(보상 대기 시 빨간 `!` 배지!)으로 열 수 있어요. 물약 조제·낚시·공연·캡슐 뽑기와 수집 도감, 깜짝 이벤트 참여 기록이 그대로 진행도가 돼요!' },
-  { icon: '🎁', text: '1화 → 2화 → 3화 순서대로 `🎁 보상 받기`! 별·젤리·에너지·물약·간식·물고기·무료 뽑기권을 받아요.' },
-  { icon: '🏅', text: '3화 완주 시 영구 칭호 — 수석 연금술사 · 별빛 캠프장지기 · 냥냥 슈퍼스타 · 레트로 챔피언! 칭호마다 전체 수익 +5%, 네 마스코트 올클리어 시 +20% CPS가 실제 수익에 반영돼요.' },
-  { icon: '📖', text: '마을 게시판 도감·쿠폰 탭에 「📜 마스코트 스토리 X/12 · 칭호 Y/4」 요약 배너를 추가했어요. 진행 상황은 새로고침해도 그대로 유지돼요!' }
+  { icon: '🌫️', text: '아직 열지 않은 존의 4변과 모서리를 구름·안개로 감싸 마감했어요. PC의 넓은 화면이나 최대로 축소·이동한 끝에서도 직각 절단면 없이 수채화 안개 속으로 부드럽게 이어져요.' },
+  { icon: '🍂', text: '신규 존 메뉴 버튼을 중앙 마을의 원목·양피지 갈색톤으로 통일했어요 — 하단 독의 활성 탭, 존의 활동 칩 · 깜짝 이벤트 칩, 도감 · 퀘스트 탭, 제작 · 수령 · 참여 버튼까지 모두 따뜻한 갈색 계열이에요.' },
+  { icon: '🔔', text: '빨간/골드 `!` 알림 배지와 완료 체크 · 등급/희귀도 색 같은 상태 표시는 시인성을 위해 그대로 유지했어요.' },
+  { icon: '🎭', text: '존을 열면 안개가 자연스럽게 걷혀요. 존 활동 모달 헤더(퀘스트 · 도감 · 닫기 버튼)도 좁은 화면에서 깔끔하게 정리됐어요.' }
 ];
 
 const { state: initialState, offlineReward: initialOffline } = loadState();

@@ -12772,3 +12772,272 @@ button.zone-mascot:focus-visible { outline: 3px solid #E2A84C; outline-offset: 4
     animation-iteration-count: 1 !important;
   }
 }
+
+/* ==========================================================================
+   v103: 미오픈 존 안개 경계 마감
+   - v98의 알파 페더 배경은 잠긴 존의 4변·모서리와 렌더된 마을/존 외곽 변에서
+     아래 캔버스 크림(#F3EFE1)이 직선 띠로 비쳐 PC 넓은 화면·최소 배율에서 절단면처럼 보였다.
+   - CSS mask 없이 radial-gradient 다중 구름·안개 은행(.mist-edge/.mist-corner)을
+     4변·4모서리에 겹쳐 경계를 안개로 감싼다. (애니메이션·필터·will-change 추가 없음)
+   - 잠긴 존: .zone-fog(4변+4모서리) → 존을 열면 사라져 안개가 걷힌다.
+   - 열린 존·마을: 다른 렌더 사각형에 덮이지 않은 외곽 변에만 .zone-mist-rims / .village-mist-layer(z11)
+   ========================================================================== */
+.zone-fog,
+.zone-mist-rims,
+.village-mist-layer {
+  position: absolute;
+  pointer-events: none;
+}
+.zone-fog { inset: 0; }
+.zone-mist-rims { inset: 0; }
+.village-mist-layer { z-index: 11; }
+
+.mist-edge {
+  position: absolute;
+  pointer-events: none;
+}
+.mist-n, .mist-s { height: 600px; }
+.mist-w, .mist-e { width: 600px; }
+.mist-n { top: -170px; }
+.mist-s { bottom: -170px; transform: scaleY(-1); }
+.mist-w { left: -170px; }
+.mist-e { right: -170px; transform: scaleX(-1); }
+
+/* 가로 변(북/남): 변을 따라 구름 덩어리 6개가 겹친다. 바깥(요소 끝)은 0, 존 경계 부근에서 가장 진하고
+   존 안쪽으로 약 330~380px 흐려진다. */
+.mist-n, .mist-s {
+  background:
+    radial-gradient(ellipse 15% 42% at 15% 42%, rgba(255, 253, 247, 0.97) 0%, rgba(248, 244, 232, 0.86) 42%, rgba(243, 239, 225, 0) 100%),
+    radial-gradient(ellipse 15% 46% at 29% 46%, rgba(240, 236, 222, 0.98) 0%, rgba(243, 239, 225, 0.82) 44%, rgba(243, 239, 225, 0) 100%),
+    radial-gradient(ellipse 15% 42% at 43% 42%, rgba(254, 251, 244, 0.96) 0%, rgba(245, 241, 229, 0.86) 42%, rgba(243, 239, 225, 0) 100%),
+    radial-gradient(ellipse 15% 46% at 57% 46%, rgba(235, 233, 217, 0.96) 0%, rgba(243, 239, 225, 0.82) 44%, rgba(243, 239, 225, 0) 100%),
+    radial-gradient(ellipse 15% 42% at 71% 42%, rgba(255, 253, 247, 0.97) 0%, rgba(247, 243, 231, 0.86) 42%, rgba(243, 239, 225, 0) 100%),
+    radial-gradient(ellipse 15% 46% at 85% 46%, rgba(238, 236, 222, 0.98) 0%, rgba(243, 239, 225, 0.82) 44%, rgba(243, 239, 225, 0) 100%);
+}
+/* 세로 변(서/동): 같은 구름 은행을 90도 회전한 형태 */
+.mist-w, .mist-e {
+  background:
+    radial-gradient(ellipse 42% 15% at 42% 15%, rgba(255, 253, 247, 0.97) 0%, rgba(248, 244, 232, 0.86) 42%, rgba(243, 239, 225, 0) 100%),
+    radial-gradient(ellipse 46% 15% at 46% 29%, rgba(240, 236, 222, 0.98) 0%, rgba(243, 239, 225, 0.82) 44%, rgba(243, 239, 225, 0) 100%),
+    radial-gradient(ellipse 42% 15% at 42% 43%, rgba(254, 251, 244, 0.96) 0%, rgba(245, 241, 229, 0.86) 42%, rgba(243, 239, 225, 0) 100%),
+    radial-gradient(ellipse 46% 15% at 46% 57%, rgba(235, 233, 217, 0.96) 0%, rgba(243, 239, 225, 0.82) 44%, rgba(243, 239, 225, 0) 100%),
+    radial-gradient(ellipse 42% 15% at 42% 71%, rgba(255, 253, 247, 0.97) 0%, rgba(247, 243, 231, 0.86) 42%, rgba(243, 239, 225, 0) 100%),
+    radial-gradient(ellipse 46% 15% at 46% 85%, rgba(238, 236, 222, 0.98) 0%, rgba(243, 239, 225, 0.82) 44%, rgba(243, 239, 225, 0) 100%);
+}
+
+/* 모서리 구름 덩어리: 북서 기준으로 쓰고 나머지는 미러 */
+.mist-corner {
+  position: absolute;
+  width: 620px;
+  height: 620px;
+  pointer-events: none;
+  background:
+    radial-gradient(circle 217px at 35% 35%, rgba(255, 253, 247, 0.97) 0%, rgba(247, 243, 231, 0.87) 42%, rgba(243, 239, 225, 0.42) 76%, rgba(243, 239, 225, 0) 100%),
+    radial-gradient(circle 175px at 46% 62%, rgba(240, 237, 224, 0.85) 0%, rgba(243, 239, 225, 0.4) 55%, rgba(243, 239, 225, 0) 100%),
+    radial-gradient(circle 175px at 62% 46%, rgba(253, 250, 242, 0.8) 0%, rgba(253, 250, 242, 0.35) 55%, rgba(253, 250, 242, 0) 100%),
+    radial-gradient(circle 150px at 48% 48%, rgba(236, 234, 220, 0.6) 0%, rgba(236, 234, 220, 0) 100%);
+}
+.mist-corner.mist-nw { left: -170px; top: -170px; }
+.mist-corner.mist-ne { right: -170px; top: -170px; transform: scaleX(-1); }
+.mist-corner.mist-sw { left: -170px; bottom: -170px; transform: scaleY(-1); }
+.mist-corner.mist-se { right: -170px; bottom: -170px; transform: scale(-1, -1); }
+
+/* ==========================================================================
+   v103: 신규 존 메뉴 버튼 갈색톤 통일 (중앙 마을 나무 팻말·원목 팔레트 기준)
+   기준 팔레트
+   - 원목 채움: #E8C28E → #D4A46B → #C18D54 (진한 원목 #B9824E → #8A5A32)
+   - 테두리: #694224 / #7A502E / #5B391E, 크림 테두리 #C9A37D / #D9B98C
+   - 글자: #3D210E / #5C381E / #5F4334, 크림 표면 #FFFBF2 / #FFF8EC
+   - 빨간/골드 `!` 알림 배지·완료 체크·등급/희귀도 같은 상태 시그널 색은 유지
+   ========================================================================== */
+
+/* ----- 1) 하단 독(마을·실험실·캠핑장·노래방·게임존): 따뜻한 원목 갈색 바탕 + 활성 탭 원목 패
+   ----- */
+.bottom-nav.world-dock.auto-hide-nav {
+  background: rgba(72, 47, 27, 0.64) !important;
+  border: 1.5px solid rgba(232, 194, 142, 0.55) !important;
+  box-shadow: 0 8px 22px rgba(30, 18, 8, 0.32) !important;
+}
+.bottom-nav.world-dock.auto-hide-nav .nav-btn.zone-dock-btn.active {
+  background: linear-gradient(180deg, rgba(232, 194, 142, 0.5) 0%, rgba(193, 141, 84, 0.32) 100%) !important;
+  border: 1.5px solid rgba(255, 232, 192, 0.58) !important;
+  border-radius: 12px !important;
+  box-shadow: inset 0 1px 0 rgba(255, 246, 225, 0.35) !important;
+  color: #FFF7E6 !important;
+}
+.bottom-nav.world-dock.auto-hide-nav .nav-btn.zone-dock-btn.is-next {
+  background: rgba(226, 178, 122, 0.22) !important;
+  border-radius: 12px !important;
+}
+.bottom-nav.world-dock.auto-hide-nav .nav-btn.zone-dock-btn.is-next.active {
+  background: linear-gradient(180deg, rgba(232, 194, 142, 0.5) 0%, rgba(193, 141, 84, 0.32) 100%) !important;
+}
+
+/* ----- 2) 존 활동 칩: 테마별 네온 아이콘 원(청록·주황·핑크·파랑) → 크림·원목 톤 ----- */
+.zone-activity-chip {
+  border-color: #8A5D38;
+  background: linear-gradient(180deg, #FFFCF5 0%, #F6E7CC 100%);
+  box-shadow: 0 8px 18px rgba(58, 40, 24, 0.22), 0 4px 0 #7A502E;
+}
+.zone-activity-chip:active {
+  box-shadow: 0 5px 12px rgba(58, 40, 24, 0.2), 0 2px 0 #7A502E;
+}
+.zone-activity-chip.za-theme-lab .za-chip-ico,
+.zone-activity-chip.za-theme-tent .za-chip-ico,
+.zone-activity-chip.za-theme-karaoke .za-chip-ico,
+.zone-activity-chip.za-theme-arcade .za-chip-ico {
+  background: #FFF3DF;
+  border-color: #C9A37D;
+}
+.za-chip-text strong { color: #3D210E; }
+.za-chip-text small { color: #6B4A2A; }
+
+/* ----- 3) 존 활동 모달: 테마 액센트 4종 → 원목 갈색 하나로 통일 ----- */
+.zone-activity-modal.za-lab,
+.zone-activity-modal.za-tent,
+.zone-activity-modal.za-karaoke,
+.zone-activity-modal.za-arcade {
+  --za-accent: #8B5E3C;
+  --za-accent-soft: #F5E7D0;
+}
+.za-head { flex-wrap: wrap; row-gap: 6px; }
+.za-head-title { flex: 1 1 190px; }
+.za-head-title > div { min-width: 0; }
+.za-head-actions { margin-left: auto; gap: 6px; }
+.za-head h3 { font-size: 17px; }
+.za-head-badge { white-space: nowrap; }
+.za-codex-btn, .za-quest-btn { padding: 5px 8px; gap: 3px; }
+.za-head-ico { background: var(--za-accent-soft); border-color: var(--za-accent); }
+.za-btn.primary {
+  background: linear-gradient(180deg, #B9824E 0%, #96612F 55%, #7A4B22 100%);
+  color: #FFF9EE;
+  border: 1.5px solid #5B391E;
+  box-shadow: 0 2.5px 0 #4A2C16;
+}
+.za-btn.free {
+  background: linear-gradient(180deg, #EBC894 0%, #C8945C 100%);
+  color: #3D210E;
+  border: 1.5px solid #7A502E;
+  box-shadow: 0 2.5px 0 #7A502E;
+}
+.za-btn.gold {
+  background: linear-gradient(180deg, #A9713F 0%, #7E4F27 100%);
+  color: #FFF6E6;
+  border: 1.5px solid #5B391E;
+  box-shadow: 0 2.5px 0 #3E2512;
+}
+.za-btn.outline {
+  background: #FFFBF3;
+  border-color: #C9A37D;
+  color: #5F4334;
+}
+.za-flash-btn {
+  background: linear-gradient(180deg, #C08A54 0%, #96612F 100%);
+  color: #FFF9EE;
+  box-shadow: 0 2px 0 #5B391E;
+}
+.za-flash.has-codex { border-color: #E2A84C; background: #FFF8E6; }
+.za-flash-codex { color: #8A5200; }
+.za-codex-register { background: #FFF8E6; border-color: #E2A84C; color: #8A5200; }
+.za-pill.buff { background: #FFF3D6; border-color: #E2A84C; color: #8A5A10; }
+.za-karaoke-stage {
+  background: linear-gradient(160deg, #4B2E22 0%, #7A4530 48%, #B0663F 100%);
+  border-color: #4A2A1A;
+}
+.za-karaoke-ribbon { color: #6B3418; }
+
+/* ----- 4) 돌발 이벤트: 1줄 안내 칩 · 존 참여 칩 · 카드 모달 ----- */
+.wm-event-banner {
+  border-color: #B5855C;
+  background: linear-gradient(180deg, #FFFCF5 0%, #F6E7CC 100%);
+  box-shadow: 0 6px 16px rgba(60, 40, 20, 0.25), 0 3px 0 #7A502E;
+  color: #3D210E;
+}
+.wm-eb-ico { background: #FFF4E0; border-color: #D9B98C; }
+.wm-eb-main { color: #4A2C14; }
+.wm-eb-sub { color: #6B4A2A; }
+.wm-eb-time { color: #8A4B22; background: #FFFBF2; border-color: #D9B98C; }
+.wm-eb-go { color: #7A502E; }
+.zone-event-chip {
+  border-color: #8A5D38;
+  background: linear-gradient(180deg, #FFFCF5 0%, #F1DFC0 100%);
+  box-shadow: 0 7px 16px rgba(58, 40, 24, 0.22), 0 3px 0 #7A502E;
+  color: #3D210E;
+}
+.zec-text strong { color: #3D210E; }
+.zec-text small { color: #6B4A2A; }
+.zec-time { color: #8A4B22; background: #FFFBF2; border-color: #D9B98C; }
+.zone-event-modal.zeum-theme-lab,
+.zone-event-modal.zeum-theme-tent,
+.zone-event-modal.zeum-theme-karaoke,
+.zone-event-modal.zeum-theme-arcade {
+  --zeum-accent: #8B5E3C;
+  --zeum-accent-soft: #F5E7D0;
+}
+.zeum-cta {
+  border: 2.5px solid #5B391E;
+  background: linear-gradient(180deg, #C08A54 0%, #A06632 55%, #7E4F27 100%);
+  color: #FFF9EE;
+  box-shadow: 0 4px 0 rgba(62, 38, 18, 0.55), 0 8px 16px rgba(60, 36, 16, 0.22);
+}
+.zeum-cta:active { box-shadow: 0 2px 0 rgba(62, 38, 18, 0.55); }
+
+/* ----- 5) 존 도감 · 마을 게시판 배너 · 활성 버프 칩 ----- */
+.zc-banner {
+  background: linear-gradient(135deg, #FFFBF1 0%, #FFF3DE 55%, #F7E8CE 100%);
+}
+.zc-tab.active {
+  border-color: #7A502E;
+  background: linear-gradient(180deg, #EBC894 0%, #C8945C 100%);
+  color: #3D210E;
+  box-shadow: 0 2px 0 rgba(122, 80, 46, 0.35);
+}
+.zc-tab.active em { color: #5A3820; }
+.zc-bonus-num.is-star { border-color: #E2C593; background: #FFF8E8; }
+.zc-bonus-num.is-star strong { color: #9A6310; }
+.wm-buff-chip.za-buff-star { border-color: #C9A37D; background: #FFF6E6; color: #7A4B12; }
+.wm-buff-chip.za-buff-star .wm-buff-val { color: #B9482F; }
+
+/* ----- 6) 마스코트 스토리 퀘스트 모달: 테마 탭·헤더·수령 버튼 원목 톤 ----- */
+.zone-quest-modal.zqm-theme-lab .zqm-head-ico,
+.zone-quest-modal.zqm-theme-tent .zqm-head-ico,
+.zone-quest-modal.zqm-theme-karaoke .zqm-head-ico,
+.zone-quest-modal.zqm-theme-arcade .zqm-head-ico {
+  background: #F5E7D0;
+  border-color: #B5855C;
+}
+.zqm-tab.active,
+.zqm-tab.zqm-theme-lab.active,
+.zqm-tab.zqm-theme-tent.active,
+.zqm-tab.zqm-theme-karaoke.active,
+.zqm-tab.zqm-theme-arcade.active {
+  background: linear-gradient(180deg, #EBC894 0%, #C8945C 100%);
+  border-color: #7A502E;
+  color: #3D210E;
+  box-shadow: 0 2px 0 rgba(122, 80, 46, 0.35);
+}
+.zqm-tab.active em { color: #5A3820; }
+.zqm-result {
+  border-color: #D9B98C;
+  background: linear-gradient(170deg, #FFFDF6 0%, #F8ECD6 100%);
+}
+.zqm-result-badge { background: #F5E7D0; border-color: #C9A37D; color: #5F4334; }
+.zqm-claim, .zqm-result-ok {
+  border: 2px solid #5B391E;
+  background: linear-gradient(180deg, #C08A54 0%, #A06632 55%, #7E4F27 100%);
+  color: #FFF9EE;
+  box-shadow: 0 3px 0 rgba(62, 38, 18, 0.5);
+}
+.zqm-claim:active, .zqm-result-ok:active { box-shadow: 0 1px 0 rgba(62, 38, 18, 0.5); }
+.zqm-claim.is-disabled {
+  border-color: #DCC6A2;
+  background: #F5EBD9;
+  color: #A08260;
+  box-shadow: none;
+}
+
+@media (max-width: 380px) {
+  .za-head-actions { gap: 4px; }
+  .za-codex-btn, .za-quest-btn { padding: 4px 6px; }
+}
+

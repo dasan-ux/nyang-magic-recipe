@@ -93,7 +93,7 @@ function renderZoneMascotSvg(state, zone) {
     </button>`;
 }
 
-function renderZoneStrip(state, zone, renderNow = Date.now()) {
+function renderZoneStrip(state, zone, renderNow = Date.now(), renderedRects = []) {
   const unlocked = isZoneUnlocked(state, zone.id);
   const items = state.zoneItems?.[zone.id] || {};
   const decor = state.zoneDecor?.[zone.id] || {};
@@ -126,6 +126,7 @@ function renderZoneStrip(state, zone, renderNow = Date.now()) {
     const afford = check.ok;
     lockHtml = `
       <div class="zone-lock-overlay">
+        ${renderZoneFog()}
         <div class="zone-lock-card dir-${zone.dir}">
           <div class="zone-lock-ico">${icon('lock')}</div>
           <h3>${zoneIconHtml(zone.tabIcon, zone.icon, 'zone-title-ico')} ${zone.name}</h3>
@@ -144,6 +145,7 @@ function renderZoneStrip(state, zone, renderNow = Date.now()) {
              style="left:${zone.x}px; top:${zone.y}px; width:${zone.width}px; height:${zone.height}px;"
              aria-label="${zone.name}">
       ${renderZoneBg(zone)}
+      ${unlocked ? renderExposedMistRims(zone, renderedRects) : ''}
       ${unlocked ? `
         <button type="button" class="zone-sign" data-action="open-zone-panel" data-zone="${zone.id}"
                 aria-label="${zone.name} 관리 열기">
@@ -157,6 +159,109 @@ function renderZoneStrip(state, zone, renderNow = Date.now()) {
         ${renderZoneMascotSvg(state, zone)}
       ` : lockHtml}
     </section>`;
+}
+
+// ===== v103: 미오픈 존 안개 경계 마감 =====
+// v98에서 존 배경 알파 페더를 이미지에 구워 두었지만, 잠긴 존의 4변·모서리와 렌더된 마을/존의
+// 바깥 외곽 변은 알파가 0으로 떨어지며 그 아래 캔버스 크림(#F3EFE1)이 직선 띠로 비쳤다
+// (특히 PC 넓은 화면·최소 배율에서 절단면처럼 보임). CSS mask 없이 radial-gradient 다중
+// 구름·안개 은행을 네 변·모서리에 겹쳐, 경계가 수채화 안개 속으로 자연스럽게 녹아들게 감싼다.
+// 잠긴 존에는 4변+4모서리 안개 층(.zone-fog)이 깔리고, 존을 열면 그 층이 사라져 안개가 걷힌다.
+// 열린 존·마을은 다른 렌더 사각형(마을/오픈 존/잠긴 미리보기)에 덮이지 않은 외곽 변에만
+// 같은 안개 은행을 둔다(.zone-mist-rims, .village-mist-layer).
+const MIST_CORNER_IDS = ['nw', 'ne', 'sw', 'se'];
+
+function renderZoneFog() {
+  return `
+    <div class="zone-fog" aria-hidden="true">
+      <div class="mist-edge mist-n" style="left:0;width:100%;"></div>
+      <div class="mist-edge mist-s" style="left:0;width:100%;"></div>
+      <div class="mist-edge mist-w" style="top:0;height:100%;"></div>
+      <div class="mist-edge mist-e" style="top:0;height:100%;"></div>
+      ${MIST_CORNER_IDS.map(c => `<div class="mist-corner mist-${c}"></div>`).join('')}
+    </div>`;
+}
+
+// 실제로 월드에 그려지는 사각형(마을 + 오픈 존 + 다음 잠긴 존 미리보기)
+function getRenderedRects(state) {
+  const next = getNextLockedZone(state);
+  const rects = [];
+  for (const z of ZONES) {
+    const shown = z.id === 'village' || isZoneUnlocked(state, z.id) || (next && z.id === next.id);
+    if (!shown) continue;
+    rects.push({ id: z.id, x: z.x, y: z.y, w: z.width, h: z.height });
+  }
+  return rects;
+}
+
+// 사각형의 한 변 중 다른 렌더 사각형에 덮이지 않은 구간(월드 외곽·안 그려진 존과 맞닿은 곳)
+function getUncoveredSegments(rect, side, others) {
+  const horizontal = side === 'n' || side === 's';
+  const a = horizontal ? rect.x : rect.y;
+  const b = horizontal ? rect.x + rect.w : rect.y + rect.h;
+  const covers = [];
+  for (const o of others) {
+    let crosses = false;
+    if (side === 'n') crosses = o.y < rect.y && o.y + o.h > rect.y;
+    else if (side === 's') crosses = o.y < rect.y + rect.h && o.y + o.h > rect.y + rect.h;
+    else if (side === 'w') crosses = o.x < rect.x && o.x + o.w > rect.x;
+    else crosses = o.x < rect.x + rect.w && o.x + o.w > rect.x + rect.w;
+    if (!crosses) continue;
+    const oa = horizontal ? o.x : o.y;
+    const ob = horizontal ? o.x + o.w : o.y + o.h;
+    const lo = Math.max(a, oa);
+    const hi = Math.min(b, ob);
+    if (hi - lo > 1) covers.push([lo, hi]);
+  }
+  covers.sort((p, q) => p[0] - q[0]);
+  const out = [];
+  let cur = a;
+  for (const [lo, hi] of covers) {
+    if (lo - cur > 1) out.push([cur, Math.min(lo, b)]);
+    if (hi > cur) cur = hi;
+  }
+  if (b - cur > 1) out.push([cur, b]);
+  return out;
+}
+
+function renderExposedMist(rect, others) {
+  const parts = [];
+  for (const side of ['n', 's', 'w', 'e']) {
+    const horizontal = side === 'n' || side === 's';
+    const start = horizontal ? rect.x : rect.y;
+    const end = horizontal ? rect.x + rect.w : rect.y + rect.h;
+    for (const [lo, hi] of getUncoveredSegments(rect, side, others)) {
+      // 월드 바깥 모서리(사각형의 끝)에 닿은 변은 안개가 모서리를 살짝 넘어 이어지게 60px 연장
+      const padLo = lo - start < 2 ? 60 : 0;
+      const padHi = end - hi < 2 ? 60 : 0;
+      const len = (hi - lo) + padLo + padHi;
+      if (len < 24) continue;
+      const offset = lo - start - padLo;
+      if (horizontal) {
+        parts.push(`<div class="mist-edge mist-${side}" style="left:${Math.round(offset)}px;width:${Math.round(len)}px;"></div>`);
+      } else {
+        parts.push(`<div class="mist-edge mist-${side}" style="top:${Math.round(offset)}px;height:${Math.round(len)}px;"></div>`);
+      }
+    }
+  }
+  return parts.join('');
+}
+
+function renderExposedMistRims(zone, renderedRects) {
+  const rect = { id: zone.id, x: zone.x, y: zone.y, w: zone.width, h: zone.height };
+  const others = renderedRects.filter(r => r.id !== zone.id);
+  const inner = renderExposedMist(rect, others);
+  return inner ? `<div class="zone-mist-rims" aria-hidden="true">${inner}</div>` : '';
+}
+
+// 마을(중앙) 바깥 외곽 변 안개: 고양이(z10)·존 스트립(z5) 위, 마을 레이어(z12) 아래(z11)
+function renderVillageMistLayer(renderedRects) {
+  const v = renderedRects.find(r => r.id === 'village');
+  if (!v) return '';
+  const others = renderedRects.filter(r => r.id !== 'village');
+  const inner = renderExposedMist(v, others);
+  if (!inner) return '';
+  return `<div class="village-mist-layer" style="left:${v.x}px; top:${v.y}px; width:${v.w}px; height:${v.h}px;" aria-hidden="true">${inner}</div>`;
 }
 
 // v97: 북서·북동·남서·남동 빈 모서리는 수채화 '구름 바다 · 안개 숲' 한 장(assets/world/corner-mist.webp)을
@@ -178,11 +283,11 @@ function renderCornerFog() {
 }
 
 // 오픈된 존 + 다음 잠긴 존(미리보기)까지만 렌더한다
-export function renderZoneStrips(state, renderNow = Date.now()) {
+export function renderZoneStrips(state, renderNow = Date.now(), renderedRects = []) {
   const next = getNextLockedZone(state);
   return ZONES
     .filter(z => z.id !== 'village' && (isZoneUnlocked(state, z.id) || (next && z.id === next.id)))
-    .map(z => renderZoneStrip(state, z, renderNow))
+    .map(z => renderZoneStrip(state, z, renderNow, renderedRects))
     .join('');
 }
 
@@ -562,6 +667,7 @@ export function renderWorldMap(ctx) {
 
   const eventNow = Date.now();
   const activeEvent = getActiveZoneEvent(state, eventNow);
+  const renderedRects = getRenderedRects(state);
 
   return `
     <div class="world-viewport period-${period}" id="worldViewport">
@@ -571,7 +677,8 @@ export function renderWorldMap(ctx) {
       <div class="world-scale" id="worldScale" style="transform:scale(${WORLD_RENDER_SCALE});">
       <div class="world-canvas" id="worldCanvas" style="width:${TOTAL_WORLD_WIDTH}px; height:${TOTAL_WORLD_HEIGHT}px;">
         ${renderCornerFog()}
-        ${renderZoneStrips(state, eventNow)}
+        ${renderZoneStrips(state, eventNow, renderedRects)}
+        ${renderVillageMistLayer(renderedRects)}
         <div class="village-layer" style="left:${VILLAGE_X}px; top:${VILLAGE_Y}px; width:${WORLD_WIDTH}px; height:${WORLD_HEIGHT}px;">
         <!-- v98: 중앙 마을 배경은 캔버스 CSS background가 아니라 페더 알파를 구운 개별 <img>로 그린다 -->
         <img class="village-bg-img" src="./assets/world/village-bg.webp" alt="" draggable="false" loading="eager" decoding="sync" fetchpriority="high" />

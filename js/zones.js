@@ -475,7 +475,37 @@ export function grantUnlockedZoneCats(state) {
   return granted;
 }
 
-// 고양이가 산책할 존: 배치 지정이 있고 그 존이 열려 있을 때만 해당 존, 아니면 마을
+// v106: 통합 자유 산책 — 고양이는 더 이상 존별로 따로 배치되지 않고,
+// 중앙 마을 + 지금 열린 모든 존을 하나의 산책 구역으로 자유롭게 오간다.
+// (기존 저장 데이터의 catZones는 지우지 않고 그대로 보존·정제만 한다)
+export function getRoamZoneIds(state) {
+  const ids = ['village'];
+  for (const zone of ZONES) {
+    if (zone.id !== 'village' && isZoneUnlocked(state, zone.id)) ids.push(zone.id);
+  }
+  return ids;
+}
+
+export function getRoamAreaCount(state) {
+  return getRoamZoneIds(state).length;
+}
+
+// v106: 마을 네 모서리(십자·ㄱ자 교차점)의 .seam-mist를 유지할지 판정한다.
+// 모서리에 맞닿은 두 존이 모두 열렸으면 그 교차점은 내부 경계이므로 안개를 걷고,
+// 두 존 중 하나라도 잠겨 있으면(월드 바깥 모서리로 이어지는 자리) 안개를 유지한다.
+export const SEAM_CORNER_ZONES = {
+  nw: ['tent', 'karaoke'], ne: ['lab', 'karaoke'], sw: ['tent', 'arcade'], se: ['lab', 'arcade']
+};
+export function getSeamMistCorners(state) {
+  const out = [];
+  for (const [id, adj] of Object.entries(SEAM_CORNER_ZONES)) {
+    if (!adj.every(zid => isZoneUnlocked(state, zid))) out.push(id);
+  }
+  return out;
+}
+
+// (v84~v105 호환 API) 배치 지정이 있고 그 존이 열려 있으면 해당 존, 아니면 마을.
+// v106부터는 산책 위치 제한에 쓰지 않고, 예전 저장 데이터 호환용으로만 남겨 둔다.
 export function getCatZoneId(state, catId) {
   const zoneId = state?.catZones?.[catId];
   if (zoneId && zoneId !== 'village' && getZoneById(zoneId) && isZoneUnlocked(state, zoneId)) {

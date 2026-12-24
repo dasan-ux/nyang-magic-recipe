@@ -16,7 +16,7 @@ import { renderWorldWeatherFx, renderWeatherBadge } from '../weatherSky.js';
 import {
   ZONES, VILLAGE_X, VILLAGE_Y, TOTAL_WORLD_WIDTH, TOTAL_WORLD_HEIGHT, WORLD_CORNERS, WORLD_RENDER_SCALE,
   getZoneById, isZoneUnlocked, getNextLockedZone, canUnlockZone,
-  getZoneIncomePerSec, getCatZoneId
+  getZoneIncomePerSec, getRoamZoneIds, getSeamMistCorners
 } from '../zones.js';
 // v99: 존 전용 활동 버튼 칩 + 메인 마을 활성 버프 칩
 import { renderActiveBuffChips, ZONE_ACTIVITY_INFO, getZoneActivityChipBadge } from '../zoneActivities.js';
@@ -49,10 +49,20 @@ export const WORLD_LANDMARKS = {
 // 존 배경: 마을과 같은 크기(1800x1260)·같은 동화 수채화 톤의 와이드 이미지.
 // v98: CSS mask-image / mask-composite를 전면 제거하고, 부드러운 알파 페더(네 변·둥근 모서리)를
 // 이미지 파일 자체(RGBA WebP)에 구워 두어 어떤 브라우저·기기에서도 똑같이 녹아든다.
-function renderZoneBg(zone) {
+// v106: 열린 존(is-unlocked)은 마을과 맞닿은 한 변의 페더를 없앤 '-open' 배경을 써서,
+// 마을 배경의 페더가 그 위로 부드럽게 크로스패이드되게 한다(양쪽이 같이 투명해져 생기는
+// 크림빛 안개 띠·고양이 가림 제거). 잠긴 존·월드 외곽은 기존 페더 배경을 그대로 쓴다.
+const ZONE_OPEN_BG = {
+  lab: 'assets/zones/zone-lab-open.webp',
+  tent: 'assets/zones/zone-camp-open.webp',
+  karaoke: 'assets/zones/zone-karaoke-open.webp',
+  arcade: 'assets/zones/zone-arcade-open.webp'
+};
+function renderZoneBg(zone, unlocked = false) {
   if (!zone.bg) return '';
-  // v98: 배경은 주소 그대로의 RGBA WebP를 즉시(eager) 불러오고, 마운트 뒤 JS가 미리 decode()한다
-  return `<img class="zone-bg-img" src="./${zone.bg}" alt="" draggable="false" loading="eager" decoding="sync" fetchpriority="high" />`;
+  const src = unlocked && ZONE_OPEN_BG[zone.id] ? ZONE_OPEN_BG[zone.id] : zone.bg;
+  // 배경은 주소 그대로의 RGBA WebP를 즉시(eager) 불러오고, 마운트 뒤 JS가 미리 decode()한다
+  return `<img class="zone-bg-img" src="./${src}" alt="" draggable="false" loading="eager" decoding="sync" fetchpriority="high" />`;
 }
 
 // v96: 존 마스코트 포즈 이미지 경로 (기존 고양이와 같은 pose-layer 세트)
@@ -153,7 +163,7 @@ function renderZoneStrip(state, zone, renderNow = Date.now(), renderedRects = []
     <section class="zone-strip zone-${zone.id} dir-${zone.dir} ${unlocked ? 'is-unlocked' : 'is-locked'}"
              style="left:${zone.x}px; top:${zone.y}px; width:${zone.width}px; height:${zone.height}px;"
              aria-label="${zone.name}">
-      ${renderZoneBg(zone)}
+      ${renderZoneBg(zone, unlocked)}
       ${unlocked ? renderExposedMistRims(zone, renderedRects) : ''}
       ${unlocked ? `
         <button type="button" class="zone-sign" data-action="open-zone-panel" data-zone="${zone.id}"
@@ -278,17 +288,22 @@ function renderVillageMistLayer(renderedRects) {
 // 네 모서리에 미러 배치해 채운다. 그림 안의 숲 능선이 안쪽 모서리(마을·존 쪽)를 향하고, 가장자리는
 // 알파 채널 자체에 베이크된 둥근 페더로 투명해져 월드 바탕의 안개 톤과 이음매 없이 이어진다.
 // v98: CSS 배경·마스크 대신 개별 <img>로 그리고, 마을 네 모서리(십자·ㄱ자 교차점)에 정적 안개 구름을 겹친다.
-function renderCornerFog() {
+// v106: 마을과 열린 존이 맞닿은 내부 경계에는 안개를 걷어 낸다 — 모서리 양쪽 존이 모두 열렸을 때는
+// 그 교차점의 .seam-mist를 그리지 않고(잠긴 존이 하나라도 있으면 유지), 월드 바깥 모서리 타일은 항상 둔다.
+function renderCornerFog(state) {
   const tiles = WORLD_CORNERS.map(c => `
     <div class="corner-scene corner-${c.id}" style="left:${c.x}px; top:${c.y}px; width:${c.width}px; height:${c.height}px;" aria-hidden="true">
       <img class="corner-mist-img" src="./assets/world/corner-mist.webp" alt="" draggable="false" loading="eager" decoding="sync" fetchpriority="high" />
     </div>`).join('');
+  const keep = new Set(getSeamMistCorners(state));
   const seams = [
     ['nw', VILLAGE_X, VILLAGE_Y],
     ['ne', VILLAGE_X + WORLD_WIDTH, VILLAGE_Y],
     ['sw', VILLAGE_X, VILLAGE_Y + WORLD_HEIGHT],
     ['se', VILLAGE_X + WORLD_WIDTH, VILLAGE_Y + WORLD_HEIGHT]
-  ].map(([id, x, y]) => `<div class="seam-mist seam-${id}" style="left:${x}px; top:${y}px;" aria-hidden="true"></div>`).join('');
+  ]
+    .filter(([id]) => keep.has(id))
+    .map(([id, x, y]) => `<div class="seam-mist seam-${id}" style="left:${x}px; top:${y}px;" aria-hidden="true"></div>`).join('');
   return tiles + seams;
 }
 
@@ -337,8 +352,24 @@ export function renderZonePanelModal(state, zoneId) {
   };
 
   const ownedCats = (state.ownedCats || []).map(id => CATS.find(c => c.id === id)).filter(Boolean);
+  // v106: 통합 자유 산책 안내 — 지금 열린 산책 구역(마을+열린 존) 수와 산책하는 고양이 수
+  const roamZoneIds = getRoamZoneIds(state);
+  const roamAreas = roamZoneIds.map(id => getZoneById(id)).filter(Boolean);
+  const roamInfoHtml = `
+          <h4>🐾 통합 자유 산책</h4>
+          <div class="zone-roam-info">
+            <p>이제 고양이를 구역별로 따로 두지 않아요. 수집한 모든 고양이가 <strong>중앙 마을과 열린 모든 구역</strong>을 자유롭게 오가며 산책해요.</p>
+            <div class="zone-roam-stats">
+              <span class="zone-roam-stat">오픈된 산책 구역 <strong>${roamZoneIds.length}곳</strong></span>
+              <span class="zone-roam-stat">돌아다니는 고양이 <strong>${ownedCats.length}마리</strong></span>
+            </div>
+            <div class="zone-roam-areas">
+              ${roamAreas.map(z => `<span class="zone-roam-area ${z.id === zone.id ? 'is-here' : ''}">${z.icon} ${z.shortName}</span>`).join('')}
+            </div>
+            <small class="zone-roam-note">다른 구역을 열수록 산책 구역이 하나씩 넓어져요.</small>
+          </div>`;
 
-  // v104: 구역 제목(간판)을 누르면 열리는 존 기능 메뉴 — 활동·도감·퀘스트·이벤트·시설·꾸미기·고양이 배치를 한곳에 모은다
+  // v104: 구역 제목(간판)을 누르면 열리는 존 기능 메뉴 — 활동·도감·퀘스트·이벤트·시설·꾸미기를 한곳에 모은다
   const panelNow = Date.now();
   const actInfo = ZONE_ACTIVITY_INFO[zone.id];
   const actBadge = getZoneActivityChipBadge(state, zone.id, panelNow);
@@ -392,22 +423,7 @@ export function renderZonePanelModal(state, zoneId) {
               <div class="zone-slot-group-name">${zoneIconHtml(slot.img, slot.icon, 'zone-group-ico')} ${slot.name}</div>
               ${slot.options.map(opt => optionCard('decor', slot, opt, decor[slot.id], ownedDecor)).join('')}
             </div>`).join('')}
-          <h4>🐾 고양이 배치 (이 존에서 산책해요)</h4>
-          <div class="zone-cat-list">
-            ${ownedCats.map(cat => {
-              const curZoneId = getCatZoneId(state, cat.id);
-              const here = curZoneId === zone.id;
-              const curZone = getZoneById(curZoneId);
-              return `
-                <div class="zone-cat-row">
-                  <span class="zone-cat-name">${getCatDisplayName(cat, state)}</span>
-                  <span class="zone-cat-where">${curZone ? curZone.shortName : '마을'}에서 산책 중</span>
-                  ${here
-                    ? `<button type="button" class="mini-btn outline" data-action="assign-cat-zone" data-cat-id="${cat.id}" data-zone="village">마을로</button>`
-                    : `<button type="button" class="mini-btn adopt" data-action="assign-cat-zone" data-cat-id="${cat.id}" data-zone="${zone.id}">여기로 배치</button>`}
-                </div>`;
-            }).join('')}
-          </div>
+          ${roamInfoHtml}
         </div>
         <div class="modal-btn-row">
           <button type="button" class="mini-btn outline" data-action="focus-zone" data-zone="${zone.id}">존으로 이동</button>
@@ -729,13 +745,14 @@ export function renderWorldMap(ctx) {
       <!-- v98: 월드 캔버스는 4840x3220 그대로 두되, 이 래퍼가 0.84배로 합성해 실제 렌더 크기를 4096px 이하로 묶는다 -->
       <div class="world-scale" id="worldScale" style="transform:scale(${WORLD_RENDER_SCALE});">
       <div class="world-canvas" id="worldCanvas" style="width:${TOTAL_WORLD_WIDTH}px; height:${TOTAL_WORLD_HEIGHT}px;">
-        ${renderCornerFog()}
+        ${renderCornerFog(state)}
         ${renderZoneStrips(state, eventNow, renderedRects)}
         ${renderVillageMistLayer(renderedRects)}
+        <!-- v106: 마을 배경은 산책 고양이(z10) 아래·존 배경(z5) 위(z9)에 따로 둔다(고양이가 배경에 가려지지 않게) -->
+        <div class="village-bg-layer" style="left:${VILLAGE_X}px; top:${VILLAGE_Y}px; width:${WORLD_WIDTH}px; height:${WORLD_HEIGHT}px;" aria-hidden="true">
+          <img class="village-bg-img" src="./assets/world/village-bg.webp" alt="" draggable="false" loading="eager" decoding="sync" fetchpriority="high" />
+        </div>
         <div class="village-layer" style="left:${VILLAGE_X}px; top:${VILLAGE_Y}px; width:${WORLD_WIDTH}px; height:${WORLD_HEIGHT}px;">
-        <!-- v98: 중앙 마을 배경은 캔버스 CSS background가 아니라 페더 알파를 구운 개별 <img>로 그린다 -->
-        <img class="village-bg-img" src="./assets/world/village-bg.webp" alt="" draggable="false" loading="eager" decoding="sync" fetchpriority="high" />
-
         <!-- 1) 중앙 구역: 3층 냥이 셰어하우스 (살아 움직이는 메인 무대) -->
         ${splitPanel ? '' : houseLandmarkHtml}
 

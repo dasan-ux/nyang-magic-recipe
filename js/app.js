@@ -74,7 +74,7 @@ import { initWeatherSkyFx, setWeatherSnapshot, cycleWeatherPreview, syncWeatherF
 import { mountWorldCats, syncWorldCatsPaused, stepWorldCats, stepZoneMascots, reactWorldCat } from './worldCats.js';
 
 // ===== 앱 버전 · 패치 노트 (새 버전 배포 시 APP_VERSION과 sw.js CACHE_NAME을 함께 올려요) =====
-const APP_VERSION = 'v105';
+const APP_VERSION = 'v106';
 const APP_VERSION_STORAGE_KEY = 'nyang_seen_version';
 const NEWS_DATE_STORAGE_KEY = 'nyang_last_news_date';
 const GUESTBOOK_NICK_KEY = 'nyang_guestbook_nick_v1';
@@ -82,9 +82,9 @@ const GUESTBOOK_CAT_KEY = 'nyang_guestbook_cat_v1';
 const PHOTO_FRAME_KEY = 'nyang_photo_frame_v1';
 const PHOTO_MEMO_KEY = 'nyang_photo_memo_v1';
 const PATCH_NOTES = [
-  { icon: '🧪', text: '4개 존 배경을 아이템이 없는 깔끔한 빈 무대로 새로 그렸어요 — 실험실은 텅 빈 유리 온실, 노래방은 빈 원목 무대, 캠핑장은 호숫가 빈 잔디 공터, 게임존은 빈 숲 광장.' },
-  { icon: '📐', text: '이제 비치한 아이템이 빈 배경의 실제 자리에 딱 맞게 놓여요 — 모닥불은 공터 중앙, 해먹은 소나무 사이, 가랜드는 두 소나무를 잇는 높이, 주기율표는 온실 창 옆, 무대·스피커·LED 타일은 무대 위와 앞 잔디에.' },
-  { icon: '✨', text: '노래방 음표 네온·레코딩 부스·LED 타일·미니 무대와 캠핑장 전구 가랜드 등에 남아 있던 흰 테두리·배경 자국을 모두 정리했어요.' }
+  { icon: '🐾', text: '구역별 고양이 따로 배치를 없앴어요 — 이제 수집한 모든 고양이가 중앙 마을과 열린 모든 구역을 자유롭게 오가며 산책해요. 구역을 열 때마다 산책 구역이 하나씩 넓어져요.' },
+  { icon: '🌤️', text: '마을과 열린 구역이 맞닿는 내부 경계의 안개·경계선을 걷어 냈어요 — 고양이가 경계를 건너갈 때 안개에 가려지지 않고 선명하게 보여요. 잠긴 구역과 바깥 모서리의 구름 안개는 그대로예요.' },
+  { icon: '🐈', text: '신규 구역 고양이 4마리(포도·솔리·멜로·소다)와 마스코트 4마리(비커·모닥이·에코·픽셀)의 걷는 자세를 고쳤어요 — 왼쪽 앞발+오른쪽 뒷발 / 오른쪽 앞발+왼쪽 뒷발이 번갈아 나오는 교차 보행이에요.' }
 ];
 
 const { state: initialState, offlineReward: initialOffline } = loadState();

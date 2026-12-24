@@ -8,8 +8,10 @@ import {
   WORLD_RENDER_SCALE, WORLD_RENDER_WIDTH, WORLD_RENDER_HEIGHT,
   getZoneById, isZoneUnlocked, getNextLockedZone, canUnlockZone,
   getCameraBounds, getZonePreviewRect, clampCameraCenterToZones, getZoneIncomePerSec,
-  getCatZoneId, sanitizeZoneState, createDefaultZoneState
+  getCatZoneId, sanitizeZoneState, createDefaultZoneState,
+  getRoamZoneIds, getRoamAreaCount, getSeamMistCorners, SEAM_CORNER_ZONES
 } from '../js/zones.js';
+import { ROAM_CONNECTORS, isRoamWalkable, getRoamAreaAt, planRoamPath, getZoneWalkBounds } from '../js/worldCats.js';
 import { getIncomePerSec } from '../js/data.js';
 import { createInitialState, sanitizeLoadedState, importSaveCode, exportSaveCode } from '../js/storage.js';
 
@@ -432,4 +434,143 @@ test('v105 빈 무대 배경·적재적소 재배치: 모든 옵션의 실제 �
   assert.ok(tentWall.place.y < 650 && tentWall.place.w >= 800, 'camp garland span');
   const stagePro = getZoneById('karaoke').facilities.find(f => f.id === 'stage').options.find(o => o.id === 'karaoke_stage_pro');
   assert.ok(stagePro.place && stagePro.place.anchor === 'center' && stagePro.place.y < 600, 'disco ball hangs from roof');
+});
+
+// ── v106: 통합 자유 산책 · 내부 경계 안개 제거 · 교차 보행 프레임 ──
+
+test('v106 통합 자유 산책: 열린 존이 늘수록 마을과 이어진 산책 영역이 넓어지고, 잠긴 존은 막혀 있다', () => {
+  const onlyV = { unlockedZones: ['village'], ownedCats: ['mochi'] };
+  const withLab = { unlockedZones: ['village', 'lab'] };
+  const withAll = { unlockedZones: ['village', 'lab', 'tent', 'karaoke', 'arcade'] };
+  assert.deepEqual(getRoamZoneIds(onlyV), ['village']);
+  assert.deepEqual(getRoamZoneIds(withLab), ['village', 'lab']);
+  assert.equal(getRoamAreaCount(withAll), 5);
+
+  // 마을 중앙 산책로(스폰 지점)는 기본부터 걸을 수 있다
+  const spawn = { x: VILLAGE_X + 1150, y: VILLAGE_Y + 822 };
+  assert.ok(isRoamWalkable(spawn.x, spawn.y, onlyV));
+  assert.equal(getRoamAreaAt(spawn.x, spawn.y, withLab), 'village');
+
+  // 동쪽 실험실: 잠겨 있으면 못 걷고, 열면 마을에서 경로가 이어진다 (범위가 겹쳐 바로 연결)
+  const labZone = getZoneById('lab');
+  const labPt = { x: labZone.x + 900, y: labZone.y + 900 };
+  assert.equal(isRoamWalkable(labPt.x, labPt.y, onlyV), false);
+  assert.ok(isRoamWalkable(labPt.x, labPt.y, withLab));
+  assert.equal(getRoamAreaAt(labPt.x, labPt.y, withLab), 'lab');
+  assert.equal(planRoamPath(spawn.x, spawn.y, labPt.x, labPt.y, onlyV), null);
+  const pLab = planRoamPath(spawn.x, spawn.y, labPt.x, labPt.y, withLab);
+  assert.ok(pLab && pLab.length >= 1, 'village -> lab path');
+  const lastLab = pLab[pLab.length - 1];
+  assert.ok(Math.abs(lastLab.x - labPt.x) < 0.01 && Math.abs(lastLab.y - labPt.y) < 0.01);
+
+  // 서쪽 캠핑장도 범위가 겹쳐 연결된다
+  const tentZone = getZoneById('tent');
+  const tentPt = { x: tentZone.x + 900, y: tentZone.y + 900 };
+  const withTent = { unlockedZones: ['village', 'tent'] };
+  assert.ok(isRoamWalkable(tentPt.x, tentPt.y, withTent));
+  assert.ok(planRoamPath(spawn.x, spawn.y, tentPt.x, tentPt.y, withTent), 'village -> tent path');
+  assert.equal(isRoamWalkable(tentPt.x, tentPt.y, onlyV), false);
+
+  // 북(노래방)·남(게임존)은 숲길 커넥터로 마을과 이어진다
+  for (const [id, pt] of [['karaoke', { x: 2420, y: 800 }], ['arcade', { x: 2500, y: 2700 }]]) {
+    const st = { unlockedZones: ['village', id] };
+    const zone = getZoneById(id);
+    const b = getZoneWalkBounds(id);
+    assert.ok(pt.x >= b.x1 && pt.x <= b.x2 && pt.y >= b.y1 && pt.y <= b.y2, `${id} target in walk bounds`);
+    assert.equal(isRoamWalkable(pt.x, pt.y, onlyV), false, `${id} locked`);
+    assert.ok(isRoamWalkable(pt.x, pt.y, st), `${id} unlocked`);
+    assert.equal(getRoamAreaAt(pt.x, pt.y, st), id);
+    const path = planRoamPath(spawn.x, spawn.y, pt.x, pt.y, st);
+    assert.ok(path && path.length >= 1, `${id} connected to village`);
+    const c = ROAM_CONNECTORS[id];
+    assert.ok(c && c.x1 < c.x2 && c.y1 < c.y2, `${id} connector`);
+    // 경로가 지나는 실선 구간을 따라가다 커넥터(숲길)를 통과하는지 확인
+    let prev = { x: spawn.x, y: spawn.y };
+    let crossesConnector = false;
+    for (const wp of path) {
+      const segLen = Math.hypot(wp.x - prev.x, wp.y - prev.y);
+      const n = Math.max(1, Math.ceil(segLen / 8));
+      for (let i = 0; i <= n; i++) {
+        const x = prev.x + (wp.x - prev.x) * i / n, y = prev.y + (wp.y - prev.y) * i / n;
+        if (x >= c.x1 - 1 && x <= c.x2 + 1 && y >= c.y1 - 1 && y <= c.y2 + 1) crossesConnector = true;
+      }
+      prev = wp;
+    }
+    assert.ok(crossesConnector, `${id} path uses connector`);
+    // 커넥터 밖의 중간 빈틈은 여전히 못 걷는다
+    assert.equal(isRoamWalkable(id === 'karaoke' ? 2400 : 2400, id === 'karaoke' ? 1200 : 2220, st), false);
+  }
+
+  // 예전 저장 데이터(catZones)는 그대로 보존되고, 배치 지정이 있어도 통합 산책을 막지 않는다
+  const legacy = { unlockedZones: ['village', 'lab'], catZones: { mochi: 'tent', podo: 'lab' } };
+  assert.deepEqual(getRoamZoneIds(legacy), ['village', 'lab']);
+  assert.equal(getCatZoneId(legacy, 'podo'), 'lab');
+});
+
+test('v106 내부 경계 정리: 열린 존은 마을과 맞닿은 변의 페더를 없앤 -open 배경을 쓰고, 잠긴 존·월드 모서리 안개는 유지', async () => {
+  for (const id of ['lab', 'camp', 'karaoke', 'arcade']) {
+    assert.ok(fs.existsSync(new URL(`../assets/zones/zone-${id}-open.webp`, import.meta.url)), `zone-${id}-open.webp`);
+  }
+  const alphaAt = async (src, x, y) => {
+    const img = new Image();
+    img.src = '/' + src;
+    await img.decode();
+    const cv = document.createElement('canvas'); cv.width = img.naturalWidth; cv.height = img.naturalHeight;
+    const cx = cv.getContext('2d'); cx.drawImage(img, 0, 0);
+    return cx.getImageData(x, y, 1, 1).data[3];
+  };
+  // [zone, 마을과 맞닿은 변의 한 점, 반대쪽(월드 외곽) 변의 한 점]
+  const cases = [
+    ['lab', [2, 378], [1077, 378]],
+    ['camp', [1077, 378], [2, 378]],
+    ['karaoke', [540, 753], [540, 2]],
+    ['arcade', [540, 2], [540, 753]]
+  ];
+  for (const [id, inner, outer] of cases) {
+    assert.ok(await alphaAt(`assets/zones/zone-${id}.webp`, inner[0], inner[1]) < 30, `${id} 기본 배경은 내부 변이 투명`);
+    assert.ok(await alphaAt(`assets/zones/zone-${id}-open.webp`, inner[0], inner[1]) > 240, `${id} -open 배경은 내부 변이 불투명`);
+    assert.ok(await alphaAt(`assets/zones/zone-${id}-open.webp`, outer[0], outer[1]) < 30, `${id} -open 배경도 바깥 변은 페더 유지`);
+  }
+  // seam-mist: 모서리에 맞닿은 두 존이 모두 열렸을 때만 걷는다
+  assert.deepEqual(SEAM_CORNER_ZONES.ne, ['lab', 'karaoke']);
+  assert.deepEqual(getSeamMistCorners({ unlockedZones: ['village'] }).sort(), ['ne', 'nw', 'se', 'sw']);
+  assert.deepEqual(getSeamMistCorners({ unlockedZones: ['village', 'lab'] }).sort(), ['ne', 'nw', 'se', 'sw']);
+  assert.deepEqual(getSeamMistCorners({ unlockedZones: ['village', 'lab', 'tent', 'karaoke'] }).sort(), ['se', 'sw']);
+  assert.deepEqual(getSeamMistCorners({ unlockedZones: ['village', 'lab', 'tent', 'karaoke', 'arcade'] }), []);
+});
+
+test('v106 교차 보행: 신규 고양이·마스코트 8종의 walk_a ↔ walk_b가 대각선 교차 보행으로 갈린다', async () => {
+  const NAMES = ['podo', 'soli', 'melo', 'soda', 'mascot-lab', 'mascot-camp', 'mascot-karaoke', 'mascot-arcade'];
+  const loadAlpha = async (src) => {
+    const img = new Image(); img.src = '/' + src; await img.decode();
+    const cv = document.createElement('canvas'); cv.width = 320; cv.height = 320;
+    const cx = cv.getContext('2d'); cx.drawImage(img, 0, 0, 320, 320);
+    const d = cx.getImageData(0, 0, 320, 320).data;
+    const out = new Uint8Array(320 * 320);
+    for (let i = 0; i < out.length; i++) out[i] = d[i * 4 + 3];
+    return out;
+  };
+  const bandDiff = (A, B, x0, x1, y0 = 250, y1 = 315) => {
+    let n = 0;
+    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
+      const i = y * 320 + x;
+      if ((A[i] > 60) !== (B[i] > 60)) n++;
+    }
+    return n;
+  };
+  const bottomIn = (A, x0, x1) => {
+    for (let y = 319; y >= 0; y--) for (let x = x0; x < x1; x++) if (A[y * 320 + x] > 60) return y;
+    return -1;
+  };
+  for (const n of NAMES) {
+    const A = await loadAlpha(`assets/zones/cats/poses/${n}_walk_a.webp`);
+    const B = await loadAlpha(`assets/zones/cats/poses/${n}_walk_b.webp`);
+    // 앞뒤 실루엣이 확실히 다르다: 근측 뒷다리·근측 앞다리·그 사이가 넓게 갈린다
+    assert.ok(bandDiff(A, B, 0, 100) >= 1200, `${n} 근측 뒷다리 교차`);
+    assert.ok(bandDiff(A, B, 155, 225) >= 700, `${n} 근측 앞다리 교차`);
+    assert.ok(bandDiff(A, B, 100, 155) >= 250, `${n} 뒷다리 사이 교차`);
+    // walk_a는 근측 뒷발이 들려 있고, walk_b는 근측 뒷발이 땅에 닿아 있다
+    assert.ok(bottomIn(A, 0, 100) <= 300, `${n} walk_a 근측 뒷발 들림 y=${bottomIn(A, 0, 100)}`);
+    assert.ok(bottomIn(B, 0, 100) >= 305, `${n} walk_b 근측 뒷발 착지 y=${bottomIn(B, 0, 100)}`);
+  }
 });

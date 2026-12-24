@@ -10645,7 +10645,14 @@ body.room-split-open .decor-grid > .decor-card .decor-btn {
   display: none !important;
 }
 
-/* 중앙 마을 배경: 알파 페더를 구운 개별 <img> (캔버스 CSS background 아님) */
+/* 중앙 마을 배경: 알파 페더를 구운 개별 <img> (캔버스 CSS background 아님)
+   v106: 마을 배경을 산책 고양이(z10) 아래·존 배경(z5) 위(z9)로 옮겨 — 마을/구역 경계의
+   페더·안개가 고양이를 가리지 않고, 마을 안 산책 고양이도 배경에 묻히지 않게 한다 */
+.village-bg-layer {
+  position: absolute;
+  z-index: 9;
+  pointer-events: none;
+}
 .village-bg-img {
   position: absolute;
   left: 0;
@@ -12790,7 +12797,8 @@ button.zone-mascot:focus-visible { outline: 3px solid #E2A84C; outline-offset: 4
 }
 .zone-fog { inset: 0; }
 .zone-mist-rims { inset: 0; }
-.village-mist-layer { z-index: 11; }
+/* v106: 외곽 안개 림은 고양이(z10) 아래(z9)로 — 안개가 산책 고양이를 가리지 않는다 */
+.village-mist-layer { z-index: 9; }
 
 .mist-edge {
   position: absolute;
@@ -13190,6 +13198,65 @@ button.zone-mascot.room-cat-actor {
 
 /* ----- 4) 존 이벤트 칩은 간판·마스코트 위로 ----- */
 .zone-event-chip { z-index: 2601; }
+
+/* v106: 존 기능 메뉴 — 통합 자유 산책 안내 카드 */
+.zone-roam-info {
+  margin: 4px 0 12px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  border: 1.5px solid #C9A37D;
+  background: linear-gradient(180deg, #FFFCF5 0%, #F7E9CF 100%);
+  color: #3D210E;
+}
+.zone-roam-info p {
+  margin: 0 0 8px;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: #5C381E;
+  word-break: keep-all;
+}
+.zone-roam-info p strong { color: #8A5A32; }
+.zone-roam-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.zone-roam-stat {
+  flex: 1 1 140px;
+  padding: 7px 10px;
+  border-radius: 12px;
+  background: #FFF6E4;
+  border: 1.5px solid #D9B98C;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #6B4A2A;
+  text-align: center;
+  white-space: nowrap;
+}
+.zone-roam-stat strong { color: #3D210E; font-size: 14px; }
+.zone-roam-areas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-bottom: 6px;
+}
+.zone-roam-area {
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1.5px solid #D9B98C;
+  background: #FFFBF2;
+  font-size: 12px;
+  font-weight: 700;
+  color: #5C381E;
+  white-space: nowrap;
+}
+.zone-roam-area.is-here {
+  border-color: #8A5D38;
+  background: #F1DDB8;
+  color: #3D210E;
+}
+.zone-roam-note { display: block; font-size: 11.5px; color: #7A5C40; }
 
 /* ----- 5) 존 기능 메뉴 타일 (원목 간판 클릭 → 모달 상단) ----- */
 .zp-menu {

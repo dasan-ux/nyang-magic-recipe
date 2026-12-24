@@ -1,5 +1,5 @@
-const CACHE_NAME = 'nyang-magic-recipe-v105';
-// v105: 4개 존 빈 무대 배경 4종 재제작 · 아이템 알파/흰 테두리 정리 · 실제 지형에 맞춘 적재적소 1:1 재배치 · 옵션별 예외 배치. 구버전 캐시는 activate에서 삭제된다.
+const CACHE_NAME = 'nyang-magic-recipe-v106';
+// v106: 통합 자유 산책(마을+열린 모든 존) · 내부 경계 안개 제거(열린 존 -open 배경) · 신규 고양이·마스코트 교차 보행 프레임. 구버전 캐시는 activate에서 삭제된다.
 const ASSETS = [
   './',
   './index.html',
@@ -112,6 +112,10 @@ const ASSETS = [
   './assets/zones/zone-camp.webp',
   './assets/zones/zone-karaoke.webp',
   './assets/zones/zone-arcade.webp',
+  './assets/zones/zone-lab-open.webp',
+  './assets/zones/zone-camp-open.webp',
+  './assets/zones/zone-karaoke-open.webp',
+  './assets/zones/zone-arcade-open.webp',
   './assets/zones/icons/arcade-cabinet.webp',
   './assets/zones/icons/campfire.webp',
   './assets/zones/icons/claw-machine.webp',

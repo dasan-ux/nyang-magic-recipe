@@ -1,9 +1,10 @@
 // 냥이네 마법의 레시피 - v79: 마을 전체 배경 자유 산책 고양이들
-// 입양(수집)한 고양이 전원이 셰어하우스 밖 마을 전체(잔디·연못가·오솔길·가마솥 광장·우체통·정원)를
-// 걷고 달리고 낮잠 자며 살아 움직이는 레이어. 기존 room-cat-actor 포즈/의상 CSS를 그대로 재사용한다.
+// v106: 통합 자유 산책 — 존별 고양이 따로 배치를 없애고, 수집한 모든 고양이가
+// 중앙 마을 + 지금 열린 모든 존(실험실·캠핑장·노래방·게임존)을 하나의 산책 구역으로 자유롭게 오간다.
+// 입양(수집)한 고양이 전원이 걷고 달리고 낮잠 자며 살아 움직이는 레이어. 기존 room-cat-actor 포즈/의상 CSS를 그대로 재사용한다.
 import { CATS, getCatDisplayName } from './data.js';
 import { render3DCatActorInner } from './art/cats.js';
-import { getZoneById, getCatZoneId, VILLAGE_X, VILLAGE_Y } from './zones.js';
+import { getZoneById, getRoamZoneIds, VILLAGE_X, VILLAGE_Y, TOTAL_WORLD_WIDTH, TOTAL_WORLD_HEIGHT } from './zones.js';
 
 const WORLD_W = 1800;
 const WORLD_H = 1260;
@@ -63,6 +64,7 @@ let layerEl = null;
 let fxEl = null;           // 반응(말풍선·하트) 전용 레이어 — 건물·랜드마크(z12~15) 위에 떠야 가려지지 않는다
 const actors = new Map(); // catId -> { el, st, costume, name }
 let layerPaused = false;
+let roamState = null;      // v106: 지금 산책 가능한 구역(열린 존) 판정에 쓰는 최신 게임 상태
 
 function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
 // v97: 새로 만든 고양이 요소의 포즈 이미지를 즉시 디코드해 첫 프레임 깜빡임을 막는다
@@ -79,22 +81,30 @@ function escapeHtml(v) {
     .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
 
-// v84: 존별 산책 범위. 마을은 기존 장애물 규칙, 확장 존은 존 경계 안쪽 열린 공간.
+// v106: 존별 산책 범위. 마을은 기존 장애물 규칙, 확장 존은 존 경계 안쪽 열린 공간.
 export function getZoneWalkBounds(zoneId) {
   const zone = getZoneById(zoneId);
   if (!zone || zoneId === 'village') return WALK_BOUNDS;
   return { x1: zone.x + 80, x2: zone.x + zone.width - 80, y1: zone.y + 430, y2: zone.y + 1105 };
 }
 
-export function isWorldCatWalkable(x, y, zoneId = 'village') {
-  if (zoneId && zoneId !== 'village') {
-    const b = getZoneWalkBounds(zoneId);
-    if (x < b.x1 || x > b.x2 || y < b.y1 || y > b.y2) return false;
-    const zone = getZoneById(zoneId);
-    // 존 안내판(상단 중앙)과 시설 슬롯 자리를 피해 다닌다
-    if (x >= zone.x + zone.width * 0.32 && x <= zone.x + zone.width * 0.68 && y <= zone.y + 560) return false;
-    return true;
+// v106: 북(노래방)·남(게임존) 존의 산책 범위는 마을 산책 범위와 살짝 떨어져 있어서,
+// 그 사이를 이어 주는 '숲길' 커넥터를 둔다. (동·서 존은 범위가 이미 겹쳐 있어 커넥터 불필요)
+// 커넥터 안이라도 마을 쪽에 걸친 부분은 마을 장애물(연못·가마솥 등)을 그대로 피한다.
+const KARAOKE_ZONE = getZoneById('karaoke');
+const ARCADE_ZONE = getZoneById('arcade');
+export const ROAM_CONNECTORS = {
+  karaoke: {
+    x1: VILLAGE_X + 120, x2: VILLAGE_X + 580,
+    y1: (KARAOKE_ZONE?.y || 0) + 1105, y2: WALK_BOUNDS.y1 + 48
+  },
+  arcade: {
+    x1: VILLAGE_X + 1440, x2: VILLAGE_X + 1715,
+    y1: WALK_BOUNDS.y2 - 45, y2: (ARCADE_ZONE?.y ?? (VILLAGE_Y + 1260)) + 460
   }
+};
+
+function isVillageWalkable(x, y) {
   if (x < WALK_BOUNDS.x1 || x > WALK_BOUNDS.x2 || y < WALK_BOUNDS.y1 || y > WALK_BOUNDS.y2) return false;
   for (let i = 0; i < OBSTACLE_RECTS.length; i++) {
     const r = OBSTACLE_RECTS[i];
@@ -107,6 +117,49 @@ export function isWorldCatWalkable(x, y, zoneId = 'village') {
     if (dx * dx + dy * dy < c.r * c.r) return false;
   }
   return true;
+}
+
+function isZoneWalkable(zone, x, y) {
+  if (!zone) return false;
+  const b = getZoneWalkBounds(zone.id);
+  const inSign = x >= zone.x + zone.width * 0.32 && x <= zone.x + zone.width * 0.68 && y <= zone.y + 560;
+  if (x >= b.x1 && x <= b.x2 && y >= b.y1 && y <= b.y2) return !inSign;
+  const c = ROAM_CONNECTORS[zone.id];
+  if (c && x >= c.x1 && x <= c.x2 && y >= c.y1 && y <= c.y2) {
+    if (inSign) return false;
+    // 마을과 겹치는 구간은 마을 장애물 규칙을 따른다
+    if (x >= WALK_BOUNDS.x1 && x <= WALK_BOUNDS.x2 && y >= WALK_BOUNDS.y1 && y <= WALK_BOUNDS.y2) return isVillageWalkable(x, y);
+    return true;
+  }
+  return false;
+}
+
+// (구 API 호환) 단일 zoneId 기준 산책 가능 판정
+export function isWorldCatWalkable(x, y, zoneId = 'village') {
+  if (zoneId && zoneId !== 'village') return isZoneWalkable(getZoneById(zoneId), x, y);
+  return isVillageWalkable(x, y);
+}
+
+// v106: 통합 산책 — 중앙 마을 + 지금 열린 모든 존을 하나의 연결된 산책 영역으로 판정한다.
+export function isRoamWalkable(x, y, state) {
+  if (isVillageWalkable(x, y)) return true;
+  const ids = getRoamZoneIds(state);
+  for (const id of ids) {
+    if (id === 'village') continue;
+    const zone = getZoneById(id);
+    if (zone && isZoneWalkable(zone, x, y)) return true;
+  }
+  return false;
+}
+
+// 이 좌표가 어느 산책 구역(마을/존)에 속하는지
+export function getRoamAreaAt(x, y, state) {
+  const ids = getRoamZoneIds(state);
+  for (const id of ids) {
+    if (id === 'village') continue;
+    if (isZoneWalkable(getZoneById(id), x, y)) return id;
+  }
+  return 'village';
 }
 
 function depthScale(y, bounds = WALK_BOUNDS) {
@@ -141,6 +194,157 @@ function attachFxLayerToCanvas() {
 
 function isLive(app) {
   return !!(app && app.activeTab === 'room' && !app.showDecorPanel && !app.showSnacks);
+}
+
+// ─────────────────────────────────────────────────────────────
+// v106: 통합 산책 경로 계획 — 마을+열린 존 전체를 작은 격자로 BFS 탐색
+//   · 존이 열리지 않은 곳은 walkable=false 라서 자연스럽게 피해 간다
+//   · 북/남 존은 ROAM_CONNECTORS(숲길)로 마을과 이어진다
+// ─────────────────────────────────────────────────────────────
+const PATH_CELL = 70;
+const gridCache = new Map(); // key(열린 존 목록) -> { cols, rows, walk }
+
+function getWalkGrid(state) {
+  const key = getRoamZoneIds(state).join(',');
+  let g = gridCache.get(key);
+  if (g) return g;
+  const cols = Math.ceil(TOTAL_WORLD_WIDTH / PATH_CELL);
+  const rows = Math.ceil(TOTAL_WORLD_HEIGHT / PATH_CELL);
+  const walk = new Uint8Array(cols * rows);
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const x = (c + 0.5) * PATH_CELL, y = (r + 0.5) * PATH_CELL;
+      if (isRoamWalkable(x, y, state)) walk[r * cols + c] = 1;
+    }
+  }
+  g = { cols, rows, walk };
+  gridCache.set(key, g);
+  if (gridCache.size > 6) gridCache.delete(gridCache.keys().next().value);
+  return g;
+}
+
+function lineWalkable(x1, y1, x2, y2, state) {
+  const d = Math.hypot(x2 - x1, y2 - y1);
+  const steps = Math.max(1, Math.ceil(d / 14));
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    if (!isRoamWalkable(x1 + (x2 - x1) * t, y1 + (y2 - y1) * t, state)) return false;
+  }
+  return true;
+}
+
+function nearestWalkCell(g, x, y) {
+  const c0 = clamp(Math.floor(x / PATH_CELL), 0, g.cols - 1);
+  const r0 = clamp(Math.floor(y / PATH_CELL), 0, g.rows - 1);
+  for (let rad = 0; rad <= 4; rad++) {
+    let best = -1, bestD = Infinity;
+    for (let r = r0 - rad; r <= r0 + rad; r++) {
+      for (let c = c0 - rad; c <= c0 + rad; c++) {
+        if (r < 0 || c < 0 || r >= g.rows || c >= g.cols) continue;
+        if (!g.walk[r * g.cols + c]) continue;
+        const dx = (c + 0.5) * PATH_CELL - x, dy = (r + 0.5) * PATH_CELL - y;
+        const dd = dx * dx + dy * dy;
+        if (dd < bestD) { bestD = dd; best = r * g.cols + c; }
+      }
+    }
+    if (best >= 0) return best;
+  }
+  return -1;
+}
+
+// 시작→목표 격자 BFS 경로를 찾아 '보이는 직선 구간'만 남긴 웨이포인트 배열로 돌려준다
+export function planRoamPath(fromX, fromY, toX, toY, state) {
+  if (!state) return null;
+  if (lineWalkable(fromX, fromY, toX, toY, state)) return [{ x: toX, y: toY }];
+  const g = getWalkGrid(state);
+  const s = nearestWalkCell(g, fromX, fromY);
+  const e = nearestWalkCell(g, toX, toY);
+  if (s < 0 || e < 0) return null;
+  if (s === e) return lineWalkable(fromX, fromY, toX, toY, state) ? [{ x: toX, y: toY }] : null;
+  const { cols, rows, walk } = g;
+  const prev = new Int32Array(cols * rows).fill(-1);
+  const seen = new Uint8Array(cols * rows);
+  const queue = new Int32Array(cols * rows);
+  let qh = 0, qt = 0;
+  queue[qt++] = s; seen[s] = 1; prev[s] = s;
+  let found = false;
+  while (qh < qt) {
+    const cur = queue[qh++];
+    if (cur === e) { found = true; break; }
+    const cr = Math.floor(cur / cols), cc = cur % cols;
+    for (let dr = -1; dr <= 1; dr++) {
+      for (let dc = -1; dc <= 1; dc++) {
+        if (!dr && !dc) continue;
+        const nr = cr + dr, nc = cc + dc;
+        if (nr < 0 || nc < 0 || nr >= rows || nc >= cols) continue;
+        const ni = nr * cols + nc;
+        if (seen[ni] || !walk[ni]) continue;
+        // 대각선은 양옆 직교 칸도 열려 있어야 지나간다(모서리 끼임 방지)
+        if (dr && dc && (!walk[cr * cols + nc] || !walk[nr * cols + cc])) continue;
+        seen[ni] = 1; prev[ni] = cur; queue[qt++] = ni;
+      }
+    }
+  }
+  if (!found) return null;
+  const cells = [];
+  for (let cur = e; ; cur = prev[cur]) {
+    cells.push(cur);
+    if (cur === s) break;
+  }
+  cells.reverse();
+  const pts = [{ x: fromX, y: fromY }];
+  for (const ci of cells) pts.push({ x: (ci % cols + 0.5) * PATH_CELL, y: (Math.floor(ci / cols) + 0.5) * PATH_CELL });
+  pts.push({ x: toX, y: toY });
+  // 직선 가시성으로 웨이포인트 단순화
+  const out = [];
+  let i = 0;
+  while (i < pts.length - 1) {
+    let j = pts.length - 1;
+    while (j > i + 1 && !lineWalkable(pts[i].x, pts[i].y, pts[j].x, pts[j].y, state)) j--;
+    out.push({ x: pts[j].x, y: pts[j].y });
+    i = j;
+  }
+  return out.length ? out : null;
+}
+
+function randomPointInArea(areaId, state) {
+  const b = getZoneWalkBounds(areaId);
+  for (let i = 0; i < 60; i++) {
+    const x = b.x1 + 16 + Math.random() * (b.x2 - b.x1 - 32);
+    const y = b.y1 + 16 + Math.random() * (b.y2 - b.y1 - 32);
+    if (!isRoamWalkable(x, y, state)) continue;
+    if (getRoamAreaAt(x, y, state) !== areaId) continue;
+    return { x, y };
+  }
+  return null;
+}
+
+// 열린 구역 중 다른 곳으로 산책 여행을 떠난다 (마을 ⇄ 열린 존, 열린 존 ⇄ 다른 열린 존)
+function startRoamTravel(a, now, isNight) {
+  const state = roamState;
+  if (!state) return false;
+  const ids = getRoamZoneIds(state);
+  const st = a.st;
+  const curArea = getRoamAreaAt(st.x, st.y, state);
+  const dests = ids.filter(id => id !== curArea);
+  if (!dests.length) return false;
+  // 밤에는 조금 더 가까이/늦게 움직이도록 목적지는 그대로, 확률만 조절
+  const dest = dests[Math.floor(Math.random() * dests.length)];
+  const target = randomPointInArea(dest, state);
+  if (!target) return false;
+  const path = planRoamPath(st.x, st.y, target.x, target.y, state);
+  if (!path || !path.length) return false;
+  let total = 0, px = st.x, py = st.y;
+  for (const p of path) { total += Math.hypot(p.x - px, p.y - py); px = p.x; py = p.y; }
+  st.path = path;
+  st.travelTo = dest;
+  st.tx = path[0].x;
+  st.ty = path[0].y;
+  if (Math.abs(path[0].x - st.x) > 0.5) st.facing = path[0].x >= st.x ? 1 : -1;
+  const isRun = total > 700 && Math.random() < (isNight ? 0.25 : 0.6);
+  if (isRun) setPose(a, 'run', '💨', now + Math.max(6000, (total / RUN_SPEED) * 1000 + 3000));
+  else setPose(a, 'walk', '', now + Math.max(8000, (total / WALK_SPEED) * 1000 + 3000));
+  return true;
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -182,7 +386,9 @@ function setPose(a, state, emote, until) {
 
 function startWalk(a, now, minD, maxD, isRun) {
   const st = a.st;
-  const t = pickTarget(st.x, st.y, minD, maxD, a.zoneId || 'village', a.isWalkable || null);
+  st.path = null;
+  st.travelTo = null;
+  const t = pickTarget(st.x, st.y, minD, maxD, 'village', a.isWalkable || null);
   if (!t) {
     setPose(a, 'idle', '', now + 700 + Math.random() * 700);
     return;
@@ -202,14 +408,17 @@ function decideNext(a, now, period) {
   const r = Math.random();
   const isNight = period === 'night';
   const isSunset = period === 'sunset';
+  // v106: roam = 열린 다른 구역으로 떠나는 긴 산책 여행
   const weights = isNight
-    ? { walk: 0.34, run: 0.08, idle: 0.06, wink: 0.06, groom: 0.05, stretch: 0.05, sleep: 0.36 }
-    : { walk: 0.44, run: 0.12, idle: 0.08, wink: 0.10, groom: 0.07, stretch: 0.05, sleep: isSunset ? 0.14 : 0.10 };
+    ? { roam: 0.05, walk: 0.30, run: 0.07, idle: 0.05, wink: 0.06, groom: 0.05, stretch: 0.04, sleep: 0.36 }
+    : { roam: 0.12, walk: 0.36, run: 0.10, idle: 0.07, wink: 0.09, groom: 0.07, stretch: 0.05, sleep: isSunset ? 0.13 : 0.09 };
 
   let acc = 0;
   const pick = (key) => { acc += weights[key]; return r < acc; };
 
-  if (pick('walk')) {
+  if (pick('roam')) {
+    if (a.fixedLane || !startRoamTravel(a, now, isNight)) startWalk(a, now, 110, 330, false);
+  } else if (pick('walk')) {
     startWalk(a, now, 110, 330, false);
   } else if (pick('run')) {
     startWalk(a, now, 180, 430, true);
@@ -240,28 +449,35 @@ function stepActor(a, dt, now, period) {
   }
 
   if (st.state === 'walk' || st.state === 'run') {
+    if (st.path && st.path.length) { st.tx = st.path[0].x; st.ty = st.path[0].y; }
     const dx = st.tx - st.x;
     const dy = st.ty - st.y;
     const dist = Math.hypot(dx, dy);
     const speed = st.state === 'run' ? RUN_SPEED : WALK_SPEED;
     const stepLen = speed * dt;
 
-    if (dist <= 1.5 || now >= st.until) {
+    if (dist <= stepLen + 0.4 || (!st.path && (dist <= 1.5 || now >= st.until))) {
       if (dist <= stepLen + 1) { st.x = st.tx; st.y = st.ty; }
-      setPose(a, 'idle', '', now + 220 + Math.random() * 420);
-      return;
-    }
-    if (dist <= stepLen) {
-      st.x = st.tx;
-      st.y = st.ty;
+      if (st.path && st.path.length) {
+        st.path.shift();
+        if (st.path.length) {
+          // 여행 계속 — 다음 웨이포인트로
+          if (Math.abs(st.path[0].x - st.x) > 0.5) st.facing = st.path[0].x >= st.x ? 1 : -1;
+          if (st.until < now + 1500) st.until = now + 1500;
+          return;
+        }
+        st.path = null;
+        if (st.travelTo) { st.areaId = st.travelTo; st.travelTo = null; }
+      }
       setPose(a, 'idle', '', now + 220 + Math.random() * 420);
       return;
     }
     const nx = st.x + (dx / dist) * stepLen;
     const ny = st.y + (dy / dist) * stepLen;
-    const canWalk = a.isWalkable ? a.isWalkable(nx, ny) : isWorldCatWalkable(nx, ny, a.zoneId || 'village');
+    const canWalk = a.isWalkable ? a.isWalkable(nx, ny) : isRoamWalkable(nx, ny, roamState);
     if (!canWalk) {
-      // 장애물에 막히면 현재 자리에서 새 목표로 방향을 튼다
+      // 장애물에 막히면: 여행 중이면 다음 웨이포인트로 넘기고, 아니면 새 목표로 방향을 튼다
+      if (st.path && st.path.length > 1) { st.path.shift(); return; }
       const wasRun = st.state === 'run';
       startWalk(a, now, 90, wasRun ? 300 : 230, wasRun);
       return;
@@ -315,14 +531,7 @@ function applyActorTransform(a) {
   }
 }
 
-function zoneSpawnPoint(zoneId, idx) {
-  const zone = getZoneById(zoneId);
-  const offsets = [[-320, 900], [0, 980], [320, 900], [-180, 1040], [180, 1040], [-420, 1020], [420, 1020], [0, 860]];
-  const [ox, oy] = offsets[idx % offsets.length];
-  return [zone.x + zone.width / 2 + ox, zone.y + oy];
-}
-
-function createActor(catId, cat, costume, dispName, idx, now, zoneId = 'village') {
+function createActor(catId, cat, costume, dispName, idx, now) {
   const el = document.createElement('div');
   el.className = 'room-cat-actor world-cat-actor state-idle';
   el.dataset.worldCatId = catId;
@@ -336,22 +545,26 @@ function createActor(catId, cat, costume, dispName, idx, now, zoneId = 'village'
   el.innerHTML = buildActorInner(catId, dispName, costume);
   decodePoseImages(el);
 
-  const bounds = getZoneWalkBounds(zoneId);
-  const spawn = zoneId === 'village' ? SPAWN_POINTS[idx % SPAWN_POINTS.length] : zoneSpawnPoint(zoneId, idx);
-  let sx = clamp(spawn[0] + (Math.random() - 0.5) * 28, bounds.x1 + 10, bounds.x2 - 10);
-  let sy = clamp(spawn[1] + (Math.random() - 0.5) * 22, bounds.y1 + 10, bounds.y2 - 10);
-  if (!isWorldCatWalkable(sx, sy, zoneId)) { sx = spawn[0]; sy = spawn[1]; }
+  // v106: 모든 고양이는 마을에서 출발해 열린 모든 존을 자유롭게 오간다
+  // (8마리 넘으면 같은 스폰 자리를 나눠 쓰므로 겹치지 않게 더 흩어 놓는다)
+  const bounds = WALK_BOUNDS;
+  const spawn = SPAWN_POINTS[idx % SPAWN_POINTS.length];
+  const spread = 1 + Math.floor(idx / SPAWN_POINTS.length) * 1.6;
+  let sx = clamp(spawn[0] + (Math.random() - 0.5) * 28 * spread, bounds.x1 + 10, bounds.x2 - 10);
+  let sy = clamp(spawn[1] + (Math.random() - 0.5) * 22 * spread, bounds.y1 + 10, bounds.y2 - 10);
+  if (!isRoamWalkable(sx, sy, roamState)) { sx = spawn[0]; sy = spawn[1]; }
 
   const a = {
     el,
     st: {
       x: sx, y: sy, tx: sx, ty: sy,
       facing: idx % 2 === 0 ? 1 : -1,
-      state: 'idle', emote: '', until: now, petUntil: 0
+      state: 'idle', emote: '', until: now, petUntil: 0,
+      path: null, travelTo: null, areaId: getRoamAreaAt(sx, sy, roamState)
     },
     costume: costume || 'none',
-    zoneId,
     bounds,
+    isWalkable: (x, y) => isRoamWalkable(x, y, roamState),
     name: dispName,
     poseClass: '',
     zi: -1,
@@ -392,6 +605,7 @@ function rebuildActor(a, cat, costume, dispName) {
 
 function syncActors(app) {
   const now = performance.now();
+  roamState = app.state;
   const owned = (app.state?.ownedCats || []).filter(id => CATS.some(c => c.id === id));
   const costumes = app.state?.catCostumes || {};
 
@@ -408,22 +622,11 @@ function syncActors(app) {
     if (!cat) return;
     const costume = costumes[catId] || 'none';
     const dispName = getCatDisplayName(cat, app.state);
-    const zoneId = getCatZoneId(app.state, catId);
     let a = actors.get(catId);
     if (!a) {
-      a = createActor(catId, cat, costume, dispName, idx, now, zoneId);
+      a = createActor(catId, cat, costume, dispName, idx, now);
       actors.set(catId, a);
       layerEl.appendChild(a.el);
-    } else if (a.zoneId !== zoneId) {
-      // v84: 배치 존이 바뀌면 새 존 스폰 지점으로 이동해 그 범위에서 산책
-      a.zoneId = zoneId;
-      const spawn = zoneId === 'village' ? SPAWN_POINTS[idx % SPAWN_POINTS.length] : zoneSpawnPoint(zoneId, idx);
-      a.st.x = spawn[0]; a.st.y = spawn[1]; a.st.tx = spawn[0]; a.st.ty = spawn[1];
-      a.st.petUntil = 0;
-      setPose(a, 'idle', '', now + 150);
-      startWalk(a, now, 110, 320, false);
-      if (a.costume !== costume || a.name !== dispName) rebuildActor(a, cat, costume, dispName);
-      else if (!a.el.isConnected) layerEl.appendChild(a.el);
     } else if (a.costume !== costume || a.name !== dispName) {
       rebuildActor(a, cat, costume, dispName);
     } else if (!a.el.isConnected) {
@@ -440,6 +643,7 @@ function syncActors(app) {
 // renderWorld()가 worldRoot.innerHTML을 갈아끼운 뒤 호출: 영속 레이어를 새 마운트 자리에 다시 붙인다
 export function mountWorldCats(rootEl, app) {
   if (!rootEl) return;
+  roamState = app?.state || roamState;
   ensureLayer();
   const mount = rootEl.querySelector('#worldCatsMount');
   if (mount) {
@@ -465,6 +669,7 @@ export function syncWorldCatsPaused(app) {
 // runCatMotionLoop에서 매 프레임 호출
 export function stepWorldCats(dt, now, app, period) {
   if (!layerEl) return;
+  if (app?.state) roamState = app.state;
   if (!isLive(app)) {
     if (!layerPaused) {
       layerPaused = true;
@@ -516,6 +721,7 @@ function createMascotActor(zoneId, el, now) {
   const a = {
     el,
     zoneId,
+    fixedLane: true,
     bounds: b,
     zBase: 0,
     isWalkable: (x, y) => x >= b.x1 && x <= b.x2 && y >= b.y1 && y <= b.y2,
@@ -634,7 +840,11 @@ export function getWorldCatDebug() {
     out[id] = {
       x: +a.st.x.toFixed(1), y: +a.st.y.toFixed(1),
       state: a.st.state, emote: a.st.emote,
-      facing: a.st.facing
+      facing: a.st.facing,
+      area: getRoamAreaAt(a.st.x, a.st.y, roamState),
+      areaStored: a.st.areaId || 'village',
+      travelTo: a.st.travelTo || null,
+      pathLeft: a.st.path ? a.st.path.length : 0
     };
   }
   return out;

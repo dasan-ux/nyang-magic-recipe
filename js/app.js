@@ -75,7 +75,7 @@ import { mountWorldCats, syncWorldCatsPaused, stepWorldCats, stepZoneMascots, re
 import { upgradeChristmasTree, CHRISTMAS_CAT_ID } from './christmas.js';
 
 // ===== 앱 버전 · 패치 노트 (새 버전 배포 시 APP_VERSION과 sw.js CACHE_NAME을 함께 올려요) =====
-const APP_VERSION = 'v107';
+const APP_VERSION = 'v108';
 const APP_VERSION_STORAGE_KEY = 'nyang_seen_version';
 const NEWS_DATE_STORAGE_KEY = 'nyang_last_news_date';
 const GUESTBOOK_NICK_KEY = 'nyang_guestbook_nick_v1';
@@ -83,6 +83,7 @@ const GUESTBOOK_CAT_KEY = 'nyang_guestbook_cat_v1';
 const PHOTO_FRAME_KEY = 'nyang_photo_frame_v1';
 const PHOTO_MEMO_KEY = 'nyang_photo_memo_v1';
 const PATCH_NOTES = [
+  { icon: '🔍', text: '화면 우측 확대/축소 바를 없앴어요 — 모바일은 두 손가락 핀치, PC는 마우스 휠로 그대로 조절할 수 있어요.' },
   { icon: '🎄', text: '크리스마스 기간 한정(12/24~12/31): 마을 크리스마스 트리를 키우면 수채화 산타냥이 가족이 돼요 — 4층 존 라운지와 통합 자유 산책을 함께 누벼요.' },
   { icon: '🎅', text: '산타냥을 수채화 6포즈(앉기·윙크·걷기 A/B 대각선 교차 보행·달리기·낮잠)로 새로 그렸어요.' },
   { icon: '🔥', text: '캠핑장 모닥불 앞·옆으로 모닥이 산책로와 깊이(z-index)를 맞췄어요 — 이제 모닥불에 가려지지 않고, 산책 고양이들도 모닥불 자리를 피해 지나가요.' },
@@ -333,40 +334,6 @@ function clampWorldCamera() {
   worldCam.y = c.y;
 }
 
-// v104: 축소·전체보기 컨트롤(슬라이더·＋/－ 버튼)을 카메라 배율과 동기화한다
-function syncZoomControl() {
-  const ctrl = document.getElementById('worldZoomCtrl');
-  if (!ctrl) return;
-  const slider = ctrl.querySelector('[data-world-zoom-slider]');
-  if (slider) {
-    const lo = getEffectiveMinScale();
-    const hi = worldCam.maxScale;
-    const loStr = lo.toFixed(3);
-    if (slider.min !== loStr) slider.min = loStr;
-    if (slider.max !== String(hi)) slider.max = String(hi);
-    if (slider.step !== '0.005') slider.step = '0.005';
-    if (document.activeElement !== slider) {
-      const cur = Math.max(lo, Math.min(hi, worldCam.scale)).toFixed(3);
-      if (slider.value !== cur) slider.value = cur;
-    }
-    slider.setAttribute('aria-valuetext', `${Math.round((worldCam.scale / hi) * 100)}%`);
-  }
-  const outBtn = ctrl.querySelector('[data-action="zoom-out"]');
-  if (outBtn) outBtn.disabled = worldCam.scale <= getEffectiveMinScale() + 0.003;
-  const inBtn = ctrl.querySelector('[data-action="zoom-in"]');
-  if (inBtn) inBtn.disabled = worldCam.scale >= worldCam.maxScale - 0.003;
-}
-
-// v104: 마을 + 열린 존 전체가 한눈에 들어오는 배율로 부드럽게 이동
-function zoomToFitAll() {
-  const b = getCameraBounds(app.state);
-  worldCam.vx = 0;
-  worldCam.vy = 0;
-  worldCam.targetScale = getEffectiveMinScale();
-  worldCam.targetX = (b.minX + b.maxX) / 2;
-  worldCam.targetY = (b.minY + b.maxY) / 2;
-}
-
 function applyWorldCamera() {
   const canvasEl = document.getElementById('worldCanvas');
   if (!canvasEl) return;
@@ -385,7 +352,6 @@ function applyWorldCamera() {
   const inv = 1 / WORLD_RENDER_SCALE;
   canvasEl.style.transformOrigin = '0 0';
   canvasEl.style.transform = `translate(${(tx * inv).toFixed(2)}px, ${(ty * inv).toFixed(2)}px) scale(${(worldCam.scale * inv).toFixed(5)})`;
-  syncZoomControl();
 }
 
 function focusWorldLandmark(key, customOffsetY = 0) {
@@ -516,7 +482,6 @@ function bindWorldCameraGestures() {
   worldRoot.addEventListener('touchstart', (e) => {
     if (!canInteractMap()) return;
     if (e.target.closest('input, textarea')) return;
-    if (e.target.closest('.world-zoom-ctrl')) return;   // v104: 축소 컨트롤은 팬/줌 제스처에서 제외
 
     worldCam.targetX = null;
     worldCam.targetY = null;
@@ -636,7 +601,6 @@ function bindWorldCameraGestures() {
   worldRoot.addEventListener('mousedown', (e) => {
     if (e.button !== 0 || !canInteractMap()) return;
     if (e.target.closest('input, textarea')) return;
-    if (e.target.closest('.world-zoom-ctrl')) return;   // v104: 축소 컨트롤은 드래그에서 제외
     worldCam.targetX = null;
     worldCam.targetY = null;
     worldCam.targetScale = null;
@@ -4727,21 +4691,6 @@ document.addEventListener('click', (e) => {
     audio.startBgm();
   }
 
-  // v104: 축소 슬라이더 — 드래그 중 카메라 배율을 바로 바꾼다 (화면 중심 기준)
-  document.addEventListener('input', (e) => {
-    const slider = e.target && e.target.closest ? e.target.closest('[data-world-zoom-slider]') : null;
-    if (!slider) return;
-    const s = Number(slider.value);
-    if (!Number.isFinite(s)) return;
-    worldCam.targetScale = null;
-    worldCam.targetX = null;
-    worldCam.targetY = null;
-    worldCam.vx = 0;
-    worldCam.vy = 0;
-    worldCam.scale = s;
-    applyWorldCamera();
-  });
-
   // 월드맵 드래그/핀치 직후 발생하는 오클릭 방지
   if (e.target.closest('#worldRoot') && Date.now() < worldCam.lastClickBlockedUntil) {
     return;
@@ -4802,23 +4751,6 @@ document.addEventListener('click', (e) => {
         audio.pop();
         focusWorldLandmark('room');
         return;
-
-      // v104: 모바일 화면 축소·확대·전체보기 컨트롤
-      case 'zoom-in':
-      case 'zoom-out': {
-        if (btn.disabled) return;
-        audio.pop();
-        worldCam.vx = 0;
-        worldCam.vy = 0;
-        zoomWorldBy(action === 'zoom-in' ? 1.22 : 1 / 1.22);
-        return;
-      }
-
-      case 'zoom-fit': {
-        audio.pop();
-        zoomToFitAll();
-        return;
-      }
 
       case 'open-cat-chat':
         audio.pop();

@@ -18,6 +18,7 @@ import {
   getZoneById, isZoneUnlocked, getNextLockedZone, canUnlockZone,
   getZoneIncomePerSec, getCatZoneId
 } from '../zones.js';
+import { isChristmasEventActive, getTreeStageInfo, getNextTreeCost, canMeetSanta, CHRISTMAS_PERIOD_LABEL, TREE_MAX_STAGE } from '../christmas.js';
 // v99: 존 전용 활동 버튼 칩 + 메인 마을 활성 버프 칩
 import { renderActiveBuffChips, ZONE_ACTIVITY_INFO, getZoneActivityChipBadge } from '../zoneActivities.js';
 // v101: 돌발 방문·깜짝 이벤트 — 존 안 참여 칩 + 메인 마을 1줄 안내 칩
@@ -582,6 +583,42 @@ function renderWorldZoomCtrl() {
     </div>`;
 }
 
+// 크리스마스 이벤트 모달 — 트리 장식 단계 올리기 + 산타냥 만나기
+export function renderChristmasModal(state) {
+  const info = getTreeStageInfo(state);
+  const cost = getNextTreeCost(state);
+  const owned = (state.ownedCats || []).includes('santany');
+  const meet = canMeetSanta(state);
+  const jelly = Math.floor(state.jelly || 0);
+  return `
+  <div class="modal-backdrop" data-modal-backdrop="true">
+    <div class="modal-card modal-pop christmas-modal" role="dialog" aria-label="크리스마스 이벤트">
+      <button type="button" class="icon-close-btn xmas-close" data-action="close-modal" aria-label="닫기">✕</button>
+      <div class="xmas-badge">🎄 기간 한정 · ${CHRISTMAS_PERIOD_LABEL}</div>
+      <h3>마을 크리스마스 트리 키우기</h3>
+      <div class="xmas-tree-wrap stage-${info.stage}">
+        <img src="${info.img}" alt="${info.name}" class="xmas-tree-img" draggable="false" />
+        ${info.stage >= 1 ? '<span class="xmas-orn o1">🎀</span><span class="xmas-orn o2">🔔</span>' : ''}
+        ${info.stage >= TREE_MAX_STAGE ? '<span class="xmas-orn star">⭐</span>' : ''}
+      </div>
+      <div class="xmas-stage-name">${info.name} <small>(${info.stage + 1}/${TREE_MAX_STAGE + 1}단계)</small></div>
+      <p class="modal-desc xmas-desc">${info.desc}</p>
+      <div class="xmas-progress">${[0,1,2,3].map(i => `<span class="${i <= info.stage ? 'on' : ''}"></span>`).join('')}</div>
+      ${cost !== null ? `
+        <button type="button" class="modal-primary-btn xmas-btn ${jelly >= cost ? '' : 'disabled'}" data-action="christmas-upgrade-tree">
+          🐾 젤리 ${formatNum(cost)}개로 장식하기 (보유 ${formatNum(jelly)})
+        </button>` : ''}
+      ${meet ? `
+        <div class="xmas-santa">
+          <img src="./assets/christmas/cat-santa-gift.svg" alt="산타냥" class="xmas-santa-img" draggable="false" />
+          <p>선물 상자를 안은 <strong>산타냥</strong>이 찾아왔어요!</p>
+          <button type="button" class="modal-primary-btn xmas-btn santa" data-action="christmas-meet-santa">🎁 산타냥 맞이하기</button>
+        </div>` : ''}
+      ${owned ? '<p class="xmas-owned">🎅 산타냥이 셰어하우스 가족이 됐어요. 4층 존 라운지에서 만나요!</p>' : (cost !== null ? '<p class="xmas-hint">트리를 완성하면 기간 한정 고양이 산타냥을 만날 수 있어요.</p>' : '')}
+    </div>
+  </div>`;
+}
+
 // 메인 2D 자유 탐색 월드맵 렌더러
 export function renderWorldMap(ctx) {
   const {
@@ -836,6 +873,23 @@ export function renderWorldMap(ctx) {
             <small>마을 이웃에게 한 줄</small>
           </div>
         </button>
+
+
+        ${isChristmasEventActive() ? (() => { const ti = getTreeStageInfo(state); return `
+        <button type="button" class="wm-landmark wm-xmas-spot stage-${ti.stage}"
+                style="left:1160px; top:840px;"
+                data-action="open-christmas" aria-label="크리스마스 트리 이벤트 열기">
+          ${canMeetSanta(state) ? '<span class="wm-alert-pill rose">산타냥 도착!</span>' : '<span class="wm-alert-pill amber">🎄 기간 한정</span>'}
+          <div class="wm-xmas-art">
+            <img src="${ti.img}" alt="${ti.name}" class="wm-xmas-tree-img" draggable="false" />
+            ${ti.stage >= 1 ? '<span class="xmas-orn o1">🎀</span><span class="xmas-orn o2">🔔</span>' : ''}
+            ${ti.stage >= TREE_MAX_STAGE ? '<span class="xmas-orn star">⭐</span><img src="./assets/christmas/cat-santa.svg" alt="산타냥" class="wm-xmas-cat-img" draggable="false" />' : ''}
+          </div>
+          <div class="wm-spot-label">
+            <strong>크리스마스 트리</strong>
+            <small>${ti.name} · 눌러서 장식하기</small>
+          </div>
+        </button>`; })() : ''}
 
         <!-- 8) 숲속 구석 비밀 이스터에그 반짝이 -->
         <button type="button" class="wm-secret-star" style="left:1540px; top:325px;"

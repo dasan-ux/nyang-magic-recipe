@@ -12,11 +12,15 @@ const ZONE_CAT_IMG = {
   soda: './assets/zones/cats/cat-soda.webp'
 };
 
+const EVENT_CAT_IMG = { santany: './assets/christmas/cat-santa.svg' };
 export function getCatImgPath(catId) {
-  return ZONE_CAT_IMG[catId] || `./assets/cats/${catId}.webp`;
+  return EVENT_CAT_IMG[catId] || ZONE_CAT_IMG[catId] || `./assets/cats/${catId}.webp`;
 }
 export const ZONE_CAT_IDS_ART = Object.keys(ZONE_CAT_IMG);
 export function getPoseImgPath(catId, pose) {
+  if (EVENT_CAT_IMG[catId]) {
+    return (pose === 'wink' || pose === 'run') ? './assets/christmas/cat-santa-gift.svg' : EVENT_CAT_IMG[catId];
+  }
   if (ZONE_CAT_IMG[catId]) {
     const p = ['sleep','wink','walk_a','walk_b','run'].includes(pose) ? pose : 'walk_a';
     return `./assets/zones/cats/poses/${catId}_${p}.webp`;
@@ -413,6 +417,14 @@ export const CAT_ANCHORS = {
   soda: {
     hat:     { x: 48.0, y: 10.5, s: 0.44, rot: 0 },
     ribbon:  { x: 59.0, y: 11.0, s: 0.35, rot: 22 },
+    flower:  { x: 48.0, y: 13.0, s: 0.47, rot: 0 },
+    glasses: { x: 48.0, y: 27.0, s: 0.42, rot: 0 },
+    neck:    { x: 48.0, y: 45.0, s: 0.50, rot: 0 },
+    aura:    { x: 48.0, y: 34.0, s: 0.92, rot: 0 }
+  },
+  santany: {
+    hat:     { x: 48.0, y: 10.5, s: 0.44, rot: 0 },
+    ribbon:  { x: 37.0, y: 11.0, s: 0.35, rot: -22 },
     flower:  { x: 48.0, y: 13.0, s: 0.47, rot: 0 },
     glasses: { x: 48.0, y: 27.0, s: 0.42, rot: 0 },
     neck:    { x: 48.0, y: 45.0, s: 0.50, rot: 0 },
@@ -1179,6 +1191,7 @@ function buildZonePoseSet(catId) {
   };
 }
 for (const id of ZONE_CAT_IDS_ART) POSE_SETS[id] = buildZonePoseSet(id);
+POSE_SETS.santany = buildZonePoseSet('santany');
 
 export const POSE_CAT_IDS = Object.keys(POSE_SETS);
 

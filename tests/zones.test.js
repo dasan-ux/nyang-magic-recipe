@@ -337,7 +337,7 @@ test('v94 존 고양이 포즈 + 4층 존 라운지', () => {
     assert.notEqual(getPoseImgPath(catId, 'run'), getPoseImgPath(catId, 'walk_a'));
   }
   const lounge = HOUSE_FLOORS.find(f => f.id === 'lounge');
-  assert.deepEqual(lounge.cats, ['podo', 'soli', 'melo', 'soda']);
+  assert.deepEqual(lounge.cats, ['podo', 'soli', 'melo', 'soda', 'santany']);
   const loaded = sanitizeLoadedState({ ownedCats: ['mochi'], unlockedZones: ['village', 'lab'] });
   assert.ok(loaded.unlockedFloors.includes('lounge'));
   assert.ok(loaded.equippedByFloor.lounge.wallpaper);

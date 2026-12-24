@@ -394,6 +394,37 @@ export const CATS = [
       { lv: 1, title: '게임존의 새 챔피언', text: '게임존이 열리던 날 가족이 됐어 냥. 첫 판부터 주인님이 응원해 줘서 이겼어.' },
       { lv: 3, title: '뽑기 대작전', text: '인형을 세 개나 뽑았어 냥! 하나는 주인님, 하나는 내 거, 하나는 비밀 선물이야.' },
       { lv: 5, title: '함께라서 즐거운 게임', text: '혼자 하는 신기록보다 함께 웃는 한 판이 더 좋아 냥. 앞으로도 같이 놀자.' }
+    ]  },
+  {
+    id: 'santany',
+    name: '산타냥',
+    breed: '산타 모자 냥',
+    tag: '크리스마스 선물 배달냥',
+    personality: '포근한 선물 요정',
+    magicTitle: '선물 상자 마법',
+    magicDesc: '크리스마스 기간 한정 가족이에요 (12/24~12/31)',
+    magicType: 'christmas',
+    cost: 0,
+    eventId: 'christmas',
+    jellyPerSec: 10.0,
+    heartPerPet: 6,
+    color: '#FFF3E4',
+    accent: '#D94F4F',
+    floor: 'lounge',
+    spot: { x: 245, y: 300 },
+    favSnack: '따뜻한 캣밀크',
+    quotes: [
+      '메리 크리스마스다옹! 선물 상자에 응원을 가득 담아 왔다냥 🎁',
+      '트리 별이 반짝이면 내 방울도 같이 울린다옹 🔔',
+      '착한 주인님 목록에 이름이 제일 위에 있다냥!',
+      '눈송이처럼 포근한 하루 보내자옹 ❄️',
+      '루돌프보다 빠른 건 내 선물 배달이다냥!',
+      '올해도 수고 많았다옹. 내년 선물도 예약해 뒀다냥 🎄'
+    ],
+    diaries: [
+      { lv: 1, title: '트리 아래에서 만난 날', text: '마을 트리가 완성되던 밤, 선물 상자를 안고 셰어하우스 가족이 됐어 냥.' },
+      { lv: 3, title: '선물 배달 대작전', text: '모두의 양말에 작은 선물을 넣어 뒀어 냥. 주인님 양말엔 제일 큰 응원을 넣었어.' },
+      { lv: 5, title: '겨울이 지나도', text: '크리스마스가 지나도 나는 여기 있을게 냥. 포근함은 기간 한정이 아니니까.' }
     ]
   }
 ];
@@ -434,7 +465,7 @@ export const HOUSE_FLOORS = [
     icon: '🌈',
     unlockStars: 0,
     desc: '동서남북 존에서 온 친구들의 아지트 (첫 존 오픈 시 자동 개장!)',
-    cats: ['podo', 'soli', 'melo', 'soda']
+    cats: ['podo', 'soli', 'melo', 'soda', 'santany']
   }
 ];
 

@@ -319,7 +319,8 @@ export function renderCatsView(ctx) {
     const needFloor = cat.requireFloor && !unlockedFloors.includes(cat.requireFloor);
     const floorObj = HOUSE_FLOORS.find(f => f.id === cat.requireFloor);
     const isZoneCat = !!cat.zoneId;
-    const canAdopt = !isZoneCat && !needFloor && state.jelly >= cat.cost;
+    const isEventCat = !!cat.eventId;
+    const canAdopt = !isZoneCat && !isEventCat && !needFloor && state.jelly >= cat.cost;
 
     return `
       <div class="cat-card locked">
@@ -337,7 +338,9 @@ export function renderCatsView(ctx) {
           </div>
         </div>
         <div class="cat-card-actions">
-          ${isZoneCat
+          ${isEventCat
+            ? `<button type="button" class="mini-btn outline disabled" disabled>🎄 크리스마스 트리 완성 시 만나요 (12/24~12/31)</button>`
+            : isZoneCat
             ? `<button type="button" class="mini-btn outline disabled" disabled>${icon('lock')} ${zoneNameById[cat.zoneId] || '새 존'} 오픈 시 만나요</button>`
             : needFloor
             ? `<button type="button" class="mini-btn outline disabled" disabled>${icon('lock')} ${floorObj?.shortName || '상위 층'} 확장 필요</button>`

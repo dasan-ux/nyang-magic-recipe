@@ -1,4 +1,4 @@
-const CACHE_NAME = 'nyang-magic-recipe-v105';
+const CACHE_NAME = 'nyang-magic-recipe-v106';
 // v105: 4개 존 빈 무대 배경 4종 재제작 · 아이템 알파/흰 테두리 정리 · 실제 지형에 맞춘 적재적소 1:1 재배치 · 옵션별 예외 배치. 구버전 캐시는 activate에서 삭제된다.
 const ASSETS = [
   './',
@@ -17,6 +17,7 @@ const ASSETS = [
   './js/weatherSky.js',
   './js/worldCats.js',
   './js/zones.js',
+  './js/christmas.js',
   './js/zoneActivities.js',
   './js/zoneCodex.js',
   './js/zoneEvents.js',
@@ -108,6 +109,10 @@ const ASSETS = [
   './assets/world/bg-boutique.webp',
   './assets/world/bg-arcade.webp',
   './assets/world/bg-parchment.webp',
+  './assets/christmas/tree-small.svg',
+  './assets/christmas/tree-decorated.svg',
+  './assets/christmas/cat-santa.svg',
+  './assets/christmas/cat-santa-gift.svg',
   './assets/zones/zone-lab.webp',
   './assets/zones/zone-camp.webp',
   './assets/zones/zone-karaoke.webp',

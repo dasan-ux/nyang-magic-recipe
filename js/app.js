@@ -418,9 +418,10 @@ function focusZone(zoneId) {
       worldCam.targetScale = Math.min(0.92, Math.max(0.46, zoneFit));
       worldCam.targetY = zone.y + zone.height / 2 - 66;
     } else {
-      // v104: 모바일에서도 존 원목 간판이 상단 헤더·이벤트 배너 아래로 보이도록 시야를 살짝 올린다
+      // v104: 모바일에서도 존 원목 간판이 상단 헤더·이벤트 배너 아래로 보이도록 시야를 맞춘다
       worldCam.targetScale = Math.min(0.92, Math.max(getDefaultCamScale(), 0.66));
-      worldCam.targetY = zone.y + zone.height / 2 + 30 - 112;
+      const signScreenY = vh >= 700 ? 128 : 112;
+      worldCam.targetY = zone.y + 120 + (vh / 2 - signScreenY) / worldCam.targetScale;
     }
   } else {
     // 잠긴 존은 마을과 맞닿은 쪽 해금 카드가 보이는 미리보기 지점을 비춘다 (v97: 겹침 보정)

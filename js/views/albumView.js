@@ -17,6 +17,9 @@ import { renderDailyFavCard, renderAsmrControls } from './cozyView.js';
 import { renderFacilityUpgradeEntry } from './facilityView.js';
 // v111: 포토카드 사진첩 진입 카드
 import { renderPhotoAlbumEntry } from './photoAlbumView.js';
+// v112: ✨ 시즌 패스「계절 별빛 여정」— 일일 미션 최상단 진행 배너 · 시즌 칭호 표시
+import { renderSeasonPassBanner } from './seasonPassView.js';
+import { getActiveSeasonTitle } from '../seasonPass.js';
 
 export function getReadyMissionCounts(state) {
   const dailyClaimed = state.daily?.claimedQuests || [];
@@ -295,6 +298,9 @@ function renderDailyQuests(state, ctx = {}) {
   }).join('');
 
   return `
+    <!-- v112: ✨ 시즌 패스 — 일일 미션 탭 최상단 진행 배너 (받을 보상이 있으면 빨간 ! 배지) -->
+    ${renderSeasonPassBanner(state)}
+
     <button type="button" class="daily-news-entry" data-action="open-daily-news">
       <span class="dne-ico" aria-hidden="true">📰</span>
       <span class="dne-text">
@@ -414,6 +420,8 @@ function renderStamps(state) {
   const rank = getChefRank(state);
   const ownedCostumeTypes = COSTUMES.filter(c => c.id !== 'none' && getCostumeInventoryInfo(c.id, state).owned > 0).length;
   const totalBestSum = Object.values(state.arcadeHighScores || {}).reduce((acc, v) => acc + (v || 0), 0);
+  // v112: 시즌 패스에서 해금한 시즌 칭호 배지 (게시판 랭크 배너에 표시)
+  const seasonTitle = getActiveSeasonTitle(state);
 
   return `
     ${renderZoneCodexBanner(state)}
@@ -424,6 +432,7 @@ function renderStamps(state) {
         <div>
           <strong>${state.settings.nickname || '주인님'} · ${rank.title}</strong>
           <div class="rank-sub">함께한 지 ${days}일째 · 연속 출석 ${state.stats.dailyStreak || 0}일</div>
+          ${seasonTitle ? `<div class="rank-season-title">${seasonTitle.icon || '🎖️'} ${escapeHtml(seasonTitle.name)}</div>` : ''}
         </div>
       </div>
       <div class="stats-grid">

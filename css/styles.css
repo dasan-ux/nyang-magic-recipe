@@ -13976,3 +13976,124 @@ body.room-split-open .wm-top-chips { display: none; }
   .pv-meta-grid { grid-template-columns: 1fr; }
   .pv-meta:last-child { grid-column: auto; }
 }
+
+/* ==========================================================================
+   v112: ✨ 시즌 패스「계절 별빛 여정」 — 일일 미션 배너 · 전용 모달 · 크리스마스 트리 연동
+   원목·양피지 갈색톤(#8B5E3C 계열) + 은은한 골드/별빛 포인트
+   ========================================================================== */
+.sp-banner { position: relative; display: flex; align-items: center; gap: 9px; width: 100%; margin: 8px 0 10px; padding: 10px 11px; border: 1.6px solid #D9B98C; border-radius: 16px; background: linear-gradient(135deg, #FFFCF4 0%, #F9EBCF 55%, #F0E4F3 100%); box-shadow: 0 2px 0 rgba(95, 67, 52, 0.12); text-align: left; font-family: inherit; color: #5A3820; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.sp-banner:active { transform: translateY(1px); }
+.sp-banner.has-claim { border-color: #D9A441; box-shadow: 0 2px 0 rgba(160, 110, 40, 0.22), 0 0 0 2px rgba(242, 206, 126, 0.35); }
+.sp-banner-ico { flex: 0 0 auto; width: 38px; height: 38px; display: flex; align-items: center; justify-content: center; border-radius: 12px; background: #FFF4DE; border: 1.4px solid #E3C79F; font-size: 21px; }
+.sp-banner-body { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.sp-banner-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-width: 0; }
+.sp-banner-top strong { font-size: 12px; font-weight: 800; color: #5A3820; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.sp-banner-dday { flex: 0 0 auto; font-size: 9.5px; font-weight: 800; color: #7A4A22; background: #FFF1D6; border: 1px solid #DFC29B; border-radius: 999px; padding: 1px 6px; }
+.sp-banner-bar { display: block; height: 7px; border-radius: 999px; background: #EBDDC5; overflow: hidden; }
+.sp-banner-bar > span { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, #C9944A 0%, #E8C56E 60%, #F2D99A 100%); }
+.sp-banner-meta { font-size: 10px; color: #6E5138; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sp-banner-meta b { color: #8A5A2E; }
+.sp-banner-arrow { flex: 0 0 auto; font-size: 18px; font-weight: 800; color: #8B5E3C; }
+.sp-banner-badge { position: absolute; top: -7px; right: 10px; width: 20px; height: 20px; display: flex; align-items: center; justify-content: center; border-radius: 50%; background: linear-gradient(180deg, #E4574A, #C43A30); color: #FFF; font-size: 13px; font-weight: 900; line-height: 1; border: 2px solid #FFF8EC; box-shadow: 0 2px 5px rgba(150, 40, 30, 0.35); pointer-events: none; }
+
+.modal-card.season-pass-modal { max-width: 400px; padding: 14px 14px 12px; text-align: left; max-height: calc(100dvh - 96px - env(safe-area-inset-top, 0px)); overflow-y: auto; overflow-x: hidden; -webkit-overflow-scrolling: touch; background: linear-gradient(180deg, #FFFDF8 0%, #FBF2E2 100%); }
+.sp-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.sp-head-title { min-width: 0; }
+.sp-head .modal-top-badge { margin-bottom: 4px; background: linear-gradient(180deg, #FFF0C8, #FFE0A0); color: #7E5316; }
+.sp-head h3 { margin: 2px 0 3px; font-size: 17px; line-height: 1.25; color: #5A3820; word-break: keep-all; }
+.sp-head-sub { font-size: 10.5px; line-height: 1.4; color: #7A5C42; font-weight: 700; word-break: keep-all; }
+.sp-head-sub strong { color: #A66A1E; }
+.sp-progress-card { margin: 9px 0 8px; padding: 10px 11px 10px; border: 1.5px solid #DFC29B; border-radius: 15px; background: linear-gradient(180deg, #FFF9EC 0%, #F7E7C9 100%); box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.6); }
+.sp-progress-top { display: flex; align-items: flex-end; justify-content: space-between; gap: 8px; }
+.sp-level, .sp-points { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.sp-points { align-items: flex-end; text-align: right; }
+.sp-level small, .sp-points small { font-size: 9.5px; font-weight: 800; color: #8B6A52; }
+.sp-level strong { font-size: 20px; line-height: 1.05; color: #5A3820; font-weight: 900; }
+.sp-level strong span { font-size: 12px; color: #8B6A52; font-weight: 800; }
+.sp-points strong { font-size: 19px; line-height: 1.05; color: #A66A1E; font-weight: 900; }
+.sp-points strong small { font-size: 11px; color: #A66A1E; }
+.sp-points > span { font-size: 9.5px; font-weight: 700; color: #7A5C42; }
+.sp-progress-bar { height: 10px; margin-top: 8px; border-radius: 999px; background: #E7D5B6; overflow: hidden; box-shadow: inset 0 1px 2px rgba(90, 62, 48, 0.16); }
+.sp-progress-bar > span { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, #B9853C 0%, #E7C265 55%, #F5DC9A 100%); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55); }
+.sp-progress-foot { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: 4px; font-size: 9.5px; font-weight: 700; color: #8B6A52; }
+.sp-claim-all { width: 100%; height: 38px; margin-top: 8px; border-radius: 12px; border: 1.6px solid #D1B48A; background: #F3E7D2; color: #8B6A52; font-family: inherit; font-weight: 800; font-size: 12.5px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.sp-claim-all.is-ready { border-color: #B98632; background: linear-gradient(180deg, #FFE7A8 0%, #F2C766 100%); color: #5A3810; box-shadow: 0 2px 0 rgba(140, 95, 30, 0.35); }
+.sp-claim-all.is-ready:active { transform: translateY(1px); }
+.sp-claim-all:disabled { cursor: default; opacity: 0.85; }
+.sp-rules { display: flex; flex-wrap: wrap; gap: 4px 5px; margin-bottom: 8px; }
+.sp-rule { display: inline-flex; align-items: center; padding: 3px 7px; border-radius: 999px; border: 1px solid #DFC7A4; background: #FFF8EA; color: #6E5138; font-size: 9.5px; font-weight: 800; line-height: 1.35; word-break: keep-all; }
+.sp-rule.is-link { border-color: #D9B98C; background: linear-gradient(180deg, #FFFCF4, #F8EAD0); color: #6A4426; }
+.sp-collection { margin-bottom: 8px; padding: 8px 9px; border: 1.4px solid #E3CFB2; border-radius: 13px; background: #FFFBF2; }
+.sp-collection-title { margin-bottom: 5px; font-size: 10px; font-weight: 800; color: #8A5A2E; }
+.sp-badge-row { display: flex; flex-wrap: wrap; gap: 4px 5px; }
+.sp-badge { display: inline-flex; align-items: center; gap: 3px; padding: 3px 8px; border-radius: 999px; font-size: 10px; font-weight: 800; line-height: 1.35; word-break: keep-all; }
+.sp-badge.is-title { border: 1px solid #D9A441; background: linear-gradient(180deg, #FFF3CE, #FFE2A4); color: #7A4A12; box-shadow: 0 1px 0 rgba(160, 110, 40, 0.25); }
+.sp-badge.is-frame { border: 1px solid #8E86C4; background: linear-gradient(180deg, #F1EFFB, #DCD8F4); color: #433C7A; }
+.sp-badge.is-empty { border: 1px dashed #D8C3A4; background: #FAF4E9; color: #9A7C5E; }
+.sp-track-head { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; margin: 2px 0 6px; }
+.sp-track-head strong { font-size: 12px; font-weight: 800; color: #5A3820; }
+.sp-track-head span { font-size: 9.5px; font-weight: 700; color: #8B6A52; }
+.sp-track { display: flex; flex-direction: column; gap: 6px; }
+.sp-tier { display: flex; align-items: center; gap: 8px; padding: 7px 8px; border: 1.4px solid #E3CFB2; border-radius: 13px; background: #FFFDF8; }
+.sp-tier.is-claimable { border-color: #D9A441; background: linear-gradient(180deg, #FFF9E8 0%, #FFF1CC 100%); box-shadow: 0 2px 0 rgba(160, 110, 40, 0.18); }
+.sp-tier.is-claimed { background: #F7F1E4; border-color: #E0D2BA; }
+.sp-tier.is-claimed .sp-tier-name, .sp-tier.is-claimed .sp-tier-desc { color: #9A8168; }
+.sp-tier.is-claimed .sp-tier-lv { filter: saturate(0.45); opacity: 0.8; }
+.sp-tier.just-claimed { animation: spTierPop 0.5s ease; }
+@keyframes spTierPop { 0% { transform: scale(1); } 35% { transform: scale(1.03); box-shadow: 0 0 0 3px rgba(242, 206, 126, 0.55); } 100% { transform: scale(1); } }
+.sp-tier-lv { flex: 0 0 auto; width: 34px; height: 34px; display: flex; flex-direction: column; align-items: center; justify-content: center; border-radius: 11px; border: 1.4px solid #DFC29B; background: linear-gradient(180deg, #FFF8E8, #F4E3C3); color: #7A4A22; font-size: 13px; font-weight: 900; line-height: 1; }
+.sp-tier-lv small { font-size: 7.5px; font-weight: 800; color: #9A7C5E; line-height: 1; }
+.sp-tier.is-claimable .sp-tier-lv { border-color: #D9A441; background: linear-gradient(180deg, #FFE9B0, #F3CC6C); color: #5A3810; }
+.sp-tier-body { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.sp-tier-top { display: flex; align-items: baseline; justify-content: space-between; gap: 5px; }
+.sp-tier-name { min-width: 0; font-size: 11.5px; font-weight: 800; color: #5A3820; line-height: 1.3; word-break: keep-all; }
+.sp-tier-ico { margin-right: 3px; }
+.sp-tier-need { flex: 0 0 auto; font-size: 9.5px; font-weight: 800; color: #9A7C5E; white-space: nowrap; }
+.sp-tier.is-claimable .sp-tier-need { color: #A66A1E; }
+.sp-tier-desc { font-size: 9.5px; line-height: 1.35; font-weight: 600; color: #7A5C42; word-break: keep-all; }
+.sp-tier-bar { display: block; height: 4px; margin-top: 2px; border-radius: 999px; background: #EFE3CF; overflow: hidden; }
+.sp-tier-bar > span { display: block; height: 100%; border-radius: 999px; background: #D8B778; }
+.sp-tier-act { flex: 0 0 auto; }
+.sp-tier-btn { min-width: 62px; height: 30px; padding: 0 7px; border-radius: 10px; border: 1.4px solid #D8C3A4; background: #F6EEDD; color: #8B6A52; font-family: inherit; font-size: 10.5px; font-weight: 800; white-space: nowrap; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.sp-tier-btn.is-gold { border-color: #B98632; background: linear-gradient(180deg, #FFE7A8 0%, #F2C766 100%); color: #5A3810; box-shadow: 0 2px 0 rgba(140, 95, 30, 0.35); }
+.sp-tier-btn.is-gold:active { transform: translateY(1px); }
+.sp-tier-btn.is-done { border-color: #C6D2A8; background: #EEF3E2; color: #5F6F42; cursor: default; }
+.sp-tier-btn.is-wait { cursor: default; opacity: 0.92; }
+.sp-foot { margin-top: 9px; font-size: 9.5px; line-height: 1.4; font-weight: 600; color: #8B6A52; text-align: center; word-break: keep-all; }
+
+/* 앨범 게시판 랭크 배너의 시즌 칭호 배지 */
+.rank-season-title { display: inline-flex; align-items: center; gap: 3px; margin-top: 4px; padding: 2px 8px; border-radius: 999px; border: 1px solid #D9A441; background: linear-gradient(180deg, #FFF3CE, #FFE2A4); color: #7A4A12; font-size: 10px; font-weight: 800; line-height: 1.35; }
+
+/* 크리스마스 트리 모달 안의 시즌 패스 연결 버튼 */
+.xmas-sp-btn { position: relative; display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; min-height: 38px; margin-top: 8px; padding: 6px 30px; border-radius: 12px; border: 1.6px solid #C89B4E; background: linear-gradient(180deg, #FFF7E0 0%, #F7E2B0 100%); color: #5A3A14; font-family: inherit; font-size: 12px; font-weight: 800; line-height: 1.3; cursor: pointer; word-break: keep-all; -webkit-tap-highlight-color: transparent; }
+.xmas-sp-btn:active { transform: translateY(1px); }
+.xmas-sp-btn-meta { font-size: 9.5px; font-weight: 800; color: #8A5E1C; background: #FFF1D0; border: 1px solid #E0C28E; border-radius: 999px; padding: 1px 6px; white-space: nowrap; }
+.xmas-sp-btn .sp-banner-badge { top: -7px; right: 8px; }
+
+/* v112: 시즌 한정 포토카드 액자「별빛 여정 액자」 */
+.photo-frame-row.is-four { grid-template-columns: repeat(2, 1fr); }
+.photo-frame-lock-note { margin: -2px 0 8px; font-size: 9.5px; line-height: 1.4; font-weight: 700; color: #8A6A4C; text-align: center; word-break: keep-all; }
+.pa-photo-card.pa-frame-starlight .pa-photo-frame { border-color: #E8C56E; box-shadow: 0 0 0 2px rgba(242, 206, 126, 0.28), 0 4px 10px rgba(60, 48, 90, 0.18); }
+.pv-photo-wrap.pa-frame-starlight { border-color: #E8C56E; box-shadow: 0 0 0 3px rgba(242, 206, 126, 0.28), 0 10px 24px rgba(48, 40, 84, 0.26); }
+.photo-card-modal[data-photo-frame="starlight"] .photo-preview-wrap { border-color: rgba(232, 197, 110, 0.7); box-shadow: 0 0 0 2px rgba(242, 206, 126, 0.25), inset 0 2px 8px rgba(40, 34, 74, 0.25); }
+
+@media (max-width: 700px) {
+  .modal-card.season-pass-modal { max-height: calc(100dvh - 96px - env(safe-area-inset-top, 0px)); padding: 12px 11px 10px; }
+}
+@media (max-width: 380px) {
+  .modal-card.season-pass-modal { padding: 11px 9px 10px; }
+  .sp-head h3 { font-size: 15.5px; }
+  .sp-tier { gap: 6px; padding: 6px 6px; }
+  .sp-tier-lv { width: 30px; height: 30px; font-size: 12px; border-radius: 10px; }
+  .sp-tier-name { font-size: 11px; }
+  .sp-tier-btn { min-width: 54px; padding: 0 5px; font-size: 10px; }
+  .sp-level strong { font-size: 18px; }
+  .sp-points strong { font-size: 17px; }
+}
+@media (max-width: 340px) {
+  .sp-tier-btn { min-width: 50px; font-size: 9.5px; }
+  .sp-rule { font-size: 9px; padding: 2px 6px; }
+  .sp-tier-desc { font-size: 9px; }
+  .sp-banner-ico { width: 34px; height: 34px; font-size: 19px; }
+  .sp-banner-top strong { font-size: 11px; }
+}

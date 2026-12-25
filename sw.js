@@ -1,5 +1,5 @@
-const CACHE_NAME = 'nyang-magic-recipe-v111';
-// v111: 포토카드 앨범(사진첩) · 오늘의 사진 추억 보상 · 마을 시설 강화 수채화 공방 아트 마감. 구버전 캐시는 activate에서 삭제된다.
+const CACHE_NAME = 'nyang-magic-recipe-v112';
+// v112: ✨ 시즌 패스「계절 별빛 여정」피날레 — 무료 10단계 트랙 · v109~v111 연동 포인트 · 시즌 칭호/포토카드 액자. 구버전 캐시는 activate에서 삭제된다.
 const ASSETS = [
   './',
   './index.html',
@@ -15,6 +15,7 @@ const ASSETS = [
   './js/dailyBoard.js',
   './js/photoCard.js',
   './js/photoAlbum.js',
+  './js/seasonPass.js',
   './js/weatherSky.js',
   './js/worldCats.js',
   './js/zones.js',
@@ -23,6 +24,7 @@ const ASSETS = [
   './js/facilityUpgrade.js',
   './js/views/facilityView.js',
   './js/views/photoAlbumView.js',
+  './js/views/seasonPassView.js',
   './js/zoneActivities.js',
   './js/zoneCodex.js',
   './js/zoneEvents.js',

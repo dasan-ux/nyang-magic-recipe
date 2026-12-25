@@ -25,6 +25,8 @@ import {
 } from './facilityUpgrade.js';
 // v111: 포토카드 앨범 메타(총 사진 수 · 오늘의 추억 보상 기록)
 import { sanitizePhotoAlbumMeta, createDefaultPhotoAlbumMeta } from './photoAlbum.js';
+// v112: 시즌 패스「계절 별빛 여정」— 구세이브 안전 병합·오염 정제·시즌 전환
+import { sanitizeSeasonPass, createDefaultSeasonPass, ensureSeasonPassState } from './seasonPass.js';
 
 const SAVE_KEY = 'nyang_attic_save_v1';
 export const MAX_OFFLINE_SEC = 4 * 3600; // v74: 오프라인 보상 최대 누적 4시간(14,400초)
@@ -399,6 +401,8 @@ export function sanitizeLoadedState(parsed) {
     facilityLevels: sanitizeFacilityLevels(parsed.facilityLevels),
     // v111: 포토카드 앨범 메타 (구세이브는 빈 앨범 기본값으로 안전 병합)
     photoAlbumMeta: sanitizePhotoAlbumMeta(parsed.photoAlbumMeta),
+    // v112: 시즌 패스 (구세이브는 현재 시즌 기본값으로 안전 병합 · 시즌 전환은 아래 ensure에서 처리)
+    seasonPass: sanitizeSeasonPass(parsed.seasonPass),
     // v109: 고양이별 하트 호감도 XP · 오늘의 부탁 · 날씨 손님 (구세이브는 안전한 기본값으로 병합)
     catAffection: { ...base.catAffection, ...sanitizeCatAffection(parsed.catAffection, VALID_CAT_IDS) },
     dailyFavRequest: sanitizeDailyFavRequest(parsed.dailyFavRequest),
@@ -430,6 +434,8 @@ export function sanitizeLoadedState(parsed) {
   const v109DateKey = getKstDateKey();
   ensureDailyFavRequest(state, v109DateKey, CATS, SNACKS);
   ensureWeatherGuestState(state, v109DateKey);
+  // v112: 시즌 패스 — KST 날짜 기준 시즌이 바뀌었으면 진행도만 새로 시작(칭호·프레임은 보존)
+  ensureSeasonPassState(state, Date.now());
   return state;
 }
 
@@ -445,6 +451,7 @@ export function createInitialState() {
     catExp: { mochi: 0 },
     facilityLevels: createDefaultFacilityLevels(),
     photoAlbumMeta: createDefaultPhotoAlbumMeta(),
+    seasonPass: createDefaultSeasonPass(),
     catAffection: { mochi: 0 },
     dailyFavRequest: createDefaultDailyFavRequest(''),
     weatherGuest: createDefaultWeatherGuestState(''),

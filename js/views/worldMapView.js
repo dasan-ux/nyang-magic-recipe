@@ -19,6 +19,8 @@ import {
   getZoneIncomePerSec, getSeamMistCorners
 } from '../zones.js';
 import { isChristmasEventActive, getTreeStageInfo, getNextTreeCost, canMeetSanta, CHRISTMAS_PERIOD_LABEL, TREE_MAX_STAGE, CHRISTMAS_CAT_ID, XMAS_SPOT, XMAS_SPOT_SIZE } from '../christmas.js';
+// v112: 크리스마스 트리 모달 안의 ✨ 겨울 별빛 시즌 패스 연결 버튼
+import { renderChristmasSeasonPassButton } from './seasonPassView.js';
 export { XMAS_SPOT, XMAS_SPOT_SIZE };
 // v99: 존 전용 활동 버튼 칩 + 메인 마을 활성 버프 칩
 import { renderActiveBuffChips, ZONE_ACTIVITY_INFO, getZoneActivityChipBadge } from '../zoneActivities.js';
@@ -598,6 +600,7 @@ export function renderChristmasModal(state) {
           </div>
         </div>` : ''}
       ${owned ? '<p class="xmas-owned">🎅 산타냥이 셰어하우스 가족이 됐어요. 4층 존 라운지와 마을 산책에서 만나요!</p>' : (cost !== null ? '<p class="xmas-hint">트리를 완성하면 기간 한정 고양이 산타냥을 만날 수 있어요.</p>' : '')}
+      ${renderChristmasSeasonPassButton(state)}
     </div>
   </div>`;
 }

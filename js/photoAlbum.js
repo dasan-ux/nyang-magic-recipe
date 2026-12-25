@@ -21,7 +21,9 @@ export const PHOTO_MEMORY_REWARD = Object.freeze({ stars: 20, jelly: 1000, affec
 export const PHOTO_FRAME_LABELS = Object.freeze({
   parchment: '양피지 클래식',
   sakura: '벚꽃 편지지',
-  night: '밤하늘 별빛'
+  night: '밤하늘 별빛',
+  // v112: 시즌 패스 Lv.10 시즌 한정 프레임
+  starlight: '별빛 여정 액자'
 });
 
 function isDateKey(v) {

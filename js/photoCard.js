@@ -34,7 +34,9 @@ const PARCHMENT_BG_SRC = './assets/world/bg-parchment.webp';
 export const PHOTO_CARD_FRAMES = [
   { id: 'parchment', label: '양피지 클래식', swatch: '#F6E9D0' },
   { id: 'sakura', label: '벚꽃 편지지', swatch: '#FFD9E4' },
-  { id: 'night', label: '밤하늘 별빛', swatch: '#2F3668' }
+  { id: 'night', label: '밤하늘 별빛', swatch: '#2F3668' },
+  // v112: 시즌 패스 Lv.10 시즌 한정 프레임 (해금 전에는 잠금 안내만 표시)
+  { id: 'starlight', label: '별빛 여정 액자', swatch: '#2A2F63', season: true }
 ];
 
 const THEMES = {
@@ -91,6 +93,27 @@ const THEMES = {
     stampBg: 'rgba(30,36,74,0.35)',
     pillBg: 'rgba(255,248,230,0.92)',
     pillEdge: 'rgba(226,188,107,0.5)'
+  },
+  // v112: 별빛 여정 액자 — 밤하늘 종이 질감 + 한층 밝은 금빛 액자 (시즌 패스 Lv.10 보상)
+  starlight: {
+    id: 'starlight',
+    paper: 'night',
+    bgStops: ['#241F4A', '#3B2F66', '#5A4784'],
+    starSeed: 20261225,
+    ink: '#FFF4D6',
+    inkSub: '#D6D0F0',
+    accent: '#F8D77F',
+    soft: 'rgba(248,215,127,0.2)',
+    frame: '#F8DC86',
+    frameEdge: '#8A6424',
+    mat: 'rgba(255,248,232,0.96)',
+    divider: 'rgba(248,215,127,0.48)',
+    memoBg: 'rgba(255,255,255,0.08)',
+    memoLine: 'rgba(248,215,127,0.55)',
+    stamp: '#F8D77F',
+    stampBg: 'rgba(30,36,74,0.35)',
+    pillBg: 'rgba(255,248,230,0.94)',
+    pillEdge: 'rgba(248,220,134,0.55)'
   }
 };
 
@@ -279,10 +302,11 @@ function drawCardBackground(ctx, theme, parchmentImg) {
   const H = PHOTO_CARD_HEIGHT;
 
   if (theme.paper === 'night') {
+    const stops = theme.bgStops || ['#1F264C', '#2E3664', '#3D4782'];
     const g = ctx.createLinearGradient(0, 0, 0, H);
-    g.addColorStop(0, '#1F264C');
-    g.addColorStop(0.55, '#2E3664');
-    g.addColorStop(1, '#3D4782');
+    g.addColorStop(0, stops[0]);
+    g.addColorStop(0.55, stops[1]);
+    g.addColorStop(1, stops[2]);
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, W, H);
 
@@ -295,7 +319,7 @@ function drawCardBackground(ctx, theme, parchmentImg) {
     }
 
     // 별밭 (결정적 난수로 매번 같은 하늘)
-    let seed = 20261222;
+    let seed = theme.starSeed || 20261222;
     const rand = () => {
       seed = (seed * 1664525 + 1013904223) >>> 0;
       return seed / 4294967296;
@@ -313,6 +337,20 @@ function drawCardBackground(ctx, theme, parchmentImg) {
     ctx.globalAlpha = 1;
     const sparkles = [[118, 132, 16], [962, 704, 12], [70, 960, 14], [1010, 1010, 10], [172, 1262, 12], [905, 1296, 14], [540, 734, 10]];
     sparkles.forEach(([sx, sy, sr], i) => drawSparkle(ctx, sx, sy, sr, '#FFF0B8', 0.85, i * 0.2));
+
+    // v112: 별빛 여정 액자 전용 장식 — 금빛 별자리 연결선과 큰 반짝임 별
+    if (theme.id === 'starlight') {
+      const constellation = [[140, 216], [232, 268], [322, 240], [410, 316]];
+      ctx.save();
+      ctx.strokeStyle = 'rgba(248,215,127,0.55)';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      constellation.forEach(([x, y], i) => { if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); });
+      ctx.stroke();
+      constellation.forEach(([x, y], i) => drawSparkle(ctx, x, y, 10 + (i % 2) * 5, '#FFE9A8', 0.95, i * 0.4));
+      [[980, 126, 18], [1038, 430, 12], [566, 186, 14], [900, 1230, 16]].forEach(([x, y, r], i) => drawSparkle(ctx, x, y, r, '#FFF3C4', 0.9, i * 0.3));
+      ctx.restore();
+    }
 
     // 초승달 (왼쪽 아래 여백) — evenodd 로 초승달 모양만 칠한다 (캔버스를 지우지 않음)
     ctx.save();
@@ -1100,7 +1138,10 @@ function esc(v) {
 }
 
 export function renderPhotoCardModal(m = {}) {
-  const frame = PHOTO_CARD_FRAMES.some(f => f.id === m.frame) ? m.frame : 'parchment';
+  const unlockedFrames = Array.isArray(m.unlockedFrames) ? m.unlockedFrames : [];
+  const visibleFrames = PHOTO_CARD_FRAMES.filter(f => !f.season || unlockedFrames.includes(f.id));
+  const lockedSeasonFrames = PHOTO_CARD_FRAMES.filter(f => f.season && !unlockedFrames.includes(f.id));
+  const frame = visibleFrames.some(f => f.id === m.frame) ? m.frame : 'parchment';
   const memo = String(m.memo || '').slice(0, PHOTO_CARD_MEMO_MAX);
   const hasPreview = Boolean(m.dataUrl);
   const canShare = Boolean(m.canShare);
@@ -1134,8 +1175,8 @@ export function renderPhotoCardModal(m = {}) {
           </div>
         </div>
 
-        <div class="photo-frame-row" role="tablist" aria-label="엽서 프레임 스타일">
-          ${PHOTO_CARD_FRAMES.map(f => `
+        <div class="photo-frame-row ${visibleFrames.length > 3 ? 'is-four' : ''}" role="tablist" aria-label="엽서 프레임 스타일">
+          ${visibleFrames.map(f => `
             <button type="button" class="photo-frame-pill ${f.id === frame ? 'active' : ''}"
                     data-action="select-photo-frame" data-frame="${f.id}" role="tab"
                     aria-selected="${f.id === frame ? 'true' : 'false'}">
@@ -1144,6 +1185,7 @@ export function renderPhotoCardModal(m = {}) {
             </button>
           `).join('')}
         </div>
+        ${lockedSeasonFrames.length ? `<div class="photo-frame-lock-note">🔒 ${lockedSeasonFrames.map(f => `${esc(f.label)} — 시즌 패스 Lv.10 보상`).join(' · ')}</div>` : ''}
 
         <div class="photo-memo-row">
           <span class="photo-memo-ico" aria-hidden="true">✎</span>

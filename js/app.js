@@ -78,6 +78,14 @@ import {
   PHOTO_MEMORY_REWARD, getPhotoDateKey
 } from './photoAlbum.js';
 import { renderPhotoAlbumModal, renderPhotoViewerModal } from './views/photoAlbumView.js';
+// v112: ✨ 시즌 패스「계절 별빛 여정」— 포인트 누적 · 보상 수령 · 시즌 전환
+import {
+  ensureSeasonPassState, addSeasonPoints, syncSeasonPassFromState,
+  claimSeasonTierReward, claimAllSeasonRewards,
+  getSeasonDescriptor, SEASON_POINTS,
+  getUnlockedSeasonFrameIds, isSeasonFrameUnlocked
+} from './seasonPass.js';
+import { renderSeasonPassModal, summarizeSeasonClaimResult } from './views/seasonPassView.js';
 import { initWeatherSkyFx, setWeatherSnapshot, cycleWeatherPreview, syncWeatherFxDom } from './weatherSky.js';
 import { mountWorldCats, syncWorldCatsPaused, stepWorldCats, stepZoneMascots, reactWorldCat } from './worldCats.js';
 import { upgradeChristmasTree, CHRISTMAS_CAT_ID } from './christmas.js';
@@ -98,7 +106,7 @@ import {
 import { renderFacilityUpgradeModal } from './views/facilityView.js';
 
 // ===== 앱 버전 · 패치 노트 (새 버전 배포 시 APP_VERSION과 sw.js CACHE_NAME을 함께 올려요) =====
-const APP_VERSION = 'v111';
+const APP_VERSION = 'v112';
 const APP_VERSION_STORAGE_KEY = 'nyang_seen_version';
 const NEWS_DATE_STORAGE_KEY = 'nyang_last_news_date';
 const GUESTBOOK_NICK_KEY = 'nyang_guestbook_nick_v1';
@@ -106,11 +114,11 @@ const GUESTBOOK_CAT_KEY = 'nyang_guestbook_cat_v1';
 const PHOTO_FRAME_KEY = 'nyang_photo_frame_v1';
 const PHOTO_MEMO_KEY = 'nyang_photo_memo_v1';
 const PATCH_NOTES = [
-  { icon: '📖', text: '포토카드에 「사진첩(앨범)」이 생겼어요 — 찍은 포토카드를 저장해 월별 스크랩북으로 모아 보고, 크게 보기에서 다시 저장·공유·삭제할 수 있어요!' },
-  { icon: '🎁', text: '오늘의 사진 추억 보상: 그날 첫 포토카드를 사진첩에 저장하면 ★20 · 🐾1,000 · 함께 찍힌 냥이 호감도 +3 (매일 KST 자정 리셋)' },
-  { icon: '🗂️', text: '사진첩은 월별 필터 칩(예: 2026년 12월)과 수채화 폴라로이드 그리드로 — 최대 120장까지 기기에만 저장되고, 가득 차면 오래된 사진부터 정리돼요.' },
-  { icon: '📸', text: '포토카드 모달 오른쪽 위 📖 사진첩 버튼 · 미션 게시판 · 의상실에서 사진첩을 바로 열 수 있어요.' },
-  { icon: '🛠️', text: '마을 「시설 강화」 간판이 수채화 공방 아트로 바뀌었어요 — 흰 사각 카드와 OPEN 배지를 없애 마을 배경과 한층 더 어우러져요.' }
+  { icon: '✨', text: '시즌 패스 「계절 별빛 여정」이 열렸어요 — 12/24~31 한정 🎄 겨울 별빛 미니 시즌, 무료 보상 트랙 10단계(누적 750pt)!' },
+  { icon: '🎁', text: '보상: 젤리·소망 별·에너지·전체 냥이 호감도 +5, Lv.8 시즌 칭호 「별빛 겨울 여행자」, Lv.10 시즌 한정 포토카드 액자 「별빛 여정 액자」 + 마스터 칭호' },
+  { icon: '🔗', text: '평소 플레이가 그대로 시즌 포인트가 돼요 — 오늘의 부탁 +30 · 날씨 손님 +20 · 시설 강화 +15 · 사진 추억 +25 · 출석/일일 미션/존 활동/깜짝 이벤트' },
+  { icon: '🎄', text: '마을 게시판 일일 미션 최상단 「✨ 시즌 패스」 배너(받을 보상 ! 배지)와 크리스마스 트리 모달 「겨울 별빛 시즌 패스 보기」에서 열 수 있어요. 원탭 「모두 받기」도 지원!' },
+  { icon: '🔄', text: '시즌은 KST 기준 자동 전환돼요 — 이후 ❄️ 눈꽃(1~2월) · 🌸 벚꽃(3~5월) · 🌊 여름 별빛(6~8월) · 🍁 단풍(9~11월) · 🎄 겨울 별빛(12월). 받은 칭호·액자는 그대로 남아요.' }
 ];
 
 const { state: initialState, offlineReward: initialOffline } = loadState();
@@ -236,6 +244,8 @@ const app = {
   },
   // v99 존 DLC 전용 활동 UI 임시 상태 (모달 안에서만 살아 있고 닫으면 정리)
   zoneActivity: createZaUi(),
+  // v112 시즌 패스 방금 받은 단계 강조 { tier, at }
+  seasonPassFx: null,
   // v100 존 수집 도감 탭 · 새로 발견한 수집품(NEW 강조용)
   zoneCodexTab: 'all',
   zoneCodexFresh: [],
@@ -1859,6 +1869,8 @@ function logUserActivity(kind, text, extra = {}) {
   if (app.state.recentActivities.length > 26) {
     app.state.recentActivities.length = 26;
   }
+  // v112: 존 활동 1회당 시즌 포인트 +10 (하루 최대 5회 · 깜짝 이벤트는 별도 적립)
+  if (kind === 'zone') addSeasonPoints(app.state, SEASON_POINTS.zoneActivity, 'zoneActivity', { now, maxPerDay: 5 });
 }
 
 function buildActivitySnapshotForCat(catId) {
@@ -2793,7 +2805,8 @@ function renderModal() {
       canShare: isPhotoShareSupported(),
       floorName: (HOUSE_FLOORS.find(f => f.id === app.activeFloor) || HOUSE_FLOORS[0]).shortName,
       albumCount: app.state.photoAlbumMeta?.totalPhotos || 0,
-      saved: !!app.photoCard.saved
+      saved: !!app.photoCard.saved,
+      unlockedFrames: getUnlockedSeasonFrameIds(app.state)
     });
   } else if (m.type === 'photo-album') {
     modalRoot.innerHTML = renderPhotoAlbumModal(app.state, {
@@ -2834,6 +2847,11 @@ function renderModal() {
         if (el) el.scrollIntoView({ block: 'center' });
       }, 60);
     }
+  } else if (m.type === 'season-pass') {
+    const fx = app.seasonPassFx;
+    modalRoot.innerHTML = renderSeasonPassModal(app.state, {
+      fxTier: (fx && Date.now() - (fx.at || 0) < 1600) ? fx.tier : 0
+    });
   }
 }
 
@@ -2841,7 +2859,10 @@ function renderModal() {
 function loadPhotoCardPrefs() {
   const savedFrame = safeLocalGet(PHOTO_FRAME_KEY);
   const savedMemo = safeLocalGet(PHOTO_MEMO_KEY);
-  app.photoCard.frame = PHOTO_CARD_FRAMES.some(f => f.id === savedFrame) ? savedFrame : 'parchment';
+  const frameDef = PHOTO_CARD_FRAMES.find(f => f.id === savedFrame);
+  // v112: 시즌 한정 프레임은 시즌 패스 보상으로 해금했을 때만 유지
+  const frameAllowed = !!frameDef && (!frameDef.season || isSeasonFrameUnlocked(app.state, frameDef.id));
+  app.photoCard.frame = frameAllowed ? savedFrame : 'parchment';
   app.photoCard.memo = String(savedMemo || '').slice(0, PHOTO_CARD_MEMO_MAX);
 }
 
@@ -3040,6 +3061,8 @@ async function saveCurrentPhotoToAlbum() {
     app.state.photoAlbumMeta.totalPhotos = total;
     const reward = claimDailyPhotoMemoryReward(app.state, { dateKey, catIds: record.catIds, now });
     app.state.photoAlbumMeta.totalPhotos = total;
+    // v112: 오늘의 사진 추억 완성 → 시즌 포인트 +25
+    const seasonPhoto = syncSeasonPassFromState(app.state, now);
     saveState(app.state);
     logUserActivity('photo', reward.ok
       ? `포토카드 사진첩에 저장 · 오늘의 추억 완성! (★${reward.stars} · 🐾${formatNum(reward.jelly)})`
@@ -3053,7 +3076,7 @@ async function saveCurrentPhotoToAlbum() {
         hero: '📷',
         badge: '오늘의 사진 추억',
         title: '오늘의 추억 완성!',
-        desc: `사진첩에 오늘의 첫 추억을 차곡차곡 넣었어요.${catTxt}`,
+        desc: `사진첩에 오늘의 첫 추억을 차곡차곡 넣었어요.${catTxt}${seasonGainSuffix(seasonPhoto)}`,
         stars: reward.stars,
         jelly: reward.jelly,
         btnText: '사진첩 보기',
@@ -3253,6 +3276,21 @@ function refreshAfterBoardClaim() {
   updateHeaderOnly();
   rerenderAlbumKeepScroll();
   if (app.modal && app.modal.type === 'daily-board') renderModal();
+}
+
+// ===== v112: ✨ 시즌 패스 적립 도우미 =====
+function seasonAward(source, amount = null, opts = {}) {
+  const pts = amount != null ? amount : (SEASON_POINTS[source] || 0);
+  return addSeasonPoints(app.state, pts, source, { now: Date.now(), ...opts });
+}
+
+function seasonSyncPoints(now = Date.now()) {
+  return syncSeasonPassFromState(app.state, now);
+}
+
+// 토스트/모달 문구에 붙일 " · ✨ 시즌 +Npt" (적립이 없으면 빈 문자열)
+function seasonGainSuffix(res) {
+  return res && res.ok && res.added > 0 ? ` · ✨ 시즌 +${res.added}pt` : '';
 }
 
 function updateDailyBoardCountdown() {
@@ -3870,6 +3908,8 @@ function render() {
   // v109: 오늘의 부탁·날씨 손님은 KST 자정 기준으로 하루 1회
   ensureDailyFavRequest(app.state, getKstDateKey(), CATS, SNACKS);
   ensureWeatherGuestState(app.state, getKstDateKey());
+  // v112: 시즌 패스 자동 전환 (KST 기준)
+  ensureSeasonPassState(app.state);
   updateHeaderOnly();
   renderNav();
 
@@ -4612,6 +4652,7 @@ function giveSnack(snackId) {
 
   // v109: 오늘의 부탁 완료 판정 (부탁한 간식을 주면 자동 완료 — 별·젤리·호감도 대폭 상승 + 답례 한마디)
   let favDone = null;
+  let seasonFav = null;
   const favReq = app.state.dailyFavRequest;
   if (favReq && !favReq.completed && favReq.snackName === sn.name) {
     const reqCat = CATS.find(c => c.id === favReq.catId) || null;
@@ -4620,7 +4661,11 @@ function giveSnack(snackId) {
       jellyMult: getWeatherJellyMultiplier(),
       now
     });
-    if (done.ok) favDone = { ...done, cat: reqCat, lines: getFavLines(reqCat) };
+    if (done.ok) {
+      favDone = { ...done, cat: reqCat, lines: getFavLines(reqCat) };
+      // v112: 오늘의 부탁 완료 → 시즌 포인트 +30
+      seasonFav = seasonSyncPoints(now);
+    }
   }
 
   logUserActivity('snack', `${favCats.length ? `${favNames.join('·')} 취향 간식! ` : ''}고양이들에게 맛있는 '${sn.name}' 간식을 챙겨줌${favDone ? ' · 오늘의 부탁 완료!' : ''}`);
@@ -4650,7 +4695,7 @@ function giveSnack(snackId) {
       hero: '💌',
       badge: '오늘의 부탁 완료',
       title: `${getCatDisplayName(favDone.catId, app.state)}의 부탁을 들어줬어요!`,
-      desc: `“${favDone.lines.thanks}” · 하트 호감도 +${favDone.affection}`,
+      desc: `“${favDone.lines.thanks}” · 하트 호감도 +${favDone.affection}${seasonGainSuffix(seasonFav)}`,
       stars: favDone.stars,
       jelly: favDone.jelly,
       btnText: '기쁘다옹!'
@@ -4764,6 +4809,8 @@ function closeActiveModal() {
   showNextStartupModal();
   // v111: 오늘의 추억 보상 모달을 닫으면 사진첩을 바로 열어 준다
   if (thenOpen === 'photo-album') openPhotoAlbum();
+  // v112: 시즌 보상 '모두 받기' 결과 모달을 닫으면 시즌 패스를 다시 열어 준다
+  else if (thenOpen === 'season-pass') { app.modal = { type: 'season-pass' }; renderModal(); }
 }
 
 // ===== v100: 새 수집품 도감 등록 알림 =====
@@ -5246,7 +5293,14 @@ document.addEventListener('click', (e) => {
 
       case 'select-photo-frame': {
         const frameId = btn.dataset.frame || '';
-        if (!PHOTO_CARD_FRAMES.some(f => f.id === frameId)) return;
+        const frameDef = PHOTO_CARD_FRAMES.find(f => f.id === frameId);
+        if (!frameDef) return;
+        // v112: 시즌 한정 액자는 시즌 패스 Lv.10 보상으로 해금했을 때만 선택 가능
+        if (frameDef.season && !isSeasonFrameUnlocked(app.state, frameId)) {
+          audio.miss();
+          showToast('🔒 시즌 패스 Lv.10 보상을 받으면 쓸 수 있는 시즌 액자예요!');
+          return;
+        }
         audio.pop();
         app.photoCard.frame = frameId;
         safeLocalSet(PHOTO_FRAME_KEY, frameId);
@@ -5479,8 +5533,9 @@ document.addEventListener('click', (e) => {
           return;
         }
         if (res.buffActive || res.newCodex.length) audio.fanfare(); else audio.chime();
+        const sres = seasonAward('zoneEvent', null, { maxPerDay: 3 });
         announceNewCodex(res.newCodex);
-        if (!res.newCodex.length) showToast(`✨ ${res.template.title} 참여 완료!`);
+        if (!res.newCodex.length) showToast(`✨ ${res.template.title} 참여 완료!${seasonGainSuffix(sres)}`);
         app.zoneEventResult = res;
         logUserActivity('zone', `돌발 깜짝 이벤트 '${res.template.title}'에 참여했어요!`);
         saveState(app.state);
@@ -5787,9 +5842,11 @@ document.addEventListener('click', (e) => {
         }
         audio.fanfare();
         app.facilityJustUpgraded = { id: fid, level: res.level, at: Date.now() };
+        // v112: 시설 강화 투자 1회당 시즌 포인트 +15
+        const sres = seasonSyncPoints();
         saveState(app.state);
         const lines = getFacilityEffectLines(fid, res.level, app.state);
-        showToast(`⚒️ ${res.def.name} Lv.${res.level} 달성! ${lines.join(' · ')}`);
+        showToast(`⚒️ ${res.def.name} Lv.${res.level} 달성! ${lines.join(' · ')}${seasonGainSuffix(sres)}`);
         spawnParticle(`⚒️ Lv.${res.level}!`, 50, 46);
         logUserActivity('facility', `${res.def.name} Lv.${res.level} 강화! (${lines.join(' · ')})`);
         render();
@@ -5933,16 +5990,75 @@ document.addEventListener('click', (e) => {
         }
         audio.fanfare();
         logUserActivity('guest', `오늘의 날씨 손님 '${res.guest.title}'에게 선물을 받음`);
+        // v112: 날씨 손님 수령 → 시즌 포인트 +20
+        const sres = seasonSyncPoints();
         saveState(app.state);
         openRewardModal({
           hero: res.guest.icon,
           badge: '오늘의 날씨 손님',
           title: `${res.guest.title}의 선물!`,
-          desc: `${res.guest.thanks}`,
+          desc: `${res.guest.thanks}${seasonGainSuffix(sres)}`,
           stars: res.stars,
           jelly: res.jelly,
           hearts: res.hearts,
           btnText: '고마워요!'
+        });
+        render();
+        return;
+      }
+
+      // ===== v112: ✨ 시즌 패스「계절 별빛 여정」 =====
+      case 'open-season-pass': {
+        audio.pop();
+        const sres = seasonSyncPoints();
+        if (sres.added > 0) saveState(app.state);
+        app.modal = { type: 'season-pass' };
+        renderModal();
+        return;
+      }
+
+      case 'claim-season-tier': {
+        const tier = Number(btn.dataset.tier);
+        const res = claimSeasonTierReward(app.state, tier, Date.now());
+        if (!res.ok) {
+          audio.miss();
+          showToast(res.reason === 'claimed' ? '이미 받은 시즌 보상이에요!' : '아직 이 단계에 도달하지 못했어요.');
+          renderModal();
+          return;
+        }
+        audio.fanfare();
+        app.seasonPassFx = { tier: res.tier, at: Date.now() };
+        saveState(app.state);
+        renderModal();
+        const sum = summarizeSeasonClaimResult(res);
+        showToast(`✨ Lv.${res.tier} 시즌 보상 수령!${sum ? ` ${sum}` : ''}`);
+        return;
+      }
+
+      case 'claim-season-all': {
+        const res = claimAllSeasonRewards(app.state, Date.now());
+        if (!res.ok) {
+          audio.miss();
+          showToast('지금 받을 수 있는 시즌 보상이 없어요.');
+          renderModal();
+          return;
+        }
+        audio.fanfare();
+        const season = getSeasonDescriptor();
+        app.seasonPassFx = { tier: res.claimedTiers[res.claimedTiers.length - 1], at: Date.now() };
+        saveState(app.state);
+        const sum = summarizeSeasonClaimResult(res);
+        openRewardModal({
+          hero: '✨',
+          badge: `✨ 시즌 패스 · ${season.shortName}`,
+          title: `시즌 보상 ${res.count}개 모두 받기!`,
+          desc: `Lv.${res.claimedTiers.join(', Lv.')} 보상을 한 번에 받았어요.${sum ? ` ${sum}` : ''}`,
+          stars: res.stars,
+          jelly: res.jelly,
+          energy: res.energy,
+          hearts: res.hearts,
+          btnText: '시즌 패스로 돌아가기',
+          thenOpen: 'season-pass'
         });
         render();
         return;
@@ -5978,13 +6094,15 @@ document.addEventListener('click', (e) => {
         }
         audio.fanfare();
         app.dailyBoardStampFx = { day: res.day, at: Date.now() };
+        const sres = seasonAward('attendance', null, { maxPerDay: 1 });
+        if (sres.ok) saveState(app.state);
         if (app.modal && app.modal.type === 'daily-board') {
           app.modal = { type: 'daily-board', stampFxDay: res.day, stampFxAt: Date.now() };
         }
         refreshAfterBoardClaim();
-        showToast(res.weekComplete
+        showToast((res.weekComplete
           ? `🎉 ${res.day}일차 출석 도장! 7일 완주 축하! ★+${res.stars} · 젤리 +${formatNum(res.jelly)}`
-          : `🐾 ${res.day}일차 출석 도장! ★+${res.stars} · 젤리 +${formatNum(res.jelly)}`);
+          : `🐾 ${res.day}일차 출석 도장! ★+${res.stars} · 젤리 +${formatNum(res.jelly)}`) + seasonGainSuffix(sres));
         return;
       }
 
@@ -5997,8 +6115,10 @@ document.addEventListener('click', (e) => {
           return;
         }
         audio.fanfare();
+        const sres = seasonAward('boardQuest', null, { maxPerDay: 4 });
+        if (sres.ok) saveState(app.state);
         refreshAfterBoardClaim();
-        showToast(`${res.quest.icon} '${res.quest.short}' 완료! ★+${res.stars} · 젤리 +${formatNum(res.jelly)}${res.allQuestsDone ? ' · 올클리어 보너스도 받아보세요!' : ''}`);
+        showToast(`${res.quest.icon} '${res.quest.short}' 완료! ★+${res.stars} · 젤리 +${formatNum(res.jelly)}${res.allQuestsDone ? ' · 올클리어 보너스도 받아보세요!' : ''}${seasonGainSuffix(sres)}`);
         return;
       }
 
@@ -6011,8 +6131,10 @@ document.addEventListener('click', (e) => {
           return;
         }
         audio.fanfare();
+        const sres = seasonAward('boardAllClear', null, { maxPerDay: 1 });
+        if (sres.ok) saveState(app.state);
         refreshAfterBoardClaim();
-        showToast(`🎉 올클리어 보너스! ★+${res.stars} · 젤리 +${formatNum(res.jelly)}`);
+        showToast(`🎉 올클리어 보너스! ★+${res.stars} · 젤리 +${formatNum(res.jelly)}${seasonGainSuffix(sres)}`);
         return;
       }
 
@@ -6118,8 +6240,9 @@ document.addEventListener('click', (e) => {
           return;
         }
         audio.fanfare();
+        const sres = seasonAward('christmasTree', null, { maxPerDay: 5 });
         saveState(app.state);
-        showToast(res.stage >= 3 ? '🎄 트리 완성! 산타냥이 찾아왔어요!' : '🎄 트리가 더 반짝여요!');
+        showToast((res.stage >= 3 ? '🎄 트리 완성! 산타냥이 찾아왔어요!' : '🎄 트리가 더 반짝여요!') + seasonGainSuffix(sres));
         render();
         renderModal();
         return;
@@ -6139,6 +6262,7 @@ document.addEventListener('click', (e) => {
         if (!app.state.catCare) app.state.catCare = {};
         app.state.catCare[CHRISTMAS_CAT_ID] = { lastFedAt: Date.now(), lastPetAt: Date.now() };
         app.state.christmas.metSanta = true;
+        const sres = seasonAward('christmasSanta', null, { once: true });
         if (!(app.state.unlockedFloors || []).includes('lounge')) app.state.unlockedFloors = [...(app.state.unlockedFloors || []), 'lounge'];
         logUserActivity('adopt', "크리스마스 기간 한정 고양이 '산타냥' 맞이!", { catId: CHRISTMAS_CAT_ID });
         saveState(app.state);
@@ -6146,7 +6270,7 @@ document.addEventListener('click', (e) => {
           hero: '🎅',
           badge: '크리스마스 기간 한정',
           title: '산타냥이 가족이 됐어요!',
-          desc: '선물 상자를 안은 산타냥이 셰어하우스 4층 존 라운지에 자리 잡았어요. 메리 크리스마스!',
+          desc: `선물 상자를 안은 산타냥이 셰어하우스 4층 존 라운지에 자리 잡았어요. 메리 크리스마스! 🎁${seasonGainSuffix(sres)}`,
           btnText: '반갑게 맞이하기'
         });
         render();
@@ -6348,6 +6472,7 @@ document.addEventListener('click', (e) => {
         app.state.hearts += 5;
         app.state.stats.totalJellyEarned += guestJelly;
         addAffection(app.state, guest.catId, 4);
+        seasonAward('dailyGuest', null, { maxPerDay: 1 });
         logUserActivity('guest', `오늘의 손님에게 '${guest.itemName}' 선물 완료!`);
         audio.fanfare();
         saveState(app.state);
@@ -6404,6 +6529,7 @@ document.addEventListener('click', (e) => {
         }
         audio.fanfare();
         app.state.daily.hiddenClaimed = true;
+        seasonAward('dailyHidden', null, { maxPerDay: 1 });
         if (!Array.isArray(app.state.unlockedHiddenItems)) app.state.unlockedHiddenItems = [];
         if (!app.state.costumeCounts) app.state.costumeCounts = {};
 
@@ -6831,12 +6957,13 @@ document.addEventListener('click', (e) => {
         app.state.jelly += q.rewardJelly;
         app.state.energy = Math.min(getMaxEnergy(app.state) + 20, app.state.energy + q.rewardEnergy);
         app.state.stats.totalJellyEarned += q.rewardJelly;
+        const sres = seasonAward('dailyQuest', null, { maxPerDay: 12 });
         saveState(app.state);
         openRewardModal({
           hero: q.icon,
           badge: `일일 미션 완료 (${app.state.daily.claimedQuests.length}/${DAILY_QUESTS.length})`,
           title: q.title,
-          desc: '오늘의 미션을 달성했어요! 완료 개수를 모아 상단 보물상자도 열어보세요.',
+          desc: `오늘의 미션을 달성했어요! 완료 개수를 모아 상단 보물상자도 열어보세요.${seasonGainSuffix(sres)}`,
           stars: qStars,
           jelly: q.rewardJelly,
           energy: q.rewardEnergy,
@@ -6863,14 +6990,15 @@ document.addEventListener('click', (e) => {
           app.state.stats.dailyAllClearCount = (app.state.stats.dailyAllClearCount || 0) + 1;
           app.state.stats.dailyStreak = (app.state.stats.dailyStreak || 0) + 1;
         }
+        const sres = seasonAward('dailyMilestone', null, { maxPerDay: 3 });
         saveState(app.state);
         openRewardModal({
           hero: ms.icon,
           badge: ms.id === 'ms_6' ? `${app.state.stats.dailyStreak}일 연속 올클리어!` : `일일 ${ms.need}개 완료 상자`,
           title: `${ms.label} 보물상자 오픈!`,
-          desc: ms.id === 'ms_6'
+          desc: (ms.id === 'ms_6'
             ? '오늘의 모든 일일 미션을 완수했어요!'
-            : '꾸준한 플레이로 보물상자 선물을 획득했어요.',
+            : '꾸준한 플레이로 보물상자 선물을 획득했어요.') + seasonGainSuffix(sres),
           stars: msStars,
           jelly: ms.rewardJelly,
           energy: ms.rewardEnergy,
@@ -7078,9 +7206,15 @@ setInterval(() => {
     const guestRolled = app.state.weatherGuest?.dateKey !== v109Key;
     ensureDailyFavRequest(app.state, v109Key, CATS, SNACKS);
     ensureWeatherGuestState(app.state, v109Key);
-    if (dailyRolled || boardRolled || favRolled || guestRolled) {
+    // v112: 시즌 패스도 KST 기준으로 자동 전환
+    const prevSeasonId = app.state.seasonPass?.seasonId || '';
+    ensureSeasonPassState(app.state);
+    const seasonRolled = (app.state.seasonPass?.seasonId || '') !== prevSeasonId;
+    if (dailyRolled || boardRolled || favRolled || guestRolled || seasonRolled) {
       saveState(app.state);
-      showToast('새로운 하루가 시작되었어요! 오늘의 부탁과 날씨 손님, 미션이 갱신되었어요.');
+      showToast(seasonRolled
+        ? '✨ 새로운 시즌 패스가 시작되었어요! 오늘의 부탁과 날씨 손님, 미션도 새로 갱신됐어요.'
+        : '새로운 하루가 시작되었어요! 오늘의 부탁과 날씨 손님, 미션이 갱신되었어요.');
       render();
       maybeAutoShowDailyNews();
       return;
@@ -7113,6 +7247,8 @@ document.addEventListener('visibilitychange', () => {
     ensureDailyBoardState(app.state);
     ensureDailyFavRequest(app.state, getKstDateKey(), CATS, SNACKS);
     ensureWeatherGuestState(app.state, getKstDateKey());
+    ensureSeasonPassState(app.state);
+    syncSeasonPassFromState(app.state, Date.now());
     const offline = computeOfflineProgress(app.state, Date.now());
     saveState(app.state);
     if (offline && !app.activeArcadeId && !app.modal) {
@@ -7144,6 +7280,8 @@ bindFurniturePcControls();
 initWeatherSkyFx(); // v78: 캐시된 실시간 날씨로 첫 렌더부터 연출 적용
 // v101: 첫 접속 시 해금 존에 즉시 깜짝 이벤트 1건 오픈 (30분 이상 방치 후에도 최대 1건)
 if (tickZoneEvents(app.state, Date.now()).changed) saveState(app.state);
+// v112: v109~v111 연동(오늘의 부탁·날씨 손님·시설 강화·사진 추억)으로 쌓인 시즌 포인트 동기화
+if (syncSeasonPassFromState(app.state, Date.now()).added > 0) saveState(app.state);
 render();
 initDateTimeWeatherWidget();
 

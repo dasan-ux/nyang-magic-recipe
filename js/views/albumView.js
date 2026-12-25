@@ -479,9 +479,10 @@ function renderSettings(state, ctx = {}) {
       <div class="setting-row">
         <strong>고양이가 부르는 호칭</strong>
         <div class="nickname-input-wrap">
-          <input type="text" id="nicknameInput" maxlength="10" value="${state.settings.nickname || '주인님'}" class="text-input"/>
+          <input type="text" id="nicknameInput" maxlength="12" value="${state.settings.nickname || '주인님'}" class="text-input"/>
           <button type="button" class="mini-btn soft" data-action="save-nickname">저장</button>
         </div>
+        <p class="setting-desc nickname-log-notice">닉네임과 접속 시각이 관리자에게 기록됩니다. 닉네임을 바꾸면 바로 새 이름으로 반영돼요.</p>
       </div>
 
       <div class="setting-row">

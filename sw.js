@@ -1,5 +1,5 @@
-const CACHE_NAME = 'nyang-magic-recipe-v113';
-// v113: 구조·메뉴 단순화(오늘의 할 일 통합·상시 요소 축소·죽은 코드 정리) + 재화 밸런스 리뉴얼. 구버전 캐시는 activate에서 삭제된다.
+const CACHE_NAME = 'nyang-magic-recipe-v114';
+// v114: 닉네임 기준 접속 로그 + 첫 실행 닉네임 온보딩 + 관리자 전용 페이지(/admin, 프리캐시·런타임 캐시 제외). 구버전 캐시는 activate에서 삭제된다.
 const ASSETS = [
   './',
   './index.html',
@@ -8,6 +8,7 @@ const ASSETS = [
   './icons/icon.svg',
   './icons/apple-touch-icon.png',
   './js/app.js',
+  './js/visitTracker.js',
   './js/catalog.js',
   './js/data.js',
   './js/storage.js',
@@ -274,6 +275,9 @@ self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
+  // v114: 관리자 전용 페이지(/admin)는 게임 캐시와 완전히 분리 — 프리캐시·런타임 캐시 모두 하지 않는다
+  if (url.pathname === '/admin' || url.pathname.startsWith('/admin/')) return;
+  if (url.pathname.includes('/apps-script/')) return;
 
   // v97: 이미지·스크립트·스타일 등 정적 파일은 cache-first — 캐시에 있으면 네트워크·재검증 없이
   // 즉시 반환해 팬 도중 새 요청/깜빡임이 생기지 않는다. 버전이 오르면 activate에서 구 캐시를 지운다.

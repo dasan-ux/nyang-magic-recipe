@@ -14218,3 +14218,67 @@ body.room-split-open .wm-top-chips { display: none; }
 .patch-migrate-note small { color: #8A7663; font-size: 10.5px; }
 
 /* 설정의 소리 토글: 헤더에서 옮겨온 뒤의 강조는 기존 toggle-pill 그대로 사용 */
+
+/* ==========================================================================
+   v114 · 첫 실행 닉네임 온보딩 모달 + 설정의 접속 기록 안내 한 줄
+   ========================================================================== */
+.modal-card.nick-onboard-modal {
+  max-width: 340px;
+  background: linear-gradient(180deg, #FFFDF8 0%, #FBF2E2 100%);
+  border-color: #D9B48A;
+}
+
+.modal-desc.nick-onboard-desc {
+  padding: 9px 11px;
+  border-radius: 13px;
+  background: #FFF6E3;
+  border: 1px solid #EED4A4;
+  color: #6B4F35;
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1.55;
+  word-break: keep-all;
+}
+
+.nick-onboard-input {
+  width: 100%;
+  margin: 10px 0 12px;
+  height: 44px;
+  border-radius: 13px;
+  border: 1.5px solid #D9B48A;
+  background: #FFFDF9;
+  color: #4A3423;
+  font-size: 15px;
+  font-weight: 800;
+  text-align: center;
+  letter-spacing: 0.01em;
+}
+
+.nick-onboard-input:focus {
+  outline: none;
+  border-color: #B98A5A;
+  box-shadow: 0 0 0 3px rgba(217, 180, 138, 0.28);
+}
+
+.nick-onboard-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.nick-onboard-actions .modal-primary-btn,
+.nick-onboard-actions .geo-skip-btn {
+  width: 100%;
+}
+
+.nickname-log-notice {
+  flex-basis: 100%;
+  width: 100%;
+  margin-top: 7px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  background: #FFF6E3;
+  border: 1px solid #EED4A4;
+  color: #6B4F35;
+  font-weight: 600;
+}

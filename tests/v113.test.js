@@ -398,7 +398,7 @@ test('v113 정리: sw.js 프리캐시는 실제 존재하는 파일만(누락 0)
   assert.equal(fs.existsSync('./js/views/roomView.js'), false, '죽은 roomView.js 제거');
   const swRes = await fetch('./sw.js?cb=v113test');
   const swText = await swRes.text();
-  assert.ok(swText.includes("const CACHE_NAME = 'nyang-magic-recipe-v113'"));
+  assert.match(swText, /const CACHE_NAME = 'nyang-magic-recipe-v\d+';/);
   const assets = [...swText.matchAll(/'\.\/([^']+)'/g)].map(m => m[1]).filter(a => a && !a.endsWith('/'));
   assert.ok(assets.length > 200);
   const missing = assets.filter(a => !fs.existsSync('./' + a));

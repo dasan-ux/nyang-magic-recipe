@@ -12,8 +12,13 @@ import {
 import {
   loadState, saveState, exportSaveCode, importSaveCode, formatDuration,
   generateOrder, ensureDailyState, getEnergyRecoverIntervalSec, computeOfflineProgress,
-  applyOfflineReward, getDisplayNickname, syncGuestbookNickname, readGuestbookNickname
+  applyOfflineReward, getDisplayNickname, syncGuestbookNickname, readGuestbookNickname, sanitizeDisplayName
 } from './storage.js';
+// v114: 닉네임 기준 접속 로그 트래커 (앱 로드 1회 + visible 복귀 시 30분 쿨다운 · 실패해도 조용히 무시)
+import {
+  initVisitTracker, sendVisit, shouldShowNicknameOnboarding, markNicknameOnboarded, getVisitNickname,
+  NICK_ONBOARDED_KEY as VISIT_NICK_ONBOARDED_KEY, MAX_NICKNAME_LEN as VISIT_NICKNAME_MAX_LEN
+} from './visitTracker.js';
 import {
   getDailyLimitedOffers, getKstDateKey, getMsUntilKstMidnight, formatHms,
   isLimitedBoughtToday, markLimitedBought
@@ -109,7 +114,7 @@ import {
 import { renderFacilityUpgradeModal } from './views/facilityView.js';
 
 // ===== 앱 버전 · 패치 노트 (새 버전 배포 시 APP_VERSION과 sw.js CACHE_NAME을 함께 올려요) =====
-const APP_VERSION = 'v113';
+const APP_VERSION = 'v114';
 const APP_VERSION_STORAGE_KEY = 'nyang_seen_version';
 const NEWS_DATE_STORAGE_KEY = 'nyang_last_news_date';
 const GUESTBOOK_NICK_KEY = 'nyang_guestbook_nick_v1';
@@ -117,12 +122,9 @@ const GUESTBOOK_CAT_KEY = 'nyang_guestbook_cat_v1';
 const PHOTO_FRAME_KEY = 'nyang_photo_frame_v1';
 const PHOTO_MEMO_KEY = 'nyang_photo_memo_v1';
 const PATCH_NOTES = [
-  { icon: '🧹', text: '메뉴를 5축(마을·요리·꾸미기·오락실·기록)으로 단순화했어요 — 마을 상단 칩·시설 강화·손님 벤치·방명록 랜드마크를 핵심 동선으로 흡수하고, 상시 노출 칩 37개 → ~22개로 정리!' },
-  { icon: '✅', text: '일일 퀘스트·미션이 「오늘의 할 일」 하나로 통합됐어요(KST 자정 리셋) — 7일 출석 + 과제 4개 + 올클리어 + 히든 상자, [🎁 받을 것 모두 받기] 1버튼으로 한 번에 정산!' },
-  { icon: '⚖️', text: '재화 밸런스 조정: 시작 수익 누수(6.22/s→0.5/s) 수정 · 시설/호감도/친밀도/도감/칭호 승수 축소 · 하루 소망 별 ★378→★~65 · 노래방(일 5회)·캡슐 뽑기(일 10회) 일일 상한 · 오프라인 CPS×25%×최대 2시간 · 시즌 포인트 하루 ~100pt 페이스' },
-  { icon: '♥', text: '쓰임이 없던 하트는 호감도 XP로 흡수했어요 — 하트를 얻으면 보유 고양이 호감도가 바로 올라가요' },
-  { icon: '🗂️', text: '기존 세이브 재화 1회성 조정(투명 공식): 젤리 50,000까지 유지·초과분 ×10%(최소 2,000 보장) / 소망 별 100까지 유지·초과분 ×20%(최소 100 보장) / 남은 하트는 호감도로 전환. 고양이·가구·의상·존·시설 레벨은 그대로 보존합니다!' },
-  { icon: '🌿', text: '시작할 때 연달아 뜨던 휴식 보상·오늘의 신문 모달을 없앴어요 — 휴식 보상은 자동 지급 + 토스트, 신문은 「오늘의 할 일」의 📰 오늘의 신문에서 열려요' }
+  { icon: '🔐', text: '닉네임 기준 접속 기록이 시작됐어요 — 앱을 열면 닉네임과 접속 시각이 관리자에게만 기록됩니다(IP·위치·브라우저 정보는 저장하지 않아요).' },
+  { icon: '🖊️', text: '처음 실행할 때 고양이들이 불러 줄 닉네임을 가볍게 한 번만 여쭤봐요 — 건너뛰어도 되고, 설정에서 언제든 바꿀 수 있어요.' },
+  { icon: '🔔', text: '닉네임을 바꾸면 다음 접속 기록부터 바로 새 이름으로 남아요. 설정 화면에 안내 한 줄을 추가했어요.' }
 ];
 
 const { state: initialState, offlineReward: initialOffline } = loadState();
@@ -1331,6 +1333,16 @@ function showNextStartupModal() {
       renderModal();
       return;
     }
+    if (next === 'nick-onboard') {
+      // v114: 첫 실행 1회 닉네임 안내 — 이미 닉네임이 있으면 조용히 넘어가고 다시 묻지 않는다
+      if (!shouldShowNicknameOnboarding(app.state)) {
+        markNicknameOnboarded();
+        continue;
+      }
+      app.modal = { type: 'nick-onboard' };
+      renderModal();
+      return;
+    }
     if (next === 'geo-notice') {
       // 이미 답했거나(dismissed 포함) 위치 권한이 이미 결정됐으면 건너뜀
       if (safeLocalGet(GEO_NOTICE_STORAGE_KEY)) continue;
@@ -1344,6 +1356,11 @@ function showNextStartupModal() {
 function enqueuePatchNoticeIfNeeded() {
   const seen = safeLocalGet(APP_VERSION_STORAGE_KEY);
   if (seen !== APP_VERSION) queueStartupModal('patch');
+}
+
+// v114: 첫 실행 1회 닉네임 온보딩 — nyang_nick_onboarded_v1 이 없고 닉네임이 기본 '주인님'이면 예약
+function enqueueNicknameOnboardingIfNeeded() {
+  if (shouldShowNicknameOnboarding(app.state)) queueStartupModal('nick-onboard');
 }
 
 async function fetchDailyNews() {
@@ -2752,6 +2769,27 @@ function renderModal() {
         </div>
       `;
     }
+  } else if (m.type === 'nick-onboard') {
+    // v114: 첫 실행 1회 닉네임 온보딩 (건너뛰기 가능 · 저장 시 방명록 닉네임 동기화 + 즉시 접속 기록)
+    const nickValue = escapeHtml(getVisitNickname(app.state) || '');
+    modalRoot.innerHTML = `
+      <div class="modal-backdrop" data-modal-backdrop="true">
+        <div class="modal-card modal-pop nick-onboard-modal">
+          <div class="modal-top-badge">닉네임 설정</div>
+          <div class="modal-hero">🐾</div>
+          <h3>고양이들이 뭐라고 불러 줄까요?</h3>
+          <p class="modal-desc nick-onboard-desc">
+            여기 적은 닉네임과 접속 시각이 관리자에게 기록돼요.<br />
+            나중에 설정에서 바꿀 수 있고, 지금 건너뛰어도 괜찮아요.
+          </p>
+          <input type="text" id="nickOnboardInput" class="text-input nick-onboard-input" maxlength="${VISIT_NICKNAME_MAX_LEN}" value="${nickValue}" placeholder="예: 권경" autocomplete="nickname" aria-label="닉네임" />
+          <div class="nick-onboard-actions">
+            <button type="button" class="modal-primary-btn" data-action="save-nick-onboard">이 이름으로 할게요</button>
+            <button type="button" class="geo-skip-btn nick-onboard-skip" data-action="skip-nick-onboard">건너뛰기</button>
+          </div>
+        </div>
+      </div>
+    `;
   } else if (m.type === 'geo-notice') {
     modalRoot.innerHTML = `
       <div class="modal-backdrop" data-modal-backdrop="true">
@@ -4782,6 +4820,10 @@ function closeActiveModal() {
     safeLocalSet(GEO_NOTICE_STORAGE_KEY, 'dismissed');
     safeLocalSet(GEO_ENABLED_STORAGE_KEY, 'off');
   }
+  if (prevType === 'nick-onboard' && !safeLocalGet(VISIT_NICK_ONBOARDED_KEY)) {
+    // 버튼 없이 닫힘(배경 터치·Esc)도 건너뛰기로 보고 다시 묻지 않는다
+    markNicknameOnboarded();
+  }
   if (prevType === 'zone-activity') {
     // v99: 진행 중인 낚시·공연 타이머와 임시 결과를 정리 (보상은 이미 반영된 것만 유지)
     clearZoneActivityTimers();
@@ -5927,6 +5969,36 @@ document.addEventListener('click', (e) => {
         return;
       }
 
+      // ===== v114: 첫 실행 1회 닉네임 온보딩 =====
+      case 'save-nick-onboard': {
+        const input = document.getElementById('nickOnboardInput');
+        const val = sanitizeDisplayName(input?.value || '', VISIT_NICKNAME_MAX_LEN);
+        if (!val) {
+          showToast('닉네임을 1~12자로 입력해 주세요.');
+          input?.focus();
+          return;
+        }
+        audio.chime();
+        app.state.settings.nickname = val;
+        syncGuestbookNickname(app.state);
+        app.guestbook.nickname = getDisplayNickname(app.state);
+        saveState(app.state);
+        markNicknameOnboarded();
+        closeActiveModal();
+        showToast(`반가워요, ${val}님! 고양이들이 이제 그렇게 불러줄게요 🐾`);
+        // 저장 즉시 새 닉네임으로 접속 기록
+        sendVisit(app.state, { force: true });
+        return;
+      }
+
+      case 'skip-nick-onboard': {
+        audio.pop();
+        markNicknameOnboarded();
+        closeActiveModal();
+        showToast('괜찮아요! 설정에서 언제든 닉네임을 정할 수 있어요.');
+        return;
+      }
+
       case 'reload-for-update':
         window.location.reload();
         return;
@@ -6982,7 +7054,7 @@ document.addEventListener('click', (e) => {
 
       case 'save-nickname': {
         const input = document.getElementById('nicknameInput');
-        const val = (input?.value || '').replace(/[<>&"'`]/g, '').trim().slice(0, 12);
+        const val = sanitizeDisplayName(input?.value || '', VISIT_NICKNAME_MAX_LEN);
         if (!val) return;
         audio.chime();
         app.state.settings.nickname = val;
@@ -6990,6 +7062,9 @@ document.addEventListener('click', (e) => {
         syncGuestbookNickname(app.state);
         app.guestbook.nickname = getDisplayNickname(app.state);
         saveState(app.state);
+        // v114: 변경한 닉네임을 접속 기록에 바로 반영 (쿨다운 무시하고 즉시 전송)
+        markNicknameOnboarded();
+        sendVisit(app.state, { force: true });
         showToast(`이제 고양이들이 '${val}'(이)라고 불러줄게요!`);
         render();
         return;
@@ -7201,8 +7276,9 @@ if (initialOffline) {
   }
 }
 
-// 새 버전 첫 실행 시 패치 안내 → (필요하면) 오늘의 신문 순서로 이어서 표시
+// 새 버전 첫 실행 시 패치 안내 → (필요하면) 첫 실행 닉네임 안내 → 오늘의 신문 순서로 이어서 표시
 enqueuePatchNoticeIfNeeded();
+enqueueNicknameOnboardingIfNeeded();
 
 bindWorldCameraGestures();
 bindFurnitureDrag();
@@ -7219,6 +7295,8 @@ initDateTimeWeatherWidget();
 showNextStartupModal();
 maybeAutoShowDailyNews();
 initServiceWorkerUpdates();
+// v114: 접속 로그 — 앱 로드 1회 기록 + 화면 복귀 시 30분 쿨다운 갱신 (실패해도 게임에 영향 없음)
+initVisitTracker({ getState: () => app.state });
 
 document.addEventListener('input', (e) => {
   const el = e.target;

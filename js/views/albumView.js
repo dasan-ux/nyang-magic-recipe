@@ -13,6 +13,8 @@ import { renderZoneCodexBanner } from '../zoneCodex.js';
 import { renderZoneQuestBanner } from '../zoneQuests.js';
 // v109: 오늘의 부탁 카드 · 힐링 ASMR 설정
 import { renderDailyFavCard, renderAsmrControls } from './cozyView.js';
+// v110: 마법 시설 강화 진입 카드
+import { renderFacilityUpgradeEntry } from './facilityView.js';
 
 export function getReadyMissionCounts(state) {
   const dailyClaimed = state.daily?.claimedQuests || [];
@@ -305,6 +307,9 @@ function renderDailyQuests(state, ctx = {}) {
 
     <!-- v109: 오늘의 부탁 (보유 고양이 1마리가 취향 간식을 부탁 · KST 자정 갱신) -->
     ${renderDailyFavCard(state, { dateKey: getKstDateKey() })}
+
+    <!-- v110: 마법 시설 강화 진입 카드 -->
+    ${renderFacilityUpgradeEntry(state)}
 
     <div class="db-panel db-mission-panel">
       <div class="db-sec-head">

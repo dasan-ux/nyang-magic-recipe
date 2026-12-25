@@ -13,6 +13,8 @@ import { getKstDateKey } from './limitedShop.js';
 import { icon } from './art/icons.js';
 // v109: 날씨 보너스(눈→별 +15% · 비→젤리 +15%)와 하트 호감도 상승
 import { getWeatherStarMultiplier, getWeatherJellyMultiplier, addAffectionToOwned } from './cozyLife.js';
+// v110: 존 대표 시설 강화 보너스(실험실 물약 버프 · 캠핑장 간식 · 노래방 응원 · 게임존 뽑기 보상 +4%/Lv)
+import { getFacilityZoneRewardMultiplier, applyFacilityZoneReward } from './facilityUpgrade.js';
 // v100: 존 한정 수집품 도감 · 영구 보너스 (순수 데이터/로직 모듈)
 import {
   getCodexItems, recordCodexItem, rollLabResearchDrop, rollChanceDrop,
@@ -609,10 +611,12 @@ export function usePotion(state, potionId, now = Date.now(), opts = {}) {
   const def = BUFF_DEFS[potion.buffId];
   if (!def) return { ok: false, reason: 'unknown' };
   if (getActiveBuffs(state, now).some(b => b.id === def.id)) return { ok: false, reason: 'active' };
-  applyBuff(state, def, potion.buffMult, now);
+  // v110: 반짝 실험실 연구대 강화 → 물약 버프 효과 상승 (기본 레벨 1이면 기존과 동일)
+  const labMult = Math.round(potion.buffMult * getFacilityZoneRewardMultiplier(state, 'lab') * 1000) / 1000;
+  const buff = applyBuff(state, def, labMult, now);
   z.inventory[potionId] = owned - 1;
   z.stats.lab.used += 1;
-  return { ok: true, potion, buff: { ...def, mult: potion.buffMult } };
+  return { ok: true, potion, buff: { ...def, mult: buff.mult } };
 }
 
 // ===== 🔥 캠핑장: 낚시 · 요리 · 먹이기 =====
@@ -715,9 +719,11 @@ export function feedCampSnack(state, snackId, now = Date.now()) {
   if (owned <= 0) return { ok: false, reason: 'empty' };
 
   const starMult = getStarGainMultiplier(state, now);
-  const starsGained = Math.round(snack.stars * starMult);
+  // v110: 모닥불 캠핑장 화로 강화 → 모닥 간식 보상(별·젤리) 상승 (기본 레벨 1이면 기존과 동일)
+  const campMult = getFacilityZoneRewardMultiplier(state, 'tent');
+  const starsGained = Math.round(snack.stars * starMult * campMult);
   // v109: 비 오는 날 캠핑장 보상 젤리 +15% · 간식 나눠주기 호감도 +4
-  const jellyGained = Math.round(snack.jelly * getWeatherJellyMultiplier());
+  const jellyGained = Math.round(snack.jelly * getWeatherJellyMultiplier() * campMult);
   z.inventory[snackId] = owned - 1;
   state.hearts = (state.hearts || 0) + snack.hearts;
   state.stars = (state.stars || 0) + starsGained;
@@ -750,13 +756,15 @@ export function finishKaraoke(state, score, now = Date.now()) {
   const safeScore = Math.max(0, Math.min(KARAOKE_NOTE_TIMES.length * 2, Math.floor(Number(score) || 0)));
   const grade = karaokeGradeForScore(safeScore);
   const starMult = getStarGainMultiplier(state, now);
-  const starsGained = Math.round(grade.stars * starMult);
-  const jellyGained = Math.round(grade.jelly * getWeatherJellyMultiplier());
+  // v110: 냥냥 노래방 무대 강화 → 공연 응원 보상(별·젤리·버프) 상승 (기본 레벨 1이면 기존과 동일)
+  const karaokeMult = getFacilityZoneRewardMultiplier(state, 'karaoke');
+  const starsGained = Math.round(grade.stars * starMult * karaokeMult);
+  const jellyGained = Math.round(grade.jelly * getWeatherJellyMultiplier() * karaokeMult);
   state.jelly = (state.jelly || 0) + jellyGained;
   state.stars = (state.stars || 0) + starsGained;
   if (state.stats) state.stats.totalJellyEarned = (state.stats.totalJellyEarned || 0) + jellyGained;
   addAffectionToOwned(state, 4);
-  const buff = applyBuff(state, BUFF_DEFS.karaoke_support, grade.buffMult, now);
+  const buff = applyBuff(state, BUFF_DEFS.karaoke_support, Math.round(grade.buffMult * karaokeMult * 1000) / 1000, now);
   z.cooldowns.karaokeUntil = now + KARAOKE_COOLDOWN_MS;
   z.stats.karaoke.performances += 1;
   if (safeScore > z.stats.karaoke.bestScore) {
@@ -832,7 +840,8 @@ function rewardBase(rarity, spec) {
 }
 
 function grantJelly(state, rarity, amount, name = '발바닥 젤리') {
-  const gain = Math.max(0, Math.floor(amount));
+  // v110: 레트로 게임존 오락기 강화 → 뽑기 젤리 보상 상승 (기본 레벨 1이면 동일)
+  const gain = Math.max(0, Math.floor(applyFacilityZoneReward(state, 'arcade', amount)));
   state.jelly = (state.jelly || 0) + gain;
   if (state.stats) state.stats.totalJellyEarned = (state.stats.totalJellyEarned || 0) + gain;
   return rewardBase(rarity, { type: 'jelly', itemId: 'jelly', icon: '🐾', name, amount: gain, desc: `+${fmtNum(gain)}개` });
@@ -919,7 +928,7 @@ function rollGachaReward(state, rarity, now, rng, maxEnergy) {
     const trophy = pickOne(unowned, rng);
     return grantTrophyItem(state, rarity, trophy, now);
   }
-  const jellyGain = 5000;
+  const jellyGain = applyFacilityZoneReward(state, 'arcade', 5000);
   const starGain = Math.round(30 * starMult);
   state.jelly = (state.jelly || 0) + jellyGain;
   state.stars = (state.stars || 0) + starGain;

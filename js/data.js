@@ -9,6 +9,8 @@ import { getZoneIncomePerSec } from './zones.js';
 import { getZoneDlcIncomeMultiplier } from './zoneActivities.js';
 // v109: 하트 호감도 영구 보너스 · 오늘의 날씨 보너스를 실제 CPS에 반영
 import { getAffectionCpsMultiplier, getWeatherIncomeMultiplier } from './cozyLife.js';
+// v110: 마법 시설 레벨업 보너스(전체 CPS 배율 · 가마솥 최대 에너지)를 실제 수치에 반영
+import { getFacilityCpsMultiplier, getFacilityMaxEnergyBonus } from './facilityUpgrade.js';
 
 export {
   COSTUME_CATEGORIES, COSTUMES, FURNITURE_CATEGORIES, FURNITURE,
@@ -740,7 +742,8 @@ export function getCatAffinityEnergyBonus(state) {
 
 export function getMaxEnergy(state) {
   const base = (state?.ownedCats || []).includes('peach') ? 70 : 50;
-  return base + getCatAffinityEnergyBonus(state);
+  // v110: 마법의 가마솥 강화 레벨당 최대 에너지 +2 (Lv.10 +18)
+  return base + getCatAffinityEnergyBonus(state) + getFacilityMaxEnergyBonus(state);
 }
 
 export function getExpForLevel(lv) {
@@ -873,6 +876,9 @@ export function getIncomePerSec(state) {
   // v109: 오늘의 날씨 보너스(맑음·흐림·밤 +10%) — 실시간 날씨가 없으면 정확히 ×1
   const weatherMult = getWeatherIncomeMultiplier();
   if (weatherMult !== 1) total *= weatherMult;
+  // v110: 마법 시설 강화 보너스(시설별 합연산 %를 하나의 배율로) — 기존 곱연산 체인에 합류, Lv.1만 있으면 정확히 ×1
+  const facilityMult = getFacilityCpsMultiplier(state);
+  if (facilityMult !== 1) total *= facilityMult;
   return Number(total.toFixed(1));
 }
 

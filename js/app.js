@@ -83,9 +83,14 @@ import {
   applySnackRewards, getSnackRewardForCat, isFavSnack, getFavLines
 } from './cozyLife.js';
 import { renderWeatherGuideModal, renderWorldCozyBar } from './views/cozyView.js';
+// v110: 마법 시설 레벨업 (가마솥·셰어하우스·오락실·4개 존 대표 시설)
+import {
+  upgradeFacility, getFacilityEffectLines, getFacilitySoupLv2Chance, getFacilityArcadeRewardMultiplier
+} from './facilityUpgrade.js';
+import { renderFacilityUpgradeModal } from './views/facilityView.js';
 
 // ===== 앱 버전 · 패치 노트 (새 버전 배포 시 APP_VERSION과 sw.js CACHE_NAME을 함께 올려요) =====
-const APP_VERSION = 'v109';
+const APP_VERSION = 'v110';
 const APP_VERSION_STORAGE_KEY = 'nyang_seen_version';
 const NEWS_DATE_STORAGE_KEY = 'nyang_last_news_date';
 const GUESTBOOK_NICK_KEY = 'nyang_guestbook_nick_v1';
@@ -93,12 +98,11 @@ const GUESTBOOK_CAT_KEY = 'nyang_guestbook_cat_v1';
 const PHOTO_FRAME_KEY = 'nyang_photo_frame_v1';
 const PHOTO_MEMO_KEY = 'nyang_photo_memo_v1';
 const PATCH_NOTES = [
-  { icon: '🎧', text: '숨어 있던 힐링 ASMR(가마솥·빗소리·햇살)를 설정에 연결했어요 — 지금 날씨·시간대에 어울리는 ASMR을 추천하고, 선택은 저장돼요.' },
-  { icon: '♥', text: '고양이 취향 간식(♥ 취향)을 주면 EXP ×1.5·호감도 ×2! 하트 호감도 Lv.1~10이 생기고 레벨마다 수익이 조금씩 올라요.' },
-  { icon: '💌', text: '매일 KST 자정에 보유 고양이 한 마리가 취향 간식을 부탁하는 「오늘의 부탁」이 열려요 — 완료하면 별·젤리·호감도와 따뜻한 답례가 와요.' },
-  { icon: '🌦️', text: '실시간 날씨가 게임 효과로 이어져요 — 맑음·흐림·밤은 수익 +10%, 비는 젤리 보상 +15%, 눈은 별 보상 +15%!' },
-  { icon: '🧣', text: '날씨에 어울리는 「날씨 손님」(우산 쓴 손님·목도리 손님·햇살 소풍 손님)에게 하루 한 번 선물을 받아 보세요.' },
-  { icon: '🧹', text: '쓰지 않던 화면 미리 불러오기 한 줄과 도달하지 않던 줌 코드를 정리했어요.' }
+  { icon: '⚒️', text: '마을에 「시설 강화」가 열렸어요 — 남는 젤리로 마법의 가마솥·냥이네 셰어하우스·냥이 오락실을 Lv.1~10까지 키워요!' },
+  { icon: '🍲', text: '가마솥 강화: 레벨당 수익 +8% · 최대 에너지 +2 · Lv.2 재료 등장 확률 +1%p (Lv.10이면 최대 에너지 +18!)' },
+  { icon: '🏡', text: '셰어하우스 강화: 레벨당 수익 +10% · Lv.3·6·9마다 에너지 회복 주기가 1초씩 빨라져요 (하한 3초).' },
+  { icon: '🎮', text: '오락실 강화: 레벨당 미니게임 보상 +8% · 4개 존 대표 시설(연구대·화로·무대·오락기)은 레벨당 수익 +12%와 존 활동 보너스 +4%!' },
+  { icon: '🗺️', text: '존 대표 시설은 열린 존만 강화할 수 있어요 — 마을의 ⚒️ 시설 강화 간판이나 미션 게시판·존 메뉴에서 바로 열 수 있어요.' }
 ];
 
 const { state: initialState, offlineReward: initialOffline } = loadState();
@@ -2770,6 +2774,16 @@ function renderModal() {
     });
   } else if (m.type === 'weather-guide') {
     modalRoot.innerHTML = renderWeatherGuideModal(app.state, { asmrMode: app.asmrMode });
+  } else if (m.type === 'facility-upgrade') {
+    modalRoot.innerHTML = renderFacilityUpgradeModal(app.state, { justUpgraded: app.facilityJustUpgraded });
+    if (m.focusId) {
+      const fid = m.focusId;
+      delete m.focusId;
+      setTimeout(() => {
+        const el = document.querySelector(`[data-facility-card="${fid}"]`);
+        if (el) el.scrollIntoView({ block: 'center' });
+      }, 60);
+    }
   }
 }
 
@@ -3243,6 +3257,9 @@ function handleArcadeGameOver(gameId, { score, reason }) {
   const dateKey = app.state.daily?.dateKey || getTodayKey();
   const isBonus = getTodayBonusGameIds(dateKey).includes(gameId);
   const rewards = calcArcadeRewards(gameId, score, isBonus);
+  // v110: 냥이 오락실 강화 → 미니게임 보상(에너지·젤리) +8%/Lv
+  const arcadeFacMult = getFacilityArcadeRewardMultiplier(app.state);
+  if (arcadeFacMult !== 1) rewards.energy = Math.max(0, Math.round(rewards.energy * arcadeFacMult));
 
   if (!app.state.arcadeHighScores) app.state.arcadeHighScores = {};
   const prevBest = app.state.arcadeHighScores[gameId] || 0;
@@ -3708,7 +3725,8 @@ function spawnMergeItem(chainId, opts = {}) {
   const targetIdx = emptyIndices[Math.floor(Math.random() * emptyIndices.length)];
 
   let spawnLv = 1;
-  if (chainId === 'soup' && app.state.ownedCats.includes('mochi') && Math.random() < 0.15) {
+  // v110: 마법의 가마솥 강화 → Lv.2 재료 등장 확률 상승 (기본 15% + 레벨당 +1%p)
+  if (chainId === 'soup' && app.state.ownedCats.includes('mochi') && Math.random() < getFacilitySoupLv2Chance(app.state)) {
     spawnLv = 2;
     showMagicNote('모찌의 스프 마법 발동 · Lv.2 아기 당근 등장!');
   } else if (chainId === 'bakery' && app.state.ownedCats.includes('oreo') && Math.random() < 0.18) {
@@ -5419,6 +5437,36 @@ document.addEventListener('click', (e) => {
         app.zoneQuestResult = null;
         renderModal();
         return;
+
+      // ===== v110: 마법 시설 강화 =====
+      case 'open-facility-upgrade': {
+        audio.pop();
+        app.modal = { type: 'facility-upgrade', focusId: btn.dataset.facilityId || '' };
+        renderModal();
+        return;
+      }
+
+      case 'upgrade-facility': {
+        const fid = btn.dataset.facilityId;
+        const res = upgradeFacility(app.state, fid);
+        if (!res.ok) {
+          audio.miss();
+          if (res.reason === 'locked') showToast(`🔒 ${res.def.zoneName}을(를) 먼저 열어야 강화할 수 있어요.`);
+          else if (res.reason === 'max') showToast(`${res.def.name}은(는) 이미 최대 레벨이에요!`);
+          else if (res.reason === 'cost') showToast(`젤리가 ${formatNum(res.missing || 0)}개 더 필요해요.`);
+          else showToast('지금은 강화할 수 없어요.');
+          return;
+        }
+        audio.fanfare();
+        app.facilityJustUpgraded = { id: fid, level: res.level, at: Date.now() };
+        saveState(app.state);
+        const lines = getFacilityEffectLines(fid, res.level, app.state);
+        showToast(`⚒️ ${res.def.name} Lv.${res.level} 달성! ${lines.join(' · ')}`);
+        spawnParticle(`⚒️ Lv.${res.level}!`, 50, 46);
+        logUserActivity('facility', `${res.def.name} Lv.${res.level} 강화! (${lines.join(' · ')})`);
+        render();
+        return;
+      }
 
       case 'close-modal':
         audio.pop();

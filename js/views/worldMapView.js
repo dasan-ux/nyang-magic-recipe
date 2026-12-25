@@ -28,6 +28,9 @@ import { renderZoneEventChip, renderVillageEventBanner, getActiveZoneEvent, getA
 import { renderZoneQuestMascotBadge, getZoneQuestZoneSummary } from '../zoneQuests.js';
 // v109: 마을 상단 날씨 보너스·오늘의 부탁·날씨 손님 칩 + 취향 간식 간식 모달
 import { renderWorldCozyBar, renderSnackPicker } from './cozyView.js';
+// v110: 마법 시설 강화 — 마을 입구 랜드마크 + 존 메뉴 타일
+import { getTotalFacilityUpgrades, getTotalFacilityLevels } from '../facilityUpgrade.js';
+import { renderZoneFacilityTile } from './facilityView.js';
 
 // 수채화 아이콘 이미지 (없으면 이모지 폴백)
 function zoneIconHtml(img, emoji, cls = 'zone-ico-img') {
@@ -369,6 +372,7 @@ export function renderZonePanelModal(state, zoneId) {
             <span class="zp-tile-text"><strong>${actInfo.chipLabel}</strong><small>${actInfo.chipSub}</small></span>
             ${actBadge ? `<span class="zp-tile-badge ${actBadge.tone}">${actBadge.text}</span>` : ''}
           </button>` : ''}
+          ${renderZoneFacilityTile(state, zone.id)}
           <button type="button" class="zp-tile" data-action="open-zone-codex" data-tab="${zone.id}">
             <span class="zp-tile-ico" aria-hidden="true">📖</span>
             <span class="zp-tile-text"><strong>수집 도감</strong><small>${zone.shortName} 한정 수집품</small></span>
@@ -737,6 +741,8 @@ export function renderWorldMap(ctx) {
   const eventNow = Date.now();
   const activeEvent = getActiveZoneEvent(state, eventNow);
   const renderedRects = getRenderedRects(state);
+  const facTotalUp = getTotalFacilityUpgrades(state);
+  const facTotalLv = getTotalFacilityLevels(state);
 
   return `
     <div class="world-viewport period-${period}" id="worldViewport">
@@ -774,6 +780,20 @@ export function renderWorldMap(ctx) {
           <div class="wm-spot-label">
             <strong>마법의 가마솥</strong>
             <small>5×5 머지 요리 · 주문 배달</small>
+          </div>
+        </button>
+
+        <!-- 2-2) v110: 마법 시설 강화 입구 (가마솥과 방명록 사이 빈 잔디) -->
+        <button type="button" class="wm-landmark wm-facility-spot"
+                style="left:1110px; top:985px;"
+                data-action="open-facility-upgrade" aria-label="마법 시설 강화 열기">
+          <div class="wm-spot-building facility-bldg">
+            <div class="wm-bldg-icon">⚒️</div>
+            <span class="wm-facility-lv" title="총 시설 레벨 ${facTotalLv} · 강화 ${facTotalUp}회">${facTotalUp > 0 ? `강화 ${facTotalUp}회` : 'OPEN'}</span>
+          </div>
+          <div class="wm-spot-label">
+            <strong>시설 강화</strong>
+            <small>가마솥 · 쉼터 · 존 시설</small>
           </div>
         </button>
 

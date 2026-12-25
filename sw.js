@@ -1,5 +1,5 @@
-const CACHE_NAME = 'nyang-magic-recipe-v109';
-// v109: 감성·소리·일상 연동 — 힐링 ASMR UI 연결 · 취향 간식/하트 호감도/오늘의 부탁 · 오늘의 날씨 보너스/날씨 손님 · v108 정리 2건. 구버전 캐시는 activate에서 삭제된다.
+const CACHE_NAME = 'nyang-magic-recipe-v110';
+// v110: 마법 시설 레벨업 — 가마솥·셰어하우스·오락실·4개 존 대표 시설 Lv.1~10 강화 모달 · 수익/최대 에너지/회복 주기/존 보상 연결. 구버전 캐시는 activate에서 삭제된다.
 const ASSETS = [
   './',
   './index.html',
@@ -19,6 +19,8 @@ const ASSETS = [
   './js/zones.js',
   './js/christmas.js',
   './js/cozyLife.js',
+  './js/facilityUpgrade.js',
+  './js/views/facilityView.js',
   './js/zoneActivities.js',
   './js/zoneCodex.js',
   './js/zoneEvents.js',

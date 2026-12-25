@@ -19,6 +19,10 @@ import { createDefaultZoneDlcState, sanitizeZoneDlcState } from './zoneActivitie
 import { sanitizeZoneEventsState } from './zoneEvents.js';
 // v102: 마스코트 스토리 퀘스트 상태 정제 (화이트리스트)
 import { sanitizeZoneQuestsState } from './zoneQuests.js';
+// v110: 마법 시설 레벨업 상태 기본값·정제 · 셰어하우스 에너지 회복 주기 단축
+import {
+  sanitizeFacilityLevels, createDefaultFacilityLevels, getFacilityEnergyRecoveryReduction
+} from './facilityUpgrade.js';
 
 const SAVE_KEY = 'nyang_attic_save_v1';
 export const MAX_OFFLINE_SEC = 4 * 3600; // v74: 오프라인 보상 최대 누적 4시간(14,400초)
@@ -389,6 +393,8 @@ export function sanitizeLoadedState(parsed) {
     },
     stats: { ...base.stats, ...(parsed.stats || {}) },
     catExp: { ...base.catExp, ...(parsed.catExp || {}) },
+    // v110: 마법 시설 레벨업 (구세이브는 모든 시설 Lv.1 기본값으로 안전 병합)
+    facilityLevels: sanitizeFacilityLevels(parsed.facilityLevels),
     // v109: 고양이별 하트 호감도 XP · 오늘의 부탁 · 날씨 손님 (구세이브는 안전한 기본값으로 병합)
     catAffection: { ...base.catAffection, ...sanitizeCatAffection(parsed.catAffection, VALID_CAT_IDS) },
     dailyFavRequest: sanitizeDailyFavRequest(parsed.dailyFavRequest),
@@ -433,6 +439,7 @@ export function createInitialState() {
     energy: 50,
     ownedCats: ['mochi'],
     catExp: { mochi: 0 },
+    facilityLevels: createDefaultFacilityLevels(),
     catAffection: { mochi: 0 },
     dailyFavRequest: createDefaultDailyFavRequest(''),
     weatherGuest: createDefaultWeatherGuestState(''),
@@ -511,7 +518,10 @@ export function createInitialState() {
 }
 
 export function getEnergyRecoverIntervalSec(state) {
-  return state.ownedCats.includes('peach') ? 6 : 8;
+  // v110: 셰어하우스 강화(Lv.3·6·9마다 -1초)로 회복 주기를 소폭 단축 (안전 하한선 3초)
+  const base = state.ownedCats.includes('peach') ? 6 : 8;
+  const reduction = getFacilityEnergyRecoveryReduction(state);
+  return Math.max(3, base - reduction);
 }
 
 // 초기 로딩과 백그라운드 복귀(visibilitychange)에서 동일한 기준으로 오프라인 보상을 계산

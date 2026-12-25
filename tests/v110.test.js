@@ -177,23 +177,25 @@ test('v110: 잠긴 존 대표 시설은 안내만 하고 강화 차단 · 존을
 // ===== 3) 실제 게임플레이 효과 =====
 test('v110: getIncomePerSec — 시설 보너스가 기존 곱연산 체인에 합류 (Lv.1은 정확히 ×1)', () => {
   const base = richState(100000000);
+  // CPS 가 1자리 소수로 반올림되므로 비율이 보이도록 고양이 3마리 보유 상태에서 검증
+  base.ownedCats = ['mochi', 'oreo', 'kong'];
   const buffed = JSON.parse(JSON.stringify(base));
   assert.equal(getFacilityCpsMultiplier(base), 1);
   const incomeBefore = getIncomePerSec(base);
 
-  upgradeFacility(buffed, 'cauldron');    // +8%
-  upgradeFacility(buffed, 'sharehouse');  // +10%
+  upgradeFacility(buffed, 'cauldron');    // v113: +2%
+  upgradeFacility(buffed, 'sharehouse');  // v113: +3%
   buffed.unlockedZones = ['village', 'lab'];
-  upgradeFacility(buffed, 'zone_lab');    // +12%
-  assert.equal(getFacilityCpsPct(buffed), 8 + 10 + 12);
-  assert.equal(getFacilityCpsMultiplier(buffed), 1.3);
+  upgradeFacility(buffed, 'zone_lab');    // v113: +2%
+  assert.equal(getFacilityCpsPct(buffed), 2 + 3 + 2);
+  assert.equal(getFacilityCpsMultiplier(buffed), 1.07);
   const incomeAfter = getIncomePerSec(buffed);
   assert.ok(incomeAfter > incomeBefore, `${incomeAfter} should exceed ${incomeBefore}`);
   const ratio = incomeAfter / incomeBefore;
-  assert.ok(Math.abs(ratio - 1.3) < 0.02, `ratio ${ratio} should be ~1.3`);
+  assert.ok(Math.abs(ratio - 1.07) < 0.03, `ratio ${ratio} should be ~1.07`);
   // 오락실은 CPS 보너스가 없는 대신 보상 배율 담당
   upgradeFacility(buffed, 'arcade');
-  assert.equal(getFacilityCpsPct(buffed), 30);
+  assert.equal(getFacilityCpsPct(buffed), 7);
   assert.equal(getFacilityArcadeRewardMultiplier(buffed), 1.08);
 });
 
@@ -309,7 +311,7 @@ test('v110: 강화 후 새로고침(직렬화→정제)에서 레벨·투자 기
   assert.equal(getTotalFacilityUpgrades(reloaded), 4);
   assert.equal(getTotalFacilityLevels(reloaded), FACILITY_IDS.length + 4);
   // 복원 후에도 효과가 유지된다
-  assert.equal(getFacilityCpsPct(reloaded), 2 * 8 + 10 + 12);
+  assert.equal(getFacilityCpsPct(reloaded), 2 * 2 + 3 + 2);
   assert.equal(getMaxEnergy(reloaded), 54);
   assert.equal(getEnergyRecoverIntervalSec(reloaded), 8);
 });
@@ -318,11 +320,11 @@ test('v110: 효과 문구 — 시설별 현재/다음 레벨 안내가 값과 �
   const state = richState(5000000);
   assert.deepEqual(getFacilityEffectLines('cauldron', 1, state), ['초당 수익 +0%', '최대 에너지 +0', 'Lv.2 재료 등장 15%']);
   assert.deepEqual(getFacilityEffectLines('sharehouse', 1, state), ['초당 수익 +0%', '에너지 회복 8초 (Lv.3부터 단축)']);
-  assert.deepEqual(getFacilityEffectLines('sharehouse', 3, state), ['초당 수익 +20%', '에너지 회복 8초 → 7초']);
+  assert.deepEqual(getFacilityEffectLines('sharehouse', 3, state), ['초당 수익 +6%', '에너지 회복 8초 → 7초']);
   assert.deepEqual(getFacilityEffectLines('arcade', 2, state), ['미니게임 보상 +8%']);
-  assert.deepEqual(getFacilityEffectLines('zone_lab', 2, state), ['초당 수익 +12%', '물약 버프 효과 +4%']);
-  assert.deepEqual(getFacilityEffectLines('zone_tent', 2, state), ['초당 수익 +12%', '모닥 간식 보상 +4%']);
-  assert.deepEqual(getFacilityEffectLines('zone_karaoke', 2, state), ['초당 수익 +12%', '공연 응원 보상 +4%']);
-  assert.deepEqual(getFacilityEffectLines('zone_arcade', 2, state), ['초당 수익 +12%', '뽑기 젤리 보상 +4%']);
+  assert.deepEqual(getFacilityEffectLines('zone_lab', 2, state), ['초당 수익 +2%', '물약 버프 효과 +4%']);
+  assert.deepEqual(getFacilityEffectLines('zone_tent', 2, state), ['초당 수익 +2%', '모닥 간식 보상 +4%']);
+  assert.deepEqual(getFacilityEffectLines('zone_karaoke', 2, state), ['초당 수익 +2%', '공연 응원 보상 +4%']);
+  assert.deepEqual(getFacilityEffectLines('zone_arcade', 2, state), ['초당 수익 +2%', '뽑기 젤리 보상 +4%']);
   assert.deepEqual(getFacilityEffectLines('unknown', 2, state), []);
 });

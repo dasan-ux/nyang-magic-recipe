@@ -26,14 +26,14 @@ export const FACILITY_DEFS = [
     id: 'cauldron', group: 'village', name: '마법의 가마솥', shortName: '가마솥', icon: '🍲',
     desc: '보글보글 마법 스프의 심장',
     baseCost: 400, costGrowth: 1.8,
-    cpsPctPerLevel: 8,
+    cpsPctPerLevel: 2, // v113: 8% → 2%/Lv (Lv.10 +18%)
     perkLabel: 'Lv.2 재료 등장 확률'
   },
   {
     id: 'sharehouse', group: 'village', name: '냥이네 셰어하우스', shortName: '셰어하우스', icon: '🏡',
     desc: '고양이들이 포근히 쉬는 집',
     baseCost: 500, costGrowth: 1.8,
-    cpsPctPerLevel: 10,
+    cpsPctPerLevel: 3, // v113: 10% → 3%/Lv (Lv.10 +27%)
     perkLabel: '에너지 회복 주기'
   },
   {
@@ -48,7 +48,7 @@ export const FACILITY_DEFS = [
     id: 'zone_lab', group: 'zone', zoneId: 'lab', zoneName: '반짝 실험실', name: '반짝 실험실 연구대', shortName: '연구대', icon: '🧪',
     desc: '물약 버프가 더 진해지는 연구대',
     baseCost: 700, costGrowth: 1.78,
-    cpsPctPerLevel: 12,
+    cpsPctPerLevel: 2, // v113: 12% → 2%/Lv (Lv.10 +18%)
     zoneRewardPctPerLevel: FACILITY_ZONE_REWARD_PCT_PER_LEVEL,
     perkLabel: '물약 버프 효과'
   },
@@ -56,7 +56,7 @@ export const FACILITY_DEFS = [
     id: 'zone_tent', group: 'zone', zoneId: 'tent', zoneName: '모닥불 캠핑장', name: '모닥불 캠핑장 화로', shortName: '화로', icon: '🔥',
     desc: '모닥불 요리와 낚시의 온기',
     baseCost: 700, costGrowth: 1.78,
-    cpsPctPerLevel: 12,
+    cpsPctPerLevel: 2, // v113: 12% → 2%/Lv (Lv.10 +18%)
     zoneRewardPctPerLevel: FACILITY_ZONE_REWARD_PCT_PER_LEVEL,
     perkLabel: '모닥 간식 보상'
   },
@@ -64,7 +64,7 @@ export const FACILITY_DEFS = [
     id: 'zone_karaoke', group: 'zone', zoneId: 'karaoke', zoneName: '냥냥 노래방', name: '냥냥 노래방 무대', shortName: '무대', icon: '🎤',
     desc: '앵콜이 울려 퍼지는 무대',
     baseCost: 700, costGrowth: 1.78,
-    cpsPctPerLevel: 12,
+    cpsPctPerLevel: 2, // v113: 12% → 2%/Lv (Lv.10 +18%)
     zoneRewardPctPerLevel: FACILITY_ZONE_REWARD_PCT_PER_LEVEL,
     perkLabel: '공연 응원 보상'
   },
@@ -72,7 +72,7 @@ export const FACILITY_DEFS = [
     id: 'zone_arcade', group: 'zone', zoneId: 'arcade', zoneName: '레트로 게임존', name: '레트로 게임존 오락기', shortName: '오락기', icon: '🕹️',
     desc: '캡슐 뽑기가 더 두둑해지는 오락기',
     baseCost: 700, costGrowth: 1.78,
-    cpsPctPerLevel: 12,
+    cpsPctPerLevel: 2, // v113: 12% → 2%/Lv (Lv.10 +18%)
     zoneRewardPctPerLevel: FACILITY_ZONE_REWARD_PCT_PER_LEVEL,
     perkLabel: '뽑기 젤리 보상'
   }

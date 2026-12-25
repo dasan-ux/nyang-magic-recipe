@@ -4,10 +4,10 @@ import { CATS, SNACKS, MERGE_CHAINS, getMergeItemMeta, getIncomePerSec, getMaxEn
 // v109: 하트 호감도 · 오늘의 부탁 · 날씨 손님 상태 기본값·정제
 import {
   sanitizeCatAffection, createDefaultDailyFavRequest, sanitizeDailyFavRequest,
-  ensureDailyFavRequest, createDefaultWeatherGuestState, sanitizeWeatherGuest, ensureWeatherGuestState
+  ensureDailyFavRequest, createDefaultWeatherGuestState, sanitizeWeatherGuest, ensureWeatherGuestState,
+  absorbHearts
 } from './cozyLife.js';
 import { getKstDateKey } from './limitedShop.js';
-import { getTodayKey } from './art/hiddenStages.js';
 // v76: 일일 퀘스트 & 7일 출석 보드 전용 state.dailyBoard 기본값·sanitize (기존 세이브 필드는 그대로 보존)
 import { createDailyBoardState, sanitizeDailyBoard, ensureDailyBoardState } from './dailyBoard.js';
 // v84: 맵 확장 존 상태 정제 (순수 로직 모듈)
@@ -29,7 +29,9 @@ import { sanitizePhotoAlbumMeta, createDefaultPhotoAlbumMeta } from './photoAlbu
 import { sanitizeSeasonPass, createDefaultSeasonPass, ensureSeasonPassState } from './seasonPass.js';
 
 const SAVE_KEY = 'nyang_attic_save_v1';
-export const MAX_OFFLINE_SEC = 4 * 3600; // v74: 오프라인 보상 최대 누적 4시간(14,400초)
+export const MAX_OFFLINE_SEC = 2 * 3600; // v113: 오프라인 보상 최대 누적 2시간(7,200초) · CPS의 25%
+export const OFFLINE_REWARD_RATIO = 0.25;
+export const GUESTBOOK_NICK_STORAGE_KEY = 'nyang_guestbook_nick_v1';
 export const BOARD_SIZE = 25;
 
 const VALID_CAT_IDS = new Set(CATS.map(c => c.id));
@@ -79,7 +81,7 @@ export function createDefaultFloorEquipped(floorId = 'kitchen') {
   };
 }
 
-export function createDailyState(dateKey = getTodayKey()) {
+export function createDailyState(dateKey = getKstDateKey()) {
   return {
     dateKey,
     merges: 0,
@@ -95,19 +97,10 @@ export function createDailyState(dateKey = getTodayKey()) {
   };
 }
 
-export function ensureDailyState(state) {
-  const today = getTodayKey();
+// v113: 일일 퀘스트/미션 이원화 해소 — state.daily 도 KST 자정(getKstDateKey) 기준으로 리셋한다.
+export function ensureDailyState(state, dateKey = getKstDateKey()) {
+  const today = dateKey;
   if (!state.daily || state.daily.dateKey !== today) {
-    const prevDate = state.daily?.dateKey;
-    const prevAllCleared = (state.daily?.claimedMilestones || []).includes('ms_6');
-    if (prevDate && !prevAllCleared) {
-      const dPrev = new Date(prevDate + 'T00:00:00');
-      const dNow = new Date(today + 'T00:00:00');
-      const gapDays = Math.round((dNow - dPrev) / (1000 * 3600 * 24));
-      if (gapDays > 1 && state.stats) {
-        state.stats.dailyStreak = 0;
-      }
-    }
     state.daily = createDailyState(today);
     return true;
   }
@@ -268,6 +261,84 @@ function sanitizeFurniturePlacements(raw) {
     }
   }
   return out;
+}
+
+// ===== v113 재화 밸런스 1회성 마이그레이션 =====
+// 기존 세이브의 과잉 보유분만 부드럽게 리스케일한다. 이미 구매한 고양이·가구·의상·존·시설 레벨은 절대 건드리지 않는다.
+export const ECONOMY_VERSION = 'v113';
+export const ECONOMY_V113 = Object.freeze({
+  jellySoftCap: 50000,   // 보유 젤리 50,000까지는 그대로 유지
+  jellyExcessRate: 0.10, // 초과분은 10%만 남김
+  jellyFloor: 2000,      // 조정 후 최소 보유 보장
+  starSoftCap: 100,      // 소망 별 100까지는 그대로 유지
+  starExcessRate: 0.20,  // 초과분은 20%만 남김
+  starFloor: 100
+});
+export const ECONOMY_V113_FORMULA = '젤리 50,000까지 유지 · 초과분 ×10%(최소 2,000 보장) / 소망 별 100까지 유지 · 초과분 ×20%(최소 100 보장) · 남은 하트는 호감도로 전환 · 고양이·가구·의상·존·시설 레벨은 그대로';
+
+export function computeEconomyV113(jelly, stars) {
+  const j = Math.max(0, Math.floor(Number(jelly) || 0));
+  const st = Math.max(0, Math.floor(Number(stars) || 0));
+  const jellyRaw = Math.min(j, ECONOMY_V113.jellySoftCap) + Math.floor(Math.max(0, j - ECONOMY_V113.jellySoftCap) * ECONOMY_V113.jellyExcessRate);
+  const starRaw = Math.min(st, ECONOMY_V113.starSoftCap) + Math.floor(Math.max(0, st - ECONOMY_V113.starSoftCap) * ECONOMY_V113.starExcessRate);
+  const jellyAfter = Math.min(j, Math.max(Math.min(j, ECONOMY_V113.jellyFloor), jellyRaw));
+  const starAfter = Math.min(st, Math.max(Math.min(st, ECONOMY_V113.starFloor), starRaw));
+  return { jellyAfter, starAfter };
+}
+
+// economyVersion 이 'v113' 이 아니면 딱 1회만 실행. 재호출(재실행)해도 중복 차감하지 않는다.
+export function applyEconomyV113Migration(state, parsed) {
+  if (!state || typeof state !== 'object') return state;
+  if (parsed && parsed.economyVersion === ECONOMY_VERSION) {
+    state.economyVersion = ECONOMY_VERSION;
+    state.economyRebalanced = (parsed.economyRebalanced && typeof parsed.economyRebalanced === 'object') ? parsed.economyRebalanced : null;
+    return state;
+  }
+  const beforeJelly = Math.max(0, Math.floor(Number(state.jelly) || 0));
+  const beforeStars = Math.max(0, Math.floor(Number(state.stars) || 0));
+  const { jellyAfter, starAfter } = computeEconomyV113(beforeJelly, beforeStars);
+  state.jelly = jellyAfter;
+  state.stars = starAfter;
+  // 기존 하트 잔액은 호감도 XP로 흡수 (보유 고양이 전체, 최대치에서 정지)
+  const beforeHearts = Math.max(0, Math.floor(Number(parsed?.hearts) || 0));
+  let heartsAbsorbed = 0;
+  if (beforeHearts > 0) {
+    const abs = absorbHearts(state, beforeHearts);
+    heartsAbsorbed = abs.affection;
+    state.hearts = 0;
+  }
+  state.economyVersion = ECONOMY_VERSION;
+  state.economyRebalanced = {
+    version: ECONOMY_VERSION,
+    at: Date.now(),
+    jellyBefore: beforeJelly, jellyAfter,
+    starsBefore: beforeStars, starsAfter: starAfter,
+    heartsBefore: beforeHearts, heartsAbsorbed,
+    formula: ECONOMY_V113_FORMULA,
+    changed: jellyAfter !== beforeJelly || starAfter !== beforeStars || beforeHearts > 0
+  };
+  return state;
+}
+
+// v114 대비 닉네임 통일 기반: state.settings.nickname ↔ 방명록 닉네임(nyang_guestbook_nick_v1) 동기화 helper
+export function getDisplayNickname(state) {
+  const n = sanitizeDisplayName(state?.settings?.nickname, 12);
+  return (!n || n === '엄마') ? '주인님' : n;
+}
+
+export function syncGuestbookNickname(state, storage = (typeof localStorage !== 'undefined' ? localStorage : null)) {
+  const nick = getDisplayNickname(state);
+  if (!nick || nick === '주인님' || !storage) return '';
+  try { storage.setItem(GUESTBOOK_NICK_STORAGE_KEY, nick); } catch { /* ignore */ }
+  return nick;
+}
+
+export function readGuestbookNickname(state, storage = (typeof localStorage !== 'undefined' ? localStorage : null)) {
+  try {
+    const saved = storage ? storage.getItem(GUESTBOOK_NICK_STORAGE_KEY) : null;
+    if (saved && sanitizeDisplayName(saved, 12)) return sanitizeDisplayName(saved, 12);
+  } catch { /* ignore */ }
+  return getDisplayNickname(state);
 }
 
 export function sanitizeLoadedState(parsed) {
@@ -436,6 +507,9 @@ export function sanitizeLoadedState(parsed) {
   ensureWeatherGuestState(state, v109DateKey);
   // v112: 시즌 패스 — KST 날짜 기준 시즌이 바뀌었으면 진행도만 새로 시작(칭호·프레임은 보존)
   ensureSeasonPassState(state, Date.now());
+  // v113: 기존 세이브 재화 1회성 밸런스 조정(economyVersion) · 출석 연속 표기 동기화
+  applyEconomyV113Migration(state, parsed);
+  if (state.stats) state.stats.dailyStreak = state.dailyBoard?.stampCount || 0;
   return state;
 }
 
@@ -443,8 +517,10 @@ export function createInitialState() {
   const now = Date.now();
   const base = {
     version: 6,
+    economyVersion: ECONOMY_VERSION,
+    economyRebalanced: null,
     jelly: 40,
-    hearts: 5,
+    hearts: 0,
     stars: 8,
     energy: 50,
     ownedCats: ['mochi'],
@@ -551,17 +627,33 @@ export function computeOfflineProgress(state, now = Date.now()) {
   if (elapsedSec >= 90) {
     const cappedSec = Math.min(elapsedSec, MAX_OFFLINE_SEC);
     const rate = getIncomePerSec(state);
-    const earnedJelly = Math.max(10, Math.floor(rate * cappedSec * 0.45));
-    const earnedHearts = Math.max(1, Math.floor(cappedSec / 1200) * Math.max(1, state.ownedCats.length));
+    // v113: CPS × 25% × 최대 2시간 · 하트 재화 대신 보유 고양이 호감도로 흡수
+    const earnedJelly = Math.max(10, Math.floor(rate * cappedSec * OFFLINE_REWARD_RATIO));
+    const earnedAffection = Math.max(1, Math.floor(cappedSec / 1200));
     offlineReward = {
       elapsedSec: cappedSec,
       jelly: earnedJelly,
-      hearts: earnedHearts,
+      hearts: 0,
+      affection: earnedAffection,
       recoveredEnergy: actualRecoveredE
     };
   }
   state.lastSavedAt = now;
   return offlineReward;
+}
+
+// 오프라인 보상을 실제로 반영한다 (v113: 모달 대신 자동 지급 + 토스트)
+export function applyOfflineReward(state, offlineReward) {
+  if (!state || !offlineReward) return { jelly: 0, affection: 0 };
+  const jelly = Math.max(0, Math.floor(Number(offlineReward.jelly) || 0));
+  if (jelly > 0) {
+    state.jelly = (Number(state.jelly) || 0) + jelly;
+    if (!state.stats) state.stats = {};
+    state.stats.totalJellyEarned = (Number(state.stats.totalJellyEarned) || 0) + jelly;
+  }
+  const affection = Math.max(0, Math.floor(Number(offlineReward.affection ?? offlineReward.hearts) || 0));
+  const abs = affection > 0 ? absorbHearts(state, affection) : null;
+  return { jelly, affection: abs ? abs.affection : 0 };
 }
 
 export function loadState() {

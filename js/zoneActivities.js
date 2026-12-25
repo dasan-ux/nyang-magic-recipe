@@ -149,6 +149,9 @@ export function karaokeGradeForScore(score) {
 export const GACHA_SINGLE_COST = 1000;
 export const GACHA_FIVE_COST = 4500; // 10% 할인
 export const GACHA_DAILY_FREE_COUNT = 1;
+// v113: 반복형 수익 일일 상한 — 노래방 보상 공연 5회/일, 유료 캡슐 뽑기 10회/일
+export const KARAOKE_DAILY_REWARD_CAP = 5;
+export const GACHA_DAILY_PAID_LIMIT = 10;
 
 export const GACHA_RARITIES = {
   common: { key: 'common', label: '일반', pct: 55, color: '#8A7A68', bg: '#F6F1E8' },
@@ -197,7 +200,7 @@ export function createDefaultZoneEventsShape() {
 }
 
 // v102: 마스코트 스토리 퀘스트 상태 기본 골격 (상세 정제는 zoneQuests.js의 sanitizeZoneQuestsState)
-export const ZONE_QUEST_TITLE_CPS_PCT = 5; // 칭호 1개당 영구 전체 수익 +5% (4개 올클리어 +20%)
+export const ZONE_QUEST_TITLE_CPS_PCT = 3; // v113: 칭호 1개당 영구 전체 수익 +3% (4개 올클리어 +12%)
 export const ZONE_QUEST_IDS = [
   'lab_1', 'lab_2', 'lab_3',
   'tent_1', 'tent_2', 'tent_3',
@@ -289,7 +292,7 @@ export function createDefaultZoneDlcState() {
       }
     },
     cooldowns: { labCraftUntil: 0, tentFishUntil: 0, karaokeUntil: 0 },
-    daily: { dateKey: '', arcadeFreeUsed: false }
+    daily: { dateKey: '', arcadeFreeUsed: false, karaokeRewarded: 0, gachaPaidPulls: 0 }
   };
 }
 
@@ -398,7 +401,10 @@ export function sanitizeZoneDlcState(raw, now = Date.now()) {
   const rd = raw.daily && typeof raw.daily === 'object' ? raw.daily : {};
   out.daily = {
     dateKey: typeof rd.dateKey === 'string' ? rd.dateKey : '',
-    arcadeFreeUsed: !!rd.arcadeFreeUsed
+    arcadeFreeUsed: !!rd.arcadeFreeUsed,
+    // v113: 반복형 수익 일일 상한 카운터 (노래방 보상 공연 수 · 유료 뽑기 횟수)
+    karaokeRewarded: toNonNegInt(rd.karaokeRewarded, 999),
+    gachaPaidPulls: toNonNegInt(rd.gachaPaidPulls, 999)
   };
   return out;
 }
@@ -443,6 +449,9 @@ export function ensureZoneDlcState(state) {
   if (!Number.isFinite(Number(z.stats.karaoke.sGrades))) z.stats.karaoke.sGrades = 0;
   if (!z.cooldowns || typeof z.cooldowns !== 'object') z.cooldowns = { ...def.cooldowns };
   if (!z.daily || typeof z.daily !== 'object') z.daily = { ...def.daily };
+  if (typeof z.daily.dateKey !== 'string') z.daily.dateKey = '';
+  if (!Number.isFinite(Number(z.daily.karaokeRewarded)) || z.daily.karaokeRewarded < 0) z.daily.karaokeRewarded = 0;
+  if (!Number.isFinite(Number(z.daily.gachaPaidPulls)) || z.daily.gachaPaidPulls < 0) z.daily.gachaPaidPulls = 0;
   return z;
 }
 
@@ -453,6 +462,8 @@ export function ensureZoneDlcDaily(state, now = Date.now()) {
   if (z.daily.dateKey !== today) {
     z.daily.dateKey = today;
     z.daily.arcadeFreeUsed = false;
+    z.daily.karaokeRewarded = 0;
+    z.daily.gachaPaidPulls = 0;
     return true;
   }
   return false;
@@ -477,7 +488,7 @@ export function getActiveBuffs(state, now = Date.now()) {
     .sort((a, b) => a.endsAt - b.endsAt);
 }
 
-// v102: 획득한 마스코트 칭호 수 × 5% (영구 전체 수익 보너스) — 4개 올클리어 +20%
+// v102/v113: 획득한 마스코트 칭호 수 × 3% (영구 전체 수익 보너스) — 4개 올클리어 +12%
 export function getZoneQuestTitleCpsPct(state) {
   const q = state && state.zoneDlc && state.zoneDlc.quests;
   if (!q || !Array.isArray(q.titles)) return 0;
@@ -492,7 +503,7 @@ export function getZoneQuestIncomeMultiplier(state) {
 }
 
 // 실제 CPS 계산(getIncomePerSec)에 곱해지는 배율 — 켜진 수익 버프를 모두 곱하고,
-// v100 도감 영구 보너스(각 존 3종 +5% · 5종 +12%)와 v102 마스코트 칭호 보너스(칭호당 +5%)를
+// v100/v113 도감 영구 보너스(각 존 3종 +3% · 5종 +5%)와 v102 마스코트 칭호 보너스(칭호당 +3%)를
 // 합연산(백분율 합) 배율로 곱한다 (×2 · 도감 +30% · 칭호 +20% → ×3.0)
 export function getZoneDlcIncomeMultiplier(state, now = Date.now()) {
   let mult = 1;
@@ -725,7 +736,8 @@ export function feedCampSnack(state, snackId, now = Date.now()) {
   // v109: 비 오는 날 캠핑장 보상 젤리 +15% · 간식 나눠주기 호감도 +4
   const jellyGained = Math.round(snack.jelly * getWeatherJellyMultiplier() * campMult);
   z.inventory[snackId] = owned - 1;
-  state.hearts = (state.hearts || 0) + snack.hearts;
+  // v113: 하트 재화를 호감도 XP로 흡수 — 캠핑 간식의 하트만큼 보유 고양이 호감도 상승
+  if (snack.hearts > 0) addAffectionToOwned(state, snack.hearts);
   state.stars = (state.stars || 0) + starsGained;
   state.jelly = (state.jelly || 0) + jellyGained;
   if (state.stats) state.stats.totalJellyEarned = (state.stats.totalJellyEarned || 0) + jellyGained;
@@ -752,19 +764,28 @@ export function canKaraoke(state, now = Date.now()) {
 export function finishKaraoke(state, score, now = Date.now()) {
   const check = canKaraoke(state, now);
   if (!check.ok) return check;
+  ensureZoneDlcDaily(state, now);
   const z = ensureZoneDlcState(state);
   const safeScore = Math.max(0, Math.min(KARAOKE_NOTE_TIMES.length * 2, Math.floor(Number(score) || 0)));
   const grade = karaokeGradeForScore(safeScore);
   const starMult = getStarGainMultiplier(state, now);
   // v110: 냥냥 노래방 무대 강화 → 공연 응원 보상(별·젤리·버프) 상승 (기본 레벨 1이면 기존과 동일)
   const karaokeMult = getFacilityZoneRewardMultiplier(state, 'karaoke');
-  const starsGained = Math.round(grade.stars * starMult * karaokeMult);
-  const jellyGained = Math.round(grade.jelly * getWeatherJellyMultiplier() * karaokeMult);
-  state.jelly = (state.jelly || 0) + jellyGained;
-  state.stars = (state.stars || 0) + starsGained;
-  if (state.stats) state.stats.totalJellyEarned = (state.stats.totalJellyEarned || 0) + jellyGained;
-  addAffectionToOwned(state, 4);
-  const buff = applyBuff(state, BUFF_DEFS.karaoke_support, Math.round(grade.buffMult * karaokeMult * 1000) / 1000, now);
+  // v113: 하루 5회까지만 별·젤리·호감도 보상. 이후 공연은 버프와 재미만 (무한 별·젤리 방지)
+  const rewardedCount = Math.max(0, Number(z.daily.karaokeRewarded) || 0);
+  const rewardCapped = rewardedCount >= KARAOKE_DAILY_REWARD_CAP;
+  const rewarded = !rewardCapped;
+  const starsGained = rewarded ? Math.round(grade.stars * starMult * karaokeMult) : 0;
+  const jellyGained = rewarded ? Math.round(grade.jelly * getWeatherJellyMultiplier() * karaokeMult) : 0;
+  if (rewarded) {
+    z.daily.karaokeRewarded = rewardedCount + 1;
+    state.jelly = (state.jelly || 0) + jellyGained;
+    state.stars = (state.stars || 0) + starsGained;
+    if (state.stats) state.stats.totalJellyEarned = (state.stats.totalJellyEarned || 0) + jellyGained;
+    addAffectionToOwned(state, 4);
+  }
+  // 상한 이후에도 응원 버프는 그대로 유지된다
+  const buff = applyBuff(state, BUFF_DEFS.karaoke_support, rewarded ? Math.round(grade.buffMult * karaokeMult * 1000) / 1000 : grade.buffMult, now);
   z.cooldowns.karaokeUntil = now + KARAOKE_COOLDOWN_MS;
   z.stats.karaoke.performances += 1;
   if (safeScore > z.stats.karaoke.bestScore) {
@@ -786,7 +807,8 @@ export function finishKaraoke(state, score, now = Date.now()) {
   }
   return {
     ok: true, grade, score: safeScore, jelly: jellyGained, starsGained, starMult,
-    buffMult: grade.buffMult, buffEndsAt: buff.endsAt, newCodex
+    buffMult: rewarded ? grade.buffMult : grade.buffMult, buffEndsAt: buff.endsAt, newCodex,
+    rewarded, rewardCapped, rewardedToday: z.daily.karaokeRewarded, dailyRewardCap: KARAOKE_DAILY_REWARD_CAP
   };
 }
 
@@ -799,10 +821,14 @@ export function getGachaDailyView(state, now = Date.now()) {
   const z = ensureZoneDlcState(state);
   const today = getKstDateKey(now);
   const sameDay = z.daily.dateKey === today;
+  const paidPulls = sameDay ? Math.max(0, Number(z.daily.gachaPaidPulls) || 0) : 0;
   return {
     dateKey: today,
     freeUsed: sameDay ? !!z.daily.arcadeFreeUsed : false,
-    freeLeft: (sameDay && z.daily.arcadeFreeUsed) ? 0 : GACHA_DAILY_FREE_COUNT
+    freeLeft: (sameDay && z.daily.arcadeFreeUsed) ? 0 : GACHA_DAILY_FREE_COUNT,
+    paidPulls,
+    paidLeft: Math.max(0, GACHA_DAILY_PAID_LIMIT - paidPulls),
+    paidLimit: GACHA_DAILY_PAID_LIMIT
   };
 }
 
@@ -814,6 +840,11 @@ export function canPullGacha(state, count = 1, opts = {}) {
     const daily = getGachaDailyView(state, now);
     if (daily.freeUsed) return { ok: false, reason: 'daily' };
     return { ok: true, count: 1, cost: 0, free: true };
+  }
+  // v113: 유료 뽑기는 하루 10회까지 (반복형 수익 일일 상한)
+  const daily = getGachaDailyView(state, now);
+  if (daily.paidPulls + n > GACHA_DAILY_PAID_LIMIT) {
+    return { ok: false, reason: 'daily-limit', limit: GACHA_DAILY_PAID_LIMIT, used: daily.paidPulls, left: daily.paidLeft, count: n };
   }
   const cost = getGachaCost(n);
   const jelly = state.jelly || 0;
@@ -964,6 +995,7 @@ export function pullGacha(state, count = 1, opts = {}) {
     z.daily.arcadeFreeUsed = true;
   } else {
     z.stats.arcade.paidPulls += n;
+    z.daily.gachaPaidPulls = Math.max(0, Number(z.daily.gachaPaidPulls) || 0) + n;
   }
   const newCodex = [];
   for (const res of results) {
@@ -1004,24 +1036,6 @@ export function getZoneActivityChipBadge(state, zoneId, now = Date.now()) {
       : { text: '무료 1회', tone: 'free' };
   }
   return null;
-}
-
-export function renderZoneActivityChip(state, zoneId, now = Date.now()) {
-  const info = ZONE_ACTIVITY_INFO[zoneId];
-  if (!info) return '';
-  const badge = getZoneActivityChipBadge(state, zoneId, now);
-  const badgeHtml = badge
-    ? `<span class="za-chip-badge ${badge.tone}" data-za-chip-badge>${badge.text}</span>`
-    : '';
-  return `
-    <button type="button" class="zone-activity-chip za-theme-${zoneId}" data-action="open-zone-activity" data-zone="${zoneId}" aria-label="${info.title} 열기">
-      <span class="za-chip-ico" aria-hidden="true">${info.icon}</span>
-      <span class="za-chip-text">
-        <strong>${info.chipLabel}</strong>
-        <small>${info.chipSub}</small>
-      </span>
-      ${badgeHtml}
-    </button>`;
 }
 
 // 메인 마을 셰어하우스 지붕 아래 표시되는 활성 버프 칩 (아이콘 + 효과 + 남은 시간)

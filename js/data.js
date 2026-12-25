@@ -545,82 +545,8 @@ export const SNACKS = [
   { id: 'snack_magic_platter', name: '황금 마법 츄르 플래터', icon: '🍱', cost: 18000, exp: 1500, hearts: 450, desc: '모든 고양이 친밀도 +1500, 하트 +450' }
 ];
 
-// 매일 자정 리셋되는 일일 퀘스트 6종!
-export const DAILY_QUESTS = [
-  {
-    id: 'dq_merge',
-    icon: '🍲',
-    title: '마법 재료 20번 합성하기',
-    desc: '마법요리 보드에서 같은 재료를 합쳐보세요',
-    target: 20,
-    getVal: s => s.daily?.merges || 0,
-    rewardStars: 8,
-    rewardJelly: 120,
-    rewardEnergy: 6
-  },
-  {
-    id: 'dq_orders',
-    icon: '📦',
-    title: '고양이 주문 4건 배달하기',
-    desc: '손님 냥이들이 기다리는 요리를 완성해요',
-    target: 4,
-    getVal: s => s.daily?.orders || 0,
-    rewardStars: 12,
-    rewardJelly: 180,
-    rewardEnergy: 8
-  },
-  {
-    id: 'dq_hidden',
-    icon: '🎮',
-    title: '오락실 미니게임 2판 플레이',
-    desc: '20종 미니게임 중 원하는 게임을 즐겨보세요',
-    target: 2,
-    getVal: s => s.daily?.arcadePlays || 0,
-    rewardStars: 10,
-    rewardJelly: 140,
-    rewardEnergy: 12
-  },
-  {
-    id: 'dq_diff',
-    icon: '🎲',
-    title: '서로 다른 미니게임 3종 도전',
-    desc: '오늘 다양한 장르의 미니게임을 플레이해요',
-    target: 3,
-    getVal: s => (s.daily?.arcadeUnique || []).length,
-    rewardStars: 12,
-    rewardJelly: 160,
-    rewardEnergy: 12
-  },
-  {
-    id: 'dq_care',
-    icon: '💕',
-    title: '고양이 교감 12회 (쓰담·간식)',
-    desc: '냥이들을 쓰다듬거나 간식을 선물해요',
-    target: 12,
-    getVal: s => (s.daily?.pets || 0) + (s.daily?.snacks || 0) * 3,
-    rewardStars: 7,
-    rewardJelly: 130,
-    rewardEnergy: 5
-  },
-  {
-    id: 'dq_puzzle_master',
-    icon: '🏆',
-    title: '오락실 미니게임 총 5판 완주',
-    desc: '오늘 오락실에서 신나게 5판 플레이!',
-    target: 5,
-    getVal: s => s.daily?.arcadePlays || 0,
-    rewardStars: 16,
-    rewardJelly: 240,
-    rewardEnergy: 15
-  }
-];
-
-// 일일 퀘스트 완료 개수별 보물상자 마일스톤 (2 / 4 / 6)
-export const DAILY_MILESTONES = [
-  { id: 'ms_2', need: 2, icon: '🎁', label: '작은 선물', rewardStars: 8, rewardJelly: 150, rewardEnergy: 10, rewardHearts: 6 },
-  { id: 'ms_4', need: 4, icon: '🎀', label: '반짝 상자', rewardStars: 16, rewardJelly: 320, rewardEnergy: 15, rewardHearts: 12 },
-  { id: 'ms_6', need: 6, icon: '👑', label: '황금 보물', rewardStars: 32, rewardJelly: 650, rewardEnergy: 25, rewardHearts: 25 }
-];
+// v113: 이원화됐던 일일 퀘스트/미션을 KST 자정 기준 「오늘의 할 일」(dailyBoard.js) 하나로 통합했다.
+// 기존 DAILY_QUESTS 6종 · DAILY_MILESTONES 3종은 제거됐고, 진행 카운터(state.daily)만 통계·숨은 상자 판정에 남는다.
 
 // 단계별 장기 업적 (진행도 바 + 브론즈/실버/골드 티어!)
 export const ACHIEVEMENTS = [
@@ -655,16 +581,16 @@ export const ACHIEVEMENTS = [
   { id: 'ach_streak_3', tier: 'silver', title: '꾸준한 힐링 루틴', desc: '일일 퀘스트 올클리어 3회 달성', target: 3, getVal: s => s.stats.dailyAllClearCount || 0, rewardJelly: 700, rewardStars: 40, rewardHearts: 40 }
 ].map(a => ({ ...a, check: s => a.getVal(s) >= a.target }));
 
-// 오늘의 손님 (매일 자정 바뀌는 특별한 냥이 손님 부탁!)
+// 오늘의 손님 (매일 KST 자정 바뀌는 특별한 냥이 손님 부탁!) — v113: 별 공급 축소(★4~7 · 🐾80~140)
 export const DAILY_GUESTS = [
-  { catId: 'mochi', item: 'soup_3', itemName: '송이 버섯', msg: '오늘은 모찌가 따끈한 버섯 스프 재료를 찾고 있어요! 🍄', rewardStars: 12, rewardJelly: 160 },
-  { catId: 'oreo', item: 'bakery_3', itemName: '딸기 머핀', msg: '오레오가 달콤한 딸기 머핀을 먹고 싶대요! 🧁', rewardStars: 14, rewardJelly: 180 },
-  { catId: 'kong', item: 'tea_3', itemName: '꿀 레몬에이드', msg: '콩이가 상큼한 꿀 레몬에이드 한 잔을 기다려요! 🍋', rewardStars: 14, rewardJelly: 180 },
-  { catId: 'cloud', item: 'tea_2', itemName: '캐모마일 티', msg: '구름이가 독서하며 마실 따뜻한 꽃차를 찾고 있어요! 🫖', rewardStars: 10, rewardJelly: 140 },
-  { catId: 'latte', item: 'bakery_2', itemName: '버터 크루아상', msg: '라떼가 갓 구운 버터 크루아상 냄새를 맡았대요! 🥐', rewardStars: 10, rewardJelly: 140 },
-  { catId: 'snow', item: 'soup_4', itemName: '달콤 단호박', msg: '눈송이가 포슬포슬한 꿀단호박을 구해달래요! 🎃', rewardStars: 16, rewardJelly: 220 },
-  { catId: 'bori', item: 'tea_4', itemName: '딸기 밀크티', msg: '보리가 테라스에서 마실 딸기 밀크티를 찾고 있어요! 🧋', rewardStars: 18, rewardJelly: 240 },
-  { catId: 'peach', item: 'bakery_4', itemName: '생크림 케이크', msg: '막내 복숭아가 달콤한 생크림 케이크를 먹고 싶대요! 🍰', rewardStars: 18, rewardJelly: 250 }
+  { catId: 'mochi', item: 'soup_3', itemName: '송이 버섯', msg: '오늘은 모찌가 따끈한 버섯 스프 재료를 찾고 있어요! 🍄', rewardStars: 4, rewardJelly: 90 },
+  { catId: 'oreo', item: 'bakery_3', itemName: '딸기 머핀', msg: '오레오가 달콤한 딸기 머핀을 먹고 싶대요! 🧁', rewardStars: 5, rewardJelly: 100 },
+  { catId: 'kong', item: 'tea_3', itemName: '꿀 레몬에이드', msg: '콩이가 상큼한 꿀 레몬에이드 한 잔을 기다려요! 🍋', rewardStars: 5, rewardJelly: 100 },
+  { catId: 'cloud', item: 'tea_2', itemName: '캐모마일 티', msg: '구름이가 독서하며 마실 따뜻한 꽃차를 찾고 있어요! 🫖', rewardStars: 4, rewardJelly: 80 },
+  { catId: 'latte', item: 'bakery_2', itemName: '버터 크루아상', msg: '라떼가 갓 구운 버터 크루아상 냄새를 맡았대요! 🥐', rewardStars: 4, rewardJelly: 80 },
+  { catId: 'snow', item: 'soup_4', itemName: '달콤 단호박', msg: '눈송이가 포슬포슬한 꿀단호박을 구해달래요! 🎃', rewardStars: 6, rewardJelly: 120 },
+  { catId: 'bori', item: 'tea_4', itemName: '딸기 밀크티', msg: '보리가 테라스에서 마실 딸기 밀크티를 찾고 있어요! 🧋', rewardStars: 6, rewardJelly: 130 },
+  { catId: 'peach', item: 'bakery_4', itemName: '생크림 케이크', msg: '막내 복숭아가 달콤한 생크림 케이크를 먹고 싶대요! 🍰', rewardStars: 7, rewardJelly: 140 }
 ];
 
 export function getTodayGuest(dateKey) {
@@ -681,28 +607,7 @@ export const FAMILY_COUPONS = [
   { id: 'coupon_secret_cat', title: '비밀의 반짝이 티켓', icon: '💝', desc: '하우스에 숨겨진 반짝이를 찾았어요! 언제나 행운이 가득한 하루가 되길 바랄게요.', triggerLabel: '하우스 비밀 반짝이 터치' }
 ];
 
-// 오늘의 히든 보물 상자 해금 진행도 (오늘 오락실 서로 다른 게임 4종 + 일일 미션 6/6 모두 완료!)
-export function getDailyHiddenProgress(state) {
-  const gamesDone = (state.daily?.arcadeUnique || []).length;
-  const gamesTotal = 4;
-  const missionsDone = DAILY_QUESTS.filter(q => q.getVal(state) >= q.target).length;
-  const missionsTotal = DAILY_QUESTS.length;
-  const claimed = !!(state.daily?.hiddenClaimed);
-  const ready = gamesDone >= gamesTotal && missionsDone >= missionsTotal && !claimed;
-  const collectedCount = (state.unlockedHiddenItems || []).length;
-  return {
-    puzzlesDone: gamesDone,
-    puzzlesTotal: gamesTotal,
-    gamesDone,
-    gamesTotal,
-    missionsDone,
-    missionsTotal,
-    claimed,
-    ready,
-    collectedCount,
-    totalHiddenItems: HIDDEN_REWARD_POOL.length
-  };
-}
+// v113: getDailyHiddenProgress 는 통합 「오늘의 할 일」 기준으로 dailyBoard.js 로 이동했다.
 
 export function getChefRank(state) {
   const score =
@@ -816,13 +721,16 @@ export function getOrderComboMult(combo = 0) {
   return Number((1 + c * 0.1).toFixed(2)); // 최대 +40%!
 }
 
+// v113: 친밀도 레벨 배율 14%/Lv → 5%/Lv (Lv.10 ×1.45) — 곱연산 폭주 완화
+export const CAT_LEVEL_CPS_PCT_PER_LEVEL = 0.05;
+
 export function getCatEffectiveRate(cat, state) {
   const { lv } = getCatLevelInfo(state.catExp?.[cat.id] || 0);
   const costumeId = state.catCostumes?.[cat.id] || 'none';
   const costume = COSTUMES.find(c => c.id === costumeId);
   const costumeMult = 1 + ((costume?.bonusPct || 0) / 100);
   const careMult = getCatCareStatus(cat.id, state).mult;
-  return Number((cat.jellyPerSec * (1 + (lv - 1) * 0.14) * costumeMult * careMult).toFixed(1));
+  return Number((cat.jellyPerSec * (1 + (lv - 1) * CAT_LEVEL_CPS_PCT_PER_LEVEL) * costumeMult * careMult).toFixed(1));
 }
 
 export function getEquippedForFloor(state, floorId = 'kitchen') {
@@ -833,15 +741,32 @@ export function getEquippedForFloor(state, floorId = 'kitchen') {
 export const UNPLACED_FURNITURE_CPS_RATIO = 0.2;
 export const FURNITURE_CPS_BASE_MULT = 0.65;
 
+// v113: 해금된 층(unlockedFloors)에 배치된 가구만 수익에 포함한다.
+// (잠긴 2·3·4층 기본 배치 wall_vanilla·wall_mint 가 시작부터 합산돼 CPS 6.22/s 로 새던 누수 수정 → 시작 0.5/s)
 export function getPlacedFurnitureIds(state) {
+  const unlocked = Array.isArray(state?.unlockedFloors) && state.unlockedFloors.length ? state.unlockedFloors : ['kitchen'];
   const byFloor = state?.equippedByFloor || { kitchen: state?.equipped || {} };
   const placed = new Set();
-  for (const floorEq of Object.values(byFloor)) {
-    for (const furnId of Object.values(floorEq || {})) {
+  for (const floorId of unlocked) {
+    const floorEq = byFloor[floorId];
+    if (!floorEq) continue;
+    for (const furnId of Object.values(floorEq)) {
       if (furnId) placed.add(furnId);
     }
   }
   return placed;
+}
+
+// 모든 층(잠긴 층 포함)에 배치된 가구 ID — 잠긴 층의 기본 배치는 '보관 중'으로도 세지 않는다
+export function getAllEquippedFurnitureIds(state) {
+  const byFloor = state?.equippedByFloor || { kitchen: state?.equipped || {} };
+  const all = new Set();
+  for (const floorEq of Object.values(byFloor)) {
+    for (const furnId of Object.values(floorEq || {})) {
+      if (furnId) all.add(furnId);
+    }
+  }
+  return all;
 }
 
 export function getIncomePerSec(state) {
@@ -851,15 +776,17 @@ export function getIncomePerSec(state) {
     if (cat) total += getCatEffectiveRate(cat, state);
   }
   const placedIds = getPlacedFurnitureIds(state);
-  // 1) 배치(장착)된 가구: 100% CPS
+  // 1) 해금된 층에 배치(장착)된 가구: 100% CPS
   for (const furnId of placedIds) {
     const f = FURNITURE.find(item => item.id === furnId);
     if (f) total += f.jellyPerSec * FURNITURE_CPS_BASE_MULT;
   }
   // 2) 보유 중이지만 어느 층에도 배치하지 않은 가구: 20% CPS (v74 인플레이션 브레이크)
+  //    잠긴 층에 기본 배치된 가구는 보관 중으로도 세지 않는다 (v113)
+  const equippedAnywhere = getAllEquippedFurnitureIds(state);
   const ownedFurn = Array.isArray(state.ownedFurniture) ? state.ownedFurniture : [];
   for (const furnId of new Set(ownedFurn)) {
-    if (placedIds.has(furnId)) continue;
+    if (placedIds.has(furnId) || equippedAnywhere.has(furnId)) continue;
     const f = FURNITURE.find(item => item.id === furnId);
     if (f) total += f.jellyPerSec * FURNITURE_CPS_BASE_MULT * UNPLACED_FURNITURE_CPS_RATIO;
   }

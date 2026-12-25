@@ -19,7 +19,7 @@ import { setWeatherSnapshot, clearWeatherSnapshot } from '../js/weatherSky.js';
 import { getStarGainMultiplier } from '../js/zoneActivities.js';
 import { getKstDateKey } from '../js/limitedShop.js';
 import {
-  renderAsmrControls, renderSnackPicker, renderDailyFavCard, renderWorldCozyBar,
+  renderAsmrControls, renderSnackPicker, renderDailyFavCard,
   renderWeatherGuideModal, renderAffectionChip
 } from '../js/views/cozyView.js';
 import { renderWorldDrawer } from '../js/views/worldMapView.js';
@@ -110,23 +110,23 @@ test('v109 하트 호감도: Lv.1~10 임계값 · addAffection 레벨업 · 최�
   assert.equal(r3.leveledUp, false); assert.equal(st.catAffection.mochi, AFFECTION_THRESHOLDS[9]);
 });
 
-test('v109 하트 호감도 CPS 반영: Lv.1은 ×1 · Lv.2부터 레벨당 +0.5% · getIncomePerSec 실제 반영', () => {
+test('v113 하트 호감도 CPS 반영: Lv.1은 ×1 · Lv.2부터 레벨당 +0.15% · getIncomePerSec 실제 반영', () => {
   const s = createInitialState();
   s.ownedCats = ['mochi'];
   s.catAffection = {};
   assert.equal(getAffectionCpsMultiplier(s), 1);
   const base = getIncomePerSec(s);
-  s.catAffection = { mochi: 20 }; // Lv.2 → +0.5%
-  assert.equal(getAffectionCpsMultiplier(s), 1.005);
+  s.catAffection = { mochi: 20 }; // Lv.2 → +0.15%
+  assert.equal(getAffectionCpsMultiplier(s), 1.0015);
   const boosted = getIncomePerSec(s);
-  assert.ok(Math.abs(boosted - base * 1.005) <= 0.15, `${base} → ${boosted}`);
+  assert.ok(Math.abs(boosted - base * 1.0015) <= 0.05, `${base} → ${boosted}`);
   s.ownedCats = ['mochi', 'oreo', 'kong'];
-  s.catAffection = { mochi: 20, oreo: 60, kong: 1700 }; // +0.5 +1 +4.5 = +6%
-  assert.equal(getAffectionCpsMultiplier(s), 1.06);
+  s.catAffection = { mochi: 20, oreo: 60, kong: 1700 }; // +0.15 +0.3 +1.35 = +1.8%
+  assert.equal(getAffectionCpsMultiplier(s), 1.018);
   // 보유하지 않은 고양이의 호감도는 CPS 보너스에 포함되지 않는다
   s.catAffection.oreo = 0;
   s.catAffection.cloud = 1700;
-  assert.equal(getAffectionCpsMultiplier(s), 1.05);
+  assert.equal(getAffectionCpsMultiplier(s), 1.015);
 });
 
 test('v109 취향 간식: favSnack 일치 시 EXP ×1.5 · 호감도 ×2 (일반 대비)', () => {
@@ -234,7 +234,10 @@ test('v109 날씨 손님: 날씨별 손님 · 1일 1회(중복 방지) · 날짜
   assert.equal(g1.jelly, Math.round(WEATHER_GUESTS.rain.rewards.jelly * 1.15));
   assert.equal(s.weatherGuest.claimed, true);
   assert.equal(s.weatherGuest.weatherKey, 'rain');
-  assert.equal(s.catAffection.cloud, WEATHER_GUESTS.rain.affection);
+  // v113: 날씨 손님의 하트도 호감도로 흡수 (+3) → cloud = 손님 호감도 5 + 하트 3
+  assert.equal(s.catAffection.cloud, WEATHER_GUESTS.rain.affection + WEATHER_GUESTS.rain.rewards.hearts);
+  assert.equal(s.catAffection.mochi, WEATHER_GUESTS.rain.rewards.hearts);
+  assert.equal(s.hearts, 0);
   const g2 = claimWeatherGuest(s, liveRain, '2026-12-25', 2000);
   assert.equal(g2.ok, false); assert.equal(g2.reason, 'already');
   const g3 = claimWeatherGuest(s, { hasSnapshot: true, liveCond: 'snow', liveMood: 'day' }, '2026-12-26', 3000);
@@ -305,12 +308,12 @@ test('v109 UI 렌더: ASMR 추천 칩 · 간식 ♥ 취향 · 오늘의 부탁 �
   const drawer = renderWorldDrawer({ state: s, activeFloor: 'kitchen', showSnacks: true, showDecorPanel: false, previewFurnId: null, snackTargetCatId: 'mochi' });
   assert.ok(drawer.includes('snack-picker') && drawer.includes('♥ 모찌 취향!'));
 
-  const bar = renderWorldCozyBar(s, {});
-  assert.ok(bar.includes('data-action="open-weather-guide"'));
-  assert.ok(bar.includes('오늘의 부탁'));
-  assert.ok(bar.includes('날씨 손님'));
-
+  // v113: 마을 상단 칩 제거 → 날씨 안내 모달 안에 날씨 보너스·날씨 손님·오늘의 부탁이 함께 들어간다
   const modal = renderWeatherGuideModal(s, { asmrMode: 'pot' });
+  assert.ok(modal.includes('cozy-fav-mini'), '날씨 안내 모달 안 오늘의 부탁 통합');
+  assert.ok(modal.includes('오늘의 부탁'));
+  assert.ok(modal.includes('날씨 손님'));
+  assert.ok(modal.includes('data-action="open-fav-request"'));
   assert.ok(modal.includes('오늘의 날씨 보너스'));
   assert.ok(modal.includes('data-action="claim-weather-guest"'));
   assert.ok(modal.includes('data-action="set-asmr"'));

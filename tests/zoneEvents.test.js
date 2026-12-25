@@ -333,12 +333,12 @@ test('보상 ① 실험실: 요정의 방문(별+물약·도감 등록) · 황�
   const ev = withEvent(s, 'lab_fairy');
   const res = claimZoneEvent(s, ev.id, NOW + 1000, { rng: seqRng([0.0, 0.5]) });
   assert.equal(res.ok, true);
-  assert.equal(s.stars, 535, '★ +35');
+  assert.equal(s.stars, 506, 'v113: ★ +6');
   assert.equal(s.zoneDlc.inventory.potion_gold, 1, '무료 물약 1개');
   assert.equal(isCodexDiscovered(s, 'potion_gold'), true);
   assert.equal(getZoneCodexEntry(s, 'potion_gold').count, 1);
   assert.equal(res.newCodex.some(i => i.id === 'potion_gold'), true, '도감 신규 등록');
-  assert.ok(res.rewards.some(r => r.type === 'stars' && r.amount === 35));
+  assert.ok(res.rewards.some(r => r.type === 'stars' && r.amount === 6));
   assert.ok(res.rewards.some(r => r.type === 'potion' && r.name === POTIONS[0].name));
 
   // 0.9 → 행운 별빛 포션
@@ -353,11 +353,11 @@ test('보상 ① 실험실: 요정의 방문(별+물약·도감 등록) · 황�
   const ev3 = withEvent(s3, 'lab_bubble');
   const res3 = claimZoneEvent(s3, ev3.id, NOW + 1000, { rng: seqRng([0.1, 0.5]) });
   assert.equal(res3.ok, true);
-  assert.equal(s3.jelly, 52800);
+  assert.equal(s3.jelly, 51100);
   assert.equal(s3.energy, 38);
   assert.equal(isCodexDiscovered(s3, 'lab_crystal_flask'), true);
   assert.equal(res3.newCodex.some(i => i.id === 'lab_crystal_flask'), true);
-  assert.equal(s3.stats.totalJellyEarned >= 2800, true);
+  assert.equal(s3.stats.totalJellyEarned >= 1100, true);
   // 0.25 → 별빛 연구 수첩
   const s4 = freshState();
   withEvent(s4, 'lab_bubble');
@@ -376,7 +376,7 @@ test('보상 ① 실험실: 요정의 방문(별+물약·도감 등록) · 황�
   applyBuff(sb, BUFF_DEFS.lab_luck, 1.5, NOW);
   withEvent(sb, 'lab_fairy');
   claimZoneEvent(sb, sb.zoneDlc.events.active.id, NOW + 1000, { rng: seqRng([0.0, 0.5]) });
-  assert.equal(sb.stars, 500 + Math.round(35 * 1.5));
+  assert.equal(sb.stars, 500 + Math.round(6 * 1.5));
 });
 
 test('보상 ② 캠핑장: 희귀 손님(특별 간식+별+하트+랜턴 기회) · 황금 어군 떼(희귀 물고기+젤리)', () => {
@@ -385,8 +385,8 @@ test('보상 ② 캠핑장: 희귀 손님(특별 간식+별+하트+랜턴 기회
   const res = claimZoneEvent(s, ev.id, NOW + 1000, { rng: seqRng([0.1, 0.1, 0.5]) });
   assert.equal(res.ok, true);
   assert.equal(s.zoneDlc.inventory[CAMP_SNACKS[0].id], 1, '마시멜로 꼬치');
-  assert.equal(s.stars, 520);
-  assert.equal(s.hearts, 130);
+  assert.equal(s.stars, 504);
+  assert.equal(s.hearts, 100); // v113: 하트는 호감도로 흡수
   assert.equal(isCodexDiscovered(s, 'camp_golden_lantern'), true);
   assert.equal(res.newCodex.some(i => i.id === 'camp_golden_lantern'), true);
   assert.ok(res.rewards.some(r => r.type === 'hearts' && r.amount === 30));
@@ -404,7 +404,7 @@ test('보상 ② 캠핑장: 희귀 손님(특별 간식+별+하트+랜턴 기회
   assert.equal(s3.zoneDlc.ingredients.fish_gold, 1);
   assert.equal(isCodexDiscovered(s3, 'fish_gold'), true);
   assert.equal(res3.newCodex.some(i => i.id === 'fish_gold'), true);
-  assert.equal(s3.jelly, 52200);
+  assert.equal(s3.jelly, 50900);
   assert.ok(res3.rewards.some(r => r.type === 'fish'));
 });
 
@@ -414,7 +414,7 @@ test('보상 ③ 노래방: 게릴라 콘서트(응원 버프+별 대량) · 달
   const ev = withEvent(s, 'karaoke_concert');
   const res = claimZoneEvent(s, ev.id, NOW + 1000, { rng: seqRng([0.5]) });
   assert.equal(res.ok, true);
-  assert.equal(s.stars, 530);
+  assert.equal(s.stars, 506);
   assert.equal(res.buffActive, true);
   const buff = getActiveBuffs(s, NOW + 1000).find(b => b.id === 'karaoke_support');
   assert.ok(buff, '응원 버프 활성');
@@ -428,8 +428,8 @@ test('보상 ③ 노래방: 게릴라 콘서트(응원 버프+별 대량) · 달
   const ev2 = withEvent(s2, 'karaoke_moon');
   const res2 = claimZoneEvent(s2, ev2.id, NOW + 1000, { rng: seqRng([0.5]) });
   assert.equal(res2.ok, true);
-  assert.equal(s2.stars, 518);
-  assert.equal(s2.jelly, 51800);
+  assert.equal(s2.stars, 503);
+  assert.equal(s2.jelly, 50700);
   const mood = getActiveBuffs(s2, NOW + 1000).find(b => b.id === 'event_encore_mood');
   assert.ok(mood, '달빛 앙코르 기분 보너스');
   assert.equal(mood.mult, 1.25);
@@ -448,8 +448,8 @@ test('보상 ④ 게임존: 럭키 캡슐(무료 뽑기권 충전+별+젤리) ·
   const ev = withEvent(s, 'arcade_capsule');
   const res = claimZoneEvent(s, ev.id, NOW + 1000, { rng: seqRng([0.5]) });
   assert.equal(res.ok, true);
-  assert.equal(s.stars, 532);
-  assert.equal(s.jelly, 52600);
+  assert.equal(s.stars, 506);
+  assert.equal(s.jelly, 51000);
   assert.equal(s.zoneDlc.daily.arcadeFreeUsed, false, '무료 뽑기 1회 충전');
   assert.ok(res.rewards.some(r => r.type === 'ticket' && /무료 뽑기 1회 충전/.test(r.text)));
 
@@ -459,7 +459,7 @@ test('보상 ④ 게임존: 럭키 캡슐(무료 뽑기권 충전+별+젤리) ·
   s2.zoneDlc.daily.arcadeFreeUsed = false;
   withEvent(s2, 'arcade_capsule');
   const res2 = claimZoneEvent(s2, s2.zoneDlc.events.active.id, NOW + 1000, { rng: seqRng([0.5]) });
-  assert.equal(s2.jelly, 50000 + 2600 + 1200);
+  assert.equal(s2.jelly, 50000 + 1000 + 500);
   assert.equal(s2.zoneDlc.daily.arcadeFreeUsed, false);
   assert.ok(res2.rewards.some(r => r.type === 'ticket' && /사용 가능/.test(r.text)));
 
@@ -468,7 +468,7 @@ test('보상 ④ 게임존: 럭키 캡슐(무료 뽑기권 충전+별+젤리) ·
   const ev3 = withEvent(s3, 'arcade_treasure');
   const res3 = claimZoneEvent(s3, ev3.id, NOW + 1000, { rng: seqRng([0.1, 0.0, 0.5]) });
   assert.equal(res3.ok, true);
-  assert.equal(s3.jelly, 53200);
+  assert.equal(s3.jelly, 51200);
   assert.equal(s3.energy, 40);
   const firstTrophy = getCodexItems('arcade')[0];
   assert.equal(s3.zoneDlc.trophies[firstTrophy.id].count, 1);
@@ -480,7 +480,7 @@ test('보상 ④ 게임존: 럭키 캡슐(무료 뽑기권 충전+별+젤리) ·
   const s4 = freshState();
   withEvent(s4, 'arcade_treasure');
   const res4 = claimZoneEvent(s4, s4.zoneDlc.events.active.id, NOW + 1000, { rng: seqRng([0.9, 0.0, 0.5]) });
-  assert.equal(s4.jelly, 50000 + 3200 + 1500);
+  assert.equal(s4.jelly, 50000 + 1200 + 600);
   assert.equal(s4.zoneDlc.trophies && Object.keys(s4.zoneDlc.trophies).length, 0);
   assert.equal(res4.newCodex.length, 0);
 });
@@ -553,7 +553,7 @@ test('렌더: ! 배지 · 1줄 안내 칩 · 존 참여 칩 · 카드 모달(참
   assert.match(done, /이벤트 참여 완료/);
   assert.match(done, /도감 신규 등록/);
   assert.match(done, /누적 참여/);
-  assert.match(done, /★ \+18/);
+  assert.match(done, /★ \+3/);
 
   const ended = renderZoneEventModal(s, { zoneId: 'karaoke' }, { now: NOW + 2000 });
   assert.match(ended, /이벤트가 막을 내렸어요/);

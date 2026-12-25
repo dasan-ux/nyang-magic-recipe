@@ -76,7 +76,7 @@ export function renderSnackPicker(state, targetCatId = 'all') {
 
   const note = targetCat
     ? `<strong>${escapeHtml(targetName)}</strong>의 취향 간식은 <strong class="snt-fav">♥ ${escapeHtml(targetCat.favSnack)}</strong> — EXP ×1.5 · 호감도 ×2!`
-    : '보유 고양이가 좋아하는 간식에는 <strong class="snt-fav">♥ 취향</strong> 표시가 붙어요 (EXP ×1.5 · 호감도 ×2).';
+    : '보유 고양이가 좋아하는 간식에는 <strong class="snt-fav">♥ 취향</strong> 표시가 붙어요 (EXP ×1.5 · 호감도 ×2 · 하트 재화는 호감도로 흡수돼요).';
 
   const grid = `
     <div class="snack-grid">
@@ -92,8 +92,8 @@ export function renderSnackPicker(state, targetCatId = 'all') {
           badge = `<span class="snack-fav-badge">♥ ${names}${favCats.length > 2 ? `+${favCats.length - 2}` : ''}</span>`;
         }
         const desc = isTargetFav
-          ? `EXP +${rw.exp} (×1.5) · ♥+${rw.affection}`
-          : `EXP +${sn.exp} · ♥+${sn.hearts}`;
+          ? `EXP +${rw.exp} (×1.5) · 호감도 +${rw.affection}`
+          : `EXP +${sn.exp} · 호감도 +${sn.hearts}`;
         return `
           <button type="button" class="snack-card ${canAfford ? '' : 'disabled'} ${isTargetFav ? 'is-fav' : ''}" data-action="give-snack" data-snack-id="${sn.id}">
             ${badge}
@@ -144,42 +144,6 @@ export function renderDailyFavCard(state, opts = {}) {
   `;
 }
 
-export function renderDailyFavChip(state, opts = {}) {
-  const info = getDailyFavView(state, opts.dateKey);
-  if (!info) return '';
-  const { req, cat } = info;
-  const name = getCatDisplayName(cat, state);
-  return `<button type="button" class="cozy-chip cozy-fav-chip ${req.completed ? 'is-done' : ''}" data-action="${req.completed ? 'open-daily-quests' : 'open-fav-request'}" data-cat-id="${cat.id}" title="${req.completed ? `${name}의 오늘 부탁을 완료했어요` : `${name}가 ${req.snackName}을(를) 기다려요 — 눌러서 간식 주기`}">
-    <span class="cozy-chip-ico" aria-hidden="true">${req.completed ? '💌' : '🐾'}</span>
-    <span class="cozy-chip-txt">${req.completed ? `${escapeHtml(name)} 부탁 완료 ✓` : `오늘의 부탁 · ${escapeHtml(name)} → ♥ ${escapeHtml(req.snackName)}`}</span>
-  </button>`;
-}
-
-// ===== 마을 상단 컴팩트 칩 바 (날씨 보너스 · 오늘의 부탁 · 날씨 손님) =====
-export function renderWorldCozyBar(state, ctx = {}) {
-  const live = getLiveWeatherInput();
-  const bonus = getCurrentWeatherBonus();
-  const rec = getCurrentAsmrRecommendation();
-  const guest = getWeatherGuest(live);
-  const dateKey = getKstDateKey();
-  ensureWeatherGuestState(state, dateKey);
-  const claimed = !!state.weatherGuest?.claimed;
-  return `
-    <div class="wm-cozy-bar">
-      <button type="button" class="cozy-chip cozy-weather-chip tone-${bonus.key}" data-action="open-weather-guide" title="${escapeHtml(bonus.tip)} — 눌러서 ASMR 추천·날씨 효과 보기">
-        <span class="cozy-chip-ico" aria-hidden="true">${bonus.icon}</span>
-        <span class="cozy-chip-txt">${escapeHtml(bonus.short)}</span>
-        <span class="cozy-chip-more">ASMR ${getAsmrModeMeta(rec.mode).icon}</span>
-      </button>
-      ${renderDailyFavChip(state, { dateKey })}
-      <button type="button" class="cozy-chip cozy-guest-chip ${claimed ? 'is-done' : ''}" data-action="open-weather-guide" title="오늘의 날씨 손님 — 1일 1회 선물">
-        <span class="cozy-chip-ico" aria-hidden="true">${guest.icon}</span>
-        <span class="cozy-chip-txt">${claimed ? `${escapeHtml(guest.title)} 완료 ✓` : `날씨 손님 · ${escapeHtml(guest.title)}`}</span>
-      </button>
-    </div>
-  `;
-}
-
 // ===== 날씨 보너스 & ASMR & 날씨 손님 안내 팝업 =====
 export function renderWeatherGuideModal(state, opts = {}) {
   const live = getLiveWeatherInput();
@@ -213,7 +177,7 @@ export function renderWeatherGuideModal(state, opts = {}) {
             <p class="wgc-msg">${escapeHtml(guestClaimed ? guest.thanks : guest.greet)}</p>
             <div class="wgc-reward">${guestClaimed
               ? '오늘의 날씨 손님은 이미 만났어요 ✓ 내일 자정에 새 손님이 와요'
-              : `선물 ★${guest.rewards.stars} · 🐾${formatNum(guest.rewards.jelly)} · ♥${guest.rewards.hearts}${guestCat && (state.ownedCats || []).includes(guest.catId) ? ` · ${escapeHtml(guestCatName)} 호감도 +${guest.affection}` : ''}`}</div>
+              : `선물 ★${guest.rewards.stars} · 🐾${formatNum(guest.rewards.jelly)} · 호감도 +${guest.rewards.hearts}${guestCat && (state.ownedCats || []).includes(guest.catId) ? ` · ${escapeHtml(guestCatName)} 호감도 +${guest.affection}` : ''}`}</div>
           </div>
           ${guestClaimed ? '' : `<button type="button" class="modal-primary-btn wgc-btn" data-action="claim-weather-guest">선물 받기</button>`}
         </div>
@@ -222,12 +186,27 @@ export function renderWeatherGuideModal(state, opts = {}) {
           ${allBonuses.map(b => `<span class="cozy-bonus-item ${b.key === bonus.key ? 'active' : ''}">${b.icon} ${escapeHtml(b.short)}</span>`).join('')}
         </div>
 
+        ${renderDailyFavMiniRow(state)}
+
         <div class="modal-btn-row">
           <button type="button" class="modal-primary-btn" data-action="close-modal">확인</button>
         </div>
       </div>
     </div>
   `;
+}
+
+// v113: 마을 상단 칩을 없애고 날씨 안내 모달 안으로 흡수한 「오늘의 부탁」 한 줄
+function renderDailyFavMiniRow(state) {
+  const info = getDailyFavView(state);
+  if (!info) return '';
+  const { req, cat } = info;
+  const name = getCatDisplayName(cat, state);
+  return `<button type="button" class="cozy-fav-mini ${req.completed ? 'is-done' : ''}" data-action="${req.completed ? 'close-modal' : 'open-fav-request'}" data-cat-id="${cat.id}">
+    <span class="cfm-ico" aria-hidden="true">${req.completed ? '💌' : '🐾'}</span>
+    <span class="cfm-txt"><strong>오늘의 부탁</strong> · ${escapeHtml(name)} → ${req.completed ? '완료 ✓' : `♥ ${escapeHtml(req.snackName)}`}</span>
+    <span class="cfm-arrow" aria-hidden="true">${req.completed ? '' : '›'}</span>
+  </button>`;
 }
 
 // 하트 호감도 진행 바 (고양이 상세 카드용)

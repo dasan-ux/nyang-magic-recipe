@@ -10,7 +10,7 @@
 
 import { isZoneUnlocked } from './zones.js';
 // v109: 깜짝 이벤트 참여 보상 → 보유 고양이 하트 호감도 +3
-import { addAffectionToOwned } from './cozyLife.js';
+import { addAffectionToOwned, absorbHearts } from './cozyLife.js';
 import { getCodexItem, getCodexItems, recordCodexItem } from './zoneCodex.js';
 import {
   ensureZoneDlcState, ensureZoneDlcDaily, applyBuff, BUFF_DEFS,
@@ -420,8 +420,9 @@ function applyEventRewards(state, template, now, rng, maxEnergy) {
   };
   const addHearts = (amount) => {
     const gain = Math.max(0, Math.floor(amount));
-    state.hearts = (state.hearts || 0) + gain;
-    rewards.push({ type: 'hearts', icon: '♥', name: '하트', amount: gain, text: `♥ +${fmtNum(gain)}` });
+    // v113: 하트 재화는 호감도 XP로 흡수
+    absorbHearts(state, gain);
+    rewards.push({ type: 'hearts', icon: '♥', name: '호감도', amount: gain, text: `♥ 호감도 +${fmtNum(gain)}` });
     return gain;
   };
   const recordCodex = (itemId) => {
@@ -475,11 +476,11 @@ function applyEventRewards(state, template, now, rng, maxEnergy) {
   };
 
   if (template.id === 'lab_fairy') {
-    addStars(35);
+    addStars(6);
     const potion = pickOne(POTIONS, rng);
     addPotion(potion);
   } else if (template.id === 'lab_bubble') {
-    addJelly(2800);
+    addJelly(1100);
     addEnergy(8);
     const r = clampRoll(rng);
     if (r < 0.20) addCodexDrop('lab_crystal_flask');
@@ -488,27 +489,27 @@ function applyEventRewards(state, template, now, rng, maxEnergy) {
     const r = clampRoll(rng);
     const snack = r < 0.40 ? CAMP_SNACKS[0] : (r < 0.80 ? CAMP_SNACKS[1] : CAMP_SNACKS[2]);
     addSnack(snack);
-    addStars(20);
+    addStars(4);
     addHearts(30);
     if (clampRoll(rng) < 0.20) addCodexDrop('camp_golden_lantern');
   } else if (template.id === 'tent_fish') {
     const fish = FISH.find(f => f.id === 'fish_gold') || FISH[FISH.length - 1];
     addFish(fish);
-    addJelly(2200);
+    addJelly(900);
   } else if (template.id === 'karaoke_concert') {
-    addStars(30);
+    addStars(6);
     addBuffReward(BUFF_DEFS.karaoke_support, 1.8, '🎤 응원 버프 · 전체 수익 +80% · 10분');
     addCodexDrop('karaoke_ticket_gold');
   } else if (template.id === 'karaoke_moon') {
-    addStars(18);
-    addJelly(1800);
+    addStars(3);
+    addJelly(700);
     addBuffReward(BUFF_DEFS.event_encore_mood, 1.25, '🌙 달빛 앙코르 기분 보너스 · 전체 수익 +25% · 5분');
     addCodexDrop('karaoke_vinyl_moon');
   } else if (template.id === 'arcade_capsule') {
     ensureZoneDlcDaily(state, now);
     const daily = getGachaDailyView(state, now);
-    addStars(32);
-    addJelly(2600);
+    addStars(6);
+    addJelly(1000);
     if (daily.freeUsed) {
       z.daily.arcadeFreeUsed = false;
       rewards.push({
@@ -516,14 +517,14 @@ function applyEventRewards(state, template, now, rng, maxEnergy) {
         text: '🎁 오늘의 무료 뽑기 1회 충전!', desc: '게임존 캡슐 뽑기에서 무료로 뽑아 보세요!'
       });
     } else {
-      addJelly(1200, '보너스 젤리');
+      addJelly(500, '보너스 젤리');
       rewards.push({
         type: 'ticket', icon: '🎁', name: '무료 뽑기권', amount: 1,
         text: '🎁 무료 뽑기 사용 가능', desc: '오늘의 무료 뽑기는 이미 열려 있어요!'
       });
     }
   } else if (template.id === 'arcade_treasure') {
-    addJelly(3200);
+    addJelly(1200);
     addEnergy(10);
     const r = clampRoll(rng);
     const unowned = getCodexItems('arcade').filter(t => !z.trophies[t.id]);
@@ -537,7 +538,7 @@ function applyEventRewards(state, template, now, rng, maxEnergy) {
         text: `🏆 ${trophy.icon} ${trophy.name} ×1${rec && rec.isNew ? ' · 📖 NEW' : ''}`, desc: trophy.desc
       });
     } else {
-      addJelly(1500, '보너스 젤리');
+      addJelly(600, '보너스 젤리');
     }
   }
 

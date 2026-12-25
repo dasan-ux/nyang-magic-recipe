@@ -10,7 +10,7 @@ import {
   getActiveBuffs, getZoneDlcIncomeMultiplier, getStarGainMultiplier, formatBuffRemaining, buffValueLabel,
   craftPotion, usePotion, canFish, resolveFishing, cookCampSnack, feedCampSnack,
   karaokeGradeForScore, canKaraoke, finishKaraoke, getGachaDailyView, canPullGacha, pullGacha,
-  getZoneActivityChipBadge, renderZoneActivityChip, renderActiveBuffChips, renderZoneActivityModal
+  getZoneActivityChipBadge, renderActiveBuffChips, renderZoneActivityModal
 } from '../js/zoneActivities.js';
 import { getIncomePerSec } from '../js/data.js';
 import { createInitialState, sanitizeLoadedState, exportSaveCode, importSaveCode } from '../js/storage.js';
@@ -93,7 +93,7 @@ test('zoneDlc 정제: 구세이브에 없어도 기본값 병합, 알 수 없는
   assert.equal(out.cooldowns.labCraftUntil, NOW + 5000);
   assert.equal(out.cooldowns.tentFishUntil, 0);
   assert.equal(out.cooldowns.karaokeUntil, 0);
-  assert.deepEqual(out.daily, { dateKey: '2026-12-24', arcadeFreeUsed: true });
+  assert.deepEqual(out.daily, { dateKey: '2026-12-24', arcadeFreeUsed: true, karaokeRewarded: 0, gachaPaidPulls: 0 });
   assert.equal(out.stats.lab.crafted, 3);
   assert.equal(out.stats.arcade.pulls, 9);
   assert.equal(out.stats.arcade.rarityCounts.epic, 2);
@@ -190,9 +190,9 @@ test('실험실: 조제 → 쿨타임/상한/재화 검사 → 즉시 사용(에
   assert.equal(getZoneDlcIncomeMultiplier(s, t + 900000), 2);
   // 다른 존 버프까지 합산: 응원 버프 +80% → ×2 × 1.8 = 3.6
   finishKaraoke(s, 10, t + 900000);
-  // v100: 노래방 S등급 첫 공연에서 도감 3종(은빛 마이크·황금 티켓·S 리본)이 등록돼 +5% CPS가 함께 적용된다
-  assert.equal(getZoneDlcIncomeMultiplier(s, t + 900000), 3.78);
-  assert.ok(Math.abs(getIncomePerSec(s) - beforeCps * 3.78) <= 0.5, 'CPS ×3.78 반영');
+  // v100/v113: 노래방 S등급 첫 공연에서 도감 3종이 등록돼 +3% CPS가 함께 적용된다 → 2 × 1.8 × 1.03 = 3.708
+  assert.equal(getZoneDlcIncomeMultiplier(s, t + 900000), 3.708);
+  assert.ok(Math.abs(getIncomePerSec(s) - beforeCps * 3.708) <= 0.5, 'CPS ×3.708 반영');
 
   // 재화 부족
   const poor = freshState({ jelly: 10, stars: 0 });
@@ -253,11 +253,13 @@ test('캠핑장: 원탭 낚시(정확도별 확률) → 재료 획득 → 요리
   assert.equal(s.zoneDlc.inventory.camp_starstew, 1);
   assert.equal(s.zoneDlc.stats.tent.cooked, 3);
 
-  // 먹이기: 하트·별·젤리 + 기분 버프
+  // 먹이기: 별·젤리 + 기분 버프 · v113: 하트는 호감도 XP로 흡수
   const h0 = s.hearts, st0 = s.stars, jj0 = s.jelly;
+  const aff0 = s.catAffection.mochi || 0;
   const feed = feedCampSnack(s, 'camp_starstew', t);
   assert.equal(feed.ok, true);
-  assert.equal(s.hearts, h0 + 60);
+  assert.equal(s.hearts, h0);
+  assert.equal(s.catAffection.mochi, aff0 + 60 + 4); // 하트 60 + 간식 호감도 +4
   assert.equal(s.stars, st0 + 14);
   assert.equal(s.jelly, jj0 + 2500);
   assert.equal(s.zoneDlc.inventory.camp_starstew, 0);
@@ -285,8 +287,8 @@ test('노래방: 리듬 점수 → C/B/A/S 등급 보상 + 등급별 응원 버�
   assert.equal(s.jelly, j0 + 1200);
   assert.equal(s.stars, st0 + 22);
   assert.equal(c.buffMult, 1.8);
-  // v100: S등급 공연으로 노래방 도감 3종(마이크·티켓·리본)이 모여 +5% CPS가 함께 적용된다
-  assert.equal(getZoneDlcIncomeMultiplier(s, NOW), 1.89);
+  // v100/v113: S등급 공연으로 노래방 도감 3종(마이크·티켓·리본)이 모여 +3% CPS가 함께 적용된다 → 1.8 × 1.03 = 1.854
+  assert.equal(getZoneDlcIncomeMultiplier(s, NOW), 1.854);
   assert.equal(s.zoneDlc.stats.karaoke.performances, 1);
   assert.equal(s.zoneDlc.stats.karaoke.bestScore, 10);
   assert.equal(s.zoneDlc.stats.karaoke.bestGrade, 'S');
@@ -296,9 +298,9 @@ test('노래방: 리듬 점수 → C/B/A/S 등급 보상 + 등급별 응원 버�
   const c2 = finishKaraoke(s, 1, NOW + KARAOKE_COOLDOWN_MS); // C등급
   assert.equal(c2.grade.grade, 'C');
   assert.equal(s.zoneDlc.stats.karaoke.bestScore, 10);
-  assert.equal(getZoneDlcIncomeMultiplier(s, NOW + KARAOKE_COOLDOWN_MS), 1.89);
-  // 10분 뒤 만료 (도감 +5% 영구 보너스만 남는다)
-  assert.equal(getZoneDlcIncomeMultiplier(s, NOW + KARAOKE_COOLDOWN_MS + 600001), 1.05);
+  assert.equal(getZoneDlcIncomeMultiplier(s, NOW + KARAOKE_COOLDOWN_MS), 1.854);
+  // 10분 뒤 만료 (도감 +3% 영구 보너스만 남는다)
+  assert.equal(getZoneDlcIncomeMultiplier(s, NOW + KARAOKE_COOLDOWN_MS + 600001), 1.03);
   // 행운 별빛 포션과 함께면 별 +50%
   s.zoneDlc.buffs.push({ id: 'lab_luck', name: '행운 별빛 포션', icon: '✨', kind: 'star', source: 'lab', mult: 1.5, endsAt: NOW + 9999999, appliedAt: NOW });
   const c3 = finishKaraoke(s, 7, NOW + KARAOKE_COOLDOWN_MS * 2); // A등급 ★14
@@ -382,15 +384,10 @@ test('게임존 뽑기: 일일 무료 1회 · 1회/5회 할인 · 5회 레어 �
   assert.equal(box.zoneDlc.inventory[epic.results[0].itemId], 1);
 });
 
-test('월드·모달 렌더: 존 활동 칩·활성 버프 칩·모달 4종이 상태를 반영하고 mask/will-change를 쓰지 않는다', () => {
+test('월드·모달 렌더: 존 활동 배지·활성 버프 칩·모달 4종이 상태를 반영하고 mask/will-change를 쓰지 않는다', () => {
   const s = freshState();
-  // 잠금 전 안내 배지 / 해금 후 칩 렌더
+  // v113: renderZoneActivityChip 제거 — 활동 진입은 존 간판 메뉴(활동/스토리/시설 3타일)와 배지로 안내
   for (const zoneId of ['lab', 'tent', 'karaoke', 'arcade']) {
-    const chip = renderZoneActivityChip(s, zoneId, NOW);
-    assert.ok(chip.includes('zone-activity-chip'), zoneId + ' chip');
-    assert.ok(chip.includes(`data-action="open-zone-activity"`), zoneId + ' action');
-    assert.ok(chip.includes(`data-zone="${zoneId}"`), zoneId + ' data-zone');
-    assert.ok(chip.includes('data-za-chip-badge'), zoneId + ' badge');
     const badge = getZoneActivityChipBadge(s, zoneId, NOW);
     assert.ok(badge.text.length > 0);
   }

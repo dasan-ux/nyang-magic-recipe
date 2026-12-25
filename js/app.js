@@ -2,16 +2,17 @@
 
 import {
   CATS, COSTUMES, HOUSE_FLOORS, FURNITURE, SNACKS, ACHIEVEMENTS,
-  DAILY_QUESTS, DAILY_MILESTONES, MERGE_CHAINS, HIDDEN_REWARD_POOL, FAMILY_COUPONS,
+  MERGE_CHAINS, HIDDEN_REWARD_POOL, FAMILY_COUPONS,
   getMergeItemMeta, getMaxEnergy, getIncomePerSec, getChefRank,
-  getDailyHiddenProgress, getTodayGuest, getCatDisplayName,
+  getTodayGuest, getCatDisplayName,
   getCostumeInventoryInfo, getOrderComboMult, getCatLevelInfo, getCatCareStatus,
   getEquippedForFloor, formatNum,
   getItemPrice, canAffordItem, formatPriceLabel, rarityBadgeHtml
 } from './data.js';
 import {
   loadState, saveState, exportSaveCode, importSaveCode, formatDuration,
-  generateOrder, ensureDailyState, getEnergyRecoverIntervalSec, computeOfflineProgress
+  generateOrder, ensureDailyState, getEnergyRecoverIntervalSec, computeOfflineProgress,
+  applyOfflineReward, getDisplayNickname, syncGuestbookNickname, readGuestbookNickname
 } from './storage.js';
 import {
   getDailyLimitedOffers, getKstDateKey, getMsUntilKstMidnight, formatHms,
@@ -21,7 +22,9 @@ import {
   ensureDailyBoardState, trackDailyEvent,
   claimAttendance as claimDailyBoardAttendance,
   claimQuest as claimDailyBoardQuest,
-  claimAllClear as claimDailyBoardAllClear
+  claimAllClear as claimDailyBoardAllClear,
+  claimAllToday, getDailyHiddenProgress, getTodayTaskSummary,
+  BOARD_QUESTS, HIDDEN_BOX_REWARD
 } from './dailyBoard.js';
 import { audio } from './audio.js';
 import { renderCatSVG, renderCostumeOverlay, getCostumePoseAnchors, renderCostumePixelBadge, getCatImgPath, POSE_CAT_IDS, getPoseImgPath } from './art/cats.js';
@@ -65,7 +68,7 @@ import {
 import { renderMergeView, canFulfillOrder } from './views/mergeView.js';
 import { renderCatsView } from './views/catsView.js';
 import { renderMinigameView } from './views/minigameView.js';
-import { renderAlbumView, getReadyMissionCounts, renderDailyBoardCard } from './views/albumView.js';
+import { renderAlbumView, getReadyMissionCounts } from './views/albumView.js';
 import {
   PHOTO_CARD_FRAMES, PHOTO_CARD_MEMO_MAX,
   renderRoomPhotoCard, renderPhotoCardModal, isPhotoShareSupported, getPhotoCardFileName
@@ -95,10 +98,10 @@ import {
   getCurrentAsmrRecommendation, getLiveWeatherInput, getCurrentWeatherBonus, getWeatherJellyMultiplier,
   ensureDailyFavRequest, completeDailyFavRequest,
   ensureWeatherGuestState, claimWeatherGuest,
-  addAffection, addAffectionToOwned, getAffectionInfo, getAffectionLevel,
+  addAffection, addAffectionToOwned, absorbHearts, getAffectionInfo, getAffectionLevel,
   applySnackRewards, getSnackRewardForCat, isFavSnack, getFavLines
 } from './cozyLife.js';
-import { renderWeatherGuideModal, renderWorldCozyBar } from './views/cozyView.js';
+import { renderWeatherGuideModal } from './views/cozyView.js';
 // v110: 마법 시설 레벨업 (가마솥·셰어하우스·오락실·4개 존 대표 시설)
 import {
   upgradeFacility, getFacilityEffectLines, getFacilitySoupLv2Chance, getFacilityArcadeRewardMultiplier
@@ -106,7 +109,7 @@ import {
 import { renderFacilityUpgradeModal } from './views/facilityView.js';
 
 // ===== 앱 버전 · 패치 노트 (새 버전 배포 시 APP_VERSION과 sw.js CACHE_NAME을 함께 올려요) =====
-const APP_VERSION = 'v112';
+const APP_VERSION = 'v113';
 const APP_VERSION_STORAGE_KEY = 'nyang_seen_version';
 const NEWS_DATE_STORAGE_KEY = 'nyang_last_news_date';
 const GUESTBOOK_NICK_KEY = 'nyang_guestbook_nick_v1';
@@ -114,11 +117,12 @@ const GUESTBOOK_CAT_KEY = 'nyang_guestbook_cat_v1';
 const PHOTO_FRAME_KEY = 'nyang_photo_frame_v1';
 const PHOTO_MEMO_KEY = 'nyang_photo_memo_v1';
 const PATCH_NOTES = [
-  { icon: '✨', text: '시즌 패스 「계절 별빛 여정」이 열렸어요 — 12/24~31 한정 🎄 겨울 별빛 미니 시즌, 무료 보상 트랙 10단계(누적 750pt)!' },
-  { icon: '🎁', text: '보상: 젤리·소망 별·에너지·전체 냥이 호감도 +5, Lv.8 시즌 칭호 「별빛 겨울 여행자」, Lv.10 시즌 한정 포토카드 액자 「별빛 여정 액자」 + 마스터 칭호' },
-  { icon: '🔗', text: '평소 플레이가 그대로 시즌 포인트가 돼요 — 오늘의 부탁 +30 · 날씨 손님 +20 · 시설 강화 +15 · 사진 추억 +25 · 출석/일일 미션/존 활동/깜짝 이벤트' },
-  { icon: '🎄', text: '마을 게시판 일일 미션 최상단 「✨ 시즌 패스」 배너(받을 보상 ! 배지)와 크리스마스 트리 모달 「겨울 별빛 시즌 패스 보기」에서 열 수 있어요. 원탭 「모두 받기」도 지원!' },
-  { icon: '🔄', text: '시즌은 KST 기준 자동 전환돼요 — 이후 ❄️ 눈꽃(1~2월) · 🌸 벚꽃(3~5월) · 🌊 여름 별빛(6~8월) · 🍁 단풍(9~11월) · 🎄 겨울 별빛(12월). 받은 칭호·액자는 그대로 남아요.' }
+  { icon: '🧹', text: '메뉴를 5축(마을·요리·꾸미기·오락실·기록)으로 단순화했어요 — 마을 상단 칩·시설 강화·손님 벤치·방명록 랜드마크를 핵심 동선으로 흡수하고, 상시 노출 칩 37개 → ~22개로 정리!' },
+  { icon: '✅', text: '일일 퀘스트·미션이 「오늘의 할 일」 하나로 통합됐어요(KST 자정 리셋) — 7일 출석 + 과제 4개 + 올클리어 + 히든 상자, [🎁 받을 것 모두 받기] 1버튼으로 한 번에 정산!' },
+  { icon: '⚖️', text: '재화 밸런스 조정: 시작 수익 누수(6.22/s→0.5/s) 수정 · 시설/호감도/친밀도/도감/칭호 승수 축소 · 하루 소망 별 ★378→★~65 · 노래방(일 5회)·캡슐 뽑기(일 10회) 일일 상한 · 오프라인 CPS×25%×최대 2시간 · 시즌 포인트 하루 ~100pt 페이스' },
+  { icon: '♥', text: '쓰임이 없던 하트는 호감도 XP로 흡수했어요 — 하트를 얻으면 보유 고양이 호감도가 바로 올라가요' },
+  { icon: '🗂️', text: '기존 세이브 재화 1회성 조정(투명 공식): 젤리 50,000까지 유지·초과분 ×10%(최소 2,000 보장) / 소망 별 100까지 유지·초과분 ×20%(최소 100 보장) / 남은 하트는 호감도로 전환. 고양이·가구·의상·존·시설 레벨은 그대로 보존합니다!' },
+  { icon: '🌿', text: '시작할 때 연달아 뜨던 휴식 보상·오늘의 신문 모달을 없앴어요 — 휴식 보상은 자동 지급 + 토스트, 신문은 「오늘의 할 일」의 📰 오늘의 신문에서 열려요' }
 ];
 
 const { state: initialState, offlineReward: initialOffline } = loadState();
@@ -129,7 +133,7 @@ const OVERLAY_META = {
   merge:    { ico: '🍲', title: '마법의 가마솥', sub: '5×5 머지 요리 & 주문 배달' },
   cats:     { ico: '🎀', title: '냥이 의상실 & 쉼터', sub: '가족 입양 · 옷장 · AI 일기장' },
   minigame: { ico: '🕹️', title: '냥이 오락실', sub: '미니게임 & 에너지 충전' },
-  album:    { ico: '📮', title: '마을 게시판', sub: '출석·미션 · 업적 · 도감 · 설정' }
+  album:    { ico: '📮', title: '기록 게시판', sub: '오늘의 할 일 · 업적 · 도감 · 설정' }
 };
 
 // 층별 가구 행동 슬롯(Hotspot) 좌표 — 고양이와 스프 스타일 관찰 행동용
@@ -1327,13 +1331,6 @@ function showNextStartupModal() {
       renderModal();
       return;
     }
-    if (next === 'news') {
-      if (!app.todayNews || !Array.isArray(app.todayNews.items) || app.todayNews.items.length === 0) continue;
-      app.modal = { type: 'daily-news', data: app.todayNews };
-      renderModal();
-      safeLocalSet(NEWS_DATE_STORAGE_KEY, getTodayKey());
-      return;
-    }
     if (next === 'geo-notice') {
       // 이미 답했거나(dismissed 포함) 위치 권한이 이미 결정됐으면 건너뜀
       if (safeLocalGet(GEO_NOTICE_STORAGE_KEY)) continue;
@@ -1367,8 +1364,9 @@ async function maybeAutoShowDailyNews() {
   try {
     const data = await fetchDailyNews();
     app.todayNews = { ...data, dateKey: data.dateKey || todayKey };
-    queueStartupModal('news');
-    showNextStartupModal();
+    // v113: 시작 시 신문 모달을 자동으로 띄우지 않는다 — 미리 받아 두고 짧은 토스트 + 「오늘의 할 일」 바로가기로만 안내
+    safeLocalSet(NEWS_DATE_STORAGE_KEY, todayKey);
+    if (!app.modal) showToast('📰 모찌의 오늘의 신문이 도착했어요 — 기록 게시판 「오늘의 신문」에서 볼 수 있어요.');
   } catch {
     // 오프라인 등으로 실패하면 날짜를 저장하지 않아 다음 실행 때 다시 시도
   } finally {
@@ -1505,8 +1503,6 @@ function syncCozyWeatherUi(force = false) {
   const changed = sig !== app.lastCozyWeatherSig;
   if (!force && !changed) return changed;
   app.lastCozyWeatherSig = sig;
-  const slot = document.getElementById('wmCozyBarSlot');
-  if (slot) slot.innerHTML = renderWorldCozyBar(app.state, app);
   updateHeaderOnly();
   const rateEl = document.querySelector('.wm-house-landmark .rate-badge');
   if (rateEl) rateEl.innerHTML = `${icon('paw')} +${getIncomePerSec(app.state)}/s`;
@@ -2618,20 +2614,8 @@ function renderModal() {
   }
 
   if (m.type === 'offline') {
-    modalRoot.innerHTML = `
-      <div class="modal-backdrop" data-modal-backdrop="true">
-        <div class="modal-card modal-pop">
-          <div class="modal-top-badge">휴식 보상 도착</div>
-          <div class="modal-hero">🧺</div>
-          <h3>${nickname} 쉬는 동안 모았어요!</h3>
-          <p class="modal-desc">
-            <strong>${formatDuration(m.elapsedSec)}</strong> 동안 고양이들이 집을 지키며 발바닥 젤리와 에너지를 채워뒀어요. (최대 4시간)
-          </p>
-          ${renderRewardPills({ jelly: m.jelly, hearts: m.hearts, energy: m.recoveredEnergy || 0 })}
-          <button type="button" class="modal-primary-btn" data-action="claim-offline">선물 바구니 받기</button>
-        </div>
-      </div>
-    `;
+    // v113: 오프라인 보상은 자동 지급 + 토스트로 바뀌었다 (모달 미사용 · 구 세이브 호환용 빈 화면)
+    modalRoot.innerHTML = '';
   } else if (m.type === 'reward') {
     modalRoot.innerHTML = `
       <div class="modal-backdrop" data-modal-backdrop="true">
@@ -2704,6 +2688,13 @@ function renderModal() {
           <ul class="patch-notes-list">
             ${PATCH_NOTES.map(n => `<li><span class="pn-ico">${n.icon}</span><span class="pn-txt">${escapeHtml(n.text)}</span></li>`).join('')}
           </ul>
+          ${(() => {
+            const b = app.state.economyRebalanced;
+            if (!b || !b.changed) return '';
+            return `<div class="patch-migrate-note">💾 이 세이브의 재화를 새 밸런스로 1회 조정했어요<br />
+              🐾 ${formatNum(b.jellyBefore)} → <strong>${formatNum(b.jellyAfter)}</strong> · ★ ${formatNum(b.starsBefore)} → <strong>${formatNum(b.starsAfter)}</strong>${b.heartsBefore ? ` · ♥ ${formatNum(b.heartsBefore)} → 호감도` : ''}<br />
+              <small>고양이·가구·의상·존·시설 레벨은 그대로 유지돼요.</small></div>`;
+          })()}
           <button type="button" class="modal-primary-btn" data-action="close-modal">좋아요, 확인!</button>
         </div>
       </div>
@@ -2781,8 +2772,6 @@ function renderModal() {
     `;
   } else if (m.type === 'limited-shop') {
     modalRoot.innerHTML = renderLimitedShopModal();
-  } else if (m.type === 'daily-board') {
-    modalRoot.innerHTML = renderDailyBoardModal();
   } else if (m.type === 'guestbook') {
     modalRoot.innerHTML = renderGuestbookModal(m);
   } else if (m.type === 'zone-panel') {
@@ -3244,24 +3233,7 @@ function updateLimitedShopCountdown() {
   if (msLeft <= 1000) renderModal();
 }
 
-// ===== v76 일일 퀘스트 & 7일 출석 보드 (v80: 미션 게시판 '일일 미션' 탭으로 통합) =====
-function renderDailyBoardModal() {
-  const m = app.modal || {};
-  const fxDay = (m.type === 'daily-board' && m.stampFxDay && Date.now() - (m.stampFxAt || 0) < 1600) ? m.stampFxDay : 0;
-  return `
-    <div class="modal-backdrop" data-modal-backdrop="true">
-      <div class="modal-card modal-pop daily-board-modal">
-        <div class="db-head">
-          <div class="modal-top-badge">🎁 출석·퀘스트 보드</div>
-          <button type="button" class="icon-close-btn" data-action="close-modal" aria-label="닫기">${icon('close')}</button>
-        </div>
-        ${renderDailyBoardCard(app.state, { fxDay })}
-      </div>
-    </div>
-  `;
-}
-
-// 미션 게시판(일일 미션 탭)을 다시 그리되 스크롤 위치는 그대로 유지
+// 미션 게시판(오늘의 할 일 탭)을 다시 그리되 스크롤 위치는 그대로 유지
 function rerenderAlbumKeepScroll() {
   if (app.activeTab !== 'album') return;
   const body = document.getElementById('overlayScrollBody');
@@ -3275,7 +3247,61 @@ function rerenderAlbumKeepScroll() {
 function refreshAfterBoardClaim() {
   updateHeaderOnly();
   rerenderAlbumKeepScroll();
-  if (app.modal && app.modal.type === 'daily-board') renderModal();
+}
+
+// ===== v113: 오늘의 히든 전설 상자 수령 (받을 것 모두 받기 · 개별 열기 공용) =====
+function claimDailyHiddenBox(opts = {}) {
+  const hp = getDailyHiddenProgress(app.state);
+  if (!hp.ready) return null;
+  app.state.daily.hiddenClaimed = true;
+  if (!Array.isArray(app.state.unlockedHiddenItems)) app.state.unlockedHiddenItems = [];
+  if (!app.state.costumeCounts) app.state.costumeCounts = {};
+  const nextHidden = HIDDEN_REWARD_POOL.find(h => !app.state.unlockedHiddenItems.includes(h.id));
+  let out = null;
+  if (nextHidden) {
+    app.state.unlockedHiddenItems.push(nextHidden.id);
+    if (nextHidden.kind === 'costume') {
+      if (!app.state.ownedCostumes.includes(nextHidden.id)) app.state.ownedCostumes.push(nextHidden.id);
+      app.state.costumeCounts[nextHidden.id] = (app.state.costumeCounts[nextHidden.id] || 0) + 1;
+    } else {
+      if (!app.state.ownedFurniture.includes(nextHidden.id)) app.state.ownedFurniture.push(nextHidden.id);
+    }
+    const stars = Math.round(HIDDEN_BOX_REWARD.stars * getStarGainMultiplier(app.state));
+    app.state.stars += stars;
+    app.state.jelly += HIDDEN_BOX_REWARD.jelly;
+    absorbHearts(app.state, 20); // v113: 하트 20 → 호감도 XP
+    app.state.stats.totalJellyEarned += HIDDEN_BOX_REWARD.jelly;
+    out = {
+      hero: nextHidden.icon, item: nextHidden,
+      badge: `히든 전설 획득 (${app.state.unlockedHiddenItems.length}/${HIDDEN_REWARD_POOL.length})`,
+      title: nextHidden.name,
+      desc: `[${nextHidden.sub}] 아이템이 보관함에 추가되었어요!`,
+      stars, jelly: HIDDEN_BOX_REWARD.jelly, energy: 0, hearts: 20
+    };
+  } else {
+    const hiddenCostumePool = HIDDEN_REWARD_POOL.filter(h => h.kind === 'costume');
+    const bonusItem = hiddenCostumePool[Math.floor(Math.random() * hiddenCostumePool.length)];
+    app.state.costumeCounts[bonusItem.id] = (app.state.costumeCounts[bonusItem.id] || 1) + 1;
+    const stars = Math.round(10 * getStarGainMultiplier(app.state));
+    const jelly = 400;
+    app.state.stars += stars;
+    app.state.jelly += jelly;
+    app.state.energy = Math.min(getMaxEnergy(app.state) + 30, app.state.energy + 30);
+    absorbHearts(app.state, 35);
+    app.state.stats.totalJellyEarned += jelly;
+    out = {
+      hero: bonusItem.icon, item: bonusItem,
+      badge: `히든 코스튬 +1 추가 획득 (보유 ×${app.state.costumeCounts[bonusItem.id]})`,
+      title: `${bonusItem.name} ×1 추가!`,
+      desc: `이제 여러 고양이에게 '${bonusItem.name}'을(를) 동시에 입혀줄 수 있어요!`,
+      stars, jelly, energy: 30, hearts: 35
+    };
+  }
+  saveState(app.state);
+  if (!opts.silent) {
+    openRewardModal({ ...out, btnText: '확인' });
+  }
+  return out;
 }
 
 // ===== v112: ✨ 시즌 패스 적립 도우미 =====
@@ -3303,7 +3329,6 @@ function updateDailyBoardCountdown() {
     ensureDailyBoardState(app.state);
     updateHeaderOnly();
     rerenderAlbumKeepScroll();
-    if (app.modal && app.modal.type === 'daily-board') renderModal();
   }
 }
 
@@ -3312,9 +3337,8 @@ function loadGuestbookPrefs() {
   const gb = app.guestbook;
   if (gb.prefsLoaded) return;
   gb.prefsLoaded = true;
-  const savedNick = (safeLocalGet(GUESTBOOK_NICK_KEY) || '').trim().slice(0, 12);
-  const stateNick = app.state.settings && app.state.settings.nickname;
-  gb.nickname = savedNick || ((stateNick && stateNick !== '엄마') ? String(stateNick).trim().slice(0, 12) : '');
+  // v113: 닉네임 통일 기반 — 방명록 닉네임이 없으면 state.settings.nickname 을 그대로 쓴다
+  gb.nickname = readGuestbookNickname(app.state);
   const savedCat = safeLocalGet(GUESTBOOK_CAT_KEY) || '';
   gb.catId = CATS.some(c => c.id === savedCat) ? savedCat : '';
 }
@@ -3724,12 +3748,6 @@ function goHomeScreen() {
     if (prevType === 'daily-news') {
       app.pendingStartupModals = (app.pendingStartupModals || []).filter(t => t !== 'news');
     }
-    if (prevType === 'offline') {
-      app.state.jelly += app.modal.jelly;
-      app.state.hearts += app.modal.hearts;
-      app.state.stats.totalJellyEarned += app.modal.jelly;
-      saveState(app.state);
-    }
     if (prevType === 'geo-notice' && !safeLocalGet(GEO_NOTICE_STORAGE_KEY)) {
       safeLocalSet(GEO_NOTICE_STORAGE_KEY, 'dismissed');
       safeLocalSet(GEO_ENABLED_STORAGE_KEY, 'off');
@@ -3940,26 +3958,23 @@ function render() {
 function refreshWorldAfterPet() {
   updateHeaderOnly();
   renderNav();
-  const heartEl = document.querySelector('.wm-house-landmark .heart-badge');
-  if (heartEl) heartEl.innerHTML = `${icon('heart')} ${formatNum(app.state.hearts || 0)}`;
   const rateEl = document.querySelector('.wm-house-landmark .rate-badge');
   if (rateEl) rateEl.innerHTML = `${icon('paw')} +${getIncomePerSec(app.state)}/s`;
   const progEl = document.querySelector('.wm-board-mini-prog');
-  if (progEl) progEl.textContent = `${DAILY_QUESTS.filter(q => q.getVal(app.state) >= q.target).length}/${DAILY_QUESTS.length}`;
+  if (progEl) progEl.textContent = `${getTodayTaskSummary(app.state).doneQuests}/${BOARD_QUESTS.length}`;
   const boardSpot = document.querySelector('.wm-board-spot');
   if (boardSpot) {
     const missionCounts = getReadyMissionCounts(app.state);
     const hiddenProg = getDailyHiddenProgress(app.state);
     const need = missionCounts.totalReady > 0 || hiddenProg.ready;
     boardSpot.classList.toggle('has-alert', need);
-    let pill = boardSpot.querySelector('.wm-alert-pill');
-    if (need && !pill) {
-      pill = document.createElement('span');
-      pill.className = 'wm-alert-pill rose';
-      boardSpot.prepend(pill);
+    let dot = boardSpot.querySelector('.wm-alert-dot');
+    if (need && !dot) {
+      dot = document.createElement('span');
+      dot.className = 'wm-alert-dot rose';
+      boardSpot.prepend(dot);
     }
-    if (need && pill) pill.textContent = `보상 ${Math.max(1, missionCounts.totalReady)}`;
-    if (!need && pill) pill.remove();
+    if (!need && dot) dot.remove();
     const iconEl = boardSpot.querySelector('.wm-bldg-icon');
     if (iconEl) iconEl.textContent = hiddenProg.ready ? '🎁' : '📮';
   }
@@ -4190,19 +4205,20 @@ function tryMergeOrMove(fromIdx, toIdx, opts = {}) {
       }
 
       if (isMaxLevel) {
-        app.state.hearts += 2;
+        // v113: 하트 → 호감도 XP 흡수
+        absorbHearts(app.state, 2);
         app.state.energy = Math.min(maxE + 15, app.state.energy + 2);
         app.state.jelly += 30;
         app.state.stats.totalJellyEarned += 30;
-        drops.push('✨완성!', '♥+2', '⚡+2', '🐾+30');
+        drops.push('✨완성!', '♥호감도+2', '⚡+2', '🐾+30');
         const nextMeta = getMergeItemMeta(upgradedId);
-        showMagicNote(`✨ 최고 등급 '${nextMeta?.name || '요리'}' 완성 보너스! ♥+2 · ⚡+2 · 🐾+30`);
+        showMagicNote(`✨ 최고 등급 '${nextMeta?.name || '요리'}' 완성 보너스! 호감도+2 · ⚡+2 · 🐾+30`);
       } else {
         const heartChance = nextLv >= 4 ? 0.30 : 0.18;
         if (nextLv >= 2 && Math.random() < heartChance) {
           const gainedH = nextLv >= 4 ? 2 : 1;
-          app.state.hearts += gainedH;
-          drops.push(`♥+${gainedH}`);
+          absorbHearts(app.state, gainedH);
+          drops.push(`♥호감도+${gainedH}`);
         }
         if (nextLv >= 3 && Math.random() < 0.20) {
           app.state.energy = Math.min(maxE, app.state.energy + 1);
@@ -4511,7 +4527,8 @@ function petCat(catId, fromRoom = true, posPct = null, opts = {}) {
     app.catPetCooldowns[catId] = now + 6000;
     gainedHeart = cat.heartPerPet;
     gainedExp = 4;
-    app.state.hearts += gainedHeart;
+    // v113: 하트 재화 → 그 고양이의 호감도 XP로 흡수
+    addAffection(app.state, catId, gainedHeart);
     app.state.stats.totalPets += 1;
     app.state.daily.pets = (app.state.daily.pets || 0) + 1;
   }
@@ -4547,7 +4564,7 @@ function petCat(catId, fromRoom = true, posPct = null, opts = {}) {
     spawnParticle(
       expRes.energyGain > 0
         ? `Lv.UP! ⚡+${expRes.energyGain}`
-        : (affRes.leveledUp ? `♥ 호감도 Lv.${affRes.lv}` : (readyForReward ? `♥+${gainedHeart}` : '갸르릉 ♪')),
+        : (affRes.leveledUp ? `♥ 호감도 Lv.${affRes.lv}` : (readyForReward ? `호감도 +${2 + gainedHeart}` : '갸르릉 ♪')),
       xPct,
       yPct - 10
     );
@@ -4579,14 +4596,14 @@ function petAllCats() {
     app.happyCats.add(catId);
     triggerCatAffection(catId, 'jump', 2200);
   });
-  app.state.hearts += totalH;
+  absorbHearts(app.state, totalH); // v113: 하트 → 보유 고양이 호감도 XP
   const expRes = grantCatExp(app.state.ownedCats, 5);
   // v109: 모두 쓰담 → 보유 고양이 하트 호감도 +2
   addAffectionToOwned(app.state, 2);
   app.allPetCooldown = 12;
   // v76: 모두 쓰담 → 쓰다듬은 고양이 수만큼 일일 퀘스트 진행도
   trackDailyEvent(app.state, 'pet_cat', app.state.ownedCats.length, { noSave: true });
-  logUserActivity('pet', `셰어하우스 고양이 가족 모두를 쓰다듬어 줌 (♥+${totalH})`);
+  logUserActivity('pet', `셰어하우스 고양이 가족 모두를 쓰다듬어 줌 (호감도 +${totalH})`);
 
   app.speechBubble = { name: '셰어하우스 냥이들', text: '다 같이 갸르릉~ 컨디션 최고다옹!', xPct: 50, yPct: 68 };
   clearTimeout(app.speechTimer);
@@ -4597,7 +4614,7 @@ function petAllCats() {
 
   render();
   spawnParticle(
-    expRes.energyGain > 0 ? `모두 쓰담 ♥+${totalH} · 최대⚡+${expRes.energyGain}` : `모두 쓰담 ♥+${totalH}`,
+    expRes.energyGain > 0 ? `모두 쓰담 호감도+${totalH} · 최대⚡+${expRes.energyGain}` : `모두 쓰담 호감도+${totalH}`,
     50,
     56
   );
@@ -4618,7 +4635,7 @@ function giveSnack(snackId) {
   const dateKey = getKstDateKey();
   if (!app.state.catCare) app.state.catCare = {};
   app.state.jelly -= sn.cost;
-  app.state.hearts += sn.hearts;
+  // v113: 하트는 소비처가 없어 호감도 XP로 흡수 — 간식 호감도는 applySnackRewards 가 그대로 지급
   app.state.stats.snacksGiven += 1;
   app.state.daily.snacks = (app.state.daily.snacks || 0) + 1;
   // v76: 고양이 간식 주기 1회 → 일일 퀘스트 진행도
@@ -4708,7 +4725,7 @@ function giveSnack(snackId) {
       : `🎉 고양이 ${leveledUpCats.length}마리 친밀도 레벨업! 최대 에너지 영구 +${energyGain} (⚡${maxE})`;
     showToast(msg);
   } else {
-    showToast(`포만감 100% 회복 · EXP +${sn.exp}${favCats.length ? ` · ♥ 취향(${favNames.join('·')}) EXP ×1.5` : ''} · ♥+${sn.hearts}`);
+    showToast(`포만감 100% 회복 · EXP +${sn.exp}${favCats.length ? ` · ♥ 취향(${favNames.join('·')}) EXP ×1.5` : ''} · 호감도 +${sn.hearts}`);
   }
   if (favCats.length) spawnParticle('♥ 취향 간식!', 50, 56);
   saveState(app.state);
@@ -4759,12 +4776,6 @@ function closeActiveModal() {
   const prevType = app.modal.type;
   if (prevType === 'daily-news') {
     app.pendingStartupModals = (app.pendingStartupModals || []).filter(t => t !== 'news');
-  }
-  if (prevType === 'offline') {
-    app.state.jelly += app.modal.jelly;
-    app.state.hearts += app.modal.hearts;
-    app.state.stats.totalJellyEarned += app.modal.jelly;
-    saveState(app.state);
   }
   if (prevType === 'geo-notice' && !safeLocalGet(GEO_NOTICE_STORAGE_KEY)) {
     // 버튼 선택 없이 닫힘(배경 터치·Esc) → 다시 묻지 않도록 건너뜀으로 기록하고 위치 정보는 꺼짐으로 둔다
@@ -5372,7 +5383,6 @@ document.addEventListener('click', (e) => {
         audio.pop();
         // v76: 오늘의 한정 상점 열기 1회 → 일일 퀘스트 진행도
         trackDailyEvent(app.state, 'decor_or_shop', 1);
-        if (app.modal && app.modal.type === 'daily-board') updateHeaderOnly();
         app.modal = { type: 'limited-shop' };
         renderModal();
         return;
@@ -5858,21 +5868,6 @@ document.addEventListener('click', (e) => {
         closeActiveModal();
         return;
 
-      case 'claim-offline':
-        if (app.modal && app.modal.type === 'offline') {
-          audio.fanfare();
-          const m = app.modal;
-          app.modal = null;
-          app.state.jelly += m.jelly;
-          app.state.hearts += m.hearts;
-          app.state.stats.totalJellyEarned += m.jelly;
-          saveState(app.state);
-          showToast(`휴식 선물 수령 완료 · 젤리 +${formatNum(m.jelly)}`);
-          render();
-          showNextStartupModal();
-        }
-        return;
-
       case 'open-daily-news':
         audio.pop();
         openDailyNewsModal();
@@ -5941,12 +5936,6 @@ document.addEventListener('click', (e) => {
         switchTab('album', { albumSubTab: 'daily' });
         return;
 
-      case 'open-daily-board':
-        // v80: 별도 출석·퀘스트 모달 대신 미션 게시판 '일일 미션' 탭으로 이동
-        audio.pop();
-        switchTab('album', { albumSubTab: 'daily' });
-        return;
-
       // ===== v109: 오늘의 부탁 · 날씨 보너스 · 힐링 ASMR =====
       case 'open-fav-request': {
         audio.pop();
@@ -6000,7 +5989,7 @@ document.addEventListener('click', (e) => {
           desc: `${res.guest.thanks}${seasonGainSuffix(sres)}`,
           stars: res.stars,
           jelly: res.jelly,
-          hearts: res.hearts,
+          hearts: res.heartsAbsorbed || 0,
           btnText: '고마워요!'
         });
         render();
@@ -6096,9 +6085,6 @@ document.addEventListener('click', (e) => {
         app.dailyBoardStampFx = { day: res.day, at: Date.now() };
         const sres = seasonAward('attendance', null, { maxPerDay: 1 });
         if (sres.ok) saveState(app.state);
-        if (app.modal && app.modal.type === 'daily-board') {
-          app.modal = { type: 'daily-board', stampFxDay: res.day, stampFxAt: Date.now() };
-        }
         refreshAfterBoardClaim();
         showToast((res.weekComplete
           ? `🎉 ${res.day}일차 출석 도장! 7일 완주 축하! ★+${res.stars} · 젤리 +${formatNum(res.jelly)}`
@@ -6469,7 +6455,7 @@ document.addEventListener('click', (e) => {
         const guestJelly = Math.round(guest.rewardJelly * getWeatherJellyMultiplier());
         app.state.stars += guestStars;
         app.state.jelly += guestJelly;
-        app.state.hearts += 5;
+        absorbHearts(app.state, 5); // v113: 하트 → 호감도 XP
         app.state.stats.totalJellyEarned += guestJelly;
         addAffection(app.state, guest.catId, 4);
         seasonAward('dailyGuest', null, { maxPerDay: 1 });
@@ -6524,63 +6510,56 @@ document.addEventListener('click', (e) => {
         const hp = getDailyHiddenProgress(app.state);
         if (!hp.ready) {
           audio.miss();
-          showToast('오늘 오락실 게임 4종 플레이와 일일 미션 6개를 모두 달성하면 열 수 있어요!');
+          showToast('오늘 오락실 게임 4종 플레이와 오늘의 할 일 4개를 모두 달성하면 열 수 있어요!');
           return;
         }
         audio.fanfare();
-        app.state.daily.hiddenClaimed = true;
-        seasonAward('dailyHidden', null, { maxPerDay: 1 });
-        if (!Array.isArray(app.state.unlockedHiddenItems)) app.state.unlockedHiddenItems = [];
-        if (!app.state.costumeCounts) app.state.costumeCounts = {};
+        const hidden = claimDailyHiddenBox();
+        if (hidden) seasonAward('dailyHidden', null, { maxPerDay: 1 });
+        saveState(app.state);
+        render();
+        return;
+      }
 
-        const nextHidden = HIDDEN_REWARD_POOL.find(h => !app.state.unlockedHiddenItems.includes(h.id));
-        if (nextHidden) {
-          app.state.unlockedHiddenItems.push(nextHidden.id);
-          if (nextHidden.kind === 'costume') {
-            if (!app.state.ownedCostumes.includes(nextHidden.id)) app.state.ownedCostumes.push(nextHidden.id);
-            app.state.costumeCounts[nextHidden.id] = (app.state.costumeCounts[nextHidden.id] || 0) + 1;
-          } else {
-            if (!app.state.ownedFurniture.includes(nextHidden.id)) app.state.ownedFurniture.push(nextHidden.id);
-          }
-          const hiddenStars = Math.round(25 * getStarGainMultiplier(app.state));
-          app.state.stars += hiddenStars;
-          app.state.jelly += 500;
-          app.state.hearts += 20;
-          app.state.stats.totalJellyEarned += 500;
-          saveState(app.state);
-          openRewardModal({
-            hero: nextHidden.icon,
-            badge: `히든 전설 획득 (${app.state.unlockedHiddenItems.length}/${HIDDEN_REWARD_POOL.length})`,
-            title: nextHidden.name,
-            desc: `[${nextHidden.sub}] 아이템이 보관함에 추가되었어요!`,
-            stars: hiddenStars,
-            jelly: 500,
-            hearts: 20,
-            btnText: '확인'
-          });
-        } else {
-          const hiddenCostumePool = HIDDEN_REWARD_POOL.filter(h => h.kind === 'costume');
-          const bonusItem = hiddenCostumePool[Math.floor(Math.random() * hiddenCostumePool.length)];
-          app.state.costumeCounts[bonusItem.id] = (app.state.costumeCounts[bonusItem.id] || 1) + 1;
-          const hiddenBonusStars = Math.round(45 * getStarGainMultiplier(app.state));
-          app.state.stars += hiddenBonusStars;
-          app.state.jelly += 1200;
-          app.state.energy = Math.min(getMaxEnergy(app.state) + 30, app.state.energy + 30);
-          app.state.hearts += 35;
-          app.state.stats.totalJellyEarned += 1200;
-          saveState(app.state);
-          openRewardModal({
-            hero: bonusItem.icon,
-            badge: `히든 코스튬 +1 추가 획득 (보유 ×${app.state.costumeCounts[bonusItem.id]})`,
-            title: `${bonusItem.name} ×1 추가!`,
-            desc: `이제 여러 고양이에게 '${bonusItem.name}'을(를) 동시에 입혀줄 수 있어요!`,
-            stars: hiddenBonusStars,
-            jelly: 1200,
-            energy: 30,
-            hearts: 35,
-            btnText: '확인'
-          });
+      case 'claim-all-today': {
+        // v113: [받을 것 모두 받기] — 출석 + 완료 과제 + 올클리어 (+ 히든 상자)를 한 번에 정산
+        const dateKey = getKstDateKey();
+        const res = claimAllToday(app.state, dateKey);
+        const sresList = [];
+        if (res.attendance) sresList.push(seasonAward('attendance', null, { maxPerDay: 1 }));
+        for (let i = 0; i < res.quests.length; i++) sresList.push(seasonAward('boardQuest', null, { maxPerDay: 4 }));
+        if (res.allClear) sresList.push(seasonAward('boardAllClear', null, { maxPerDay: 1 }));
+        let hidden = null;
+        if (getDailyHiddenProgress(app.state, dateKey).ready) {
+          hidden = claimDailyHiddenBox({ silent: true });
+          if (hidden) sresList.push(seasonAward('dailyHidden', null, { maxPerDay: 1 }));
         }
+        if (!res.ok && !hidden) {
+          audio.miss();
+          showToast('지금 바로 받을 수 있는 보상이 없어요. 오늘의 할 일을 완료해 보세요!');
+          return;
+        }
+        audio.fanfare();
+        saveState(app.state);
+        const seasonAdded = sresList.reduce((n, r) => n + (r && r.ok ? r.added : 0), 0);
+        const stars = res.stars + (hidden ? hidden.stars : 0);
+        const jelly = res.jelly + (hidden ? hidden.jelly : 0);
+        const energy = hidden ? hidden.energy : 0;
+        const hearts = hidden ? hidden.hearts : 0;
+        const count = res.count + (hidden ? 1 : 0);
+        const parts = [];
+        if (res.attendance) parts.push(`🐾 ${res.attendance.day}일차 출석`);
+        if (res.quests.length) parts.push(`과제 ${res.quests.length}개`);
+        if (res.allClear) parts.push('올클리어');
+        if (hidden) parts.push(`히든 전설 '${hidden.title}'`);
+        openRewardModal({
+          hero: '🎁',
+          badge: '오늘의 할 일 · 모두 받기',
+          title: `오늘의 보상 ${count}개를 한 번에 받았어요!`,
+          desc: `${parts.join(' · ')}${seasonAdded > 0 ? ` · ✨ 시즌 +${seasonAdded}pt` : ''}`,
+          stars, jelly, energy, hearts,
+          btnText: '확인'
+        });
         render();
         return;
       }
@@ -6947,68 +6926,6 @@ document.addEventListener('click', (e) => {
         render();
         return;
 
-      case 'claim-daily-quest': {
-        const q = DAILY_QUESTS.find(item => item.id === btn.dataset.questId);
-        if (!q || app.state.daily.claimedQuests.includes(q.id) || q.getVal(app.state) < q.target) return;
-        audio.fanfare();
-        app.state.daily.claimedQuests.push(q.id);
-        const qStars = Math.round(q.rewardStars * getStarGainMultiplier(app.state));
-        app.state.stars += qStars;
-        app.state.jelly += q.rewardJelly;
-        app.state.energy = Math.min(getMaxEnergy(app.state) + 20, app.state.energy + q.rewardEnergy);
-        app.state.stats.totalJellyEarned += q.rewardJelly;
-        const sres = seasonAward('dailyQuest', null, { maxPerDay: 12 });
-        saveState(app.state);
-        openRewardModal({
-          hero: q.icon,
-          badge: `일일 미션 완료 (${app.state.daily.claimedQuests.length}/${DAILY_QUESTS.length})`,
-          title: q.title,
-          desc: `오늘의 미션을 달성했어요! 완료 개수를 모아 상단 보물상자도 열어보세요.${seasonGainSuffix(sres)}`,
-          stars: qStars,
-          jelly: q.rewardJelly,
-          energy: q.rewardEnergy,
-          btnText: '확인'
-        });
-        render();
-        return;
-      }
-
-      case 'claim-daily-milestone': {
-        const ms = DAILY_MILESTONES.find(item => item.id === btn.dataset.msId);
-        const claimedQ = (app.state.daily.claimedQuests || []).length;
-        if (!ms || claimedQ < ms.need || app.state.daily.claimedMilestones.includes(ms.id)) return;
-        audio.fanfare();
-        app.state.daily.claimedMilestones.push(ms.id);
-        const msStars = Math.round(ms.rewardStars * getStarGainMultiplier(app.state));
-        app.state.stars += msStars;
-        app.state.jelly += ms.rewardJelly;
-        app.state.energy = Math.min(getMaxEnergy(app.state) + 25, app.state.energy + ms.rewardEnergy);
-        app.state.hearts += ms.rewardHearts;
-        app.state.stats.totalJellyEarned += ms.rewardJelly;
-
-        if (ms.id === 'ms_6') {
-          app.state.stats.dailyAllClearCount = (app.state.stats.dailyAllClearCount || 0) + 1;
-          app.state.stats.dailyStreak = (app.state.stats.dailyStreak || 0) + 1;
-        }
-        const sres = seasonAward('dailyMilestone', null, { maxPerDay: 3 });
-        saveState(app.state);
-        openRewardModal({
-          hero: ms.icon,
-          badge: ms.id === 'ms_6' ? `${app.state.stats.dailyStreak}일 연속 올클리어!` : `일일 ${ms.need}개 완료 상자`,
-          title: `${ms.label} 보물상자 오픈!`,
-          desc: (ms.id === 'ms_6'
-            ? '오늘의 모든 일일 미션을 완수했어요!'
-            : '꾸준한 플레이로 보물상자 선물을 획득했어요.') + seasonGainSuffix(sres),
-          stars: msStars,
-          jelly: ms.rewardJelly,
-          energy: ms.rewardEnergy,
-          hearts: ms.rewardHearts,
-          btnText: '확인'
-        });
-        render();
-        return;
-      }
-
       case 'claim-ach': {
         const ach = ACHIEVEMENTS.find(a => a.id === btn.dataset.achId);
         if (!ach || app.state.claimedAchievements.includes(ach.id) || !ach.check(app.state)) return;
@@ -7017,7 +6934,7 @@ document.addEventListener('click', (e) => {
         app.state.jelly += ach.rewardJelly;
         const achStars = Math.round((ach.rewardStars || 10) * getStarGainMultiplier(app.state));
         app.state.stars += achStars;
-        app.state.hearts += ach.rewardHearts;
+        absorbHearts(app.state, ach.rewardHearts);
         app.state.stats.totalJellyEarned += ach.rewardJelly;
         saveState(app.state);
         openRewardModal({
@@ -7069,6 +6986,9 @@ document.addEventListener('click', (e) => {
         if (!val) return;
         audio.chime();
         app.state.settings.nickname = val;
+        // v113: 닉네임 통일 기반 — 방명록 닉네임(nyang_guestbook_nick_v1)도 같은 값으로 동기화
+        syncGuestbookNickname(app.state);
+        app.guestbook.nickname = getDisplayNickname(app.state);
         saveState(app.state);
         showToast(`이제 고양이들이 '${val}'(이)라고 불러줄게요!`);
         render();
@@ -7250,11 +7170,13 @@ document.addEventListener('visibilitychange', () => {
     ensureSeasonPassState(app.state);
     syncSeasonPassFromState(app.state, Date.now());
     const offline = computeOfflineProgress(app.state, Date.now());
-    saveState(app.state);
-    if (offline && !app.activeArcadeId && !app.modal) {
-      app.modal = { type: 'offline', ...offline };
-      renderModal();
+    if (offline) {
+      const applied = applyOfflineReward(app.state, offline);
+      if (applied.jelly > 0 || applied.affection > 0) {
+        showToast(`🧺 쉬는 동안 고양이들이 모은 🐾+${formatNum(applied.jelly)}${applied.affection > 0 ? ` · 호감도 +${applied.affection}` : ''} (자동 지급)`);
+      }
     }
+    saveState(app.state);
     if (rolledOver && !app.activeArcadeId && !app.modal) {
       render();
     } else {
@@ -7266,8 +7188,17 @@ document.addEventListener('visibilitychange', () => {
 
 window.addEventListener('beforeunload', () => saveState(app.state));
 
+// v113: 기존 세이브 재화 조정(economyVersion)이 일어났으면 첫 로드에서 바로 저장해 1회성 플래그를 확정한다
+if (initialState.economyVersion && initialState.economyRebalanced && initialState.economyRebalanced.changed) {
+  saveState(initialState);
+}
+// v113: 휴식 보상은 시작 모달 대신 자동 지급 + 짧은 토스트로 안내
 if (initialOffline) {
-  app.modal = { type: 'offline', ...initialOffline };
+  const applied = applyOfflineReward(app.state, initialOffline);
+  saveState(app.state);
+  if (applied.jelly > 0 || applied.affection > 0) {
+    showToast(`🧺 쉬는 동안 고양이들이 모은 🐾+${formatNum(applied.jelly)}${applied.affection > 0 ? ` · 호감도 +${applied.affection}` : ''} (자동 지급)`);
+  }
 }
 
 // 새 버전 첫 실행 시 패치 안내 → (필요하면) 오늘의 신문 순서로 이어서 표시

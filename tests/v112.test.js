@@ -170,10 +170,14 @@ test('v112: 시즌 변경 시 진행도는 초기화되고 받은 칭호·프레
 test('v112: 시즌 포인트 적립 — 단계 임계값(누적 30→750) · 레벨 계산 · 중복/하루 상한 차단', () => {
   assert.deepEqual([...SEASON_TIER_THRESHOLDS], [30, 70, 120, 180, 250, 330, 420, 520, 630, 750]);
   assert.equal(SEASON_TIER_COUNT, 10);
-  assert.equal(SEASON_POINTS.favRequest, 30);
-  assert.equal(SEASON_POINTS.weatherGuest, 20);
-  assert.equal(SEASON_POINTS.facilityUpgrade, 15);
-  assert.equal(SEASON_POINTS.photoMemory, 25);
+  // v113: 하루 100pt 내외 페이스로 적립량 조정
+  assert.equal(SEASON_POINTS.favRequest, 8);
+  assert.equal(SEASON_POINTS.weatherGuest, 5);
+  assert.equal(SEASON_POINTS.facilityUpgrade, 5);
+  assert.equal(SEASON_POINTS.photoMemory, 5);
+  assert.equal(SEASON_POINTS.attendance, 10);
+  assert.equal(SEASON_POINTS.boardQuest, 5);
+  assert.equal(SEASON_POINTS.boardAllClear, 8);
   assert.equal(getSeasonAchievedTiers(0), 0);
   assert.equal(getSeasonAchievedTiers(29), 0);
   assert.equal(getSeasonAchievedTiers(30), 1);
@@ -257,8 +261,8 @@ test('v112: 보상 수령 — 젤리·별·에너지·하트·호감도·칭호�
   assert.equal(state.jelly, 4000);
 
   const t2 = claimSeasonTierReward(state, 2, T_MINI);
-  assert.equal(t2.stars, 30);
-  assert.equal(state.stars, 130);
+  assert.equal(t2.stars, 15); // v113: 시즌 별 보상 30 → 15
+  assert.equal(state.stars, 115);
   const t3 = claimSeasonTierReward(state, 3, T_MINI);
   assert.equal(t3.energy, 20);
   assert.equal(state.energy, 30);
@@ -279,7 +283,7 @@ test('v112: 보상 수령 — 젤리·별·에너지·하트·호감도·칭호�
 
   const t10 = claimSeasonTierReward(state, 10, T_MINI);
   assert.equal(t10.ok, true);
-  assert.equal(t10.stars, 100);
+  assert.equal(t10.stars, 50); // v113: 시즌 별 보상 100 → 50
   assert.equal(t10.frames.length, 1);
   assert.equal(t10.frames[0].id, SEASON_FRAME_ID);
   assert.equal(isSeasonFrameUnlocked(state, SEASON_FRAME_ID), true);
@@ -291,7 +295,10 @@ test('v112: 보상 수령 — 젤리·별·에너지·하트·호감도·칭호�
   const rest = claimAllSeasonRewards(state, T_MINI);
   assert.equal(rest.ok, true);
   assert.deepEqual(rest.claimedTiers, [4, 6, 7, 9]);
-  assert.equal(state.hearts, 10); // 9단계 하트 +5 (초기 5)
+  // v113: 9단계 하트 보상은 호감도 +5 로 전환 (하트 재화는 호감도 XP로 흡수)
+  assert.equal(state.hearts, 5);
+  assert.equal(getAffectionXp(state, 'mochi'), 10);
+  assert.equal(getAffectionXp(state, 'oreo'), 27);
   assert.equal(getSeasonPassStatus(state, T_MINI).claimableCount, 0);
   assert.equal(claimSeasonTierReward(state, 99, T_MINI).ok, false);
 });
@@ -310,10 +317,10 @@ test('v112: 모두 받기 — 지금 받을 수 있는 단계만 한 번에 수�
   assert.equal(res.count, 3);
   assert.deepEqual(res.claimedTiers, [1, 2, 3]);
   assert.equal(res.jelly, 3000);
-  assert.equal(res.stars, 30);
+  assert.equal(res.stars, 15);
   assert.equal(res.energy, 20);
   assert.equal(state.jelly, 3000);
-  assert.equal(state.stars, 30);
+  assert.equal(state.stars, 15);
   assert.deepEqual(state.seasonPass.claimedTiers, [1, 2, 3]);
 
   // 받을 보상이 없으면 아무것도 하지 않는다
@@ -332,7 +339,7 @@ test('v112: 모두 받기 — 지금 받을 수 있는 단계만 한 번에 수�
 });
 
 // ===== 5) v109 · v110 · v111 연동 =====
-test('v112: v109·v110·v111 연동 — 오늘의 부탁 +30 · 날씨 손님 +20 · 시설 강화 +15/회 · 사진 추억 +25', () => {
+test('v113: v109·v110·v111 연동 — 오늘의 부탁 +8 · 날씨 손님 +5 · 시설 강화 +5/회 · 사진 추억 +5', () => {
   const state = createInitialState();
   state.jelly = 500000;
   const dateKey = '2026-12-24';
@@ -360,10 +367,10 @@ test('v112: v109·v110·v111 연동 — 오늘의 부탁 +30 · 날씨 손님 +2
 
   const sync = syncSeasonPassFromState(state, T_MINI);
   assert.equal(sync.ok, true);
-  assert.equal(sync.added, 30 + 20 + 15 * 2 + 25); // 105
-  assert.equal(state.seasonPass.points, 105);
-  assert.equal(getSeasonAchievedTiers(105), 2);
-  assert.equal(getSeasonLevel(105), 3);
+  assert.equal(sync.added, 8 + 5 + 5 * 2 + 5); // 28
+  assert.equal(state.seasonPass.points, 28);
+  assert.equal(getSeasonAchievedTiers(28), 0);
+  assert.equal(getSeasonLevel(28), 1);
   assert.deepEqual(sync.events.map(e => e.source).sort(), ['facilityUpgrade', 'favRequest', 'photoMemory', 'weatherGuest']);
   assert.equal(state.seasonPass.countedSources.includes('favRequest|2026-12-24'), true);
   assert.equal(state.seasonPass.countedSources.includes('weatherGuest|2026-12-24'), true);
@@ -371,21 +378,21 @@ test('v112: v109·v110·v111 연동 — 오늘의 부탁 +30 · 날씨 손님 +2
   // 같은 상태로 다시 동기화 → 중복 적립 0
   const again = syncSeasonPassFromState(state, T_MINI + 1000);
   assert.equal(again.added, 0);
-  assert.equal(state.seasonPass.points, 105);
+  assert.equal(state.seasonPass.points, 28);
 
-  // 시설 강화 1회 더 → 델타 +15만 적립
+  // 시설 강화 1회 더 → 델타 +5만 적립
   assert.equal(upgradeFacility(state, 'arcade').ok, true);
   const sync2 = syncSeasonPassFromState(state, T_MINI + 2000);
-  assert.equal(sync2.added, 15);
-  assert.equal(state.seasonPass.points, 120);
+  assert.equal(sync2.added, 5);
+  assert.equal(state.seasonPass.points, 33);
   assert.equal(state.seasonPass.lastSeenCounters.facilityUpgrades, 3);
   assert.equal(state.seasonPass.lastSeenCounters.photoRewards, 1);
 
-  // 다음 날 사진 추억 1회 더 → +25
+  // 다음 날 사진 추억 1회 더 → +5
   assert.equal(claimDailyPhotoMemoryReward(state, { dateKey: '2026-12-25', catIds: ['mochi'], now: T_MINI_DAY2 }).ok, true);
   const sync3 = syncSeasonPassFromState(state, T_MINI_DAY2);
-  assert.equal(sync3.added, 25);
-  assert.equal(state.seasonPass.points, 145);
+  assert.equal(sync3.added, 5);
+  assert.equal(state.seasonPass.points, 38);
   assert.equal(state.seasonPass.lastSeenCounters.photoRewards, 2);
 });
 
@@ -396,11 +403,11 @@ test('v112: 저장 왕복 — 포인트·수령 단계·칭호·프레임·카�
   assert.equal(claimSeasonTierReward(state, 8, T_MINI).ok, true);
   assert.equal(claimSeasonTierReward(state, 10, T_MINI).ok, true);
   assert.equal(upgradeFacility(state, 'cauldron').ok, true);
-  assert.equal(syncSeasonPassFromState(state, T_MINI).added, 15);
+  assert.equal(syncSeasonPassFromState(state, T_MINI).added, 5);
 
   const reloaded = sanitizeLoadedState(JSON.parse(JSON.stringify(state)));
   assert.equal(reloaded.seasonPass.seasonId, 'winter_mini_2026');
-  assert.equal(reloaded.seasonPass.points, 765);
+  assert.equal(reloaded.seasonPass.points, 755);
   assert.deepEqual(reloaded.seasonPass.claimedTiers, [8, 10]);
   assert.equal(reloaded.seasonPass.unlockedTitles.length, 2);
   assert.equal(reloaded.seasonPass.unlockedFrames.length, 1);
@@ -408,7 +415,7 @@ test('v112: 저장 왕복 — 포인트·수령 단계·칭호·프레임·카�
   assert.equal(isSeasonFrameUnlocked(reloaded, SEASON_FRAME_ID), true);
   // 새로고침 뒤 다시 동기화해도 중복 적립 없음
   assert.equal(syncSeasonPassFromState(reloaded, T_MINI + 500).added, 0);
-  assert.equal(reloaded.seasonPass.points, 765);
+  assert.equal(reloaded.seasonPass.points, 755);
 });
 
 // ===== 6) UI 렌더 =====
@@ -439,12 +446,12 @@ test('v112 UI 렌더: 일일 미션 시즌 패스 배너 · ! 배지 · 10단계
   assert.ok(modal.includes('Lv.2 <span>/ 10</span>'));
   assert.ok(modal.includes('data-action="claim-season-all"'));
   assert.ok(modal.includes('모두 받기 (1)'));
-  assert.ok(modal.includes('오늘의 부탁 +30'));
-  assert.ok(modal.includes('날씨 손님 +20'));
-  assert.ok(modal.includes('시설 강화 +15'));
-  assert.ok(modal.includes('사진 추억 +25'));
-  assert.ok(modal.includes('출석 +20'));
-  assert.ok(modal.includes('존 활동 +10'));
+  assert.ok(modal.includes('오늘의 부탁 +8'));
+  assert.ok(modal.includes('날씨 손님 +5'));
+  assert.ok(modal.includes('시설 강화 +5'));
+  assert.ok(modal.includes('사진 추억 +5'));
+  assert.ok(modal.includes('출석 +10'));
+  assert.ok(modal.includes('존 활동 +4'));
   for (let tier = 1; tier <= 10; tier++) {
     assert.ok(modal.includes(`data-sp-tier="${tier}"`), `tier ${tier}`);
   }
@@ -525,7 +532,7 @@ test('v112: 시즌 보상이 기존 v109~v111 상태·수익 계산을 깨지 �
   assert.deepEqual(state.facilityLevels, flSnapshot);
   assert.deepEqual(state.photoAlbumMeta, photoSnapshot);
   assert.equal(state.jelly, 40 + 3000 + 6000 + 10000 + 12000);
-  assert.equal(state.stars, 8 + 30 + 50 + 100);
-  assert.equal(state.hearts, 5 + 5);
+  assert.equal(state.stars, 8 + 15 + 25 + 50);
+  assert.equal(state.hearts, 0); // v113: 하트 보상은 호감도로 흡수
   assert.equal(state.stats.totalJellyEarned, 40 + 31000);
 });

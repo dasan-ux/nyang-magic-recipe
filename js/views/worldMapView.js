@@ -2,17 +2,18 @@
 
 import {
   CATS, SNACKS, HOUSE_FLOORS, FURNITURE_CATEGORIES, FURNITURE,
-  DAILY_QUESTS, getIncomePerSec, getDailyHiddenProgress,
-  getTodayGuest, getCatDisplayName, getEquippedForFloor, formatNum,
+  getIncomePerSec,
+  getCatDisplayName, getEquippedForFloor, formatNum,
   canAffordItem, formatPriceLabel, rarityBadgeHtml
 } from '../data.js';
-import { getTodayKey } from '../art/hiddenStages.js';
+import { getKstDateKey } from '../limitedShop.js';
+import { BOARD_QUESTS, getDailyHiddenProgress, getTodayTaskSummary } from '../dailyBoard.js';
 import { renderCatSVG } from '../art/cats.js';
 import { renderRoomSVG, renderFurniturePixelBadge, FURNITURE_PNG_MAP, getTimePeriod, getTimeLabel } from '../art/room.js';
 import { icon } from '../art/icons.js';
 import { canFulfillOrder } from './mergeView.js';
 import { getReadyMissionCounts } from './albumView.js';
-import { renderWorldWeatherFx, renderWeatherBadge } from '../weatherSky.js';
+import { renderWorldWeatherFx } from '../weatherSky.js';
 import {
   ZONES, VILLAGE_X, VILLAGE_Y, TOTAL_WORLD_WIDTH, TOTAL_WORLD_HEIGHT, WORLD_CORNERS, WORLD_RENDER_SCALE,
   getZoneById, isZoneUnlocked, getNextLockedZone, canUnlockZone,
@@ -28,8 +29,8 @@ import { renderActiveBuffChips, ZONE_ACTIVITY_INFO, getZoneActivityChipBadge } f
 import { renderZoneEventChip, renderVillageEventBanner, getActiveZoneEvent, getActiveZoneEventForZone } from '../zoneEvents.js';
 // v102: 마스코트 스토리 퀘스트 — 마스코트 클릭 진입 + 보상 대기 `!` 배지
 import { renderZoneQuestMascotBadge, getZoneQuestZoneSummary } from '../zoneQuests.js';
-// v109: 마을 상단 날씨 보너스·오늘의 부탁·날씨 손님 칩 + 취향 간식 간식 모달
-import { renderWorldCozyBar, renderSnackPicker } from './cozyView.js';
+// v113: 마을 상단 칩(renderWorldCozyBar) 제거 — 날씨·부탁·날씨 손님은 헤더 날씨 위젯 안내 모달과 「오늘의 할 일」로 통합
+import { renderSnackPicker } from './cozyView.js';
 // v110: 마법 시설 강화 — 마을 입구 랜드마크 + 존 메뉴 타일
 import { getTotalFacilityUpgrades, getTotalFacilityLevels } from '../facilityUpgrade.js';
 import { renderZoneFacilityTile } from './facilityView.js';
@@ -360,35 +361,26 @@ export function renderZonePanelModal(state, zoneId) {
       </div>`;
   };
 
-  // v104: 구역 제목(간판)을 누르면 열리는 존 기능 메뉴 — 활동·도감·퀘스트·이벤트·시설·꾸미기를 한곳에 모은다
+  // v113: 존 간판 메뉴 타일을 핵심 3개(활동 / 스토리 / 시설)로 단순화.
+  //  수집 도감은 활동 모달 헤더와 기록 탭 배너에서, 깜짝 이벤트는 존 안 이벤트 칩에서 연다.
   const panelNow = Date.now();
   const actInfo = ZONE_ACTIVITY_INFO[zone.id];
   const actBadge = getZoneActivityChipBadge(state, zone.id, panelNow);
-  const activeEv = getActiveZoneEventForZone(state, zone.id, panelNow);
   const qSum = getZoneQuestZoneSummary(state, zone.id);
   const menuHtml = `
-        <div class="zp-menu" role="group" aria-label="${zone.name} 기능 메뉴">
+        <div class="zp-menu zp-menu-three" role="group" aria-label="${zone.name} 기능 메뉴">
           ${actInfo ? `
           <button type="button" class="zp-tile zp-tile-main" data-action="open-zone-activity" data-zone="${zone.id}">
             <span class="zp-tile-ico" aria-hidden="true">${actInfo.icon}</span>
-            <span class="zp-tile-text"><strong>${actInfo.chipLabel}</strong><small>${actInfo.chipSub}</small></span>
+            <span class="zp-tile-text"><strong>활동</strong><small>${actInfo.chipLabel}</small></span>
             ${actBadge ? `<span class="zp-tile-badge ${actBadge.tone}">${actBadge.text}</span>` : ''}
           </button>` : ''}
-          ${renderZoneFacilityTile(state, zone.id)}
-          <button type="button" class="zp-tile" data-action="open-zone-codex" data-tab="${zone.id}">
-            <span class="zp-tile-ico" aria-hidden="true">📖</span>
-            <span class="zp-tile-text"><strong>수집 도감</strong><small>${zone.shortName} 한정 수집품</small></span>
-          </button>
           <button type="button" class="zp-tile" data-action="open-zone-quest" data-zone="${zone.id}">
             <span class="zp-tile-ico" aria-hidden="true">📜</span>
-            <span class="zp-tile-text"><strong>마스코트 스토리</strong><small>${qSum ? `${qSum.claimedCount}/${qSum.total} 완료${qSum.readyCount ? ` · 보상 ${qSum.readyCount}` : ''}` : '3화 퀘스트'}</small></span>
+            <span class="zp-tile-text"><strong>스토리</strong><small>${qSum ? `마스코트 ${qSum.claimedCount}/${qSum.total}${qSum.readyCount ? ` · 보상 ${qSum.readyCount}` : ''}` : '마스코트 이야기'}</small></span>
             ${qSum && qSum.readyCount > 0 ? '<span class="zp-tile-badge ready">!</span>' : ''}
           </button>
-          ${activeEv ? `
-          <button type="button" class="zp-tile zp-tile-event" data-action="open-zone-event" data-zone="${zone.id}" data-event-id="${activeEv.id}">
-            <span class="zp-tile-ico" aria-hidden="true">${activeEv.template.icon}</span>
-            <span class="zp-tile-text"><strong>${activeEv.template.title}</strong><small>깜짝 이벤트 참여</small></span>
-          </button>` : ''}
+          ${renderZoneFacilityTile(state, zone.id)}
         </div>`;
 
   return `
@@ -513,6 +505,7 @@ export function renderWorldDrawer(ctx) {
       </div>
       <div class="cat-pills-scroll" role="tablist">
         <button type="button" class="cat-pill ls-entry-pill" data-action="open-limited-shop">✨ 오늘의 한정</button>
+        <button type="button" class="cat-pill fu-entry-pill" data-action="open-facility-upgrade">⚒️ 시설 강화</button>
         ${FURNITURE_CATEGORIES.map(c => `
           <button type="button" class="cat-pill ${activeDecorCat === c.id ? 'active' : ''}" data-action="select-decor-cat" data-cat="${c.id}">
             ${c.label}
@@ -637,17 +630,11 @@ export function renderWorldMap(ctx) {
   // 각 구역 실시간 알림 수치
   const readyOrdersCount = (state.orders || []).filter(o => canFulfillOrder(state.mergeBoard, o)).length;
   const missionCounts = getReadyMissionCounts(state);
-  const dailyDoneCount = DAILY_QUESTS.filter(q => q.getVal(state) >= q.target).length;
-  const hiddenProg = getDailyHiddenProgress(state);
+  const todayTask = getTodayTaskSummary(state);
+  const dailyDoneCount = todayTask.doneQuests;
+  const hiddenProg = todayTask.hidden;
 
-  // 오늘의 손님 벤치 데이터
-  const dateKey = state.daily?.dateKey || getTodayKey();
-  const guest = getTodayGuest(dateKey);
-  const guestCat = CATS.find(c => c.id === guest.catId) || CATS[0];
-  const guestName = getCatDisplayName(guestCat, state);
-  const guestDone = !!state.daily?.guestClaimed;
-  const hasGuestItem = (state.mergeBoard || []).includes(guest.item);
-
+  // v113: 오늘의 손님 벤치는 마법의 가마솥(요리) 화면 배너로 흡수 — 마을 랜드마크에서 제거
   // 말풍선 & 잠금 오버레이
   const bubbleHtml = speechBubble ? `
     <div class="speech-bubble" style="left:${Math.min(78, Math.max(22, speechBubble.xPct))}%; top:${Math.max(12, speechBubble.yPct - 24)}%;">
@@ -680,9 +667,8 @@ export function renderWorldMap(ctx) {
           <div class="wm-house-roof">
             <div class="wm-roof-sign">🏡 냥이네 셰어하우스</div>
             <div class="wm-house-status-row">
-              ${renderWeatherBadge(getTimeLabel(period))}
+              <span class="pill-badge time-badge weather-static-badge" title="날씨는 오른쪽 위 날짜·날씨 위젯에서 확인해요">${getTimeLabel(period)}</span>
               <span class="pill-badge rate-badge">${icon('paw')} +${income}/s</span>
-              <span class="pill-badge heart-badge">${icon('heart')} ${formatNum(state.hearts || 0)}</span>
             </div>
             ${renderActiveBuffChips(state)}
           </div>`}
@@ -715,8 +701,6 @@ export function renderWorldMap(ctx) {
               ` : ''}
               <div class="particle-layer" id="particleLayer"></div>
             </div>
-            ${isFloorUnlocked ? `<button type="button" class="wm-photo-btn" data-action="open-photo-card"
-                    aria-label="방 스냅샷 포토카드" title="📸 방 스냅샷 · 포토카드로 저장">📸</button>` : ''}
           </div>
 
           ${splitPanel ? '' : `
@@ -749,10 +733,9 @@ export function renderWorldMap(ctx) {
 
   return `
     <div class="world-viewport period-${period}" id="worldViewport">
-      <!-- v109: 상단 컴팩트 칩 묶음 — 돌발 이벤트 1줄 안내 + 날씨 보너스 · 오늘의 부탁 · 날씨 손님 -->
+      <!-- v113: 상단 칩 3종(날씨·부탁·날씨 손님) 제거 · 조건부 돌발 이벤트 1줄 안내만 남긴다 -->
       <div class="wm-top-chips" id="wmTopChips">
         <div class="wm-event-banner-slot" id="wmEventBannerSlot" data-sig="${activeEvent ? activeEvent.id : ''}">${renderVillageEventBanner(state, eventNow)}</div>
-        <div class="wm-cozy-bar-slot" id="wmCozyBarSlot">${renderWorldCozyBar(state, ctx)}</div>
       </div>
       <!-- v98: 월드 캔버스는 4840x3220 그대로 두되, 이 래퍼가 0.84배로 합성해 실제 렌더 크기를 4096px 이하로 묶는다 -->
       <div class="world-scale" id="worldScale" style="transform:scale(${WORLD_RENDER_SCALE});">
@@ -772,7 +755,7 @@ export function renderWorldMap(ctx) {
         <button type="button" class="wm-landmark wm-cauldron-spot ${readyOrdersCount > 0 ? 'has-alert' : ''}"
                 style="left:900px; top:945px;"
                 data-action="open-world-panel" data-panel="merge" aria-label="마법의 가마솥 요리 열기">
-          ${readyOrdersCount > 0 ? `<span class="wm-alert-pill mint">배달 가능 ${readyOrdersCount}</span>` : ''}
+          ${readyOrdersCount > 0 ? `<span class="wm-alert-dot mint" title="배달 가능한 주문 ${readyOrdersCount}건" aria-label="배달 가능한 주문 ${readyOrdersCount}건"></span>` : ''}
           <div class="wm-spot-art cauldron-art">
             <span class="wm-spark s1">✦</span>
             <span class="wm-spark s2">✨</span>
@@ -786,17 +769,7 @@ export function renderWorldMap(ctx) {
           </div>
         </button>
 
-        <!-- 2-2) v110: 마법 시설 강화 입구 (가마솥과 방명록 사이 빈 잔디) — v111: 수채화 공방 아트로 마감 -->
-        <button type="button" class="wm-landmark wm-facility-spot"
-                data-action="open-facility-upgrade" aria-label="마법 시설 강화 열기">
-          <div class="wm-spot-building facility-bldg">
-            ${facTotalUp > 0 ? `<span class="wm-facility-lv" title="총 시설 레벨 ${facTotalLv} · 강화 ${facTotalUp}회">강화 ${facTotalUp}회</span>` : ''}
-          </div>
-          <div class="wm-spot-label">
-            <strong>시설 강화</strong>
-            <small>가마솥 · 쉼터 · 존 시설</small>
-          </div>
-        </button>
+        <!-- v113: 시설 강화 입구는 꾸미기 패널 머리와 「오늘의 할 일」 바로가기로 흡수 -->
 
         <!-- 3) 좌측 꽃정원: 냥이 의상실 & 가족 쉼터 -->
         <button type="button" class="wm-landmark wm-boutique-spot"
@@ -831,53 +804,23 @@ export function renderWorldMap(ctx) {
         <!-- 5) 앞마당 좌측 입구: 우체통 & 미션 게시판 -->
         <button type="button" class="wm-landmark wm-board-spot ${missionCounts.totalReady > 0 || hiddenProg.ready ? 'has-alert' : ''}"
                 style="left:470px; top:970px;"
-                data-action="open-world-panel" data-panel="album" aria-label="미션 게시판 및 도감 열기">
+                data-action="open-world-panel" data-panel="album" aria-label="기록 게시판 열기 — 오늘의 할 일·업적·도감·설정">
           ${(missionCounts.totalReady > 0 || hiddenProg.ready)
-            ? `<span class="wm-alert-pill rose">보상 ${Math.max(1, missionCounts.totalReady)}</span>`
+            ? `<span class="wm-alert-dot rose" title="받을 보상 ${Math.max(1, missionCounts.totalReady)}개" aria-label="받을 보상 있음"></span>`
             : ''}
           <div class="wm-spot-building board-bldg">
             <div class="wm-bldg-icon">${hiddenProg.ready ? '🎁' : '📮'}</div>
-            <div class="wm-board-mini-prog">${dailyDoneCount}/${DAILY_QUESTS.length}</div>
+            <div class="wm-board-mini-prog">${dailyDoneCount}/${BOARD_QUESTS.length}</div>
           </div>
           <div class="wm-spot-label">
-            <strong>미션 게시판</strong>
-            <small>출석·미션 · 업적 · 도감 · 설정</small>
+            <strong>기록 게시판</strong>
+            <small>오늘의 할 일 · 업적 · 도감 · 설정</small>
           </div>
         </button>
 
-        <!-- 6) v80: 냥이 오락실 위 잔디/길가로 이동한 오늘의 손님 벤치 -->
-        <button type="button" class="wm-landmark wm-guest-spot ${!guestDone && hasGuestItem ? 'has-alert' : ''} ${guestDone ? 'is-done' : ''}"
-                style="left:1410px; top:390px;"
-                data-action="${guestDone ? 'open-world-panel' : (hasGuestItem ? 'deliver-daily-guest' : 'open-world-panel')}"
-                data-panel="merge" aria-label="오늘의 손님 벤치">
-          ${!guestDone && hasGuestItem ? `<span class="wm-alert-pill mint">선물 가능!</span>` : ''}
-          <div class="wm-guest-bubble">
-            <img src="./assets/items/${guest.item}.png" alt="${guest.itemName}" class="wm-guest-item-img" draggable="false" />
-            <span>${guestDone ? '고마워요! ✓' : guest.itemName}</span>
-          </div>
-          <div class="wm-guest-bench">
-            <div class="wm-guest-cat">
-              ${renderCatSVG(guestCat.id, { mood: guestDone || hasGuestItem ? 'happy' : 'idle', costume: state.catCostumes?.[guestCat.id] || 'none' })}
-            </div>
-            <div class="wm-bench-wood"></div>
-          </div>
-          <div class="wm-spot-label">
-            <strong>손님 · ${guestName}</strong>
-            <small>${guestDone ? '오늘의 선물 완료' : `★+${guest.rewardStars} · 🐾+${guest.rewardJelly}`}</small>
-          </div>
-        </button>
+        <!-- v113: 손님 벤치는 마법의 가마솥(요리) 화면의 오늘의 손님 배너로 통합 -->
 
-        <!-- 7) v80: 구 손님 벤치 자리로 이동한 마을 방명록 (공용) -->
-        <button type="button" class="wm-landmark wm-guestbook-spot"
-                style="left:1330px; top:970px;"
-                data-action="open-guestbook" aria-label="마을 방명록 열기">
-          <div class="wm-spot-building guestbook-bldg"></div>
-          <div class="wm-spot-label">
-            <strong>💌 방명록</strong>
-            <small>마을 이웃에게 한 줄</small>
-          </div>
-        </button>
-
+        <!-- v113: 방명록 입구는 기록 게시판의 바로가기(💌 방명록)로 흡수 -->
 
         ${isChristmasEventActive() ? (() => { const ti = getTreeStageInfo(state); const meetNow = canMeetSanta(state); return `
         <button type="button" class="wm-landmark wm-xmas-spot stage-${ti.stage}"

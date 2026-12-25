@@ -1223,11 +1223,8 @@ export function renderRoomSVG(state, happyCatIds = new Set(), floorId = 'kitchen
     `;
   }).join('');
 
-  const secretEggHtml = floorId === 'kitchen' ? `
-    <button type="button" class="secret-easter-egg" data-action="trigger-secret-cat" title="반짝이는 무언가가 숨어있어요!" aria-label="비밀 반짝이">
-      <span>✦</span>
-    </button>
-  ` : '';
+  // v113: 방 안 비밀 반짝이 제거 — 숲속 비밀 반짝이 1곳만 남긴다
+  const secretEggHtml = '';
 
   return `
     <div class="anime-room-stage period-${period}${editMode ? ' room-edit-mode' : ''}" id="roomSvg">

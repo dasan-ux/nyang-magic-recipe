@@ -58,7 +58,7 @@ test('v111: 오염된 photoAlbumMeta 정제 — 음수/문자/잘못된 날짜/�
 });
 
 // ===== 2) 오늘의 사진 추억 보상 (KST 1일 1회 · 호감도 연동) =====
-test('v111: 오늘의 사진 추억 보상 — 첫 저장 1회만 ★20 · 🐾1,000 · 호감도 +3', () => {
+test('v113: 오늘의 사진 추억 보상 — 첫 저장 1회만 ★5 · 🐾300 · 호감도 +3', () => {
   const state = createInitialState();
   state.ownedCats = ['mochi', 'oreo'];
   state.catAffection = { mochi: 0, oreo: 10 };
@@ -70,9 +70,9 @@ test('v111: 오늘의 사진 추억 보상 — 첫 저장 1회만 ★20 · 🐾1
   assert.equal(res.ok, true);
   assert.equal(res.stars, PHOTO_MEMORY_REWARD.stars);
   assert.equal(res.jelly, PHOTO_MEMORY_REWARD.jelly);
-  assert.equal(state.stars, 120);
-  assert.equal(state.jelly, 1500);
-  assert.equal(state.stats.totalJellyEarned, beforeEarned + 1000);
+  assert.equal(state.stars, 105);
+  assert.equal(state.jelly, 800);
+  assert.equal(state.stats.totalJellyEarned, beforeEarned + 300);
   assert.equal(state.photoAlbumMeta.lastRewardDateKey, '2026-12-25');
   assert.equal(state.photoAlbumMeta.rewardCount, 1);
   // 보유 고양이만 호감도 +3 (미보유 kong 제외, 중복 catId 1회만)
@@ -87,8 +87,8 @@ test('v111: 오늘의 사진 추억 보상 — 첫 저장 1회만 ★20 · 🐾1
   const dup = claimDailyPhotoMemoryReward(state, { dateKey: '2026-12-25', catIds: ['mochi'] });
   assert.equal(dup.ok, false);
   assert.equal(dup.reason, 'already');
-  assert.equal(state.stars, 120);
-  assert.equal(state.jelly, 1500);
+  assert.equal(state.stars, 105);
+  assert.equal(state.jelly, 800);
   assert.equal(getAffectionXp(state, 'mochi'), 3);
   assert.equal(state.photoAlbumMeta.rewardCount, 1);
 });

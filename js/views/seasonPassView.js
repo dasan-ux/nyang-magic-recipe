@@ -101,7 +101,7 @@ export function renderSeasonPassModal(state, opts = {}) {
           <span class="sp-rule is-link">🌦️ 날씨 손님 +${SEASON_POINTS.weatherGuest}</span>
           <span class="sp-rule is-link">⚒️ 시설 강화 +${SEASON_POINTS.facilityUpgrade}</span>
           <span class="sp-rule is-link">📷 사진 추억 +${SEASON_POINTS.photoMemory}</span>
-          <span class="sp-rule">🐾 출석 +${SEASON_POINTS.attendance} · 일일 미션 +${SEASON_POINTS.dailyQuest} · 존 활동 +${SEASON_POINTS.zoneActivity}</span>
+          <span class="sp-rule">🐾 출석 +${SEASON_POINTS.attendance} · 오늘의 할 일 +${SEASON_POINTS.boardQuest} · 존 활동 +${SEASON_POINTS.zoneActivity}</span>
         </div>
 
         <div class="sp-collection">

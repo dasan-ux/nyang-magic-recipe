@@ -1,8 +1,8 @@
 // 냥이네 마법의 레시피 - v100 「존 DLC 2단계: 존 한정 수집품 & 도감 영구 보너스」
 //  · 4개 존(실험실·캠핑장·노래방·게임존) 한정 수집품 20종(존당 5종)
 //  · 수집 도감 모달(전체 / 실험실 / 캠핑장 / 노래방 / 게임존 탭)
-//  · 영구 도감 보너스: 각 존 3종 달성 → 전체 수익 +5% / 5종 올클리어 → 전체 수익 +12% + 별 획득 +10%
-//    (4개 존 올클리어 시 전체 수익 +68% = 3종 20% + 5종 48%, 별 획득 +40%)
+//  · 영구 도감 보너스(v113 밸런스): 각 존 3종 달성 → 전체 수익 +3% / 5종 올클리어 → 전체 수익 +5% + 별 획득 +5%
+//    (4개 존 올클리어 시 전체 수익 +32% = 3종 12% + 5종 20%, 별 획득 +20%)
 //
 // 이 모듈은 DOM·다른 게임 모듈에 의존하지 않는 순수 데이터·로직·뷰(HTML 문자열)다.
 // state.zoneDlc.codex 안에 발견 기록({ count, firstAt })과 미확인 NEW 목록(unseen)을 저장한다.
@@ -28,9 +28,10 @@ export const CODEX_GRADES = {
 };
 
 // 존별 마일스톤 영구 보너스 (합연산)
+// v113: 승수 곱연산 축소 — 존 3종 달성 +3% CPS · 5종 올클리어 +5% CPS + 별 +5% (4존 올클리어 최대 +32% CPS · 별 +20%)
 export const CODEX_MILESTONES = {
-  three: { count: 3, cpsPct: 5, starPct: 0, label: '3종 달성' },
-  five: { count: 5, cpsPct: 12, starPct: 10, label: '5종 올클리어' }
+  three: { count: 3, cpsPct: 3, starPct: 0, label: '3종 달성' },
+  five: { count: 5, cpsPct: 5, starPct: 5, label: '5종 올클리어' }
 };
 
 // 존 한정 수집품 20종 (존당 정확히 5종) — id는 v99 활동 아이템 ID와 그대로 이어진다
@@ -442,7 +443,7 @@ export function renderZoneCodexBanner(state) {
   const b = summary.bonuses;
   const bonusText = (b.cpsPct > 0 || b.starPct > 0)
     ? `영구 보너스 적용 중 · 전체 수익 +${b.cpsPct}% · 별 획득 +${b.starPct}%`
-    : '4개 존 한정 수집품 20종 · 각 존 3종 달성 시 전체 수익 +5%';
+    : `4개 존 한정 수집품 20종 · 각 존 3종 달성 시 전체 수익 +${CODEX_MILESTONES.three.cpsPct}%`;
   const badge = summary.unseenCount > 0
     ? `<span class="za-codex-new" data-codex-new>NEW${summary.unseenCount > 1 ? ` ${summary.unseenCount}` : ''}</span>`
     : '';
@@ -505,8 +506,8 @@ function renderMilestoneStrip(summary) {
     const cls = zs.allDone ? 'is-clear' : (zs.threeDone ? 'is-three' : '');
     return `<div class="zc-mzone ${cls}">
       <span class="zc-mzone-name">${meta.icon} ${meta.label} <em>${zs.found}/5</em></span>
-      <span class="zc-mstone ${zs.threeDone ? 'done' : ''}">3종 수익 +5%</span>
-      <span class="zc-mstone ${zs.allDone ? 'done' : ''}">5종 수익 +12% · 별 +10%</span>
+      <span class="zc-mstone ${zs.threeDone ? 'done' : ''}">3종 수익 +${CODEX_MILESTONES.three.cpsPct}%</span>
+      <span class="zc-mstone ${zs.allDone ? 'done' : ''}">5종 수익 +${CODEX_MILESTONES.five.cpsPct}% · 별 +${CODEX_MILESTONES.five.starPct}%</span>
     </div>`;
   }).join('');
   return `<div class="zc-zone-milestones">${rows}</div>`;
@@ -560,7 +561,7 @@ export function renderZoneCodexModal(state, modal = {}, ctx = {}) {
               </div>
               <p class="zc-bonus-note">${bonusActive
                 ? `전체 수익 ×${b.cpsMult.toFixed(2)} · 별 획득 ×${b.starMult.toFixed(2)} 배율이 실제 수익·별 보상에 반영돼요!`
-                : '아직 적용 중인 보너스가 없어요. 각 존에서 3종을 모으면 전체 수익 +5%, 5종을 모두 모으면 +12%와 별 +10%가 영구 적용돼요!'}</p>
+                : `아직 적용 중인 보너스가 없어요. 각 존에서 3종을 모으면 전체 수익 +${CODEX_MILESTONES.three.cpsPct}%, 5종을 모두 모으면 +${CODEX_MILESTONES.five.cpsPct}%와 별 +${CODEX_MILESTONES.five.starPct}%가 영구 적용돼요!`}</p>
               <div class="zc-bonus-counters">
                 <span>3종 달성 존 <strong>${summary.threeZoneCount}/4</strong></span>
                 <span>5종 올클리어 존 <strong>${summary.clearedZoneCount}/4</strong></span>
@@ -570,7 +571,7 @@ export function renderZoneCodexModal(state, modal = {}, ctx = {}) {
           </section>
           <div class="zc-tabs" role="tablist">${tabsHtml}</div>
           <div class="zc-content">${contentHtml}</div>
-          <p class="zc-foot">각 존 <strong>3종 달성 → 전체 수익 +5%</strong> · <strong>5종 올클리어 → 전체 수익 +12% + 별 획득 +10%</strong>가 영구 적용돼요. 네 존을 모두 완성하면 전체 수익 <strong>+68%</strong> · 별 <strong>+40%</strong>!</p>
+          <p class="zc-foot">각 존 <strong>3종 달성 → 전체 수익 +${CODEX_MILESTONES.three.cpsPct}%</strong> · <strong>5종 올클리어 → 전체 수익 +${CODEX_MILESTONES.five.cpsPct}% + 별 획득 +${CODEX_MILESTONES.five.starPct}%</strong>가 영구 적용돼요. 네 존을 모두 완성하면 전체 수익 <strong>+${CODEX_MILESTONES.three.cpsPct * 4 + CODEX_MILESTONES.five.cpsPct * 4}%</strong> · 별 <strong>+${CODEX_MILESTONES.five.starPct * 4}%</strong>!</p>
         </div>
       </div>
     </div>`;

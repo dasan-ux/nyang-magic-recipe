@@ -76,10 +76,10 @@ test('존 한정 수집품 구성: 총 20종 · 존당 5종 · 고유 ID · 지�
   for (const p of POTIONS) assert.ok(getCodexItem(p.id), `물약 ${p.id}`);
   for (const f of FISH) assert.ok(getCodexItem(f.id), `물고기 ${f.id}`);
   assert.deepEqual(TROPHIES.map(t => t.id).sort(), getCodexItems('arcade').map(t => t.id).sort());
-  // 마일스톤 수치: 3종 +5% CPS / 5종 +12% CPS + 별 +10%
-  assert.equal(CODEX_MILESTONES.three.cpsPct, 5);
-  assert.equal(CODEX_MILESTONES.five.cpsPct, 12);
-  assert.equal(CODEX_MILESTONES.five.starPct, 10);
+  // 마일스톤 수치(v113 밸런스): 3종 +3% CPS / 5종 +5% CPS + 별 +5%
+  assert.equal(CODEX_MILESTONES.three.cpsPct, 3);
+  assert.equal(CODEX_MILESTONES.five.cpsPct, 5);
+  assert.equal(CODEX_MILESTONES.five.starPct, 5);
   // 발견 확률 상수
   assert.equal(LAB_RESEARCH_DROPS.length, 2);
   assert.equal(CAMP_FISH_DROP.id, 'camp_pinecone_badge');
@@ -134,7 +134,7 @@ test('codex 상태 정제: 구세이브(codex 없음) 자동 병합 · 잘못된
   assert.equal(merged.stats.karaoke.bestGrade, 'A');
   assert.equal(merged.stats.karaoke.sGrades, 0);
   assert.deepEqual(merged.codex, { discovered: {}, unseen: [] });
-  assert.deepEqual(merged.daily, { dateKey: '2026-12-24', arcadeFreeUsed: true });
+  assert.deepEqual(merged.daily, { dateKey: '2026-12-24', arcadeFreeUsed: true, karaokeRewarded: 0, gachaPaidPulls: 0 });
 
   // 전체 세이브 병합: 기존 재화·고양이·존이 보존되고 zoneDlc.codex가 붙는다
   const old = createInitialState();
@@ -187,7 +187,7 @@ test('수집품 기록: 최초 발견 isNew·unseen NEW 추가, 반복 발견은
   assert.deepEqual(s.zoneDlc.codex.unseen, []);
 });
 
-test('영구 도감 보너스: 존 3종 +5% CPS · 5종 +12% CPS/별+10% · 4개 존 올클리어 = CPS +68% · 별 +40%', () => {
+test('v113 영구 도감 보너스: 존 3종 +3% CPS · 5종 +5% CPS/별+5% · 4개 존 올클리어 = CPS +32% · 별 +20%', () => {
   const s = freshState();
   const baseCps = getIncomePerSec(s);
   assert.equal(getZoneCodexIncomeMultiplier(s), 1);
@@ -200,59 +200,59 @@ test('영구 도감 보너스: 존 3종 +5% CPS · 5종 +12% CPS/별+10% · 4개
   assert.equal(getZoneCodexBonuses(s).cpsPct, 0);
   assert.equal(getZoneCodexIncomeMultiplier(s), 1);
 
-  // 실험실 3종 → +5% CPS
+  // 실험실 3종 → +3% CPS
   recordCodexItem(s, getCodexItems('lab')[2].id, NOW);
   let b = getZoneCodexBonuses(s);
-  assert.equal(b.cpsPct, 5);
+  assert.equal(b.cpsPct, 3);
   assert.equal(b.starPct, 0);
-  assert.equal(b.cpsMult, 1.05);
+  assert.equal(b.cpsMult, 1.03);
   assert.equal(getZoneCodexZoneSummary(s, 'lab').threeDone, true);
   assert.equal(getZoneCodexZoneSummary(s, 'lab').allDone, false);
-  assert.ok(Math.abs(getIncomePerSec(s) - baseCps * 1.05) <= 0.2, 'CPS +5% 실제 반영');
+  assert.ok(Math.abs(getIncomePerSec(s) - baseCps * 1.03) <= 0.1, 'CPS +3% 실제 반영');
   // 다른 존은 아직 0
   assert.equal(getZoneCodexZoneSummary(s, 'tent').cpsPct, 0);
 
-  // 실험실 5종 올클리어 → +5% +12% = +17% CPS, 별 +10%
+  // 실험실 5종 올클리어 → +3% +5% = +8% CPS, 별 +5%
   discoverZone(s, 'lab', 5);
   b = getZoneCodexBonuses(s);
-  assert.equal(b.cpsPct, 17);
-  assert.equal(b.starPct, 10);
-  assert.equal(b.cpsMult, 1.17);
-  assert.equal(b.starMult, 1.1);
-  assert.equal(getZoneCodexStarMultiplier(s), 1.1);
-  assert.ok(Math.abs(getIncomePerSec(s) - baseCps * 1.17) <= 0.3, 'CPS +17% 실제 반영');
-  // 행운 별빛 포션(+50%)과 곱: 1.5 × 1.1 = 1.65
+  assert.equal(b.cpsPct, 8);
+  assert.equal(b.starPct, 5);
+  assert.equal(b.cpsMult, 1.08);
+  assert.equal(b.starMult, 1.05);
+  assert.equal(getZoneCodexStarMultiplier(s), 1.05);
+  assert.ok(Math.abs(getIncomePerSec(s) - baseCps * 1.08) <= 0.15, 'CPS +8% 실제 반영');
+  // 행운 별빛 포션(+50%)과 곱: 1.5 × 1.05 = 1.575
   applyBuff(s, BUFF_DEFS.lab_luck, 1.5, NOW);
-  assert.equal(getStarGainMultiplier(s, NOW), 1.65);
+  assert.equal(getStarGainMultiplier(s, NOW), 1.575);
 
-  // 4개 존 3종씩만 → CPS +20%
+  // 4개 존 3종씩만 → CPS +12%
   const s3 = freshState();
   for (const zid of CODEX_ZONE_ORDER) discoverZone(s3, zid, 3);
   b = getZoneCodexBonuses(s3);
-  assert.equal(b.cpsPct, 20);
+  assert.equal(b.cpsPct, 12);
   assert.equal(b.starPct, 0);
   assert.equal(b.threeZoneCount, 4);
   assert.equal(b.clearedZoneCount, 0);
 
-  // 4개 존 모두 5종 올클리어 → CPS +68% (3종 20% + 5종 48%), 별 +40%
+  // 4개 존 모두 5종 올클리어 → CPS +32% (3종 12% + 5종 20%), 별 +20%
   const sAll = freshState();
   for (const zid of CODEX_ZONE_ORDER) discoverZone(sAll, zid, 5);
   b = getZoneCodexBonuses(sAll);
-  assert.equal(b.cpsPct, 68);
-  assert.equal(b.starPct, 40);
-  assert.equal(b.cpsMult, 1.68);
-  assert.equal(b.starMult, 1.4);
+  assert.equal(b.cpsPct, 32);
+  assert.equal(b.starPct, 20);
+  assert.equal(b.cpsMult, 1.32);
+  assert.equal(b.starMult, 1.2);
   assert.equal(b.clearedZoneCount, 4);
   assert.equal(b.found, 20);
   const baseAll = getIncomePerSec(freshState());
-  assert.ok(Math.abs(getIncomePerSec(sAll) - baseAll * 1.68) <= 0.4, 'CPS +68% 실제 반영');
-  // 도감 별 보너스 + 버프 +50% = 1.5 × 1.4 = 2.1
+  assert.ok(Math.abs(getIncomePerSec(sAll) - baseAll * 1.32) <= 0.3, 'CPS +32% 실제 반영');
+  // 도감 별 보너스 + 버프 +50% = 1.5 × 1.2 = 1.8
   applyBuff(sAll, BUFF_DEFS.lab_luck, 1.5, NOW);
-  assert.equal(getStarGainMultiplier(sAll, NOW), 2.1);
-  // 도감 CPS 보너스 + 버프 ×2 = 2 × 1.68 = 3.36
+  assert.equal(getStarGainMultiplier(sAll, NOW), 1.8);
+  // 도감 CPS 보너스 + 버프 ×2 = 2 × 1.32 = 2.64
   applyBuff(sAll, BUFF_DEFS.lab_gold, 2, NOW);
-  assert.equal(getZoneDlcIncomeMultiplier(sAll, NOW), 3.36);
-  assert.ok(Math.abs(getIncomePerSec(sAll) - baseAll * 3.36) <= 0.8, 'CPS ×3.36 실제 반영');
+  assert.equal(getZoneDlcIncomeMultiplier(sAll, NOW), 2.64);
+  assert.ok(Math.abs(getIncomePerSec(sAll) - baseAll * 2.64) <= 0.5, 'CPS ×2.64 실제 반영');
 
   // v101/v102 연계용 순수 요약
   const sum = getZoneCodexSummary(sAll);
@@ -263,7 +263,7 @@ test('영구 도감 보너스: 존 3종 +5% CPS · 5종 +12% CPS/별+10% · 4개
   assert.equal(sum.clearedZoneCount, 4);
   assert.equal(sum.threeZoneCount, 4);
   assert.equal(sum.foundIds.length, 20);
-  assert.deepEqual(sum.bonuses, { cpsPct: 68, starPct: 40, cpsMult: 1.68, starMult: 1.4 });
+  assert.deepEqual(sum.bonuses, { cpsPct: 32, starPct: 20, cpsMult: 1.32, starMult: 1.2 });
   assert.equal(sum.zones.lab.found, 5);
   assert.equal(sum.zones.lab.allDone, true);
   assert.equal(sum.unseenCount, 20);
@@ -290,9 +290,9 @@ test('활동 연동 발견: 실험실 조제(물약+희귀 연구 수집품) · 
   assert.equal(c3.ok, true);
   assert.equal(c3.codexDrop, null);
   assert.deepEqual(c3.newCodex.map(i => i.id), ['potion_energy']);
-  // 실험실 5종 올클리어 → CPS +17%, 별 +10%
+  // 실험실 5종 올클리어 → CPS +8%, 별 +5% (v113)
   assert.equal(getZoneCodexBonuses(lab).zones.lab.allDone, true);
-  assert.equal(getZoneCodexBonuses(lab).cpsPct, 17);
+  assert.equal(getZoneCodexBonuses(lab).cpsPct, 8);
   // 같은 물약 반복 조제 시 누적 횟수 증가
   const c4 = craftPotion(lab, 'potion_energy', NOW + LAB_CRAFT_COOLDOWN_MS * 3, fixedRng(0.99));
   assert.equal(c4.ok, true);
@@ -351,8 +351,8 @@ test('활동 연동 발견: 실험실 조제(물약+희귀 연구 수집품) · 
   assert.equal(k6.grade.grade, 'S');
   assert.deepEqual(k6.newCodex.map(i => i.id), ['karaoke_crown_idol']);
   assert.equal(getZoneCodexZoneSummary(kar, 'karaoke').allDone, true);
-  assert.equal(getZoneCodexBonuses(kar).zones.karaoke.cpsPct, 17);
-  assert.equal(getZoneCodexBonuses(kar).zones.karaoke.starPct, 10);
+  assert.equal(getZoneCodexBonuses(kar).zones.karaoke.cpsPct, 8);
+  assert.equal(getZoneCodexBonuses(kar).zones.karaoke.starPct, 5);
 
   // 🕹️ 게임존: 뽑기 전설 기념품 → codex 게임존에 자동 등록
   const arc = freshState({ jelly: 100000 });
@@ -377,7 +377,7 @@ test('존 도감 렌더: 버튼 NEW 배지 · 모달 5개 탭 · 미발견 실�
   const banner0 = renderZoneCodexBanner(s);
   assert.ok(banner0.includes('data-action="open-zone-codex"'));
   assert.ok(banner0.includes('0 / 20'));
-  assert.ok(banner0.includes('전체 수익 +5%'));
+  assert.ok(banner0.includes('전체 수익 +3%'));
 
   // 전 구간 미발견 모달: 탭 5개 + 힌트 + 실루엣
   const emptyModal = renderZoneCodexModal(s, { tab: 'all' }, { now: NOW });
@@ -397,7 +397,7 @@ test('존 도감 렌더: 버튼 NEW 배지 · 모달 5개 탭 · 미발견 실�
   assert.ok(!emptyModal.includes('mask-image'));
   assert.ok(!emptyModal.includes('will-change'));
 
-  // 발견 상태: 실험실 5종 + 캠핑장 3종 → 실험실 +17% CPS/별+10%, 캠핑장 +5% CPS (합계 +22% CPS, 별 +10%)
+  // 발견 상태: 실험실 5종(+8%/+5%) + 캠핑장 3종(+3%) → 합계 +11% CPS · 별 +5% (v113)
   discoverZone(s, 'lab', 5, NOW - 86400000 * 3);
   recordCodexItem(s, 'fish_gold', NOW - 86400000);
   discoverZone(s, 'tent', 3, NOW);
@@ -407,18 +407,18 @@ test('존 도감 렌더: 버튼 NEW 배지 · 모달 5개 탭 · 미발견 실�
   assert.ok(btn1.includes('8/20'));
   const banner1 = renderZoneCodexBanner(s);
   assert.ok(banner1.includes('za-codex-new'));
-  assert.ok(banner1.includes('전체 수익 +22%'));
-  assert.ok(banner1.includes('별 획득 +10%'));
+  assert.ok(banner1.includes('전체 수익 +11%'));
+  assert.ok(banner1.includes('별 획득 +5%'));
 
   const freshIds = getCodexUnseenIds(s);
   assert.equal(freshIds.length, 8);
   const modal = renderZoneCodexModal(s, { tab: 'all', freshIds }, { now: NOW });
   assert.ok(modal.includes('8 / 20'));
   assert.ok(modal.includes('40%'));
-  assert.ok(modal.includes('전체 수익') && modal.includes('+22%'));
-  assert.ok(modal.includes('별 획득') && modal.includes('+10%'));
-  assert.ok(modal.includes('전체 수익 ×1.22'));
-  assert.ok(modal.includes('별 획득 ×1.10'));
+  assert.ok(modal.includes('전체 수익') && modal.includes('+11%'));
+  assert.ok(modal.includes('별 획득') && modal.includes('+5%'));
+  assert.ok(modal.includes('전체 수익 ×1.11'));
+  assert.ok(modal.includes('별 획득 ×1.05'));
   assert.ok(modal.includes('3종 달성 존 <strong>2/4</strong>'));
   assert.ok(modal.includes('5종 올클리어 존 <strong>1/4</strong>'));
   // 발견 카드 정보: 이름·등급·첫 획득일·누적 횟수·NEW 칩

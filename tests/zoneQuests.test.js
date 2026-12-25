@@ -83,7 +83,7 @@ test('퀘스트 체인 구성: 4마스코트 × 3화 = 12개 · 고유 ID · 지
   assert.equal(ZONE_QUEST_TOTAL, 12);
   assert.equal(ZONE_QUEST_IDS.length, 12);
   assert.equal(ZONE_QUEST_TITLE_IDS.length, 4);
-  assert.equal(ZONE_QUEST_TITLE_CPS_PCT, 5);
+  assert.equal(ZONE_QUEST_TITLE_CPS_PCT, 3); // v113: 칭호당 +3%
 
   const ids = [];
   for (const zid of ZONE_QUEST_ORDER) {
@@ -110,7 +110,7 @@ test('퀘스트 체인 구성: 4마스코트 × 3화 = 12개 · 고유 ID · 지
   assert.equal(ZONE_QUEST_TITLES.tent_master.name, '별빛 캠프장지기');
   assert.equal(ZONE_QUEST_TITLES.karaoke_master.name, '냥냥 슈퍼스타');
   assert.equal(ZONE_QUEST_TITLES.arcade_master.name, '레트로 챔피언');
-  for (const t of Object.values(ZONE_QUEST_TITLES)) assert.equal(t.cpsPct, 5);
+  for (const t of Object.values(ZONE_QUEST_TITLES)) assert.equal(t.cpsPct, 3);
 
   // 지정 보상 값
   const q = (zid, i) => ZONE_QUEST_CHAINS[zid][i];
@@ -334,7 +334,7 @@ test('보상 수령: 1화 별·젤리·에너지 · 2화 물약+도감 NEW · 3�
   assert.ok(res3.title && res3.title.id === 'lab_master' && res3.title.name === '수석 연금술사');
   assert.deepEqual(s.zoneDlc.quests.titles, ['lab_master']);
   assert.ok(res3.rewards.some(r => r.type === 'title' && r.text.includes('수석 연금술사')));
-  assert.equal(res3.cpsPct, 5);
+  assert.equal(res3.cpsPct, 3);
   assert.equal(res3.summary.titleCount, 1);
   assert.equal(res3.summary.claimed, 3);
 
@@ -413,7 +413,7 @@ test('보상 수령: 캠핑장 물고기·간식 · 노래방 포션 · 게임�
   assert.ok(bonus.rewards.some(r => r.type === 'ticket' && r.text.includes('보너스')));
 });
 
-test('칭호 영구 보너스: 칭호당 +5% CPS · 4개 올클리어 +20% — getIncomePerSec 실제 반영', () => {
+test('v113 칭호 영구 보너스: 칭호당 +3% CPS · 4개 올클리어 +12% — getIncomePerSec 실제 반영', () => {
   const s = freshState();
   s.ownedCats = ['mochi'];
   s.stats.totalJellyEarned = 0;
@@ -423,25 +423,25 @@ test('칭호 영구 보너스: 칭호당 +5% CPS · 4개 올클리어 +20% — g
 
   const q = ensureZoneQuestsState(s);
   q.titles.push('lab_master');
-  assert.equal(getZoneDlcIncomeMultiplier(s), 1.05);
+  assert.equal(getZoneDlcIncomeMultiplier(s), 1.03);
   const rate1 = getIncomePerSec(s);
-  assert.ok(Math.abs(rate1 - baseRate * 1.05) < 0.11, `+5% 반영 (${baseRate} → ${rate1})`);
+  assert.ok(Math.abs(rate1 - baseRate * 1.03) < 0.11, `+3% 반영 (${baseRate} → ${rate1})`);
 
   q.titles.push('tent_master', 'karaoke_master', 'arcade_master');
-  assert.equal(getZoneDlcIncomeMultiplier(s), 1.2);
+  assert.equal(getZoneDlcIncomeMultiplier(s), 1.12);
   const rateAll = getIncomePerSec(s);
-  assert.ok(Math.abs(rateAll - baseRate * 1.2) < 0.11, `올클리어 +20% 반영 (${baseRate} → ${rateAll})`);
-  assert.equal(getZoneQuestsSummary(s).cpsPct, 20);
+  assert.ok(Math.abs(rateAll - baseRate * 1.12) < 0.11, `올클리어 +12% 반영 (${baseRate} → ${rateAll})`);
+  assert.equal(getZoneQuestsSummary(s).cpsPct, 12);
   assert.equal(getZoneQuestsSummary(s).allCleared, true);
 
-  // 버프·도감 보너스와 합연산으로 자연스럽게 곱해진다 (×2 버프 · 도감 3종 +5% · 칭호 +5% → ×2.2)
+  // 버프·도감 보너스와 합연산으로 자연스럽게 곱해진다 (×2 버프 · 도감 3종 +3% · 칭호 +3% → ×2.12)
   const s2 = freshState();
   ensureZoneDlcState(s2).quests.titles.push('lab_master');
   discover(s2, ['potion_energy', 'potion_gold', 'potion_luck']);
-  assert.equal(getZoneCodexSummary(s2).bonuses.cpsPct, 5);
-  assert.equal(getZoneDlcIncomeMultiplier(s2), 1.1);
+  assert.equal(getZoneCodexSummary(s2).bonuses.cpsPct, 3);
+  assert.equal(getZoneDlcIncomeMultiplier(s2), 1.06);
   applyBuff(s2, BUFF_DEFS.lab_gold, 2, NOW);
-  assert.equal(getZoneDlcIncomeMultiplier(s2, NOW), 2.2);
+  assert.equal(getZoneDlcIncomeMultiplier(s2, NOW), 2.12);
 });
 
 test('새로고침 유지: 수령 기록·칭호·unseenReady가 저장/복원 후에도 그대로 + 보너스 유지', () => {
@@ -565,14 +565,14 @@ test('렌더: 퀘스트 버튼(! 배지) · 마스코트 배지 · 게시판 요
   assert.match(titleModal, /data-title-earned="lab_master"/);
   assert.match(titleModal, /영구 칭호 획득!/);
   assert.match(titleModal, /수석 연금술사/);
-  assert.match(titleModal, /전체 수익 \+5%/);
+  assert.match(titleModal, /전체 수익 \+3%/);
   assert.match(titleModal, /1 \/ 4/);
   assert.match(titleModal, /3화 완료!/);
   assert.match(titleModal, /칭호 획득 완료/);
   const bannerDone = renderZoneQuestBanner(s);
   assert.match(bannerDone, /3 \/ 12/);
   assert.match(bannerDone, /1 \/ 4/);
-  assert.match(bannerDone, /전체 수익 \+5%/);
+  assert.match(bannerDone, /전체 수익 \+3%/);
 
   // 금지 CSS 없음
   for (const html of [btn, modal, resultModal, titleModal, banner0, bannerDone]) {

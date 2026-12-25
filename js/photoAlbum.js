@@ -17,7 +17,8 @@ export const PHOTO_THUMB_QUALITY = 0.78;
 export const PHOTO_FULL_QUALITY = 0.84;
 export const PHOTO_CARD_W = 1080;
 export const PHOTO_CARD_H = 1350;
-export const PHOTO_MEMORY_REWARD = Object.freeze({ stars: 20, jelly: 1000, affection: 3 });
+// v113: 일일 별 공급 축소 — ★20→★5 · 🐾1,000→🐾300
+export const PHOTO_MEMORY_REWARD = Object.freeze({ stars: 5, jelly: 300, affection: 3 });
 export const PHOTO_FRAME_LABELS = Object.freeze({
   parchment: '양피지 클래식',
   sakura: '벚꽃 편지지',

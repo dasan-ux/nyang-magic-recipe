@@ -1,7 +1,7 @@
 // 냥이네 마법의 레시피 - v102 「존 DLC 4단계: 마스코트 스토리 · 전용 퀘스트」
 //  · 4개 존 마스코트(🧪 비커 · 🔥 모닥이 · 🎤 에코 · 🕹️ 픽셀)가 들려주는 3화짜리 스토리 미니 퀘스트 12개
 //  · v99 활동 누적 stats · v100 도감(getZoneCodexSummary) · v101 이벤트(getZoneEventsSummary)를 그대로 진행도로 연결
-//  · 완료 보상(★·🐾·에너지·물약·간식·물고기·무료 뽑기권) + 3화 완주 시 영구 칭호(+5% CPS) · 4마스코트 올클리어 +20% CPS
+//  · 완료 보상(★·🐾·에너지·물약·간식·물고기·무료 뽑기권) + 3화 완주 시 영구 칭호(+3% CPS, v113) · 4마스코트 올클리어 +12% CPS
 //  · state.zoneDlc.quests: { claimed: { questId: claimedAt }, titles: [...], unseenReady: [...] } (version 4)
 //  · 진입점: 존 마스코트 클릭 · 존 활동 모달 헤더 `📜 퀘스트` 버튼(! 배지) · 마을 게시판 '도감·쿠폰' 요약 배너
 //
@@ -59,12 +59,12 @@ export const ZONE_QUEST_MASCOTS = {
   }
 };
 
-// ===== 칭호 정의 (3화 완주 시 획득 · 칭호당 영구 전체 수익 +5%) =====
+// ===== 칭호 정의 (3화 완주 시 획득 · v113: 칭호당 영구 전체 수익 +3%) =====
 export const ZONE_QUEST_TITLES = {
-  lab_master: { id: 'lab_master', zoneId: 'lab', name: '수석 연금술사', icon: '⚗️', zoneLabel: '실험실 칭호', cpsPct: 5 },
-  tent_master: { id: 'tent_master', zoneId: 'tent', name: '별빛 캠프장지기', icon: '🏕️', zoneLabel: '캠핑장 칭호', cpsPct: 5 },
-  karaoke_master: { id: 'karaoke_master', zoneId: 'karaoke', name: '냥냥 슈퍼스타', icon: '🌟', zoneLabel: '노래방 칭호', cpsPct: 5 },
-  arcade_master: { id: 'arcade_master', zoneId: 'arcade', name: '레트로 챔피언', icon: '👾', zoneLabel: '게임존 칭호', cpsPct: 5 }
+  lab_master: { id: 'lab_master', zoneId: 'lab', name: '수석 연금술사', icon: '⚗️', zoneLabel: '실험실 칭호', cpsPct: 3 },
+  tent_master: { id: 'tent_master', zoneId: 'tent', name: '별빛 캠프장지기', icon: '🏕️', zoneLabel: '캠핑장 칭호', cpsPct: 3 },
+  karaoke_master: { id: 'karaoke_master', zoneId: 'karaoke', name: '냥냥 슈퍼스타', icon: '🌟', zoneLabel: '노래방 칭호', cpsPct: 3 },
+  arcade_master: { id: 'arcade_master', zoneId: 'arcade', name: '레트로 챔피언', icon: '👾', zoneLabel: '게임존 칭호', cpsPct: 3 }
 };
 
 export function getZoneTitleId(zoneId) {

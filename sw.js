@@ -1,5 +1,5 @@
-const CACHE_NAME = 'nyang-magic-recipe-v112';
-// v112: ✨ 시즌 패스「계절 별빛 여정」피날레 — 무료 10단계 트랙 · v109~v111 연동 포인트 · 시즌 칭호/포토카드 액자. 구버전 캐시는 activate에서 삭제된다.
+const CACHE_NAME = 'nyang-magic-recipe-v113';
+// v113: 구조·메뉴 단순화(오늘의 할 일 통합·상시 요소 축소·죽은 코드 정리) + 재화 밸런스 리뉴얼. 구버전 캐시는 activate에서 삭제된다.
 const ASSETS = [
   './',
   './index.html',
@@ -40,7 +40,6 @@ const ASSETS = [
   './js/games/gamesAction.js',
   './js/games/gamesPuzzle.js',
   './js/games/gamesSpotDiff.js',
-  './js/views/roomView.js',
   './js/views/worldMapView.js',
   './js/views/mergeView.js',
   './js/views/catsView.js',
@@ -199,13 +198,6 @@ const ASSETS = [
   './assets/zones/cats/poses/mascot-arcade_wink.webp',
   './assets/zones/cats/poses/mascot-arcade_sleep.webp',
   './assets/world/corner-mist.webp',
-  './assets/bg/kitchen.jpg',
-  './assets/bg/kitchen_sunset.jpg',
-  './assets/bg/study.jpg',
-  './assets/bg/study_night.jpg',
-  './assets/bg/study_rain.jpg',
-  './assets/bg/terrace.jpg',
-  './assets/bg/terrace_night.jpg',
   './assets/cats/poses/cloud_run.webp',
   './assets/cats/poses/cloud_sleep.webp',
   './assets/cats/poses/latte_run.webp',

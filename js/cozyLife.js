@@ -154,31 +154,31 @@ export const WEATHER_GUESTS = {
     key: 'clear', icon: '🧺', title: '햇살 소풍 손님', catId: 'mochi',
     greet: '햇살이 좋아서 돗자리를 폈어요! 같이 간식 먹을래요?',
     thanks: '따뜻한 햇살 같은 하루 보내요, 주인님 ☀️',
-    rewards: { stars: 12, jelly: 500, hearts: 3 }, affection: 4
+    rewards: { stars: 4, jelly: 150, hearts: 3 }, affection: 4
   },
   rain: {
     key: 'rain', icon: '☂️', title: '우산 쓴 손님', catId: 'cloud',
     greet: '빗소리가 좋아서 우산 쓰고 왔어요. 따뜻한 차 한 잔 나눠요.',
     thanks: '비 오는 날엔 창밖 빗소리 ASMR도 같이 들어요 🌧️',
-    rewards: { stars: 14, jelly: 650, hearts: 3 }, affection: 5
+    rewards: { stars: 5, jelly: 180, hearts: 3 }, affection: 5
   },
   snow: {
     key: 'snow', icon: '🧣', title: '목도리 손님', catId: 'snow',
     greet: '목도리 두르고 눈 구경 왔어요! 눈송이가 참 곱죠?',
     thanks: '눈처럼 반짝이는 소원 별이 잔뜩 모일 거예요 ❄️',
-    rewards: { stars: 16, jelly: 600, hearts: 3 }, affection: 5
+    rewards: { stars: 6, jelly: 170, hearts: 3 }, affection: 5
   },
   cloudy: {
     key: 'cloudy', icon: '☕', title: '따뜻한 차 손님', catId: 'latte',
     greet: '구름이 포근해서 따뜻한 차가 생각나는 날이에요.',
     thanks: '흐린 날엔 가마솥 보글소리와 함께 쉬어 가요 ☁️',
-    rewards: { stars: 10, jelly: 450, hearts: 2 }, affection: 4
+    rewards: { stars: 4, jelly: 120, hearts: 2 }, affection: 4
   },
   night: {
     key: 'night', icon: '🏮', title: '달빛 산책 손님', catId: 'bori',
     greet: '달빛이 밝아서 밤 산책 나왔어요. 같이 걸을래요?',
     thanks: '고요한 밤, 가마솥 ASMR이랑 잘 어울려요 🌙',
-    rewards: { stars: 12, jelly: 500, hearts: 2 }, affection: 4
+    rewards: { stars: 4, jelly: 130, hearts: 2 }, affection: 4
   }
 };
 
@@ -229,20 +229,30 @@ export function claimWeatherGuest(state, live = {}, dateKey = getKstDateKey(), n
   state.weatherGuest.claimedAt = now;
   state.stars = (state.stars || 0) + stars;
   state.jelly = (state.jelly || 0) + jelly;
-  state.hearts = (state.hearts || 0) + guest.rewards.hearts;
+  // v113: 하트 재화를 호감도 XP로 흡수 — 날씨 손님의 하트도 보유 고양이 호감도로 바로 전환
+  const heartsAbsorb = absorbHearts(state, guest.rewards.hearts);
   if (state.stats) state.stats.totalJellyEarned = (state.stats.totalJellyEarned || 0) + jelly;
   const owned = Array.isArray(state.ownedCats) ? state.ownedCats : [];
   const affectionRes = owned.includes(guest.catId) ? addAffection(state, guest.catId, guest.affection) : null;
-  return { ok: true, guest, stars, jelly, hearts: guest.rewards.hearts, affection: affectionRes ? guest.affection : 0, affectionRes };
+  return { ok: true, guest, stars, jelly, hearts: 0, heartsAbsorbed: heartsAbsorb.affection, affection: affectionRes ? guest.affection : 0, affectionRes };
 }
 
 // ============================================================
 // 4) 하트 호감도 (고양이별 Lv.1~10) — 레벨업 시 소소한 CPS 보너스
-//    Lv.1 = 0% · Lv.2부터 레벨당 +0.5% CPS (보유 고양이 합연산)
+//    Lv.1 = 0% · Lv.2부터 레벨당 +0.15% CPS (보유 고양이 합연산) — v113: 0.5% → 0.15%
 // ============================================================
 export const AFFECTION_MAX_LV = 10;
 export const AFFECTION_THRESHOLDS = [0, 20, 60, 130, 240, 400, 620, 900, 1250, 1700]; // Lv.n 도달 누적 XP
-export const AFFECTION_CPS_PCT_PER_LEVEL = 0.5;
+export const AFFECTION_CPS_PCT_PER_LEVEL = 0.15;
+
+// v113: 소비처가 없던 하트 재화를 호감도 XP로 흡수한다 (하트 1개 = 보유 고양이 전체 호감도 +1, 최대치에서 정지)
+export function absorbHearts(state, hearts = 0, catId = null) {
+  const h = Math.max(0, Math.round(Number(hearts) || 0));
+  if (!state || h <= 0) return { hearts: 0, affection: 0, results: [], leveledUp: false };
+  const targets = catId ? [catId] : (Array.isArray(state.ownedCats) ? state.ownedCats : []);
+  const results = targets.map(id => addAffection(state, id, h));
+  return { hearts: h, affection: h, results, leveledUp: results.some(r => r.leveledUp) };
+}
 
 export function getAffectionLevel(xp = 0) {
   const v = Math.max(0, Number(xp) || 0);
@@ -288,7 +298,7 @@ export function addAffectionToOwned(state, amount = 0) {
   return owned.map(id => addAffection(state, id, amount));
 }
 
-// 보유 고양이 호감도 레벨 합(Lv.1 제외) × 0.5% — Lv.1만 있으면 정확히 1
+// 보유 고양이 호감도 레벨 합(Lv.1 제외) × 0.15% — Lv.1만 있으면 정확히 1
 export function getAffectionCpsMultiplier(state) {
   const owned = Array.isArray(state?.ownedCats) ? state.ownedCats : [];
   let levelUps = 0;
@@ -296,7 +306,7 @@ export function getAffectionCpsMultiplier(state) {
     levelUps += Math.max(0, getAffectionLevel(getAffectionXp(state, catId)) - 1);
   }
   const pct = levelUps * AFFECTION_CPS_PCT_PER_LEVEL;
-  return pct > 0 ? Math.round((1 + pct / 100) * 1000) / 1000 : 1;
+  return pct > 0 ? Math.round((1 + pct / 100) * 100000) / 100000 : 1;
 }
 
 export function sanitizeCatAffection(raw, validCatIds = null) {
@@ -388,7 +398,7 @@ export function getFavLines(cat) {
 // ============================================================
 // 6) 오늘의 부탁 (1일 1회 · KST 자정 갱신 · state.dailyFavRequest)
 // ============================================================
-export const DAILY_FAV_REWARD = { stars: 30, jelly: 2500, affection: 60 };
+export const DAILY_FAV_REWARD = { stars: 8, jelly: 600, affection: 40 };
 
 export function createDefaultDailyFavRequest(dateKey = '') {
   return { dateKey, catId: '', snackId: '', snackName: '', completed: false, completedAt: 0 };

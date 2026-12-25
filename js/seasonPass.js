@@ -6,7 +6,7 @@
 
 import { getKstDateKey } from './limitedShop.js';
 import { getMaxEnergy, formatNum } from './data.js';
-import { addAffectionToOwned } from './cozyLife.js';
+import { addAffectionToOwned, absorbHearts } from './cozyLife.js';
 
 export const SEASON_PASS_VERSION = 1;
 export const SEASON_TIER_COUNT = 10;
@@ -23,22 +23,21 @@ export const SEASON_FRAME_ID = 'starlight';
 export const SEASON_FRAME_LABEL = '별빛 여정 액자';
 
 // 시즌 포인트 적립 규칙 (UI 연동 칩 · 적립 호출이 함께 쓰는 단일 출처)
+// v113: 8일 시즌(750pt)을 하루 100pt 내외 페이스로 채우도록 적립량 조정 (구 하루 최대 ~365pt → ~104pt)
 export const SEASON_POINTS = Object.freeze({
-  favRequest: 30,      // v109 오늘의 부탁 완료
-  weatherGuest: 20,    // v109 날씨 손님 수령
-  facilityUpgrade: 15, // v110 시설 강화 투자 1회
-  photoMemory: 25,     // v111 오늘의 사진 추억 완성
-  attendance: 20,      // 출석 도장 (하루 1회)
-  boardQuest: 10,      // 출석·퀘스트 보드 일일 퀘스트 1개
-  boardAllClear: 20,   // 보드 올클리어 보너스
-  dailyQuest: 10,      // 일일 미션 1개
-  dailyMilestone: 10,  // 일일 미션 마일스톤 상자
-  dailyHidden: 15,     // 히든 전설 상자
-  zoneActivity: 10,    // 존 활동 (하루 최대 5회)
-  zoneEvent: 15,       // 돌발 깜짝 이벤트 (하루 최대 3회)
-  christmasTree: 15,   // 크리스마스 트리 장식
-  christmasSanta: 20,  // 산타냥 맞이
-  dailyGuest: 10       // 오늘의 손님 선물
+  favRequest: 8,       // v109 오늘의 부탁 완료
+  weatherGuest: 5,     // v109 날씨 손님 수령
+  facilityUpgrade: 5,  // v110 시설 강화 투자 1회
+  photoMemory: 5,      // v111 오늘의 사진 추억 완성
+  attendance: 10,      // 출석 도장 (하루 1회)
+  boardQuest: 5,       // 오늘의 할 일 과제 1개
+  boardAllClear: 8,    // 올클리어 보너스
+  dailyHidden: 8,      // 히든 전설 상자
+  zoneActivity: 4,     // 존 활동 (하루 최대 5회 = 20)
+  zoneEvent: 5,        // 돌발 깜짝 이벤트 (하루 최대 3회 = 15)
+  christmasTree: 5,    // 크리스마스 트리 장식
+  christmasSanta: 15,  // 산타냥 맞이
+  dailyGuest: 5        // 오늘의 손님 선물
 });
 
 export const SEASON_SOURCE_LABELS = Object.freeze({
@@ -47,10 +46,8 @@ export const SEASON_SOURCE_LABELS = Object.freeze({
   facilityUpgrade: '시설 강화',
   photoMemory: '사진 추억',
   attendance: '출석 도장',
-  boardQuest: '일일 퀘스트',
+  boardQuest: '오늘의 할 일 과제',
   boardAllClear: '올클리어 보너스',
-  dailyQuest: '일일 미션',
-  dailyMilestone: '미션 보상 상자',
   dailyHidden: '히든 전설 상자',
   zoneActivity: '존 활동',
   zoneEvent: '깜짝 이벤트',
@@ -172,15 +169,15 @@ export function getSeasonRewards(season) {
   const frame = { id: SEASON_FRAME_ID, label: SEASON_FRAME_LABEL, seasonId: s.id };
   return [
     { tier: 1, threshold: th[0], icon: '🐾', name: '발바닥 젤리 3,000', desc: '시즌 여정의 첫걸음 선물', rewards: { jelly: 3000 } },
-    { tier: 2, threshold: th[1], icon: '★', name: '소망 별 30', desc: '반짝이는 소망 별을 모아요', rewards: { stars: 30 } },
+    { tier: 2, threshold: th[1], icon: '★', name: '소망 별 15', desc: '반짝이는 소망 별을 모아요', rewards: { stars: 15 } },
     { tier: 3, threshold: th[2], icon: '⚡', name: '마법 에너지 20', desc: '여정을 이어 갈 에너지 충전', rewards: { energy: 20 } },
     { tier: 4, threshold: th[3], icon: '🐾', name: '발바닥 젤리 6,000', desc: '든든한 여행 경비', rewards: { jelly: 6000 } },
     { tier: 5, threshold: th[4], icon: '♥', name: '전체 냥이 호감도 +5', desc: '함께 걷는 냥이 가족 모두에게', rewards: { affectionAll: 5 } },
-    { tier: 6, threshold: th[5], icon: '★', name: '소망 별 50', desc: '별빛이 한층 더 가까워졌어요', rewards: { stars: 50 } },
+    { tier: 6, threshold: th[5], icon: '★', name: '소망 별 25', desc: '별빛이 한층 더 가까워졌어요', rewards: { stars: 25 } },
     { tier: 7, threshold: th[6], icon: '🐾', name: '발바닥 젤리 10,000', desc: '반환점 보너스', rewards: { jelly: 10000 } },
     { tier: 8, threshold: th[7], icon: '🎖️', name: `시즌 칭호 · ${s.titleName}`, desc: '게시판 랭크 배너에 표시되는 시즌 한정 칭호', rewards: { title: travelerTitle } },
-    { tier: 9, threshold: th[8], icon: '♥', name: '하트 5 + 젤리 12,000', desc: '마지막 구간 응원 선물', rewards: { hearts: 5, jelly: 12000 } },
-    { tier: 10, threshold: th[9], icon: '✨', name: `${SEASON_FRAME_LABEL} · ${s.masterTitle}`, desc: '포토카드 시즌 액자 + 시즌 마스터 칭호 + 소망 별 100', rewards: { title: masterTitle, frame, stars: 100 } }
+    { tier: 9, threshold: th[8], icon: '♥', name: '전체 냥이 호감도 +5 + 젤리 12,000', desc: '마지막 구간 응원 선물', rewards: { affectionAll: 5, jelly: 12000 } },
+    { tier: 10, threshold: th[9], icon: '✨', name: `${SEASON_FRAME_LABEL} · ${s.masterTitle}`, desc: '포토카드 시즌 액자 + 시즌 마스터 칭호 + 소망 별 50', rewards: { title: masterTitle, frame, stars: 50 } }
   ];
 }
 
@@ -190,7 +187,7 @@ export function describeSeasonReward(rewards) {
   if (rewards.jelly) parts.push(`🐾 +${formatNum(rewards.jelly)}`);
   if (rewards.stars) parts.push(`★ +${formatNum(rewards.stars)}`);
   if (rewards.energy) parts.push(`⚡ +${formatNum(rewards.energy)}`);
-  if (rewards.hearts) parts.push(`♥ +${formatNum(rewards.hearts)}`);
+  if (rewards.hearts) parts.push(`호감도 +${formatNum(rewards.hearts)}`);
   if (rewards.affectionAll) parts.push(`전체 냥이 호감도 +${rewards.affectionAll}`);
   if (rewards.title) parts.push(`🎖️ 칭호 '${rewards.title.name}'`);
   if (rewards.frame) parts.push(`✨ ${rewards.frame.label || SEASON_FRAME_LABEL}`);
@@ -529,8 +526,9 @@ function applySeasonReward(state, sp, season, rewards, now) {
   }
   const hearts = safeInt(rewards.hearts, 0, 0, 1000);
   if (hearts > 0) {
-    state.hearts = (Number(state.hearts) || 0) + hearts;
-    out.hearts += hearts;
+    // v113: 하트 재화는 호감도 XP로 흡수
+    const abs = absorbHearts(state, hearts);
+    out.hearts += abs.affection;
   }
   const affectionAll = safeInt(rewards.affectionAll, 0, 0, 100);
   if (affectionAll > 0) {

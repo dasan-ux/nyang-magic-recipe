@@ -7,10 +7,12 @@ import {
 } from '../data.js';
 import { icon } from '../art/icons.js';
 import { STAMP_REWARDS, BOARD_QUESTS, ALL_CLEAR_REWARD, getDailyBoardStatus, getClaimableBoardCount } from '../dailyBoard.js';
-import { getMsUntilKstMidnight, formatHms } from '../limitedShop.js';
+import { getMsUntilKstMidnight, formatHms, getKstDateKey } from '../limitedShop.js';
 import { renderZoneCodexBanner } from '../zoneCodex.js';
 // v102: 마스코트 스토리 요약 배너
 import { renderZoneQuestBanner } from '../zoneQuests.js';
+// v109: 오늘의 부탁 카드 · 힐링 ASMR 설정
+import { renderDailyFavCard, renderAsmrControls } from './cozyView.js';
 
 export function getReadyMissionCounts(state) {
   const dailyClaimed = state.daily?.claimedQuests || [];
@@ -301,6 +303,9 @@ function renderDailyQuests(state, ctx = {}) {
     <!-- v80: 출석·퀘스트 보드를 미션 게시판 '일일 미션' 탭에 통합 (v82: 컴팩트 재정렬) -->
     ${renderDailyBoardCard(state, { fxDay: boardFxDay })}
 
+    <!-- v109: 오늘의 부탁 (보유 고양이 1마리가 취향 간식을 부탁 · KST 자정 갱신) -->
+    ${renderDailyFavCard(state, { dateKey: getKstDateKey() })}
+
     <div class="db-panel db-mission-panel">
       <div class="db-sec-head">
         <span class="db-sec-title">📋 오늘의 일일 미션</span>
@@ -526,6 +531,10 @@ function renderSettings(state, ctx = {}) {
             </button>
           `).join('')}
         </div>
+      </div>
+
+      <div class="setting-col asmr-setting-col">
+        ${renderAsmrControls(ctx.asmrMode || 'off')}
       </div>
 
       <div class="setting-col">

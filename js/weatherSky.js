@@ -61,6 +61,12 @@ export function setWeatherSnapshot(data) {
   syncWeatherFxDom();
 }
 
+// v109: 실시간 날씨 스냅샷 비우기 (날씨 정보가 없을 때의 중립 상태로 되돌림 — 테스트·디버그용)
+export function clearWeatherSnapshot() {
+  snapshot = null;
+  syncWeatherFxDom();
+}
+
 // 첫 렌더 전에 캐시된 날씨가 있으면 바로 반영 (없으면 날씨 응답이 올 때 sync)
 export function initWeatherSkyFx() {
   previewMode = 'auto';

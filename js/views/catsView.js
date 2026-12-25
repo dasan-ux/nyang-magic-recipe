@@ -8,6 +8,8 @@ import {
 } from '../data.js';
 import { renderCatSVG, renderCostumePixelBadge } from '../art/cats.js';
 import { icon } from '../art/icons.js';
+// v109: 하트 호감도 배지 (♥ Lv.n) · 상세 진행 바
+import { renderAffectionChip, renderAffectionMeter } from './cozyView.js';
 
 function escapeHtml(str) {
   return String(str ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -79,6 +81,7 @@ export function renderCatsView(ctx) {
                 <strong>${displayCostumeObj.name}</strong>
               </div>
               <div class="wp-bonus">${displayCostumeObj.bonusPct > 0 ? `수익 보너스 +${displayCostumeObj.bonusPct}%` : '기본 모습'}</div>
+              <div class="wp-affection">${renderAffectionMeter(cat.id, state)}</div>
               ${previewCo ? `
                 <div class="wp-preview-actions">
                   <button type="button" class="mini-btn outline" data-action="cancel-preview-costume">취소</button>
@@ -281,10 +284,12 @@ export function renderCatsView(ctx) {
               </button>
               <span class="care-pill ${care.cls}">${cleanCareTag}</span>
               <span class="lv-badge">Lv.${lvInfo.lv}</span>
+              ${renderAffectionChip(cat.id, state)}
             </div>
             <div class="cat-stat-chips">
               <span class="cstat-chip rate">${icon('paw')} +${actualRate}/s</span>
               <span class="cstat-chip magic">${cat.magicTitle}</span>
+              ${cat.favSnack ? `<span class="cstat-chip fav-snack">♥ ${cat.favSnack}</span>` : ''}
               ${costumeObj.bonusPct > 0 ? `<span class="cstat-chip wear">의상 +${costumeObj.bonusPct}%</span>` : ''}
             </div>
             <div class="care-mini-bars">

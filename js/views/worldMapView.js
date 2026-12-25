@@ -26,6 +26,8 @@ import { renderActiveBuffChips, ZONE_ACTIVITY_INFO, getZoneActivityChipBadge } f
 import { renderZoneEventChip, renderVillageEventBanner, getActiveZoneEvent, getActiveZoneEventForZone } from '../zoneEvents.js';
 // v102: 마스코트 스토리 퀘스트 — 마스코트 클릭 진입 + 보상 대기 `!` 배지
 import { renderZoneQuestMascotBadge, getZoneQuestZoneSummary } from '../zoneQuests.js';
+// v109: 마을 상단 날씨 보너스·오늘의 부탁·날씨 손님 칩 + 취향 간식 간식 모달
+import { renderWorldCozyBar, renderSnackPicker } from './cozyView.js';
 
 // 수채화 아이콘 이미지 (없으면 이모지 폴백)
 function zoneIconHtml(img, emoji, cls = 'zone-ico-img') {
@@ -470,7 +472,7 @@ function renderSplitLadderSvg(side) {
 
 export function renderWorldDrawer(ctx) {
   const {
-    state, activeFloor, showSnacks, showDecorPanel, activeDecorCat, previewFurnId
+    state, activeFloor, showSnacks, showDecorPanel, activeDecorCat, previewFurnId, snackTargetCatId
   } = ctx;
 
   if (!showSnacks && !showDecorPanel) return '';
@@ -482,22 +484,10 @@ export function renderWorldDrawer(ctx) {
     return `
       <div class="world-drawer-sheet snack-drawer card">
         <div class="snack-drawer-header">
-          <span>${icon('fish')} 간식 챙겨주기 <small>포만감 100% 회복</small></span>
+          <span>${icon('fish')} 간식 챙겨주기 <small>포만감 100% 회복 · 취향 간식 EXP ×1.5</small></span>
           <button type="button" class="icon-close-btn" data-action="toggle-snacks" aria-label="닫기">${icon('close')}</button>
         </div>
-        <div class="snack-grid">
-          ${SNACKS.map(sn => {
-            const canAfford = state.jelly >= sn.cost;
-            return `
-              <button type="button" class="snack-card ${canAfford ? '' : 'disabled'}" data-action="give-snack" data-snack-id="${sn.id}">
-                <div class="snack-emoji">${sn.icon}</div>
-                <div class="snack-name">${sn.name}</div>
-                <div class="snack-desc">EXP +${sn.exp} · ♥+${sn.hearts}</div>
-                <div class="snack-cost">${icon('paw')} ${formatNum(sn.cost)}</div>
-              </button>
-            `;
-          }).join('')}
-        </div>
+        ${renderSnackPicker(state, snackTargetCatId || 'all')}
       </div>
     `;
   }
@@ -750,8 +740,11 @@ export function renderWorldMap(ctx) {
 
   return `
     <div class="world-viewport period-${period}" id="worldViewport">
-      <!-- v101: 돌발 깜짝 이벤트 1줄 안내 칩 (1초 틱에서 내용만 제자리 갱신) -->
-      <div class="wm-event-banner-slot" id="wmEventBannerSlot" data-sig="${activeEvent ? activeEvent.id : ''}">${renderVillageEventBanner(state, eventNow)}</div>
+      <!-- v109: 상단 컴팩트 칩 묶음 — 돌발 이벤트 1줄 안내 + 날씨 보너스 · 오늘의 부탁 · 날씨 손님 -->
+      <div class="wm-top-chips" id="wmTopChips">
+        <div class="wm-event-banner-slot" id="wmEventBannerSlot" data-sig="${activeEvent ? activeEvent.id : ''}">${renderVillageEventBanner(state, eventNow)}</div>
+        <div class="wm-cozy-bar-slot" id="wmCozyBarSlot">${renderWorldCozyBar(state, ctx)}</div>
+      </div>
       <!-- v98: 월드 캔버스는 4840x3220 그대로 두되, 이 래퍼가 0.84배로 합성해 실제 렌더 크기를 4096px 이하로 묶는다 -->
       <div class="world-scale" id="worldScale" style="transform:scale(${WORLD_RENDER_SCALE});">
       <div class="world-canvas" id="worldCanvas" style="width:${TOTAL_WORLD_WIDTH}px; height:${TOTAL_WORLD_HEIGHT}px;">

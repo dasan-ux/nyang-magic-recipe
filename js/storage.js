@@ -1,6 +1,12 @@
 // 냥이네 마법의 레시피 - 영구 저장, 층별 인테리어 분리 저장, 오프라인 보상, 백업 코드 (데이터 무결성 강화)
 
-import { CATS, MERGE_CHAINS, getMergeItemMeta, getIncomePerSec, getMaxEnergy } from './data.js';
+import { CATS, SNACKS, MERGE_CHAINS, getMergeItemMeta, getIncomePerSec, getMaxEnergy } from './data.js';
+// v109: 하트 호감도 · 오늘의 부탁 · 날씨 손님 상태 기본값·정제
+import {
+  sanitizeCatAffection, createDefaultDailyFavRequest, sanitizeDailyFavRequest,
+  ensureDailyFavRequest, createDefaultWeatherGuestState, sanitizeWeatherGuest, ensureWeatherGuestState
+} from './cozyLife.js';
+import { getKstDateKey } from './limitedShop.js';
 import { getTodayKey } from './art/hiddenStages.js';
 // v76: 일일 퀘스트 & 7일 출석 보드 전용 state.dailyBoard 기본값·sanitize (기존 세이브 필드는 그대로 보존)
 import { createDailyBoardState, sanitizeDailyBoard, ensureDailyBoardState } from './dailyBoard.js';
@@ -383,6 +389,10 @@ export function sanitizeLoadedState(parsed) {
     },
     stats: { ...base.stats, ...(parsed.stats || {}) },
     catExp: { ...base.catExp, ...(parsed.catExp || {}) },
+    // v109: 고양이별 하트 호감도 XP · 오늘의 부탁 · 날씨 손님 (구세이브는 안전한 기본값으로 병합)
+    catAffection: { ...base.catAffection, ...sanitizeCatAffection(parsed.catAffection, VALID_CAT_IDS) },
+    dailyFavRequest: sanitizeDailyFavRequest(parsed.dailyFavRequest),
+    weatherGuest: sanitizeWeatherGuest(parsed.weatherGuest),
     arcadeHighScores: (parsed.arcadeHighScores && typeof parsed.arcadeHighScores === 'object')
       ? { ...parsed.arcadeHighScores }
       : {},
@@ -406,6 +416,10 @@ export function sanitizeLoadedState(parsed) {
   state.zoneDlc.events = sanitizeZoneEventsState(state.zoneDlc.events, Date.now(), { unlockedZones: state.unlockedZones });
   // v102: 마스코트 스토리 퀘스트 상태 — 구세이브(v1~v3)에는 기본값으로 안전 병합
   state.zoneDlc.quests = sanitizeZoneQuestsState(state.zoneDlc.quests, Date.now());
+  // v109: 오늘의 부탁·날씨 손님은 KST 날짜 기준으로 하루 1회 (날짜가 바뀌면 새로 생성)
+  const v109DateKey = getKstDateKey();
+  ensureDailyFavRequest(state, v109DateKey, CATS, SNACKS);
+  ensureWeatherGuestState(state, v109DateKey);
   return state;
 }
 
@@ -419,6 +433,9 @@ export function createInitialState() {
     energy: 50,
     ownedCats: ['mochi'],
     catExp: { mochi: 0 },
+    catAffection: { mochi: 0 },
+    dailyFavRequest: createDefaultDailyFavRequest(''),
+    weatherGuest: createDefaultWeatherGuestState(''),
     catNames: {},
     catCare: { mochi: { lastFedAt: now, lastPetAt: now } },
     catChats: {},

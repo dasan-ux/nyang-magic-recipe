@@ -11,11 +11,13 @@ import { renderCatSVG } from '../art/cats.js';
 import { renderRoomSVG, renderFurniturePixelBadge, getTimePeriod, getTimeLabel } from '../art/room.js';
 import { icon } from '../art/icons.js';
 import { canFulfillOrder } from './mergeView.js';
+// v109: 취향 간식 · 하트 호감도 간식 모달
+import { renderSnackPicker } from './cozyView.js';
 
 export function renderRoomView(ctx) {
   const {
     state, activeFloor, happyCats, speechBubble,
-    allPetCooldown, showSnacks, showDecorPanel, activeDecorCat, previewFurnId
+    allPetCooldown, showSnacks, showDecorPanel, activeDecorCat, previewFurnId, snackTargetCatId
   } = ctx;
 
   const period = getTimePeriod(state.settings.timeOverride);
@@ -193,22 +195,10 @@ export function renderRoomView(ctx) {
   const snacksDrawer = showSnacks ? `
     <div class="snack-drawer card">
       <div class="snack-drawer-header">
-        <span>${icon('fish')} 간식 챙겨주기 <small>포만감 100% 회복</small></span>
+        <span>${icon('fish')} 간식 챙겨주기 <small>포만감 100% 회복 · 취향 간식 EXP ×1.5</small></span>
         <button type="button" class="icon-close-btn" data-action="toggle-snacks" aria-label="닫기">${icon('close')}</button>
       </div>
-      <div class="snack-grid">
-        ${SNACKS.map(sn => {
-          const canAfford = state.jelly >= sn.cost;
-          return `
-            <button type="button" class="snack-card ${canAfford ? '' : 'disabled'}" data-action="give-snack" data-snack-id="${sn.id}">
-              <div class="snack-emoji">${sn.icon}</div>
-              <div class="snack-name">${sn.name}</div>
-              <div class="snack-desc">EXP +${sn.exp} · ♥+${sn.hearts}</div>
-              <div class="snack-cost">${icon('paw')} ${formatNum(sn.cost)}</div>
-            </button>
-          `;
-        }).join('')}
-      </div>
+      ${renderSnackPicker(state, snackTargetCatId || 'all')}
     </div>
   ` : '';
 

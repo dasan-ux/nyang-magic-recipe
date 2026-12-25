@@ -73,9 +73,19 @@ import {
 import { initWeatherSkyFx, setWeatherSnapshot, cycleWeatherPreview, syncWeatherFxDom } from './weatherSky.js';
 import { mountWorldCats, syncWorldCatsPaused, stepWorldCats, stepZoneMascots, reactWorldCat } from './worldCats.js';
 import { upgradeChristmasTree, CHRISTMAS_CAT_ID } from './christmas.js';
+// v109: 힐링 ASMR · 취향 간식 · 하트 호감도 · 오늘의 부탁 · 오늘의 날씨 보너스 · 날씨 손님
+import {
+  loadAsmrPref, saveAsmrPref, sanitizeAsmrMode, getAsmrModeMeta,
+  getCurrentAsmrRecommendation, getLiveWeatherInput, getCurrentWeatherBonus, getWeatherJellyMultiplier,
+  ensureDailyFavRequest, completeDailyFavRequest,
+  ensureWeatherGuestState, claimWeatherGuest,
+  addAffection, addAffectionToOwned, getAffectionInfo, getAffectionLevel,
+  applySnackRewards, getSnackRewardForCat, isFavSnack, getFavLines
+} from './cozyLife.js';
+import { renderWeatherGuideModal, renderWorldCozyBar } from './views/cozyView.js';
 
 // ===== 앱 버전 · 패치 노트 (새 버전 배포 시 APP_VERSION과 sw.js CACHE_NAME을 함께 올려요) =====
-const APP_VERSION = 'v108';
+const APP_VERSION = 'v109';
 const APP_VERSION_STORAGE_KEY = 'nyang_seen_version';
 const NEWS_DATE_STORAGE_KEY = 'nyang_last_news_date';
 const GUESTBOOK_NICK_KEY = 'nyang_guestbook_nick_v1';
@@ -83,11 +93,12 @@ const GUESTBOOK_CAT_KEY = 'nyang_guestbook_cat_v1';
 const PHOTO_FRAME_KEY = 'nyang_photo_frame_v1';
 const PHOTO_MEMO_KEY = 'nyang_photo_memo_v1';
 const PATCH_NOTES = [
-  { icon: '🔍', text: '화면 우측 확대/축소 바를 없앴어요 — 모바일은 두 손가락 핀치, PC는 마우스 휠로 그대로 조절할 수 있어요.' },
-  { icon: '🎄', text: '크리스마스 기간 한정(12/24~12/31): 마을 크리스마스 트리를 키우면 수채화 산타냥이 가족이 돼요 — 4층 존 라운지와 통합 자유 산책을 함께 누벼요.' },
-  { icon: '🎅', text: '산타냥을 수채화 6포즈(앉기·윙크·걷기 A/B 대각선 교차 보행·달리기·낮잠)로 새로 그렸어요.' },
-  { icon: '🔥', text: '캠핑장 모닥불 앞·옆으로 모닥이 산책로와 깊이(z-index)를 맞췄어요 — 이제 모닥불에 가려지지 않고, 산책 고양이들도 모닥불 자리를 피해 지나가요.' },
-  { icon: '🧹', text: '존 메뉴 모달 아래의 통합 자유 산책 안내 카드를 정리했어요 (산책 기능은 그대로예요).' }
+  { icon: '🎧', text: '숨어 있던 힐링 ASMR(가마솥·빗소리·햇살)를 설정에 연결했어요 — 지금 날씨·시간대에 어울리는 ASMR을 추천하고, 선택은 저장돼요.' },
+  { icon: '♥', text: '고양이 취향 간식(♥ 취향)을 주면 EXP ×1.5·호감도 ×2! 하트 호감도 Lv.1~10이 생기고 레벨마다 수익이 조금씩 올라요.' },
+  { icon: '💌', text: '매일 KST 자정에 보유 고양이 한 마리가 취향 간식을 부탁하는 「오늘의 부탁」이 열려요 — 완료하면 별·젤리·호감도와 따뜻한 답례가 와요.' },
+  { icon: '🌦️', text: '실시간 날씨가 게임 효과로 이어져요 — 맑음·흐림·밤은 수익 +10%, 비는 젤리 보상 +15%, 눈은 별 보상 +15%!' },
+  { icon: '🧣', text: '날씨에 어울리는 「날씨 손님」(우산 쓴 손님·목도리 손님·햇살 소풍 손님)에게 하루 한 번 선물을 받아 보세요.' },
+  { icon: '🧹', text: '쓰지 않던 화면 미리 불러오기 한 줄과 도달하지 않던 줌 코드를 정리했어요.' }
 ];
 
 const { state: initialState, offlineReward: initialOffline } = loadState();
@@ -147,6 +158,9 @@ const app = {
   diaryGeneratingCatId: null,
   selectedWardrobeCatId: null,
   showSnacks: false,
+  snackTargetCatId: 'all',    // v109: 간식 모달에서 선택한 고양이('all' | catId)
+  asmrMode: 'off',            // v109: 힐링 ASMR 모드(audio.asmrMode와 동기화 · localStorage 저장)
+  lastCozyWeatherSig: '',     // v109: 날씨 보너스/추천 변화 감지용
   geoEnabled: true,          // 설정의 위치 정보 토글 표시 상태 (localStorage nyang_geo_enabled_v1 기준)
   geoSettingMessage: '',     // 위치 정보를 켰을 때 권한이 막혀 있으면 설정 안에 보여 주는 안내 문구
   happyCats: new Set(),
@@ -224,6 +238,17 @@ loadPhotoCardPrefs();
 
 audio.setEnabled(app.state.settings.sound);
 audio.setTheme(app.state.settings.soundTheme || 'cozy');
+// v109: 저장된 힐링 ASMR 상태 복원 — 브라우저 autoplay 정책에 따라 첫 사용자 제스처 뒤 재생
+app.asmrMode = loadAsmrPref();
+audio.asmrMode = app.asmrMode;
+
+function resumeStoredAsmrAfterGesture() {
+  if (!app.state?.settings?.sound) return;
+  const mode = sanitizeAsmrMode(app.asmrMode);
+  if (mode !== 'off' && !audio.asmrPlaying) audio.startAsmr(mode);
+}
+document.addEventListener('pointerdown', resumeStoredAsmrAfterGesture, { once: true, capture: true });
+document.addEventListener('keydown', resumeStoredAsmrAfterGesture, { once: true, capture: true });
 
 const mainEl = document.getElementById('mainContent');
 const worldRoot = document.getElementById('worldRoot');
@@ -403,7 +428,9 @@ function focusZone(zoneId) {
   }
 }
 
-function zoomWorldBy(factor, anchorClientX = null, anchorClientY = null) {
+// v109: v108에서 확대/축소 바가 사라져 호출자가 핀치·마우스 휠 두 곳뿐 — anchor(손가락·커서 위치) 기준 줌만 남긴다
+function zoomWorldBy(factor, anchorClientX, anchorClientY) {
+  if (!worldRoot || anchorClientX === null || anchorClientY === null || anchorClientX === undefined || anchorClientY === undefined) return;
   const { vw, vh } = getViewportSize();
   const prevScale = worldCam.scale;
   worldCam.targetX = null;
@@ -412,24 +439,18 @@ function zoomWorldBy(factor, anchorClientX = null, anchorClientY = null) {
   worldCam.vx = 0;
   worldCam.vy = 0;
 
-  if (anchorClientX !== null && anchorClientY !== null && worldRoot) {
-    const rect = worldRoot.getBoundingClientRect();
-    const sx = anchorClientX - rect.left;
-    const sy = anchorClientY - rect.top;
-    const worldBeforeX = worldCam.x + (sx - vw / 2) / prevScale;
-    const worldBeforeY = worldCam.y + (sy - vh / 2) / prevScale;
+  const rect = worldRoot.getBoundingClientRect();
+  const sx = anchorClientX - rect.left;
+  const sy = anchorClientY - rect.top;
+  const worldBeforeX = worldCam.x + (sx - vw / 2) / prevScale;
+  const worldBeforeY = worldCam.y + (sy - vh / 2) / prevScale;
 
-    worldCam.scale = prevScale * factor;
-    clampWorldCamera();
+  worldCam.scale = prevScale * factor;
+  clampWorldCamera();
 
-    worldCam.x = worldBeforeX - (sx - vw / 2) / worldCam.scale;
-    worldCam.y = worldBeforeY - (sy - vh / 2) / worldCam.scale;
-    applyWorldCamera();
-  } else {
-    worldCam.targetScale = Math.max(getEffectiveMinScale(), Math.min(worldCam.maxScale, prevScale * factor));
-    worldCam.targetX = worldCam.x;
-    worldCam.targetY = worldCam.y;
-  }
+  worldCam.x = worldBeforeX - (sx - vw / 2) / worldCam.scale;
+  worldCam.y = worldBeforeY - (sy - vh / 2) / worldCam.scale;
+  applyWorldCamera();
 }
 
 function stepWorldCamera(dt) {
@@ -1437,6 +1458,27 @@ function formatWeatherWidgetTemp(v) {
   return `${Math.round(v)}°`;
 }
 
+// v109: 날씨 보너스·ASMR 추천 서명 — 바뀔 때만 마을 상단 칩·헤더 수익률을 가볍게 갱신
+function getCozyWeatherSig() {
+  const bonus = getCurrentWeatherBonus();
+  const rec = getCurrentAsmrRecommendation();
+  return `${bonus.key}|${rec.mode}`;
+}
+
+function syncCozyWeatherUi(force = false) {
+  const sig = getCozyWeatherSig();
+  const changed = sig !== app.lastCozyWeatherSig;
+  if (!force && !changed) return changed;
+  app.lastCozyWeatherSig = sig;
+  const slot = document.getElementById('wmCozyBarSlot');
+  if (slot) slot.innerHTML = renderWorldCozyBar(app.state, app);
+  updateHeaderOnly();
+  const rateEl = document.querySelector('.wm-house-landmark .rate-badge');
+  if (rateEl) rateEl.innerHTML = `${icon('paw')} +${getIncomePerSec(app.state)}/s`;
+  if (app.modal && app.modal.type === 'weather-guide') renderModal();
+  return changed;
+}
+
 // 현재 기온·현재 기상상태 아이콘 하나만 표시 (v61 — 오전/오후 나눠 표시하던 것 제거)
 function applyWeatherWidgetData(data) {
   if (!data) return;
@@ -1455,6 +1497,8 @@ function applyWeatherWidgetData(data) {
   }
   // v78: 실시간 하늘 상태를 방·마을 날씨 연출(weatherSky.js)에도 바로 반영
   setWeatherSnapshot(data);
+  // v109: 오늘의 날씨 보너스·ASMR 추천 칩과 수익률도 바로 반영
+  syncCozyWeatherUi();
 }
 
 function setWeatherWidgetUnavailable() {
@@ -1647,6 +1691,7 @@ function initDateTimeWeatherWidget() {
   setInterval(() => {
     renderDateTimeWidgetClock();
     syncWeatherFxDom(); // v78: KST 시간대가 바뀌면(아침·낮·노을·밤) 방·마을 연출도 따라 전환
+    syncCozyWeatherUi(); // v109: 시간대·날씨가 바뀌면 날씨 보너스·ASMR 추천 칩도 전환
     const todayKey = getKstNowParts().dateKey;
     const dayChanged = weatherWidgetDayKey && weatherWidgetDayKey !== todayKey;
     if (dayChanged || (Date.now() - weatherWidgetLoadedAt) >= WEATHER_WIDGET_TTL_MS) {
@@ -2723,6 +2768,8 @@ function renderModal() {
       canShare: isPhotoShareSupported(),
       floorName: (HOUSE_FLOORS.find(f => f.id === app.activeFloor) || HOUSE_FLOORS[0]).shortName
     });
+  } else if (m.type === 'weather-guide') {
+    modalRoot.innerHTML = renderWeatherGuideModal(app.state, { asmrMode: app.asmrMode });
   }
 }
 
@@ -3549,6 +3596,9 @@ function renderOverlay() {
 function render() {
   ensureDailyState(app.state);
   ensureDailyBoardState(app.state);
+  // v109: 오늘의 부탁·날씨 손님은 KST 자정 기준으로 하루 1회
+  ensureDailyFavRequest(app.state, getKstDateKey(), CATS, SNACKS);
+  ensureWeatherGuestState(app.state, getKstDateKey());
   updateHeaderOnly();
   renderNav();
 
@@ -4154,6 +4204,8 @@ function petCat(catId, fromRoom = true, posPct = null, opts = {}) {
     app.state.daily.pets = (app.state.daily.pets || 0) + 1;
   }
   const expRes = grantCatExp(catId, gainedExp);
+  // v109: 쓰다듬기 → 하트 호감도 XP (쿨다운 중엔 +1, 보상 시 +2)
+  const affRes = addAffection(app.state, catId, readyForReward ? 2 : 1);
 
   // v76: 고양이 쓰다듬기 1회 → 일일 퀘스트 진행도
   trackDailyEvent(app.state, 'pet_cat', 1, { noSave: true });
@@ -4183,7 +4235,7 @@ function petCat(catId, fromRoom = true, posPct = null, opts = {}) {
     spawnParticle(
       expRes.energyGain > 0
         ? `Lv.UP! ⚡+${expRes.energyGain}`
-        : (readyForReward ? `♥+${gainedHeart}` : '갸르릉 ♪'),
+        : (affRes.leveledUp ? `♥ 호감도 Lv.${affRes.lv}` : (readyForReward ? `♥+${gainedHeart}` : '갸르릉 ♪')),
       xPct,
       yPct - 10
     );
@@ -4217,6 +4269,8 @@ function petAllCats() {
   });
   app.state.hearts += totalH;
   const expRes = grantCatExp(app.state.ownedCats, 5);
+  // v109: 모두 쓰담 → 보유 고양이 하트 호감도 +2
+  addAffectionToOwned(app.state, 2);
   app.allPetCooldown = 12;
   // v76: 모두 쓰담 → 쓰다듬은 고양이 수만큼 일일 퀘스트 진행도
   trackDailyEvent(app.state, 'pet_cat', app.state.ownedCats.length, { noSave: true });
@@ -4248,6 +4302,8 @@ function giveSnack(snackId) {
   }
   audio.chime();
   const now = Date.now();
+  const focusCatId = app.snackTargetCatId || 'all';
+  const dateKey = getKstDateKey();
   if (!app.state.catCare) app.state.catCare = {};
   app.state.jelly -= sn.cost;
   app.state.hearts += sn.hearts;
@@ -4255,24 +4311,89 @@ function giveSnack(snackId) {
   app.state.daily.snacks = (app.state.daily.snacks || 0) + 1;
   // v76: 고양이 간식 주기 1회 → 일일 퀘스트 진행도
   trackDailyEvent(app.state, 'merge_or_snack', 1, { noSave: true });
+
+  // v109: 보유 고양이 모두에게 간식 지급(기존 호환) + 취향 간식 고양이는 EXP ×1.5 · 호감도 ×2
+  ensureDailyFavRequest(app.state, dateKey, CATS, SNACKS);
+  const prevLv = {};
+  app.state.ownedCats.forEach(id => { prevLv[id] = getCatLevelInfo(app.state.catExp?.[id] || 0).lv; });
+  const snackRes = applySnackRewards(app.state, sn, CATS);
+  const leveledUpCats = [];
+  app.state.ownedCats.forEach(id => {
+    const lv = getCatLevelInfo(app.state.catExp?.[id] || 0).lv;
+    if (lv > prevLv[id]) leveledUpCats.push({ catId: id, name: getCatDisplayName(id, app.state), lv, diff: lv - prevLv[id] });
+  });
+  const totalLevelUps = leveledUpCats.reduce((n, c) => n + c.diff, 0);
+  const energyGain = totalLevelUps * 2;
+  const maxE = getMaxEnergy(app.state);
+  if (energyGain > 0) app.state.energy = Math.min(maxE, (app.state.energy || 0) + energyGain);
+
+  const favCats = snackRes.favCats;
+  const favNames = favCats.map(id => getCatDisplayName(id, app.state));
+  const focusCat = focusCatId !== 'all' ? CATS.find(c => c.id === focusCatId) : null;
+  const focusIsFav = !!(focusCat && favCats.includes(focusCat.id));
+
   app.state.ownedCats.forEach(id => {
     app.state.catCare[id] = { lastFedAt: now, lastPetAt: now };
     app.happyCats.add(id);
     triggerCatAffection(id, 'wink', 2200);
   });
-  const expRes = grantCatExp(app.state.ownedCats, sn.exp);
-  logUserActivity('snack', `고양이들에게 맛있는 '${sn.name}' 간식을 챙겨줌`);
+
+  // v109: 오늘의 부탁 완료 판정 (부탁한 간식을 주면 자동 완료 — 별·젤리·호감도 대폭 상승 + 답례 한마디)
+  let favDone = null;
+  const favReq = app.state.dailyFavRequest;
+  if (favReq && !favReq.completed && favReq.snackName === sn.name) {
+    const reqCat = CATS.find(c => c.id === favReq.catId) || null;
+    const done = completeDailyFavRequest(app.state, sn, dateKey, {
+      starMult: getStarGainMultiplier(app.state),
+      jellyMult: getWeatherJellyMultiplier(),
+      now
+    });
+    if (done.ok) favDone = { ...done, cat: reqCat, lines: getFavLines(reqCat) };
+  }
+
+  logUserActivity('snack', `${favCats.length ? `${favNames.join('·')} 취향 간식! ` : ''}고양이들에게 맛있는 '${sn.name}' 간식을 챙겨줌${favDone ? ' · 오늘의 부탁 완료!' : ''}`);
   app.showSnacks = false;
-  app.speechBubble = { name: '냥이들', text: `${sn.name} 최고다옹! 수익 ×1.4 컨디션 발동!`, xPct: 50, yPct: 68 };
+  app.snackTargetCatId = 'all';
+
+  // 말풍선: 오늘의 부탁 완료 > 선택 고양이 취향 > 취향 고양이 > 기본
+  if (favDone) {
+    app.speechBubble = { name: getCatDisplayName(favDone.catId, app.state), text: favDone.lines.thanks, xPct: 50, yPct: 68 };
+  } else if (focusIsFav) {
+    const favQuote = focusCat.quotes[Math.floor(Math.random() * focusCat.quotes.length)];
+    app.speechBubble = { name: getCatDisplayName(focusCat, app.state), text: `'${sn.name}' 내가 제일 좋아하는 간식이다옹! ♥ ${favQuote}`, xPct: 50, yPct: 68 };
+  } else if (favCats.length) {
+    app.speechBubble = { name: favNames.join('·'), text: `'${sn.name}' 우리 취향 간식이다옹! ♥ 최고다냥!`, xPct: 50, yPct: 68 };
+  } else {
+    app.speechBubble = { name: '냥이들', text: `${sn.name} 최고다옹! 수익 ×1.4 컨디션 발동!`, xPct: 50, yPct: 68 };
+  }
   clearTimeout(app.speechTimer);
   app.speechTimer = setTimeout(() => {
     hideSpeechBubble();
     app.happyCats.clear();
-  }, 2400);
+  }, 2600);
 
-  if (expRes.energyGain === 0) {
-    showToast(`포만감 100% 회복 · EXP +${sn.exp} · ♥+${sn.hearts}`);
+  if (favDone) {
+    audio.fanfare();
+    openRewardModal({
+      hero: '💌',
+      badge: '오늘의 부탁 완료',
+      title: `${getCatDisplayName(favDone.catId, app.state)}의 부탁을 들어줬어요!`,
+      desc: `“${favDone.lines.thanks}” · 하트 호감도 +${favDone.affection}`,
+      stars: favDone.stars,
+      jelly: favDone.jelly,
+      btnText: '기쁘다옹!'
+    });
+  } else if (energyGain > 0) {
+    audio.fanfare();
+    const first = leveledUpCats[0];
+    const msg = leveledUpCats.length === 1
+      ? `🎉 ${first.name} 친밀도 Lv.${first.lv} 달성! 최대 에너지 영구 +${energyGain} (⚡${maxE})`
+      : `🎉 고양이 ${leveledUpCats.length}마리 친밀도 레벨업! 최대 에너지 영구 +${energyGain} (⚡${maxE})`;
+    showToast(msg);
+  } else {
+    showToast(`포만감 100% 회복 · EXP +${sn.exp}${favCats.length ? ` · ♥ 취향(${favNames.join('·')}) EXP ×1.5` : ''} · ♥+${sn.hearts}`);
   }
+  if (favCats.length) spawnParticle('♥ 취향 간식!', 50, 56);
   saveState(app.state);
   render();
 }
@@ -5393,6 +5514,84 @@ document.addEventListener('click', (e) => {
         switchTab('album', { albumSubTab: 'daily' });
         return;
 
+      // ===== v109: 오늘의 부탁 · 날씨 보너스 · 힐링 ASMR =====
+      case 'open-fav-request': {
+        audio.pop();
+        const catId = btn.dataset.catId || app.state.dailyFavRequest?.catId || 'all';
+        app.snackTargetCatId = (app.state.ownedCats || []).includes(catId) ? catId : 'all';
+        if (app.modal) app.modal = null;
+        app.showDecorPanel = false;
+        app.showSnacks = true;
+        app.decorSplitEnter = true;
+        render();
+        showToast('오늘의 부탁 간식을 간식 모달에서 골라 주세요 ♥');
+        return;
+      }
+
+      case 'select-snack-cat': {
+        const catId = btn.dataset.catId || 'all';
+        app.snackTargetCatId = catId === 'all' || (app.state.ownedCats || []).includes(catId) ? catId : 'all';
+        audio.pop();
+        render();
+        return;
+      }
+
+      case 'open-weather-guide': {
+        audio.pop();
+        app.modal = { type: 'weather-guide' };
+        renderModal();
+        return;
+      }
+
+      case 'claim-weather-guest': {
+        const dateKey = getKstDateKey();
+        const res = claimWeatherGuest(app.state, getLiveWeatherInput(), dateKey, Date.now(), {
+          starMult: getStarGainMultiplier(app.state),
+          jellyMult: getWeatherJellyMultiplier()
+        });
+        if (!res.ok) {
+          audio.miss();
+          showToast(res.reason === 'already' ? '오늘의 날씨 손님은 이미 만났어요! 내일 자정에 새 손님이 와요.' : '지금은 날씨 손님을 만날 수 없어요.');
+          renderModal();
+          return;
+        }
+        audio.fanfare();
+        logUserActivity('guest', `오늘의 날씨 손님 '${res.guest.title}'에게 선물을 받음`);
+        saveState(app.state);
+        openRewardModal({
+          hero: res.guest.icon,
+          badge: '오늘의 날씨 손님',
+          title: `${res.guest.title}의 선물!`,
+          desc: `${res.guest.thanks}`,
+          stars: res.stars,
+          jelly: res.jelly,
+          hearts: res.hearts,
+          btnText: '고마워요!'
+        });
+        render();
+        return;
+      }
+
+      case 'set-asmr': {
+        const nextMode = sanitizeAsmrMode(btn.dataset.mode);
+        app.asmrMode = nextMode;
+        saveAsmrPref(nextMode);
+        if (nextMode === 'off') {
+          audio.asmrMode = 'off';
+          audio.stopAsmr();
+          audio.pop();
+        } else if (app.state.settings.sound) {
+          audio.startAsmr(nextMode);
+          if (audio.asmrMode !== nextMode) audio.asmrMode = nextMode;
+        } else {
+          audio.asmrMode = nextMode;
+        }
+        const meta = getAsmrModeMeta(nextMode);
+        showToast(nextMode === 'off' ? '힐링 ASMR을 꺼음어요.' : `${meta.icon} ${meta.label} ASMR을 켰어요 — ${meta.desc}`);
+        render();
+        return;
+      }
+
       case 'claim-board-attendance': {
         const res = claimDailyBoardAttendance(app.state);
         if (!res.ok) {
@@ -5766,10 +5965,13 @@ document.addEventListener('click', (e) => {
         app.state.mergeBoard[pos] = null;
         app.state.daily.guestClaimed = true;
         const guestStars = Math.round(guest.rewardStars * getStarGainMultiplier(app.state));
+        // v109: 비 오는 날 젤리 보상 +15% · 손님 고양이 하트 호감도 +4
+        const guestJelly = Math.round(guest.rewardJelly * getWeatherJellyMultiplier());
         app.state.stars += guestStars;
-        app.state.jelly += guest.rewardJelly;
+        app.state.jelly += guestJelly;
         app.state.hearts += 5;
-        app.state.stats.totalJellyEarned += guest.rewardJelly;
+        app.state.stats.totalJellyEarned += guestJelly;
+        addAffection(app.state, guest.catId, 4);
         logUserActivity('guest', `오늘의 손님에게 '${guest.itemName}' 선물 완료!`);
         audio.fanfare();
         saveState(app.state);
@@ -5779,7 +5981,7 @@ document.addEventListener('click', (e) => {
           title: `${guest.itemName} 선물 완료!`,
           desc: '오늘의 손님 고양이가 행복해하며 보답 선물을 남겼어요.',
           stars: guestStars,
-          jelly: guest.rewardJelly,
+          jelly: guestJelly,
           hearts: 5,
           btnText: '확인'
         });
@@ -6400,6 +6602,8 @@ document.addEventListener('click', (e) => {
         }
         audio.fanfare();
         app.state = restored;
+        ensureDailyFavRequest(app.state, getKstDateKey(), CATS, SNACKS);
+        ensureWeatherGuestState(app.state, getKstDateKey());
         app.activeFloor = 'kitchen';
         app.catMotion = {};
         app.previewFurnId = null;
@@ -6492,9 +6696,15 @@ setInterval(() => {
   if (tickCount % 30 === 0 && !app.activeArcadeId && !app.modal) {
     const dailyRolled = ensureDailyState(app.state);
     const boardRolled = ensureDailyBoardState(app.state);
-    if (dailyRolled || boardRolled) {
+    // v109: 오늘의 부탁·날씨 손님도 KST 자정에 갱신
+    const v109Key = getKstDateKey();
+    const favRolled = app.state.dailyFavRequest?.dateKey !== v109Key;
+    const guestRolled = app.state.weatherGuest?.dateKey !== v109Key;
+    ensureDailyFavRequest(app.state, v109Key, CATS, SNACKS);
+    ensureWeatherGuestState(app.state, v109Key);
+    if (dailyRolled || boardRolled || favRolled || guestRolled) {
       saveState(app.state);
-      showToast('새로운 하루가 시작되었어요! 오늘의 2× 보너스 게임과 미션이 갱신되었어요.');
+      showToast('새로운 하루가 시작되었어요! 오늘의 부탁과 날씨 손님, 미션이 갱신되었어요.');
       render();
       maybeAutoShowDailyNews();
       return;
@@ -6525,6 +6735,8 @@ document.addEventListener('visibilitychange', () => {
     app.hiddenAt = null;
     const rolledOver = ensureDailyState(app.state);
     ensureDailyBoardState(app.state);
+    ensureDailyFavRequest(app.state, getKstDateKey(), CATS, SNACKS);
+    ensureWeatherGuestState(app.state, getKstDateKey());
     const offline = computeOfflineProgress(app.state, Date.now());
     saveState(app.state);
     if (offline && !app.activeArcadeId && !app.modal) {
@@ -6596,6 +6808,10 @@ document.addEventListener('keydown', (e) => {
     submitGuestbookEntry();
   }
   if ((e.key === 'Enter' || e.key === ' ') && document.activeElement?.dataset?.action === 'go-home') {
+    e.preventDefault();
+    document.activeElement.click();
+  } else if ((e.key === 'Enter' || e.key === ' ') && document.activeElement && document.activeElement.tagName !== 'BUTTON' && document.activeElement.dataset?.action) {
+    // v109: div role=button(날씨 위젯 등)도 키보드로 열 수 있게
     e.preventDefault();
     document.activeElement.click();
   }

@@ -7,6 +7,8 @@ import {
 } from './catalog.js';
 import { getZoneIncomePerSec } from './zones.js';
 import { getZoneDlcIncomeMultiplier } from './zoneActivities.js';
+// v109: 하트 호감도 영구 보너스 · 오늘의 날씨 보너스를 실제 CPS에 반영
+import { getAffectionCpsMultiplier, getWeatherIncomeMultiplier } from './cozyLife.js';
 
 export {
   COSTUME_CATEGORIES, COSTUMES, FURNITURE_CATEGORIES, FURNITURE,
@@ -528,6 +530,10 @@ export function getMergeItemMeta(itemId) {
 }
 
 // v81: 간식 3종 → 6종 확장 (기존 3종 보존 + 중간~고급 단계 3종 추가, 3열×2행 그리드)
+export function getSnackByName(name) {
+  return SNACKS.find(s => s.name === name) || null;
+}
+
 export const SNACKS = [
   { id: 'snack_milk', name: '따뜻한 캣밀크', icon: '🥛', cost: 75, exp: 20, hearts: 6, desc: '모든 고양이 친밀도 +20, 하트 +6' },
   { id: 'snack_fish', name: '바삭 멸치 붕어빵', icon: '🐟', cost: 190, exp: 52, hearts: 15, desc: '모든 고양이 친밀도 +52, 하트 +15' },
@@ -861,6 +867,12 @@ export function getIncomePerSec(state) {
   // v99: 존 전용 활동 버프(황금 젤리 물약 ×2 · 응원 버프 · 기분 버프)를 실제 CPS에 반영
   const dlcMult = getZoneDlcIncomeMultiplier(state);
   if (dlcMult !== 1) total *= dlcMult;
+  // v109: 고양이 하트 호감도 레벨 보너스(Lv.2부터 레벨당 +0.5%) — Lv.1만 있으면 정확히 ×1
+  const affectionMult = getAffectionCpsMultiplier(state);
+  if (affectionMult !== 1) total *= affectionMult;
+  // v109: 오늘의 날씨 보너스(맑음·흐림·밤 +10%) — 실시간 날씨가 없으면 정확히 ×1
+  const weatherMult = getWeatherIncomeMultiplier();
+  if (weatherMult !== 1) total *= weatherMult;
   return Number(total.toFixed(1));
 }
 

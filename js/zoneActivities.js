@@ -11,6 +11,8 @@
 
 import { getKstDateKey } from './limitedShop.js';
 import { icon } from './art/icons.js';
+// v109: 날씨 보너스(눈→별 +15% · 비→젤리 +15%)와 하트 호감도 상승
+import { getWeatherStarMultiplier, getWeatherJellyMultiplier, addAffectionToOwned } from './cozyLife.js';
 // v100: 존 한정 수집품 도감 · 영구 보너스 (순수 데이터/로직 모듈)
 import {
   getCodexItems, recordCodexItem, rollLabResearchDrop, rollChanceDrop,
@@ -500,13 +502,15 @@ export function getZoneDlcIncomeMultiplier(state, now = Date.now()) {
   return Math.round(mult * 1000) / 1000;
 }
 
-// 별 획득량 배율 (행운 별빛 포션 +50% × v100 도감 영구 보너스 별 +0~40%)
+// 별 획득량 배율 (행운 별빛 포션 +50% × v100 도감 영구 보너스 별 +0~40% × v109 오늘의 날씨 눈 보너스 +15%)
 export function getStarGainMultiplier(state, now = Date.now()) {
   let mult = 1;
   for (const b of getActiveBuffs(state, now)) {
     if (b.kind === 'star') mult *= (Number(b.mult) || 1);
   }
   mult *= getZoneCodexStarMultiplier(state);
+  const weatherStar = getWeatherStarMultiplier();
+  if (weatherStar !== 1) mult *= weatherStar;
   return Math.round(mult * 1000) / 1000;
 }
 
@@ -643,6 +647,8 @@ export function resolveFishing(state, accuracy = 0.5, now = Date.now(), rng = Ma
   z.ingredients[picked.id] = (z.ingredients[picked.id] || 0) + 1;
   z.cooldowns.tentFishUntil = now + FISHING_COOLDOWN_MS;
   z.stats.tent.fished += 1;
+  // v109: 캠핑장 낚시 성공 → 보유 고양이 하트 호감도 +2
+  addAffectionToOwned(state, 2);
 
   // v100 도감: 낚은 물고기 자동 기록 + 아주 가끔 별빛 솔방울 배지 발견
   const newCodex = [];
@@ -710,11 +716,14 @@ export function feedCampSnack(state, snackId, now = Date.now()) {
 
   const starMult = getStarGainMultiplier(state, now);
   const starsGained = Math.round(snack.stars * starMult);
+  // v109: 비 오는 날 캠핑장 보상 젤리 +15% · 간식 나눠주기 호감도 +4
+  const jellyGained = Math.round(snack.jelly * getWeatherJellyMultiplier());
   z.inventory[snackId] = owned - 1;
   state.hearts = (state.hearts || 0) + snack.hearts;
   state.stars = (state.stars || 0) + starsGained;
-  state.jelly = (state.jelly || 0) + snack.jelly;
-  if (state.stats) state.stats.totalJellyEarned = (state.stats.totalJellyEarned || 0) + snack.jelly;
+  state.jelly = (state.jelly || 0) + jellyGained;
+  if (state.stats) state.stats.totalJellyEarned = (state.stats.totalJellyEarned || 0) + jellyGained;
+  addAffectionToOwned(state, 4);
 
   const def = BUFF_DEFS[snack.buffId];
   let buff = null;
@@ -722,7 +731,7 @@ export function feedCampSnack(state, snackId, now = Date.now()) {
   z.stats.tent.fed += 1;
   return {
     ok: true, snack, hearts: snack.hearts, starsGained, starMult,
-    jelly: snack.jelly, exp: snack.exp, buff: def ? { ...def, mult: snack.buffMult } : null, buffEndsAt: buff ? buff.endsAt : 0
+    jelly: jellyGained, exp: snack.exp, buff: def ? { ...def, mult: snack.buffMult } : null, buffEndsAt: buff ? buff.endsAt : 0
   };
 }
 
@@ -742,9 +751,11 @@ export function finishKaraoke(state, score, now = Date.now()) {
   const grade = karaokeGradeForScore(safeScore);
   const starMult = getStarGainMultiplier(state, now);
   const starsGained = Math.round(grade.stars * starMult);
-  state.jelly = (state.jelly || 0) + grade.jelly;
+  const jellyGained = Math.round(grade.jelly * getWeatherJellyMultiplier());
+  state.jelly = (state.jelly || 0) + jellyGained;
   state.stars = (state.stars || 0) + starsGained;
-  if (state.stats) state.stats.totalJellyEarned = (state.stats.totalJellyEarned || 0) + grade.jelly;
+  if (state.stats) state.stats.totalJellyEarned = (state.stats.totalJellyEarned || 0) + jellyGained;
+  addAffectionToOwned(state, 4);
   const buff = applyBuff(state, BUFF_DEFS.karaoke_support, grade.buffMult, now);
   z.cooldowns.karaokeUntil = now + KARAOKE_COOLDOWN_MS;
   z.stats.karaoke.performances += 1;
@@ -766,7 +777,7 @@ export function finishKaraoke(state, score, now = Date.now()) {
     if (rec.ok && rec.isNew) newCodex.push(rec.item);
   }
   return {
-    ok: true, grade, score: safeScore, jelly: grade.jelly, starsGained, starMult,
+    ok: true, grade, score: safeScore, jelly: jellyGained, starsGained, starMult,
     buffMult: grade.buffMult, buffEndsAt: buff.endsAt, newCodex
   };
 }

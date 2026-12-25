@@ -9,6 +9,8 @@
 // 월드 전체 innerHTML은 다시 그리지 않는다. CSS mask / will-change 없음.
 
 import { isZoneUnlocked } from './zones.js';
+// v109: 깜짝 이벤트 참여 보상 → 보유 고양이 하트 호감도 +3
+import { addAffectionToOwned } from './cozyLife.js';
 import { getCodexItem, getCodexItems, recordCodexItem } from './zoneCodex.js';
 import {
   ensureZoneDlcState, ensureZoneDlcDaily, applyBuff, BUFF_DEFS,
@@ -558,6 +560,7 @@ export function claimZoneEvent(state, eventId, now = Date.now(), opts = {}) {
   if (!template || template.zoneId !== active.zoneId) return { ok: false, reason: 'unknown' };
 
   const result = applyEventRewards(state, template, now, rng, maxEnergy);
+  addAffectionToOwned(state, 3);
 
   active.claimed = true;
   active.claimedAt = now;

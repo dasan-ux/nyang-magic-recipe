@@ -27,7 +27,6 @@
   <link rel="preload" as="image" href="./assets/world/village-bg.webp" fetchpriority="high" />
   <link rel="preload" as="image" href="./assets/world/house-roof.webp" fetchpriority="high" />
   <link rel="preload" as="image" href="./assets/world/corner-mist.webp" />
-  <link rel="preload" as="image" href="./assets/zones/zone-lab.webp" />
   <link rel="stylesheet" href="./css/styles.css" />
 </head>
 <body class="world-body">
@@ -79,7 +78,7 @@
           <span class="hud-quest-badge" id="headerQuestBadge" style="display:none">0</span>
         </button>
         <!-- 날짜·시간 + 지역·날씨 위젯: 상단 마을 게시판(일일 미션) 버튼 옆 (v88) -->
-        <div class="world-dt-widget hud-dt-widget" id="worldDateTimeWidget" aria-label="날짜·시간과 현재 날씨">
+        <div class="world-dt-widget hud-dt-widget" id="worldDateTimeWidget" role="button" tabindex="0" data-action="open-weather-guide" aria-label="날짜·시간과 현재 날씨 — 눌러서 날씨 보너스·ASMR 추천 보기" title="오늘의 날씨 보너스 · ASMR 추천">
           <div class="dtw-date-row">
             <span class="dtw-date" id="dtwDate">----.--.-- (--) --:--</span>
           </div>

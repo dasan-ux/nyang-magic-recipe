@@ -1,5 +1,5 @@
-const CACHE_NAME = 'nyang-magic-recipe-v108';
-// v108: 우측 확대/축소 바 제거(핀치·휠 줌 유지). v107: 크리스마스 기간 한정(트리 키우기·수채화 산타냥 6포즈·4층 라운지+통합 산책) · 캠핑장 모닥불/모닥이 가림 수정 · 존 메뉴 통합 자유 산책 안내 카드 제거. 구버전 캐시는 activate에서 삭제된다.
+const CACHE_NAME = 'nyang-magic-recipe-v109';
+// v109: 감성·소리·일상 연동 — 힐링 ASMR UI 연결 · 취향 간식/하트 호감도/오늘의 부탁 · 오늘의 날씨 보너스/날씨 손님 · v108 정리 2건. 구버전 캐시는 activate에서 삭제된다.
 const ASSETS = [
   './',
   './index.html',
@@ -18,6 +18,7 @@ const ASSETS = [
   './js/worldCats.js',
   './js/zones.js',
   './js/christmas.js',
+  './js/cozyLife.js',
   './js/zoneActivities.js',
   './js/zoneCodex.js',
   './js/zoneEvents.js',
@@ -39,6 +40,7 @@ const ASSETS = [
   './js/views/catsView.js',
   './js/views/minigameView.js',
   './js/views/albumView.js',
+  './js/views/cozyView.js',
   './assets/cats/mochi.webp',
   './assets/cats/oreo.webp',
   './assets/cats/kong.webp',

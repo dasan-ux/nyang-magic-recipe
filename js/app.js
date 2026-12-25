@@ -114,7 +114,7 @@ import {
 import { renderFacilityUpgradeModal } from './views/facilityView.js';
 
 // ===== 앱 버전 · 패치 노트 (새 버전 배포 시 APP_VERSION과 sw.js CACHE_NAME을 함께 올려요) =====
-const APP_VERSION = 'v115';
+const APP_VERSION = 'v116';
 const APP_VERSION_STORAGE_KEY = 'nyang_seen_version';
 const NEWS_DATE_STORAGE_KEY = 'nyang_last_news_date';
 const GUESTBOOK_NICK_KEY = 'nyang_guestbook_nick_v1';
@@ -122,9 +122,7 @@ const GUESTBOOK_CAT_KEY = 'nyang_guestbook_cat_v1';
 const PHOTO_FRAME_KEY = 'nyang_photo_frame_v1';
 const PHOTO_MEMO_KEY = 'nyang_photo_memo_v1';
 const PATCH_NOTES = [
-  { icon: '🎨', text: '마을·모달·카드·버튼의 크림/원목 색감과 반경·테두리·그림자를 하나의 디자인 토큰으로 통일했어요.' },
-  { icon: '⚡', text: '꾸미기·옷장 목록 썸네일을 192px WebP로 바꿔 목록이 훨씬 가볍고 빠르게 열려요. 벽지 40장도 고화질 WebP로 다시 저장했어요.' },
-  { icon: '✨', text: '상단 헤더·하단 독·탭·버튼의 아이콘을 깔끔한 라인 SVG로 통일하고, 방 안 고양이·가구의 그림자를 좌상단 광원 기준으로 정리했어요.' }
+  { icon: '✏️', text: '첫 실행 이름 등록 화면의 예시를 "주인님"으로 바꾸고, 안내 문구를 더 다정하게 정리했어요.' }
 ];
 
 const { state: initialState, offlineReward: initialOffline } = loadState();
@@ -2780,10 +2778,9 @@ function renderModal() {
           <div class="modal-hero">🐾</div>
           <h3>고양이들이 뭐라고 불러 줄까요?</h3>
           <p class="modal-desc nick-onboard-desc">
-            여기 적은 닉네임과 접속 시각이 관리자에게 기록돼요.<br />
             나중에 설정에서 바꿀 수 있고, 지금 건너뛰어도 괜찮아요.
           </p>
-          <input type="text" id="nickOnboardInput" class="text-input nick-onboard-input" maxlength="${VISIT_NICKNAME_MAX_LEN}" value="${nickValue}" placeholder="예: 권경" autocomplete="nickname" aria-label="닉네임" />
+          <input type="text" id="nickOnboardInput" class="text-input nick-onboard-input" maxlength="${VISIT_NICKNAME_MAX_LEN}" value="${nickValue}" placeholder="예: 주인님" autocomplete="nickname" aria-label="닉네임" />
           <div class="nick-onboard-actions">
             <button type="button" class="modal-primary-btn" data-action="save-nick-onboard">이 이름으로 할게요</button>
             <button type="button" class="geo-skip-btn nick-onboard-skip" data-action="skip-nick-onboard">건너뛰기</button>

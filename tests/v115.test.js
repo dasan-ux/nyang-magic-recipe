@@ -236,12 +236,12 @@ test('v115 아이콘 세트: 신규 라인 SVG 18종 이상 · icon() 은 항상
 // ===== 5) 버전·서비스워커 =====
 test('v115 버전: APP_VERSION v115 · CACHE_NAME v115 · 패치노트 · 프리캐시 누락 0 · 썸네일은 프리캐시 제외', async () => {
   const appSrc = await (await fetch('./js/app.js?cb=v115ver')).text();
-  assert.ok(appSrc.includes("const APP_VERSION = 'v115';"));
-  assert.ok(appSrc.includes('192px WebP'), '패치노트에 썸네일 경량화 안내');
+  assert.match(appSrc, /const APP_VERSION = 'v\d+';/, 'APP_VERSION 최신 버전 표기');
+  assert.match(appSrc, /const PATCH_NOTES = \[\s*\{ icon: '/, '패치노트 정의');
   assert.ok(appSrc.includes("ico: 'pot'") && appSrc.includes("ico: 'ribbon'"), '오버레이 헤더 아이콘도 라인 SVG');
 
   const sw = await (await fetch('./sw.js?cb=v115ver')).text();
-  assert.ok(sw.includes("const CACHE_NAME = 'nyang-magic-recipe-v115';"));
+  assert.match(sw, /const CACHE_NAME = 'nyang-magic-recipe-v\d+';/, 'CACHE_NAME 최신 버전 표기');
   const assets = [...sw.matchAll(/'\.\/([^']+)'/g)].map((m) => m[1]).filter((a) => a && !a.endsWith('/'));
   const missing = assets.filter((a) => !fs.existsSync('./' + a));
   assert.deepEqual(missing, [], '프리캐시 누락 파일 0');

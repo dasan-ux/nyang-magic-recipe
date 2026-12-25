@@ -70,6 +70,14 @@ import {
   PHOTO_CARD_FRAMES, PHOTO_CARD_MEMO_MAX,
   renderRoomPhotoCard, renderPhotoCardModal, isPhotoShareSupported, getPhotoCardFileName
 } from './photoCard.js';
+// v111: 포토카드 앨범(사진첩) & 오늘의 사진 추억 보상
+import {
+  photoAlbumList, photoAlbumAdd, photoAlbumRemove,
+  buildPhotoAlbumRecord, claimDailyPhotoMemoryReward,
+  PHOTO_ALBUM_MAX_PHOTOS, PHOTO_THUMB_MAX_SIDE, PHOTO_THUMB_QUALITY, PHOTO_FULL_QUALITY,
+  PHOTO_MEMORY_REWARD, getPhotoDateKey
+} from './photoAlbum.js';
+import { renderPhotoAlbumModal, renderPhotoViewerModal } from './views/photoAlbumView.js';
 import { initWeatherSkyFx, setWeatherSnapshot, cycleWeatherPreview, syncWeatherFxDom } from './weatherSky.js';
 import { mountWorldCats, syncWorldCatsPaused, stepWorldCats, stepZoneMascots, reactWorldCat } from './worldCats.js';
 import { upgradeChristmasTree, CHRISTMAS_CAT_ID } from './christmas.js';
@@ -90,7 +98,7 @@ import {
 import { renderFacilityUpgradeModal } from './views/facilityView.js';
 
 // ===== 앱 버전 · 패치 노트 (새 버전 배포 시 APP_VERSION과 sw.js CACHE_NAME을 함께 올려요) =====
-const APP_VERSION = 'v110';
+const APP_VERSION = 'v111';
 const APP_VERSION_STORAGE_KEY = 'nyang_seen_version';
 const NEWS_DATE_STORAGE_KEY = 'nyang_last_news_date';
 const GUESTBOOK_NICK_KEY = 'nyang_guestbook_nick_v1';
@@ -98,11 +106,11 @@ const GUESTBOOK_CAT_KEY = 'nyang_guestbook_cat_v1';
 const PHOTO_FRAME_KEY = 'nyang_photo_frame_v1';
 const PHOTO_MEMO_KEY = 'nyang_photo_memo_v1';
 const PATCH_NOTES = [
-  { icon: '⚒️', text: '마을에 「시설 강화」가 열렸어요 — 남는 젤리로 마법의 가마솥·냥이네 셰어하우스·냥이 오락실을 Lv.1~10까지 키워요!' },
-  { icon: '🍲', text: '가마솥 강화: 레벨당 수익 +8% · 최대 에너지 +2 · Lv.2 재료 등장 확률 +1%p (Lv.10이면 최대 에너지 +18!)' },
-  { icon: '🏡', text: '셰어하우스 강화: 레벨당 수익 +10% · Lv.3·6·9마다 에너지 회복 주기가 1초씩 빨라져요 (하한 3초).' },
-  { icon: '🎮', text: '오락실 강화: 레벨당 미니게임 보상 +8% · 4개 존 대표 시설(연구대·화로·무대·오락기)은 레벨당 수익 +12%와 존 활동 보너스 +4%!' },
-  { icon: '🗺️', text: '존 대표 시설은 열린 존만 강화할 수 있어요 — 마을의 ⚒️ 시설 강화 간판이나 미션 게시판·존 메뉴에서 바로 열 수 있어요.' }
+  { icon: '📖', text: '포토카드에 「사진첩(앨범)」이 생겼어요 — 찍은 포토카드를 저장해 월별 스크랩북으로 모아 보고, 크게 보기에서 다시 저장·공유·삭제할 수 있어요!' },
+  { icon: '🎁', text: '오늘의 사진 추억 보상: 그날 첫 포토카드를 사진첩에 저장하면 ★20 · 🐾1,000 · 함께 찍힌 냥이 호감도 +3 (매일 KST 자정 리셋)' },
+  { icon: '🗂️', text: '사진첩은 월별 필터 칩(예: 2026년 12월)과 수채화 폴라로이드 그리드로 — 최대 120장까지 기기에만 저장되고, 가득 차면 오래된 사진부터 정리돼요.' },
+  { icon: '📸', text: '포토카드 모달 오른쪽 위 📖 사진첩 버튼 · 미션 게시판 · 의상실에서 사진첩을 바로 열 수 있어요.' },
+  { icon: '🛠️', text: '마을 「시설 강화」 간판이 수채화 공방 아트로 바뀌었어요 — 흰 사각 카드와 OPEN 배지를 없애 마을 배경과 한층 더 어우러져요.' }
 ];
 
 const { state: initialState, offlineReward: initialOffline } = loadState();
@@ -210,8 +218,20 @@ const app = {
     dataUrl: '',
     fileName: '',
     meta: null,
+    canvas: null,
+    saved: false,
     loading: false,
     error: '',
+    seq: 0
+  },
+  // v111 포토카드 사진첩(IndexedDB) 목록·월별 필터·크게 보기 상태
+  photoAlbum: {
+    items: [],
+    loading: false,
+    error: '',
+    monthFilter: 'all',
+    viewerId: '',
+    confirmDelete: false,
     seq: 0
   },
   // v99 존 DLC 전용 활동 UI 임시 상태 (모달 안에서만 살아 있고 닫으면 정리)
@@ -1215,7 +1235,7 @@ function showMagicNote(msg) {
   }, 2400);
 }
 
-function openRewardModal({ hero = '✦', title, desc, stars = 0, jelly = 0, energy = 0, hearts = 0, badge = '', btnText = '확인' }) {
+function openRewardModal({ hero = '✦', title, desc, stars = 0, jelly = 0, energy = 0, hearts = 0, badge = '', btnText = '확인', thenOpen = '' }) {
   app.modal = {
     type: 'reward',
     hero,
@@ -1226,7 +1246,8 @@ function openRewardModal({ hero = '✦', title, desc, stars = 0, jelly = 0, ener
     energy,
     hearts,
     badge,
-    btnText
+    btnText,
+    thenOpen
   };
 }
 
@@ -2770,8 +2791,37 @@ function renderModal() {
       memo: app.photoCard.memo,
       dataUrl: app.photoCard.dataUrl,
       canShare: isPhotoShareSupported(),
-      floorName: (HOUSE_FLOORS.find(f => f.id === app.activeFloor) || HOUSE_FLOORS[0]).shortName
+      floorName: (HOUSE_FLOORS.find(f => f.id === app.activeFloor) || HOUSE_FLOORS[0]).shortName,
+      albumCount: app.state.photoAlbumMeta?.totalPhotos || 0,
+      saved: !!app.photoCard.saved
     });
+  } else if (m.type === 'photo-album') {
+    modalRoot.innerHTML = renderPhotoAlbumModal(app.state, {
+      items: app.photoAlbum.items,
+      loading: app.photoAlbum.loading,
+      error: app.photoAlbum.error,
+      monthFilter: app.photoAlbum.monthFilter
+    });
+  } else if (m.type === 'photo-viewer') {
+    const viewerId = app.photoAlbum.viewerId;
+    const idx = app.photoAlbum.items.findIndex(x => x.id === viewerId);
+    const item = idx >= 0 ? app.photoAlbum.items[idx] : null;
+    if (item) {
+      modalRoot.innerHTML = renderPhotoViewerModal(app.state, item, {
+        confirmDelete: app.photoAlbum.confirmDelete,
+        canShare: isPhotoShareSupported(),
+        index: idx,
+        total: app.photoAlbum.items.length
+      });
+    } else {
+      app.modal = { type: 'photo-album' };
+      modalRoot.innerHTML = renderPhotoAlbumModal(app.state, {
+        items: app.photoAlbum.items,
+        loading: app.photoAlbum.loading,
+        error: app.photoAlbum.error,
+        monthFilter: app.photoAlbum.monthFilter
+      });
+    }
   } else if (m.type === 'weather-guide') {
     modalRoot.innerHTML = renderWeatherGuideModal(app.state, { asmrMode: app.asmrMode });
   } else if (m.type === 'facility-upgrade') {
@@ -2843,6 +2893,8 @@ async function refreshPhotoCard() {
     app.photoCard.dataUrl = res.dataUrl;
     app.photoCard.fileName = res.meta.fileName;
     app.photoCard.meta = res.meta;
+    app.photoCard.canvas = res.canvas;
+    app.photoCard.saved = false;
     app.photoCard.loading = false;
     app.photoCard.error = '';
     setPhotoCardLoadingUi(false);
@@ -2887,6 +2939,208 @@ async function sharePhotoCard() {
     if (!err || err.name !== 'AbortError') {
       showToast('공유를 완료하지 못했어요. PNG 저장을 이용해 주세요.');
     }
+  }
+}
+
+// ===== v111 포토카드 사진첩(앨범) · 오늘의 사진 추억 보상 =====
+function makeScaledJpegDataUrl(sourceCanvas, maxSide, quality) {
+  const sw = sourceCanvas.width || 1;
+  const sh = sourceCanvas.height || 1;
+  const sc = Math.min(1, maxSide / Math.max(sw, sh));
+  const w = Math.max(1, Math.round(sw * sc));
+  const h = Math.max(1, Math.round(sh * sc));
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#FFFBF3';
+  ctx.fillRect(0, 0, w, h);
+  ctx.imageSmoothingEnabled = true;
+  if ('imageSmoothingQuality' in ctx) ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(sourceCanvas, 0, 0, w, h);
+  return c.toDataURL('image/jpeg', quality);
+}
+
+function loadDataUrlImage(src) {
+  return new Promise((resolve) => {
+    if (!src || typeof Image === 'undefined') { resolve(null); return; }
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => resolve(null);
+    img.src = src;
+  });
+}
+
+async function openPhotoAlbum() {
+  const seq = ++app.photoAlbum.seq;
+  app.photoAlbum.loading = true;
+  app.photoAlbum.error = '';
+  app.photoAlbum.viewerId = '';
+  app.photoAlbum.confirmDelete = false;
+  app.modal = { type: 'photo-album' };
+  renderModal();
+  try {
+    const items = await photoAlbumList();
+    if (seq !== app.photoAlbum.seq) return;
+    app.photoAlbum.items = items;
+    app.photoAlbum.loading = false;
+    app.photoAlbum.error = '';
+    // 사진 수를 state.photoAlbumMeta.totalPhotos 와 동기화 (기기 저장소 기준)
+    if (!app.state.photoAlbumMeta) app.state.photoAlbumMeta = { version: 1, totalPhotos: 0, lastRewardDateKey: '', rewardCount: 0 };
+    if (app.state.photoAlbumMeta.totalPhotos !== items.length) {
+      app.state.photoAlbumMeta.totalPhotos = items.length;
+      saveState(app.state);
+    }
+    if (app.photoAlbum.monthFilter !== 'all' && !items.some(it => it.monthKey === app.photoAlbum.monthFilter)) {
+      app.photoAlbum.monthFilter = 'all';
+    }
+    if (app.modal && app.modal.type === 'photo-album') renderModal();
+  } catch (err) {
+    if (seq !== app.photoAlbum.seq) return;
+    app.photoAlbum.loading = false;
+    app.photoAlbum.error = '사진첩 저장소를 열지 못했어요. 잠시 후 다시 시도해 주세요.';
+    if (app.modal && app.modal.type === 'photo-album') renderModal();
+  }
+}
+
+let photoAlbumSaving = false;
+async function saveCurrentPhotoToAlbum() {
+  if (photoAlbumSaving || app.photoCard.saved) return;
+  if (!app.photoCard.canvas || !app.photoCard.dataUrl || app.photoCard.loading) {
+    showToast('포토카드를 그리는 중이에요. 잠시 후 다시 눌러 주세요.');
+    return;
+  }
+  photoAlbumSaving = true;
+  try {
+    const canvas = app.photoCard.canvas;
+    const meta = app.photoCard.meta || {};
+    const now = Date.now();
+    const dateKey = getPhotoDateKey(now);
+    const bonus = getCurrentWeatherBonus();
+    const thumb = makeScaledJpegDataUrl(canvas, PHOTO_THUMB_MAX_SIDE, PHOTO_THUMB_QUALITY);
+    const full = makeScaledJpegDataUrl(canvas, 1350, PHOTO_FULL_QUALITY);
+    const record = buildPhotoAlbumRecord({
+      createdAt: now,
+      dateKey,
+      floorId: app.activeFloor,
+      floorName: meta.floorShortName || meta.floorName || '',
+      frame: app.photoCard.frame,
+      memo: app.photoCard.memo,
+      catIds: Array.isArray(meta.catIds) ? meta.catIds : [],
+      weatherKey: bonus.key,
+      weatherIcon: bonus.icon,
+      weatherLabel: `${bonus.icon} ${bonus.name}`,
+      thumb,
+      full
+    });
+    const res = await photoAlbumAdd(record, { max: PHOTO_ALBUM_MAX_PHOTOS });
+    const total = res.total;
+    app.photoCard.saved = true;
+    if (!app.state.photoAlbumMeta) app.state.photoAlbumMeta = { version: 1, totalPhotos: 0, lastRewardDateKey: '', rewardCount: 0 };
+    app.state.photoAlbumMeta.totalPhotos = total;
+    const reward = claimDailyPhotoMemoryReward(app.state, { dateKey, catIds: record.catIds, now });
+    app.state.photoAlbumMeta.totalPhotos = total;
+    saveState(app.state);
+    logUserActivity('photo', reward.ok
+      ? `포토카드 사진첩에 저장 · 오늘의 추억 완성! (★${reward.stars} · 🐾${formatNum(reward.jelly)})`
+      : `포토카드 사진첩에 저장 (총 ${total}장)`);
+    if (reward.ok) {
+      audio.fanfare();
+      const catTxt = reward.catIds.length
+        ? ` 함께 찍힌 냥이 ${reward.catIds.length}마리 호감도 +${reward.affection}${reward.leveledUp.length ? ' · 호감도 레벨업!' : ''}`
+        : '';
+      openRewardModal({
+        hero: '📷',
+        badge: '오늘의 사진 추억',
+        title: '오늘의 추억 완성!',
+        desc: `사진첩에 오늘의 첫 추억을 차곡차곡 넣었어요.${catTxt}`,
+        stars: reward.stars,
+        jelly: reward.jelly,
+        btnText: '사진첩 보기',
+        thenOpen: 'photo-album'
+      });
+      render();
+    } else {
+      audio.chime();
+      showToast(`📖 사진첩에 저장했어요! (총 ${total}장)`);
+      renderModal();
+    }
+  } catch (err) {
+    console.warn('사진첩 저장 실패:', err);
+    audio.miss();
+    showToast('사진첩에 저장하지 못했어요. 잠시 후 다시 시도해 주세요.');
+  } finally {
+    photoAlbumSaving = false;
+  }
+}
+
+async function downloadPhotoAlbumItem(item) {
+  const src = item && (item.full || item.thumb);
+  if (!src) return false;
+  const img = await loadDataUrlImage(src);
+  if (!img) return false;
+  const c = document.createElement('canvas');
+  c.width = item.width || 1080;
+  c.height = item.height || 1350;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#FFFBF3';
+  ctx.fillRect(0, 0, c.width, c.height);
+  ctx.drawImage(img, 0, 0, c.width, c.height);
+  const a = document.createElement('a');
+  a.href = c.toDataURL('image/png');
+  a.download = `nyang-photo-${item.floorId || 'room'}-${item.dateKey || 'album'}-${String(item.id).slice(-4)}.png`;
+  a.rel = 'noopener';
+  a.style.display = 'none';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  return true;
+}
+
+async function sharePhotoAlbumItem(item) {
+  const src = item && (item.full || item.thumb);
+  if (!src) return;
+  try {
+    const blob = await (await fetch(src)).blob();
+    const file = new File([blob], `nyang-photo-${item.dateKey || 'album'}.png`, { type: 'image/png' });
+    const title = '냥이네 쉐어하우스 추억 포토카드';
+    const text = item.memo || '오늘의 아늑한 방 스냅샷';
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      await navigator.share({ files: [file], title, text });
+      audio.pop();
+    } else if (typeof navigator.share === 'function') {
+      await navigator.share({ title, text });
+      audio.pop();
+    } else {
+      showToast('이 브라우저에서는 공유를 쓸 수 없어요. PNG 다시 저장을 이용해 주세요.');
+    }
+  } catch (err) {
+    if (!err || err.name !== 'AbortError') {
+      showToast('공유를 완료하지 못했어요. PNG 다시 저장을 이용해 주세요.');
+    }
+  }
+}
+
+async function deletePhotoAlbumItem(id) {
+  if (!id) return;
+  try {
+    await photoAlbumRemove(id);
+    app.photoAlbum.items = app.photoAlbum.items.filter(x => x.id !== id);
+    if (!app.state.photoAlbumMeta) app.state.photoAlbumMeta = { version: 1, totalPhotos: 0, lastRewardDateKey: '', rewardCount: 0 };
+    app.state.photoAlbumMeta.totalPhotos = app.photoAlbum.items.length;
+    saveState(app.state);
+    app.photoAlbum.viewerId = '';
+    app.photoAlbum.confirmDelete = false;
+    if (app.photoAlbum.monthFilter !== 'all' && !app.photoAlbum.items.some(x => x.monthKey === app.photoAlbum.monthFilter)) {
+      app.photoAlbum.monthFilter = 'all';
+    }
+    app.modal = { type: 'photo-album' };
+    audio.pop();
+    showToast('🗑️ 추억 사진을 삭제했어요.');
+    renderModal();
+  } catch (err) {
+    console.warn('사진첩 삭제 실패:', err);
+    showToast('사진을 삭제하지 못했어요. 잠시 후 다시 시도해 주세요.');
   }
 }
 
@@ -4453,6 +4707,7 @@ document.addEventListener('pointerup', (e) => {
 // ===== 모달 닫기 헬퍼 =====
 function closeActiveModal() {
   if (!app.modal) return;
+  const thenOpen = app.modal.thenOpen || '';
   if (app.modal.type === 'cat-chat') {
     app.secretChats = {};
   }
@@ -4507,6 +4762,8 @@ function closeActiveModal() {
   }
   render();
   showNextStartupModal();
+  // v111: 오늘의 추억 보상 모달을 닫으면 사진첩을 바로 열어 준다
+  if (thenOpen === 'photo-album') openPhotoAlbum();
 }
 
 // ===== v100: 새 수집품 도감 등록 알림 =====
@@ -4903,10 +5160,81 @@ document.addEventListener('click', (e) => {
         app.photoCard.dataUrl = '';
         app.photoCard.fileName = '';
         app.photoCard.meta = null;
+        app.photoCard.canvas = null;
+        app.photoCard.saved = false;
         app.modal = { type: 'photo-card' };
         renderModal();
         refreshPhotoCard();
         return;
+
+      // ===== v111: 포토카드 사진첩(앨범) · 추억 보상 =====
+      case 'open-photo-album':
+        audio.pop();
+        openPhotoAlbum();
+        return;
+
+      case 'photo-save-album':
+        saveCurrentPhotoToAlbum();
+        return;
+
+      case 'filter-photo-month': {
+        audio.pop();
+        app.photoAlbum.monthFilter = btn.dataset.month || 'all';
+        renderModal();
+        return;
+      }
+
+      case 'open-photo-viewer': {
+        const pid = btn.dataset.photoId || '';
+        if (!app.photoAlbum.items.some(x => x.id === pid)) return;
+        audio.pop();
+        app.photoAlbum.viewerId = pid;
+        app.photoAlbum.confirmDelete = false;
+        app.modal = { type: 'photo-viewer' };
+        renderModal();
+        return;
+      }
+
+      case 'photo-viewer-back':
+        audio.pop();
+        app.photoAlbum.viewerId = '';
+        app.photoAlbum.confirmDelete = false;
+        app.modal = { type: 'photo-album' };
+        renderModal();
+        return;
+
+      case 'photo-viewer-delete':
+        audio.pop();
+        app.photoAlbum.confirmDelete = true;
+        renderModal();
+        return;
+
+      case 'photo-viewer-delete-cancel':
+        audio.pop();
+        app.photoAlbum.confirmDelete = false;
+        renderModal();
+        return;
+
+      case 'photo-viewer-delete-confirm':
+        deletePhotoAlbumItem(btn.dataset.photoId || app.photoAlbum.viewerId);
+        return;
+
+      case 'photo-viewer-download': {
+        const item = app.photoAlbum.items.find(x => x.id === app.photoAlbum.viewerId);
+        if (item) {
+          downloadPhotoAlbumItem(item).then(ok => {
+            if (ok) { audio.chime(); showToast('📸 사진을 PNG로 다시 저장했어요!'); }
+            else showToast('사진을 저장하지 못했어요.');
+          });
+        }
+        return;
+      }
+
+      case 'photo-viewer-share': {
+        const item = app.photoAlbum.items.find(x => x.id === app.photoAlbum.viewerId);
+        if (item) sharePhotoAlbumItem(item);
+        return;
+      }
 
       case 'cycle-weather-fx': {
         // v78: 시간 배지 클릭 → 날씨 연출 미리보기 순환 (자동·맑음·흐림·비·눈·노을·밤·끔)

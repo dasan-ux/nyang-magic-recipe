@@ -980,6 +980,7 @@ export function getPhotoCardInfo(state, floorId, options = {}) {
     floorId: snap.floor.id,
     floorName: snap.floor.name,
     floorShortName: snap.floor.shortName,
+    catIds: snap.cats.map(cat => cat.id),
     catNames: snap.cats.map(cat => getCatDisplayName(cat, state)),
     furnitureIds: snap.furniture.map(f => f.id),
     furniturePlacements: snap.furniture.map(f => ({
@@ -1073,6 +1074,7 @@ export async function renderRoomPhotoCard(state, floorId, options = {}) {
       floorId: snap.floor.id,
       floorName: snap.floor.name,
       floorShortName: snap.floor.shortName,
+      catIds: snap.cats.map(cat => cat.id),
       catNames: snap.cats.map(cat => getCatDisplayName(cat, state)),
       furnitureIds: snap.furniture.map(f => f.id),
       furniturePlacements: snap.furniture.map(f => ({
@@ -1103,6 +1105,8 @@ export function renderPhotoCardModal(m = {}) {
   const hasPreview = Boolean(m.dataUrl);
   const canShare = Boolean(m.canShare);
   const floorName = m.floorName || '';
+  const albumCount = m.albumCount != null ? Math.max(0, Number(m.albumCount) || 0) : null;
+  const saved = Boolean(m.saved);
 
   return `
     <div class="modal-backdrop" data-modal-backdrop="true">
@@ -1113,7 +1117,12 @@ export function renderPhotoCardModal(m = {}) {
             <h3>📸 오늘의 방 포토카드</h3>
             <div class="photo-modal-sub">${esc(floorName)}${floorName ? ' · ' : ''}수채화 엽서로 저장해 보세요</div>
           </div>
-          <button type="button" class="icon-close-btn" data-action="close-modal" aria-label="닫기">${icon('close')}</button>
+          <div class="photo-head-actions">
+            <button type="button" class="photo-album-btn" data-action="open-photo-album" title="포토카드 사진첩 열기">
+              <span>📖</span><span>사진첩</span>${albumCount != null ? `<em>${albumCount}</em>` : ''}
+            </button>
+            <button type="button" class="icon-close-btn" data-action="close-modal" aria-label="닫기">${icon('close')}</button>
+          </div>
         </div>
 
         <div class="photo-preview-wrap" id="photoPreviewWrap">
@@ -1144,17 +1153,20 @@ export function renderPhotoCardModal(m = {}) {
           <span class="photo-memo-count" id="photoMemoCount">${memo.length}/${PHOTO_CARD_MEMO_MAX}</span>
         </div>
 
-        <div class="photo-action-row ${canShare ? '' : 'is-single'}">
-          ${canShare ? `
-          <button type="button" class="mini-btn outline photo-share-btn" data-action="photo-share">
-            <span>📤</span><span>공유하기</span>
-          </button>` : ''}
-          <button type="button" class="mini-btn adopt photo-save-btn" data-action="photo-download">
+        <div class="photo-action-row ${canShare ? 'is-three' : 'is-two'}">
+          <button type="button" class="mini-btn adopt photo-album-save-btn ${saved ? 'is-saved' : ''}" data-action="photo-save-album" ${saved ? 'disabled' : ''}>
+            <span>${saved ? '✓' : '📖'}</span><span>${saved ? '앨범 저장됨' : '앨범에 저장'}</span>
+          </button>
+          <button type="button" class="mini-btn outline photo-save-btn" data-action="photo-download">
             <span>💾</span><span>PNG 저장</span>
           </button>
+          ${canShare ? `
+          <button type="button" class="mini-btn outline photo-share-btn" data-action="photo-share">
+            <span>📤</span><span>공유</span>
+          </button>` : ''}
         </div>
 
-        <div class="photo-hint">1080×1350 고해상도 엽서 PNG · 층 이름·함께 있는 냥이·날짜·메모가 함께 찍혀요</div>
+        <div class="photo-hint">1080×1350 고해상도 엽서 PNG · <b>앨범에 저장</b>하면 사진첩에 모이고, 오늘 첫 저장은 ★20 · 🐾1,000 · 호감도 +3 추억 보상!</div>
       </div>
     </div>
   `;

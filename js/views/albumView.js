@@ -15,6 +15,8 @@ import { renderZoneQuestBanner } from '../zoneQuests.js';
 import { renderDailyFavCard, renderAsmrControls } from './cozyView.js';
 // v110: 마법 시설 강화 진입 카드
 import { renderFacilityUpgradeEntry } from './facilityView.js';
+// v111: 포토카드 사진첩 진입 카드
+import { renderPhotoAlbumEntry } from './photoAlbumView.js';
 
 export function getReadyMissionCounts(state) {
   const dailyClaimed = state.daily?.claimedQuests || [];
@@ -310,6 +312,9 @@ function renderDailyQuests(state, ctx = {}) {
 
     <!-- v110: 마법 시설 강화 진입 카드 -->
     ${renderFacilityUpgradeEntry(state)}
+
+    <!-- v111: 포토카드 사진첩 진입 카드 -->
+    ${renderPhotoAlbumEntry(state)}
 
     <div class="db-panel db-mission-panel">
       <div class="db-sec-head">

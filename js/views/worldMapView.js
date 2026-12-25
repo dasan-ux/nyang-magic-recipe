@@ -783,13 +783,11 @@ export function renderWorldMap(ctx) {
           </div>
         </button>
 
-        <!-- 2-2) v110: 마법 시설 강화 입구 (가마솥과 방명록 사이 빈 잔디) -->
+        <!-- 2-2) v110: 마법 시설 강화 입구 (가마솥과 방명록 사이 빈 잔디) — v111: 수채화 공방 아트로 마감 -->
         <button type="button" class="wm-landmark wm-facility-spot"
-                style="left:1110px; top:985px;"
                 data-action="open-facility-upgrade" aria-label="마법 시설 강화 열기">
           <div class="wm-spot-building facility-bldg">
-            <div class="wm-bldg-icon">⚒️</div>
-            <span class="wm-facility-lv" title="총 시설 레벨 ${facTotalLv} · 강화 ${facTotalUp}회">${facTotalUp > 0 ? `강화 ${facTotalUp}회` : 'OPEN'}</span>
+            ${facTotalUp > 0 ? `<span class="wm-facility-lv" title="총 시설 레벨 ${facTotalLv} · 강화 ${facTotalUp}회">강화 ${facTotalUp}회</span>` : ''}
           </div>
           <div class="wm-spot-label">
             <strong>시설 강화</strong>

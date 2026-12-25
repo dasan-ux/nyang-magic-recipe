@@ -363,6 +363,7 @@ export function renderCatsView(ctx) {
       <div class="compact-view-head">
         <h2>함께 사는 고양이 <span>${ownedList.length}/${CATS.length}</span></h2>
         <div class="cvh-right">
+          <button type="button" class="ls-entry-chip" data-action="open-photo-album">📖 사진첩</button>
           <button type="button" class="ls-entry-chip" data-action="open-limited-shop">✨ 한정 상점</button>
           <span class="cvh-pill">의상 수집 ${ownedTypesCount}/${totalCostumes}</span>
         </div>

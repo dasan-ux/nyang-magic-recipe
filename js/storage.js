@@ -23,6 +23,8 @@ import { sanitizeZoneQuestsState } from './zoneQuests.js';
 import {
   sanitizeFacilityLevels, createDefaultFacilityLevels, getFacilityEnergyRecoveryReduction
 } from './facilityUpgrade.js';
+// v111: 포토카드 앨범 메타(총 사진 수 · 오늘의 추억 보상 기록)
+import { sanitizePhotoAlbumMeta, createDefaultPhotoAlbumMeta } from './photoAlbum.js';
 
 const SAVE_KEY = 'nyang_attic_save_v1';
 export const MAX_OFFLINE_SEC = 4 * 3600; // v74: 오프라인 보상 최대 누적 4시간(14,400초)
@@ -395,6 +397,8 @@ export function sanitizeLoadedState(parsed) {
     catExp: { ...base.catExp, ...(parsed.catExp || {}) },
     // v110: 마법 시설 레벨업 (구세이브는 모든 시설 Lv.1 기본값으로 안전 병합)
     facilityLevels: sanitizeFacilityLevels(parsed.facilityLevels),
+    // v111: 포토카드 앨범 메타 (구세이브는 빈 앨범 기본값으로 안전 병합)
+    photoAlbumMeta: sanitizePhotoAlbumMeta(parsed.photoAlbumMeta),
     // v109: 고양이별 하트 호감도 XP · 오늘의 부탁 · 날씨 손님 (구세이브는 안전한 기본값으로 병합)
     catAffection: { ...base.catAffection, ...sanitizeCatAffection(parsed.catAffection, VALID_CAT_IDS) },
     dailyFavRequest: sanitizeDailyFavRequest(parsed.dailyFavRequest),
@@ -440,6 +444,7 @@ export function createInitialState() {
     ownedCats: ['mochi'],
     catExp: { mochi: 0 },
     facilityLevels: createDefaultFacilityLevels(),
+    photoAlbumMeta: createDefaultPhotoAlbumMeta(),
     catAffection: { mochi: 0 },
     dailyFavRequest: createDefaultDailyFavRequest(''),
     weatherGuest: createDefaultWeatherGuestState(''),

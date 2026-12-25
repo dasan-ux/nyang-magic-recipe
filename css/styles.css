@@ -13641,28 +13641,45 @@ body.room-split-open .wm-top-chips { display: none; }
 }
 
 /* ===== v110: ⚒️ 마법 시설 레벨업 (가마솥·셰어하우스·오락실·4개 존 대표 시설) ===== */
-/* 마을 입구 랜드마크 (가마솥과 방명록 사이 빈 잔디) */
-.wm-facility-spot { --wm-lift: 16px; }
-.wm-facility-spot .wm-spot-label { margin-top: -18px; padding: 5px 14px 6px; }
-.wm-facility-spot .wm-spot-label strong { font-size: 15px; }
+/* 마을 입구 랜드마크 (가마솥과 방명록 사이 빈 잔디) — v111: 투명 배경 수채화 공방 아트로 마감 */
+.wm-facility-spot { --wm-lift: 16px; left: 1114px; top: 973px; }
+.wm-facility-spot .wm-spot-label { margin-top: -14px; padding: 4px 12px 5px; }
+.wm-facility-spot .wm-spot-label strong { font-size: 14px; }
+.wm-facility-spot .wm-spot-label small { font-size: 10px; }
 .wm-spot-building.facility-bldg {
-  width: 118px;
-  height: 104px;
+  width: 144px;
+  height: 108px;
   min-height: 0;
   padding: 0;
-  border-radius: 22px;
-  border: 2.5px solid #A87B56;
-  background: linear-gradient(180deg, #FFF8EC 0%, #F0D9B4 100%);
-  box-shadow: 0 10px 20px rgba(55, 38, 22, 0.22), 0 4px 0 #8F6543;
+  border: none;
+  border-radius: 0;
+  background: url('../assets/world/facility-workshop.webp') center bottom / contain no-repeat transparent;
+  box-shadow: none;
   overflow: visible;
-  gap: 2px;
+  filter: drop-shadow(0 8px 10px rgba(55, 35, 20, 0.2));
 }
-.facility-bldg .wm-bldg-icon { font-size: 42px; margin-top: 0; filter: drop-shadow(0 2px 0 rgba(90, 56, 32, 0.18)); }
+@media (min-width: 821px) {
+  .wm-facility-spot { left: 1138px; top: 975px; }
+  .wm-facility-spot .wm-spot-label { margin-top: -16px; padding: 5px 14px 6px; }
+  .wm-facility-spot .wm-spot-label strong { font-size: 15px; }
+  .wm-facility-spot .wm-spot-label small { font-size: 11px; }
+  .wm-spot-building.facility-bldg { width: 184px; height: 140px; }
+}
+@media (max-width: 380px) {
+  .wm-spot-building.facility-bldg { width: 136px; height: 102px; }
+}
+@media (max-width: 340px) {
+  .wm-spot-building.facility-bldg { width: 120px; height: 90px; }
+  .wm-facility-spot .wm-spot-label { padding: 3px 9px 4px; }
+  .wm-facility-spot .wm-spot-label strong { font-size: 13px; }
+  .wm-facility-spot .wm-spot-label small { font-size: 9px; }
+}
+.facility-bldg .wm-bldg-icon { display: none; }
 .wm-facility-lv {
   position: absolute;
-  top: -10px;
-  right: -8px;
-  padding: 2px 8px;
+  top: 4px;
+  right: 6px;
+  padding: 2px 9px;
   border-radius: 999px;
   background: linear-gradient(180deg, #FFF1C9 0%, #F3CE7A 100%);
   border: 2px solid #A6742A;
@@ -13671,6 +13688,7 @@ body.room-split-open .wm-top-chips { display: none; }
   font-weight: 800;
   white-space: nowrap;
   box-shadow: 0 2px 0 rgba(90, 56, 32, 0.25);
+  z-index: 3;
 }
 
 /* 시설 강화 모달 */
@@ -13775,4 +13793,186 @@ body.room-split-open .wm-top-chips { display: none; }
   .fu-card-title strong { font-size: 11.5px; }
   .fu-btn { font-size: 11px; }
   .fu-effects li { font-size: 10px; padding: 1px 6px; }
+}
+
+/* ===== v111: 📖 포토카드 사진첩(앨범) · 오늘의 사진 추억 보상 ===== */
+/* 포토카드 모달 상단 📖 사진첩 버튼 · 3버튼 액션 행 */
+.photo-head-actions { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; }
+.photo-album-btn {
+  display: inline-flex; align-items: center; gap: 4px;
+  height: 34px; padding: 0 10px; border-radius: 11px;
+  border: 1.5px solid #D9B48A; background: #FFF7E8; color: #6C5242;
+  font-family: inherit; font-size: 11.5px; font-weight: 800; cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.photo-album-btn:active { transform: translateY(1px); }
+.photo-album-btn em {
+  font-style: normal; font-size: 10px; font-weight: 800;
+  padding: 1px 5px; border-radius: 999px; background: #FFE9C7; color: #96561B;
+}
+.photo-action-row.is-three { grid-template-columns: 1.4fr 1fr 0.8fr; }
+.photo-action-row.is-two { grid-template-columns: 1.35fr 1fr; }
+.photo-action-row.is-three .mini-btn { font-size: 12.5px; gap: 3px; }
+.photo-action-row .photo-album-save-btn.is-saved { opacity: 0.85; filter: saturate(0.75); }
+.photo-hint b { color: #8B5E3C; }
+@media (max-width: 360px) {
+  .photo-action-row.is-three { grid-template-columns: 1.35fr 1fr 0.75fr; }
+  .photo-action-row.is-three .mini-btn { font-size: 11px; gap: 2px; }
+  .photo-album-btn { padding: 0 8px; font-size: 10.5px; }
+}
+
+/* 사진첩 모달 */
+.modal-card.photo-album-modal {
+  width: min(620px, 100%);
+  max-width: 620px;
+  max-height: min(calc(100dvh - 80px), 820px);
+  display: flex;
+  flex-direction: column;
+  padding: 14px 14px 10px;
+  border-radius: 22px;
+  border: 3px solid #8A5D38;
+  outline: 2px solid #5B391E;
+  background: linear-gradient(180deg, #FFFDF8 0%, #FBF2E2 100%);
+  text-align: left;
+}
+.pa-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.pa-title { min-width: 0; }
+.pa-title .modal-top-badge { margin-bottom: 4px; background: #FFE9C7; color: #96561B; border: 1px solid #EBC58E; }
+.pa-title h3 { margin: 0 0 2px; font-size: 19px; color: #5A3820; }
+.pa-sub { font-size: 11.5px; font-weight: 700; color: #8B6A52; }
+.pa-sub strong { color: #8B5E3C; }
+.pa-head-btns { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; }
+.pa-camera-btn {
+  display: inline-flex; align-items: center; gap: 4px; height: 32px; padding: 0 10px;
+  border-radius: 11px; border: 1.5px solid #C9A37D; background: #FFF7E8; color: #6C5242;
+  font-family: inherit; font-size: 11.5px; font-weight: 800; cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.pa-camera-btn:active { transform: translateY(1px); }
+.pa-head .icon-close-btn { border-color: #C9A37D; background: #FFF7E8; color: #5F4334; }
+.pa-reward-banner {
+  display: flex; align-items: center; gap: 8px; margin: 8px 0;
+  padding: 7px 10px; border-radius: 13px; border: 1.5px solid #E4C18F;
+  background: linear-gradient(180deg, #FFF8E9 0%, #F9E7C4 100%);
+}
+.pa-reward-banner.is-done { border-color: #B9CBA0; background: linear-gradient(180deg, #F7FBEF 0%, #E8F1D6 100%); }
+.pa-reward-ico {
+  flex: 0 0 auto; width: 28px; height: 28px; border-radius: 50%;
+  display: inline-flex; align-items: center; justify-content: center;
+  background: #FFF3D8; border: 1.5px solid #E0BE8C; font-size: 15px;
+}
+.pa-reward-banner.is-done .pa-reward-ico { background: #EAF2DC; border-color: #B9CBA0; color: #5A6B3A; font-weight: 900; }
+.pa-reward-text { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.pa-reward-text strong { font-size: 11.5px; color: #7A4A1D; }
+.pa-reward-text small { font-size: 10.5px; font-weight: 600; color: #7E6248; line-height: 1.35; word-break: keep-all; }
+.pa-month-chips { display: flex; gap: 5px; overflow-x: auto; padding: 1px 1px 6px; scrollbar-width: thin; }
+.pa-month-chip {
+  flex: 0 0 auto; display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 10px;
+  border-radius: 999px; border: 1.5px solid #D9B48A; background: #FFFBF3; color: #6C5242;
+  font-family: inherit; font-size: 11px; font-weight: 800; cursor: pointer; white-space: nowrap;
+  -webkit-tap-highlight-color: transparent;
+}
+.pa-month-chip em { font-style: normal; font-size: 10px; color: #A08468; }
+.pa-month-chip.active { border-color: #8A5D38; background: #FFEED6; color: #5A3820; box-shadow: 0 2px 0 rgba(120, 88, 62, 0.22); }
+.pa-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 2px 2px 6px; }
+.pa-month-head { display: flex; align-items: baseline; justify-content: space-between; margin: 2px 2px 6px; }
+.pa-month-head strong { font-size: 12.5px; color: #5A3820; }
+.pa-month-head small { font-size: 10px; font-weight: 700; color: #8A725C; }
+.pa-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; }
+.pa-photo-card {
+  display: flex; flex-direction: column; gap: 5px; padding: 6px 6px 7px;
+  border-radius: 12px; border: 1.5px solid #D9B48A; background: #FFFBF3;
+  box-shadow: 0 2px 0 rgba(95, 67, 52, 0.12); cursor: pointer; font-family: inherit;
+  text-align: left; min-width: 0; -webkit-tap-highlight-color: transparent;
+  transition: transform 0.12s ease;
+}
+.pa-photo-card:active { transform: scale(0.98); }
+.pa-photo-frame {
+  position: relative; display: block; border-radius: 8px; overflow: hidden;
+  background: #F3E6D2; border: 2px solid #C9A37D; aspect-ratio: 4 / 5;
+}
+.pa-photo-card.pa-frame-sakura .pa-photo-frame { border-color: #E2A2B9; }
+.pa-photo-card.pa-frame-night .pa-photo-frame { border-color: #8E86C4; }
+.pa-photo-frame img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.pa-photo-weather {
+  position: absolute; top: 4px; left: 4px; padding: 1px 5px; border-radius: 999px;
+  background: rgba(255, 250, 240, 0.9); border: 1px solid rgba(140, 100, 68, 0.3);
+  font-size: 9px; font-weight: 800; color: #6C5242; white-space: nowrap;
+}
+.pa-photo-meta { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.pa-photo-date { display: flex; align-items: baseline; gap: 4px; font-size: 11px; font-weight: 800; color: #5A3820; }
+.pa-photo-date small { font-size: 9.5px; font-weight: 700; color: #8A725C; }
+.pa-photo-cats { margin-left: auto; font-size: 9.5px; font-weight: 800; color: #A66B45; white-space: nowrap; }
+.pa-photo-sub { font-size: 9.5px; font-weight: 700; color: #8A725C; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pa-photo-memo { font-size: 10px; font-weight: 700; color: #6C5242; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pa-loading, .pa-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 26px 14px; text-align: center; color: #7A5A42; }
+.pa-loading-ico, .pa-empty-ico { font-size: 30px; }
+.pa-loading span:last-child { font-size: 12px; font-weight: 800; }
+.pa-empty strong { font-size: 13.5px; color: #5A3820; }
+.pa-empty p { margin: 0; font-size: 11px; line-height: 1.5; color: #7A5F48; word-break: keep-all; }
+.pa-empty-btn { margin-top: 4px; }
+.pa-foot { margin-top: 4px; font-size: 9.5px; font-weight: 600; color: #9A7E64; text-align: center; line-height: 1.4; }
+
+/* 사진 크게 보기 모달 */
+.modal-card.photo-viewer-modal {
+  width: min(460px, 100%);
+  max-width: 460px;
+  max-height: min(calc(100dvh - 80px), 840px);
+  overflow-y: auto;
+  padding: 12px 12px 10px;
+  border-radius: 22px;
+  border: 3px solid #8A5D38;
+  outline: 2px solid #5B391E;
+  background: linear-gradient(180deg, #FFFDF8 0%, #FBF2E2 100%);
+  text-align: left;
+}
+.pv-head { display: flex; align-items: flex-start; gap: 8px; margin-bottom: 8px; }
+.pv-back-btn {
+  flex: 0 0 auto; display: inline-flex; align-items: center; gap: 2px; height: 30px; padding: 0 8px 0 4px;
+  border-radius: 10px; border: 1.5px solid #D9B48A; background: #FFF7E8; color: #6C5242;
+  font-family: inherit; font-size: 11px; font-weight: 800; cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.pv-back-btn .ui-svg { width: 15px; height: 15px; }
+.pv-title { flex: 1 1 auto; min-width: 0; }
+.pv-title .modal-top-badge { margin-bottom: 3px; background: #FFE9C7; color: #96561B; border: 1px solid #EBC58E; }
+.pv-title h3 { margin: 0 0 1px; font-size: 16px; color: #5A3820; }
+.pv-sub { font-size: 10.5px; font-weight: 700; color: #8B6A52; }
+.pv-head .icon-close-btn { flex: 0 0 auto; border-color: #C9A37D; background: #FFF7E8; color: #5F4334; }
+.pv-photo-wrap {
+  border-radius: 14px; overflow: hidden; border: 3px solid #C9A37D; background: #F3E6D2;
+  box-shadow: 0 8px 18px rgba(58, 40, 24, 0.22); max-width: 228px; margin: 0 auto;
+}
+.pv-photo-wrap.pa-frame-sakura { border-color: #E2A2B9; }
+.pv-photo-wrap.pa-frame-night { border-color: #8E86C4; }
+.pv-photo { display: block; width: 100%; height: auto; aspect-ratio: 4 / 5; object-fit: contain; }
+.pv-meta-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; margin: 9px 0 7px; }
+.pv-meta { display: flex; flex-direction: column; gap: 1px; padding: 5px 8px; border-radius: 10px; border: 1.5px solid #E4CDAF; background: #FFFCF5; min-width: 0; }
+.pv-meta span { font-size: 9.5px; font-weight: 700; color: #8A725C; }
+.pv-meta strong { font-size: 11.5px; color: #4A2C14; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pv-meta:last-child { grid-column: span 2; }
+.pv-meta strong.pv-memo { white-space: normal; word-break: keep-all; }
+.pv-action-row { display: grid; grid-template-columns: 1fr 1fr 1.5fr; gap: 7px; }
+.pv-action-row.is-two { grid-template-columns: 1fr 1.6fr; }
+.pv-action-row .mini-btn { height: 40px; font-size: 12px; display: inline-flex; align-items: center; justify-content: center; gap: 4px; }
+.pv-delete-btn { color: #A3482E; border-color: #E0B4A4 !important; }
+.pv-delete-confirm { display: flex; flex-direction: column; gap: 7px; padding: 8px 10px; border-radius: 12px; border: 1.5px solid #E0B4A4; background: #FFF1EC; }
+.pvd-text { font-size: 11px; font-weight: 800; color: #A3482E; word-break: keep-all; }
+.pvd-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+.pvd-btns .mini-btn { height: 36px; font-size: 12px; }
+.mini-btn.danger { background: linear-gradient(180deg, #E2725B 0%, #C9523C 100%); color: #FFF8F0; border-color: #A63D2A; }
+.pv-hint { margin-top: 7px; font-size: 10px; font-weight: 600; color: #8B6A52; text-align: center; }
+
+@media (max-width: 700px) {
+  .modal-card.photo-album-modal { max-height: calc(100dvh - 80px - env(safe-area-inset-top, 0px)); padding: 12px 10px 8px; }
+}
+@media (max-width: 560px) {
+  .pa-grid { grid-template-columns: repeat(2, 1fr); }
+}
+@media (max-width: 360px) {
+  .pa-grid { gap: 7px; }
+  .pa-photo-date { font-size: 10px; }
+  .pv-photo-wrap { max-width: 196px; }
+  .pv-meta-grid { grid-template-columns: 1fr; }
+  .pv-meta:last-child { grid-column: auto; }
 }

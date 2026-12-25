@@ -1,5 +1,5 @@
-const CACHE_NAME = 'nyang-magic-recipe-v110';
-// v110: 마법 시설 레벨업 — 가마솥·셰어하우스·오락실·4개 존 대표 시설 Lv.1~10 강화 모달 · 수익/최대 에너지/회복 주기/존 보상 연결. 구버전 캐시는 activate에서 삭제된다.
+const CACHE_NAME = 'nyang-magic-recipe-v111';
+// v111: 포토카드 앨범(사진첩) · 오늘의 사진 추억 보상 · 마을 시설 강화 수채화 공방 아트 마감. 구버전 캐시는 activate에서 삭제된다.
 const ASSETS = [
   './',
   './index.html',
@@ -14,6 +14,7 @@ const ASSETS = [
   './js/limitedShop.js',
   './js/dailyBoard.js',
   './js/photoCard.js',
+  './js/photoAlbum.js',
   './js/weatherSky.js',
   './js/worldCats.js',
   './js/zones.js',
@@ -21,6 +22,7 @@ const ASSETS = [
   './js/cozyLife.js',
   './js/facilityUpgrade.js',
   './js/views/facilityView.js',
+  './js/views/photoAlbumView.js',
   './js/zoneActivities.js',
   './js/zoneCodex.js',
   './js/zoneEvents.js',
@@ -105,6 +107,7 @@ const ASSETS = [
   './assets/world/spot-board.webp',
   './assets/world/spot-bench.webp',
   './assets/world/spot-guestbook.webp',
+  './assets/world/facility-workshop.webp',
   './assets/world/guestbook-bg.webp',
   './assets/world/village-bg.webp',
   './assets/world/bg-sharehouse.webp',

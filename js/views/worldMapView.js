@@ -326,6 +326,9 @@ export function renderZoneStrips(state, renderNow = Date.now(), renderedRects = 
     .join('');
 }
 
+// v115: 존 메뉴 타일 아이콘 — 이모지 대신 라인 SVG(icon())
+const ZONE_TILE_ICON = { lab: 'flask', tent: 'tent', karaoke: 'mic', arcade: 'gamepad' };
+
 // 존 관리 패널 (모달): 시설 구매/교체 · 꾸미기 · 고양이 배치
 export function renderZonePanelModal(state, zoneId) {
   const zone = getZoneById(zoneId);
@@ -371,12 +374,12 @@ export function renderZonePanelModal(state, zoneId) {
         <div class="zp-menu zp-menu-three" role="group" aria-label="${zone.name} 기능 메뉴">
           ${actInfo ? `
           <button type="button" class="zp-tile zp-tile-main" data-action="open-zone-activity" data-zone="${zone.id}">
-            <span class="zp-tile-ico" aria-hidden="true">${actInfo.icon}</span>
+            <span class="zp-tile-ico" aria-hidden="true">${icon(ZONE_TILE_ICON[zone.id] || 'sparkle')}</span>
             <span class="zp-tile-text"><strong>활동</strong><small>${actInfo.chipLabel}</small></span>
             ${actBadge ? `<span class="zp-tile-badge ${actBadge.tone}">${actBadge.text}</span>` : ''}
           </button>` : ''}
           <button type="button" class="zp-tile" data-action="open-zone-quest" data-zone="${zone.id}">
-            <span class="zp-tile-ico" aria-hidden="true">📜</span>
+            <span class="zp-tile-ico" aria-hidden="true">${icon('scroll')}</span>
             <span class="zp-tile-text"><strong>스토리</strong><small>${qSum ? `마스코트 ${qSum.claimedCount}/${qSum.total}${qSum.readyCount ? ` · 보상 ${qSum.readyCount}` : ''}` : '마스코트 이야기'}</small></span>
             ${qSum && qSum.readyCount > 0 ? '<span class="zp-tile-badge ready">!</span>' : ''}
           </button>
@@ -395,13 +398,13 @@ export function renderZonePanelModal(state, zoneId) {
         </div>
         <div class="zone-panel-body">
           ${menuHtml}
-          <h4>🏗️ 시설 (슬롯마다 2종 중 택1 · 보유한 시설은 무료로 교체)</h4>
+          <h4>${icon('hammer')} 시설 <small class="zp-h4-sub">(슬롯마다 2종 중 선택 · 보유 시설은 무료 교체)</small></h4>
           ${zone.facilities.map(slot => `
             <div class="zone-slot-group">
               <div class="zone-slot-group-name">${zoneIconHtml(slot.img, slot.icon, 'zone-group-ico')} ${slot.name}</div>
               ${slot.options.map(opt => optionCard('facility', slot, opt, items[slot.id], ownedItems)).join('')}
             </div>`).join('')}
-          <h4>🎨 꾸미기 (벽·바닥 장식)</h4>
+          <h4>${icon('decor')} 꾸미기 <small class="zp-h4-sub">(벽·바닥 장식)</small></h4>
           ${zone.decor.map(slot => `
             <div class="zone-slot-group">
               <div class="zone-slot-group-name">${zoneIconHtml(slot.img, slot.icon, 'zone-group-ico')} ${slot.name}</div>
@@ -498,14 +501,14 @@ export function renderWorldDrawer(ctx) {
       <div class="snack-drawer-header">
         <span>${icon('decor')} <strong>${currentFloorObj.shortName}</strong> 인테리어 <small>${state.ownedFurniture.length}/${FURNITURE.length}</small></span>
         <div class="drawer-head-right">
-          <button type="button" class="mini-btn outline reset-pos-btn" data-action="reset-furn-positions" title="이 층의 가구 위치·크기·회전을 기본값으로 되돌리기">↺ 위치 초기화</button>
+          <button type="button" class="mini-btn outline reset-pos-btn" data-action="reset-furn-positions" title="이 층의 가구 위치·크기·회전을 기본값으로 되돌리기">${icon('refresh')} 위치 초기화</button>
           ${previewFurnId ? `<button type="button" class="mini-btn outline" data-action="cancel-preview-furn">미리보기 끄기</button>` : ''}
           <button type="button" class="icon-close-btn" data-action="toggle-decor" aria-label="닫기">${icon('close')}</button>
         </div>
       </div>
       <div class="cat-pills-scroll" role="tablist">
-        <button type="button" class="cat-pill ls-entry-pill" data-action="open-limited-shop">✨ 오늘의 한정</button>
-        <button type="button" class="cat-pill fu-entry-pill" data-action="open-facility-upgrade">⚒️ 시설 강화</button>
+        <button type="button" class="cat-pill ls-entry-pill" data-action="open-limited-shop">${icon('sparkle')} 오늘의 한정</button>
+        <button type="button" class="cat-pill fu-entry-pill" data-action="open-facility-upgrade">${icon('hammer')} 시설 강화</button>
         ${FURNITURE_CATEGORIES.map(c => `
           <button type="button" class="cat-pill ${activeDecorCat === c.id ? 'active' : ''}" data-action="select-decor-cat" data-cat="${c.id}">
             ${c.label}
@@ -570,7 +573,7 @@ export function renderChristmasModal(state) {
   return `
   <div class="modal-backdrop" data-modal-backdrop="true">
     <div class="modal-card modal-pop christmas-modal" role="dialog" aria-label="크리스마스 이벤트">
-      <button type="button" class="icon-close-btn xmas-close" data-action="close-modal" aria-label="닫기">✕</button>
+      <button type="button" class="icon-close-btn xmas-close" data-action="close-modal" aria-label="닫기">${icon('close')}</button>
       <div class="xmas-badge">🎄 기간 한정 · ${CHRISTMAS_PERIOD_LABEL}</div>
       <h3>마을 크리스마스 트리 키우기</h3>
       <div class="xmas-tree-wrap stage-${info.stage}">
@@ -589,7 +592,7 @@ export function renderChristmasModal(state) {
           <img src="./assets/christmas/santany.webp" alt="산타냥" class="xmas-santa-img" draggable="false" decoding="sync" />
           <div class="xmas-santa-body">
             <p>선물 상자를 안은 <strong>산타냥</strong>이 찾아왔어요!</p>
-            <button type="button" class="modal-primary-btn xmas-btn santa" data-action="christmas-meet-santa">🎁 산타냥 맞이하기</button>
+            <button type="button" class="modal-primary-btn xmas-btn santa" data-action="christmas-meet-santa">${icon('gift')} 산타냥 맞이하기</button>
           </div>
         </div>` : ''}
       ${owned ? '<p class="xmas-owned">🎅 산타냥이 셰어하우스 가족이 됐어요. 4층 존 라운지와 마을 산책에서 만나요!</p>' : (cost !== null ? '<p class="xmas-hint">트리를 완성하면 기간 한정 고양이 산타냥을 만날 수 있어요.</p>' : '')}
@@ -718,7 +721,7 @@ export function renderWorldMap(ctx) {
               <span>꾸미기</span>
             </button>
             <button type="button" class="wm-qbtn tone-sky" data-action="open-cat-chat">
-              <span>💬</span>
+              <span>${icon('chat')}</span>
               <span>수다</span>
             </button>
           </div>`}
@@ -757,15 +760,12 @@ export function renderWorldMap(ctx) {
                 data-action="open-world-panel" data-panel="merge" aria-label="마법의 가마솥 요리 열기">
           ${readyOrdersCount > 0 ? `<span class="wm-alert-dot mint" title="배달 가능한 주문 ${readyOrdersCount}건" aria-label="배달 가능한 주문 ${readyOrdersCount}건"></span>` : ''}
           <div class="wm-spot-art cauldron-art">
-            <span class="wm-spark s1">✦</span>
-            <span class="wm-spark s2">✨</span>
             <img src="./assets/furniture/cauldron_main.webp" alt="마법의 가마솥" class="wm-cauldron-img" draggable="false"
                  onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';" />
             <span class="wm-emoji-fallback" style="display:none;">🍲</span>
           </div>
           <div class="wm-spot-label">
             <strong>마법의 가마솥</strong>
-            <small>5×5 머지 요리 · 주문 배달</small>
           </div>
         </button>
 
@@ -775,13 +775,9 @@ export function renderWorldMap(ctx) {
         <button type="button" class="wm-landmark wm-boutique-spot"
                 style="left:365px; top:645px;"
                 data-action="open-world-panel" data-panel="cats" aria-label="냥이 의상실 및 가족 쉼터 열기">
-          <div class="wm-spot-building boutique-bldg">
-            <div class="wm-awning pink"></div>
-            <div class="wm-bldg-icon">🎀</div>
-          </div>
+          <div class="wm-spot-building boutique-bldg"></div>
           <div class="wm-spot-label">
             <strong>냥이 의상실</strong>
-            <small>가족 ${state.ownedCats.length}/${CATS.length} · 옷장 · 일기장</small>
           </div>
         </button>
 
@@ -790,14 +786,9 @@ export function renderWorldMap(ctx) {
                 style="left:1435px; top:645px;"
                 data-action="open-world-panel" data-panel="minigame" aria-label="냥이 오락실 텐트 열기">
           <span class="wm-alert-pill amber">2× 보너스</span>
-          <div class="wm-spot-building arcade-bldg">
-            <div class="wm-tent-top"></div>
-            <div class="wm-bldg-icon">🕹️</div>
-            <div class="wm-arcade-lights"><span>✦</span><span>★</span><span>✦</span></div>
-          </div>
+          <div class="wm-spot-building arcade-bldg"></div>
           <div class="wm-spot-label">
             <strong>냥이 오락실</strong>
-            <small>미니게임 · 에너지 충전</small>
           </div>
         </button>
 
@@ -809,12 +800,10 @@ export function renderWorldMap(ctx) {
             ? `<span class="wm-alert-dot rose" title="받을 보상 ${Math.max(1, missionCounts.totalReady)}개" aria-label="받을 보상 있음"></span>`
             : ''}
           <div class="wm-spot-building board-bldg">
-            <div class="wm-bldg-icon">${hiddenProg.ready ? '🎁' : '📮'}</div>
             <div class="wm-board-mini-prog">${dailyDoneCount}/${BOARD_QUESTS.length}</div>
           </div>
           <div class="wm-spot-label">
             <strong>기록 게시판</strong>
-            <small>오늘의 할 일 · 업적 · 도감 · 설정</small>
           </div>
         </button>
 
@@ -833,7 +822,6 @@ export function renderWorldMap(ctx) {
           </div>
           <div class="wm-spot-label">
             <strong>크리스마스 트리</strong>
-            <small>눌러서 장식하기</small>
           </div>
         </button>`; })() : ''}
 

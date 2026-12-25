@@ -290,19 +290,19 @@ function renderDailyQuests(state, ctx = {}) {
     <!-- v113: 흩어져 있던 바로가기(신문·시설 강화·사진첩·포토카드·방명록)를 한 줄로 -->
     <div class="db-quick-links" role="group" aria-label="바로가기">
       <button type="button" class="db-quick-link" data-action="open-daily-news">
-        <span aria-hidden="true">📰</span><span>오늘의 신문</span>
+        <span aria-hidden="true">${icon('news')}</span><span>오늘의 신문</span>
       </button>
       <button type="button" class="db-quick-link" data-action="open-facility-upgrade">
-        <span aria-hidden="true">⚒️</span><span>시설 강화</span>
+        <span aria-hidden="true">${icon('hammer')}</span><span>시설 강화</span>
       </button>
       <button type="button" class="db-quick-link" data-action="open-photo-album">
-        <span aria-hidden="true">📷</span><span>사진첩</span>
+        <span aria-hidden="true">${icon('camera')}</span><span>사진첩</span>
       </button>
       <button type="button" class="db-quick-link" data-action="open-photo-card">
-        <span aria-hidden="true">📸</span><span>포토카드</span>
+        <span aria-hidden="true">${icon('camera')}</span><span>포토카드</span>
       </button>
       <button type="button" class="db-quick-link" data-action="open-guestbook">
-        <span aria-hidden="true">💌</span><span>방명록</span>
+        <span aria-hidden="true">${icon('mail')}</span><span>방명록</span>
       </button>
     </div>
   `;

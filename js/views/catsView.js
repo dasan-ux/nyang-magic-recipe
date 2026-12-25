@@ -16,6 +16,12 @@ function escapeHtml(str) {
     .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
 
+// v115: 옷장 카테고리 탭 아이콘 — 이모지 대신 라인 SVG(icon())로 통일
+const WARDROBE_TAB_ICON = {
+  all: 'sparkle', ribbon: 'ribbon', hat: 'hat', magic: 'wand', crown: 'crown',
+  flower: 'flower', glasses: 'glasses', neck: 'scarf', aura: 'aura', hidden: 'diamond'
+};
+
 export function renderCatsView(ctx) {
   const { state, selectedDiaryCatId, selectedWardrobeCatId, activeWardrobeCat = 'all', previewCostumeId } = ctx;
   const nickname = state.settings.nickname || '주인님';
@@ -97,13 +103,13 @@ export function renderCatsView(ctx) {
           </div>
 
           <div class="wardrobe-cat-tabs" role="tablist">
-            <button type="button" class="w-cat-tab ls-entry-pill" data-action="open-limited-shop">✨ 오늘의 한정</button>
+            <button type="button" class="w-cat-tab ls-entry-pill" data-action="open-limited-shop">${icon('sparkle')} 오늘의 한정</button>
             ${COSTUME_CATEGORIES.map(cc => `
               <button type="button"
                       class="w-cat-tab ${activeWardrobeCat === cc.id ? 'active' : ''}"
                       data-action="select-wardrobe-cat"
                       data-wcat="${cc.id}">
-                <span>${cc.icon}</span>
+                <span class="w-cat-tab-ico" aria-hidden="true">${icon(WARDROBE_TAB_ICON[cc.id] || 'sparkle')}</span>
                 <span>${cc.label}</span>
               </button>
             `).join('')}
@@ -344,7 +350,7 @@ export function renderCatsView(ctx) {
         </div>
         <div class="cat-card-actions">
           ${isEventCat
-            ? `<button type="button" class="mini-btn outline disabled" disabled>🎄 크리스마스 트리 완성 시 만나요 (12/24~12/31)</button>`
+            ? `<button type="button" class="mini-btn outline disabled" disabled>${icon('gift')} 크리스마스 트리 완성 시 만나요 (12/24~12/31)</button>`
             : isZoneCat
             ? `<button type="button" class="mini-btn outline disabled" disabled>${icon('lock')} ${zoneNameById[cat.zoneId] || '새 존'} 오픈 시 만나요</button>`
             : needFloor
@@ -363,8 +369,8 @@ export function renderCatsView(ctx) {
       <div class="compact-view-head">
         <h2>함께 사는 고양이 <span>${ownedList.length}/${CATS.length}</span></h2>
         <div class="cvh-right">
-          <button type="button" class="ls-entry-chip" data-action="open-photo-album">📖 사진첩</button>
-          <button type="button" class="ls-entry-chip" data-action="open-limited-shop">✨ 한정 상점</button>
+          <button type="button" class="ls-entry-chip" data-action="open-photo-album">${icon('book')} 사진첩</button>
+          <button type="button" class="ls-entry-chip" data-action="open-limited-shop">${icon('sparkle')} 한정 상점</button>
           <span class="cvh-pill">의상 수집 ${ownedTypesCount}/${totalCostumes}</span>
         </div>
       </div>

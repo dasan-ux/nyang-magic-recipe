@@ -97,7 +97,7 @@ export function renderPhotoAlbumModal(state, opts = {}) {
         <div class="pa-empty-ico">📷</div>
         <strong>아직 사진첩이 비어 있어요</strong>
         <p>방의 📸 버튼이나 아래 <b>찍기</b> 버튼으로 포토카드를 만든 뒤<br /><b>앨범에 저장</b>을 누르면 여기에 차곡차곡 모여요.</p>
-        <button type="button" class="mini-btn adopt pa-empty-btn" data-action="open-photo-card">📸 첫 포토카드 찍기</button>
+        <button type="button" class="mini-btn adopt pa-empty-btn" data-action="open-photo-card">${icon('camera')} 첫 포토카드 찍기</button>
       </div>`;
   } else if (filtered.length === 0) {
     bodyHtml = `<div class="pa-empty"><div class="pa-empty-ico">🗂️</div><strong>이 달에는 사진이 없어요</strong><p>다른 달을 골라 보세요.</p></div>`;
@@ -117,11 +117,11 @@ export function renderPhotoAlbumModal(state, opts = {}) {
         <div class="pa-head">
           <div class="pa-title">
             <div class="modal-top-badge">포토카드 앨범</div>
-            <h3>📖 사진첩</h3>
+            <h3>${icon('book')} 사진첩</h3>
             <div class="pa-sub">냥이네 추억 앨범 · <strong>${formatNum(total)}</strong> / ${maxPhotos}장</div>
           </div>
           <div class="pa-head-btns">
-            <button type="button" class="pa-camera-btn" data-action="open-photo-card">📸 찍기</button>
+            <button type="button" class="pa-camera-btn" data-action="open-photo-card">${icon('camera')} 찍기</button>
             <button type="button" class="icon-close-btn" data-action="close-modal" aria-label="닫기">${icon('close')}</button>
           </div>
         </div>

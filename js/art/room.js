@@ -6,7 +6,7 @@ import { renderRoomWeatherFx } from '../weatherSky.js';
 
 // 고양이와 스프 수채화 손그림 톤 공통 상수
 const STORY_INK = '#5A3E30';
-const SOFT_SHADOW = 'drop-shadow(0 5px 8px rgba(90, 62, 48, 0.22))';
+const SOFT_SHADOW = 'drop-shadow(3px 7px 8px rgba(74, 48, 26, 0.30)) drop-shadow(1px 2px 1px rgba(58, 36, 18, 0.20))';
 const WARM_GLOW = 'drop-shadow(0 0 10px rgba(255, 224, 138, 0.55))';
 
 // 1층 중앙 마법 가마솥 수채화 PNG 경로
@@ -234,48 +234,54 @@ export const FURNITURE_PNG_MAP = {
   prop_potion:                './assets/furniture/prop_potion.png',
   // 벽지 · 테마 (v63 수채화 PNG 21종)
   wall_cream:                './assets/furniture/wall_cream.webp',
-  wall_peach:                './assets/furniture/wall_peach.png',
-  wall_mint:                 './assets/furniture/wall_mint.png',
-  wall_lavender:             './assets/furniture/wall_lavender.png',
-  wall_strawberry:           './assets/furniture/wall_strawberry.png',
-  wall_lemon:                './assets/furniture/wall_lemon.png',
-  wall_sakura:               './assets/furniture/wall_sakura.png',
-  wall_forest:               './assets/furniture/wall_forest.png',
-  wall_sunset:               './assets/furniture/wall_sunset.png',
-  wall_midnight:             './assets/furniture/wall_midnight.png',
-  wall_vanilla:              './assets/furniture/wall_vanilla.png',
-  wall_milktea:              './assets/furniture/wall_milktea.png',
-  wall_pistachio:            './assets/furniture/wall_pistachio.png',
-  wall_coral:                './assets/furniture/wall_coral.png',
-  wall_snow:                 './assets/furniture/wall_snow.png',
-  wall_rose:                 './assets/furniture/wall_rose.png',
-  wall_wood:                 './assets/furniture/wall_wood.png',
-  wall_castle:               './assets/furniture/wall_castle.png',
-  wall_champagne:            './assets/furniture/wall_champagne.png',
-  wall_aurora:               './assets/furniture/wall_aurora.png',
-  hidden_furn_aurora_wall:    './assets/furniture/hidden_furn_aurora_wall.png',
+  wall_peach:                './assets/furniture/wall_peach.webp',
+  wall_mint:                 './assets/furniture/wall_mint.webp',
+  wall_lavender:             './assets/furniture/wall_lavender.webp',
+  wall_strawberry:           './assets/furniture/wall_strawberry.webp',
+  wall_lemon:                './assets/furniture/wall_lemon.webp',
+  wall_sakura:               './assets/furniture/wall_sakura.webp',
+  wall_forest:               './assets/furniture/wall_forest.webp',
+  wall_sunset:               './assets/furniture/wall_sunset.webp',
+  wall_midnight:             './assets/furniture/wall_midnight.webp',
+  wall_vanilla:              './assets/furniture/wall_vanilla.webp',
+  wall_milktea:              './assets/furniture/wall_milktea.webp',
+  wall_pistachio:            './assets/furniture/wall_pistachio.webp',
+  wall_coral:                './assets/furniture/wall_coral.webp',
+  wall_snow:                 './assets/furniture/wall_snow.webp',
+  wall_rose:                 './assets/furniture/wall_rose.webp',
+  wall_wood:                 './assets/furniture/wall_wood.webp',
+  wall_castle:               './assets/furniture/wall_castle.webp',
+  wall_champagne:            './assets/furniture/wall_champagne.webp',
+  wall_aurora:               './assets/furniture/wall_aurora.webp',
+  hidden_furn_aurora_wall:    './assets/furniture/hidden_furn_aurora_wall.webp',
   // v73 벽지 · 테마 수채화 PNG 20종
-  wall_matcha:                './assets/furniture/wall_matcha.png',
-  wall_cottoncandy:           './assets/furniture/wall_cottoncandy.png',
-  wall_bluebell:              './assets/furniture/wall_bluebell.png',
-  wall_apricot:               './assets/furniture/wall_apricot.png',
-  wall_meadow:                './assets/furniture/wall_meadow.png',
-  wall_cloudnine:             './assets/furniture/wall_cloudnine.png',
-  wall_honey:                 './assets/furniture/wall_honey.png',
-  wall_blueberry:             './assets/furniture/wall_blueberry.png',
-  wall_clover:                './assets/furniture/wall_clover.png',
-  wall_ocean:                 './assets/furniture/wall_ocean.png',
-  wall_pearl:                 './assets/furniture/wall_pearl.png',
-  wall_autumn:                './assets/furniture/wall_autumn.png',
-  wall_knit:                  './assets/furniture/wall_knit.png',
-  wall_sunroom:               './assets/furniture/wall_sunroom.png',
-  wall_cafe:                  './assets/furniture/wall_cafe.png',
-  wall_marble:                './assets/furniture/wall_marble.png',
-  wall_starrydance:           './assets/furniture/wall_starrydance.png',
-  wall_lullaby:               './assets/furniture/wall_lullaby.png',
-  wall_cinnamon:              './assets/furniture/wall_cinnamon.png',
-  wall_hydrangea:             './assets/furniture/wall_hydrangea.png',
+  wall_matcha:                './assets/furniture/wall_matcha.webp',
+  wall_cottoncandy:           './assets/furniture/wall_cottoncandy.webp',
+  wall_bluebell:              './assets/furniture/wall_bluebell.webp',
+  wall_apricot:               './assets/furniture/wall_apricot.webp',
+  wall_meadow:                './assets/furniture/wall_meadow.webp',
+  wall_cloudnine:             './assets/furniture/wall_cloudnine.webp',
+  wall_honey:                 './assets/furniture/wall_honey.webp',
+  wall_blueberry:             './assets/furniture/wall_blueberry.webp',
+  wall_clover:                './assets/furniture/wall_clover.webp',
+  wall_ocean:                 './assets/furniture/wall_ocean.webp',
+  wall_pearl:                 './assets/furniture/wall_pearl.webp',
+  wall_autumn:                './assets/furniture/wall_autumn.webp',
+  wall_knit:                  './assets/furniture/wall_knit.webp',
+  wall_sunroom:               './assets/furniture/wall_sunroom.webp',
+  wall_cafe:                  './assets/furniture/wall_cafe.webp',
+  wall_marble:                './assets/furniture/wall_marble.webp',
+  wall_starrydance:           './assets/furniture/wall_starrydance.webp',
+  wall_lullaby:               './assets/furniture/wall_lullaby.webp',
+  wall_cinnamon:              './assets/furniture/wall_cinnamon.webp',
+  wall_hydrangea:             './assets/furniture/wall_hydrangea.webp',
 };
+
+// v115: 꾸미기 목록 전용 192px WebP 썸네일 맵 — 원본(방 렌더링용)은 그대로 두고 목록 스와치만 썸네일 우선 로드
+// (생성: Python Pillow 192px max · quality 80 · assets/thumbs/furniture/{id}.webp, 약 96% 용량 절감)
+export const FURNITURE_THUMB_MAP = Object.fromEntries(
+  Object.keys(FURNITURE_PNG_MAP).map((id) => [id, `./assets/thumbs/furniture/${id}.webp`])
+);
 
 // 아직 업로드되지 않은 PNG를 기억해 재렌더링 시 깜빡임/404 반복 방지
 function getMissingPngSet() {
@@ -1098,13 +1104,15 @@ export function renderFurniturePixelBadge(item) {
   }
 
   const pngSrc = FURNITURE_PNG_MAP[id];
+  const thumbSrc = FURNITURE_THUMB_MAP[id] || pngSrc;
   const missing = getMissingPngSet();
   if (!pngSrc || missing.has(pngSrc)) return fallbackBadge;
 
+  // v115: 목록 스와치는 192px WebP 썸네일 우선 → 실패 시 원본 1회 폴백 → 원본도 실패하면 미니 SVG
   return `
-    <img src="${pngSrc}" alt="${item.name}" class="pixepal-furn-svg" draggable="false" loading="lazy" decoding="async"
+    <img src="${thumbSrc}" data-full-src="${pngSrc}" alt="${item.name}" class="pixepal-furn-svg furn-thumb" draggable="false" loading="lazy" decoding="async"
          style="width:100%;height:100%;object-fit:contain;display:block;"
-         onerror="window.__nyangMissingFurn&&window.__nyangMissingFurn.add('${pngSrc}');this.style.display='none';if(this.nextElementSibling)this.nextElementSibling.style.display='block';" />
+         onerror="if(this.dataset.fb!=='1'&&this.dataset.fullSrc){this.dataset.fb='1';this.src=this.dataset.fullSrc;}else{window.__nyangMissingFurn&&window.__nyangMissingFurn.add('${pngSrc}');this.style.display='none';if(this.nextElementSibling)this.nextElementSibling.style.display='block';}" />
     <span style="display:none;width:100%;height:100%;">${fallbackBadge}</span>
   `;
 }

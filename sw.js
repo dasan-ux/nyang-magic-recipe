@@ -1,5 +1,5 @@
-const CACHE_NAME = 'nyang-magic-recipe-v114';
-// v114: 닉네임 기준 접속 로그 + 첫 실행 닉네임 온보딩 + 관리자 전용 페이지(/admin, 프리캐시·런타임 캐시 제외). 구버전 캐시는 activate에서 삭제된다.
+const CACHE_NAME = 'nyang-magic-recipe-v115';
+// v115: UI 리스킨 1차 — 192px WebP 썸네일(assets/thumbs/ 수백 장)은 프리캐시에 넣지 않고 런타임 캐시(cache-first)로만 받아 초기 설치 용량을 유지한다. 구버전 캐시는 activate에서 삭제된다.
 const ASSETS = [
   './',
   './index.html',

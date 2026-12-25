@@ -247,7 +247,7 @@ test('v114 설정 화면: 접속 기록 고지문 1줄 + 닉네임 12자 입력 
 
 test('v114 앱 소스: 첫 실행 온보딩 모달 · 저장 시 방명록 동기화 + 즉시 /api/visit · 앱 로드 기록', async () => {
   const appSrc = await (await fetch('./js/app.js?cb=v114test')).text();
-  assert.ok(appSrc.includes("const APP_VERSION = 'v114';"));
+  assert.match(appSrc, /const APP_VERSION = 'v\d+';/, 'APP_VERSION 최신 버전 표기');
   assert.ok(appSrc.includes('nick-onboard-modal'), '온보딩 모달');
   assert.ok(appSrc.includes('data-action="save-nick-onboard"'));
   assert.ok(appSrc.includes('data-action="skip-nick-onboard"'));
@@ -265,7 +265,7 @@ test('v114 앱 소스: 첫 실행 온보딩 모달 · 저장 시 방명록 동�
 
 test('v114 sw.js: CACHE_NAME v114 · visitTracker 프리캐시 · admin/apps-script 제외', async () => {
   const sw = await (await fetch('./sw.js?cb=v114test')).text();
-  assert.ok(sw.includes("const CACHE_NAME = 'nyang-magic-recipe-v114'"));
+  assert.match(sw, /const CACHE_NAME = 'nyang-magic-recipe-v\d+';/, 'CACHE_NAME 최신 버전 표기');
   const assets = [...sw.matchAll(/'\.\/([^']+)'/g)].map((m) => m[1]).filter((a) => a && !a.endsWith('/'));
   const missing = assets.filter((a) => !fs.existsSync('./' + a));
   assert.deepEqual(missing, [], '프리캐시 누락 파일 0');

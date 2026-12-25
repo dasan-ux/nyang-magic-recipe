@@ -55,7 +55,7 @@ export function renderSeasonPassModal(state, opts = {}) {
       ? `<button type="button" class="sp-tier-btn is-done" disabled>✓ 수령 완료</button>`
       : (t.claimable
         ? `<button type="button" class="sp-tier-btn is-gold" data-action="claim-season-tier" data-tier="${t.tier}">받기</button>`
-        : `<button type="button" class="sp-tier-btn is-wait" disabled>🔒 ${formatNum(t.threshold)}pt</button>`);
+        : `<button type="button" class="sp-tier-btn is-wait" disabled>${icon('lock')} ${formatNum(t.threshold)}pt</button>`);
     const miniPct = t.earned ? 100 : Math.max(0, Math.min(100, Math.round((st.points / t.threshold) * 100)));
     return `
       <div class="sp-tier is-${stateKey}${fxTier === t.tier ? ' just-claimed' : ''}" data-sp-tier="${t.tier}" data-state="${stateKey}">

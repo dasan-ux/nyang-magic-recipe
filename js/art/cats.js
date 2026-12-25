@@ -305,6 +305,12 @@ export const COSTUME_PNG_MAP = {
   hidden_rainbow_glasses: './assets/costumes/hidden_rainbow_glasses.png',
 };
 
+// v115: 옷장 목록 스와치 전용 192px WebP 썸네일 맵 — 고양이 실제 착용 렌더링은 원본 PNG 유지
+// (생성: Python Pillow 192px max · quality 80 · assets/thumbs/costumes/{id}.webp, 약 94% 용량 절감)
+export const COSTUME_THUMB_MAP = Object.fromEntries(
+  Object.keys(COSTUME_PNG_MAP).map((id) => [id, `./assets/thumbs/costumes/${id}.webp`])
+);
+
 // 수채화 PNG를 기존 x·y·s·rot 앵커(0~100 프레임 기준)에 맞춰 배치하기 위한 슬롯별 박스
 // w·h: 프레임 대비 박스 크기(% × s), px·py: 앵커가 박스의 어느 지점인지(%), dy: 앵커 아래로 미세 이동(× s), op: object-position
 export const COSTUME_PNG_GEOM = {
@@ -1070,9 +1076,11 @@ export function renderCostumePixelBadge(co) {
     }
 
   const pngPath = COSTUME_PNG_MAP[co.id];
+  const thumbPath = COSTUME_THUMB_MAP[co.id] || pngPath;
   if (pngPath && !missingCostumePngs.has(pngPath)) {
-    return `<img src="${pngPath}" alt="" class="costume-icon-png" loading="lazy" decoding="async" draggable="false"
-                 onerror="(window.__nyangMissingPng&&window.__nyangMissingPng.add('${pngPath}'));this.style.display='none';" />`;
+    // v115: 옷장 스와치는 192px WebP 썸네일 우선 → 실패 시 원본 PNG 1회 폴백
+    return `<img src="${thumbPath}" data-full-src="${pngPath}" alt="" class="costume-icon-png costume-thumb" loading="lazy" decoding="async" draggable="false"
+                 onerror="if(this.dataset.fb!=='1'&&this.dataset.fullSrc){this.dataset.fb='1';this.src=this.dataset.fullSrc;}else{(window.__nyangMissingPng&&window.__nyangMissingPng.add('${pngPath}'));this.style.display='none';}" />`;
   }
 
   const isTall = /chef|wizard|animal_bunny|unicorn|acorn|beanie/.test(co.shape);

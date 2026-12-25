@@ -3,6 +3,7 @@
 //  · 신규 무거운 PNG 없이 레벨 칩(골드/실버/브론즈 별)과 원목 카드로 시각화
 
 import { formatNum } from '../data.js';
+import { icon } from '../art/icons.js';
 import {
   FACILITY_DEFS, FACILITY_MAX_LEVEL, FACILITY_GROUP_LABELS,
   getFacilityDef, getFacilityLevel, getFacilityUpgradeCost, canUpgradeFacility, isFacilityLocked,
@@ -42,12 +43,12 @@ export function renderFacilityCard(state, def, opts = {}) {
   if (isMax) {
     footHtml = `<div class="fu-card-foot"><button type="button" class="fu-btn is-max" disabled>최대 레벨 ✓</button></div>`;
   } else if (locked) {
-    footHtml = `<div class="fu-card-foot"><button type="button" class="fu-btn is-locked" disabled>🔒 잠긴 존</button></div>`;
+    footHtml = `<div class="fu-card-foot"><button type="button" class="fu-btn is-locked" disabled>${icon('lock')} 잠긴 존</button></div>`;
   } else {
     const poor = check.reason === 'cost';
     footHtml = `<div class="fu-card-foot">
       ${poor ? `<span class="fu-missing">🐾 ${formatNum(check.missing || 0)} 더 필요</span>` : ''}
-      <button type="button" class="fu-btn ${poor ? 'is-poor' : ''}" data-action="upgrade-facility" data-facility-id="${def.id}">⚒️ 강화 · 🐾 ${formatNum(cost)}</button>
+      <button type="button" class="fu-btn ${poor ? 'is-poor' : ''}" data-action="upgrade-facility" data-facility-id="${def.id}">${icon('hammer')} 강화 · ${icon('paw')} ${formatNum(cost)}</button>
     </div>`;
   }
 
@@ -68,7 +69,7 @@ export function renderFacilityCard(state, def, opts = {}) {
       ${isMax
         ? `<div class="fu-next is-max">✓ 최대 레벨 달성 — 시설이 반짝반짝 빛나요!</div>`
         : (locked
-            ? `<div class="fu-locked-note">🔒 ${escapeHtml(def.zoneName)}을(를) 먼저 열면 강화할 수 있어요</div>`
+            ? `<div class="fu-locked-note">${icon('lock')} ${escapeHtml(def.zoneName)}을(를) 먼저 열면 강화할 수 있어요</div>`
             : `<div class="fu-next">다음 Lv.${level + 1}: ${escapeHtml(nextLines.join(' · '))}</div>`)}
       ${footHtml}
     </article>`;
@@ -92,8 +93,8 @@ export function renderFacilityUpgradeModal(state, opts = {}) {
     <div class="modal-backdrop" data-modal-backdrop="true">
       <div class="modal-card modal-pop facility-upgrade-modal" data-facility-modal>
         <div class="fu-head">
-          <div class="modal-top-badge">⚒️ 시설 강화</div>
-          <button type="button" class="icon-close-btn" data-action="close-modal" aria-label="닫기">✕</button>
+          <div class="modal-top-badge">${icon('hammer')} 시설 강화</div>
+          <button type="button" class="icon-close-btn" data-action="close-modal" aria-label="닫기">${icon('close')}</button>
         </div>
         <h3>마을 시설을 강화해요</h3>
         <p class="fu-desc">남는 젤리로 가마솥·셰어하우스·오락실과 열린 존 시설을 <strong>Lv.1~${FACILITY_MAX_LEVEL}</strong>까지 키워요. 강화한 만큼 수익·최대 에너지·보상이 바로 좋아져요!</p>
@@ -130,7 +131,7 @@ export function renderFacilityUpgradeEntry(state) {
   const totalUp = getTotalFacilityUpgrades(state);
   return `
     <button type="button" class="fu-entry-card" data-action="open-facility-upgrade">
-      <span class="fu-entry-ico" aria-hidden="true">⚒️</span>
+      <span class="fu-entry-ico" aria-hidden="true">${icon('hammer')}</span>
       <span class="fu-entry-body">
         <span class="fu-entry-top"><strong>시설 강화</strong><span class="fu-entry-tag">총 Lv.${totalLv} · ${totalUp}회 강화</span></span>
         <span class="fu-entry-sub">젤리로 가마솥·쉐어하우스·오락실·존 시설을 Lv.${FACILITY_MAX_LEVEL}까지 — 수익·최대 에너지·보상이 좋아져요</span>
@@ -149,8 +150,8 @@ export function renderZoneFacilityTile(state, zoneId) {
   const cpsPct = (level - 1) * (def.cpsPctPerLevel || 0);
   return `
     <button type="button" class="zp-tile zp-tile-facility" data-action="open-facility-upgrade" data-facility-id="${def.id}">
-      <span class="zp-tile-ico" aria-hidden="true">⚒️</span>
-      <span class="zp-tile-text"><strong>시설 강화</strong><small>${escapeHtml(def.shortName)} Lv.${level}/${FACILITY_MAX_LEVEL} · 수익 +${cpsPct}%${isMax ? '' : ` · 🐾 ${formatNum(cost)}`}</small></span>
+      <span class="zp-tile-ico" aria-hidden="true">${icon('hammer')}</span>
+      <span class="zp-tile-text"><strong>시설 강화</strong><small>${escapeHtml(def.shortName)} Lv.${level}/${FACILITY_MAX_LEVEL} · 수익 +${cpsPct}%${isMax ? '' : ` · ${icon('paw')} ${formatNum(cost)}`}</small></span>
       ${isMax ? '<span class="zp-tile-badge done">MAX</span>' : '<span class="zp-tile-badge ready">강화</span>'}
     </button>`;
 }

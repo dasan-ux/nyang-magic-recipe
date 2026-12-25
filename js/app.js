@@ -114,7 +114,7 @@ import {
 import { renderFacilityUpgradeModal } from './views/facilityView.js';
 
 // ===== 앱 버전 · 패치 노트 (새 버전 배포 시 APP_VERSION과 sw.js CACHE_NAME을 함께 올려요) =====
-const APP_VERSION = 'v114';
+const APP_VERSION = 'v115';
 const APP_VERSION_STORAGE_KEY = 'nyang_seen_version';
 const NEWS_DATE_STORAGE_KEY = 'nyang_last_news_date';
 const GUESTBOOK_NICK_KEY = 'nyang_guestbook_nick_v1';
@@ -122,20 +122,21 @@ const GUESTBOOK_CAT_KEY = 'nyang_guestbook_cat_v1';
 const PHOTO_FRAME_KEY = 'nyang_photo_frame_v1';
 const PHOTO_MEMO_KEY = 'nyang_photo_memo_v1';
 const PATCH_NOTES = [
-  { icon: '🔐', text: '닉네임 기준 접속 기록이 시작됐어요 — 앱을 열면 닉네임과 접속 시각이 관리자에게만 기록됩니다(IP·위치·브라우저 정보는 저장하지 않아요).' },
-  { icon: '🖊️', text: '처음 실행할 때 고양이들이 불러 줄 닉네임을 가볍게 한 번만 여쭤봐요 — 건너뛰어도 되고, 설정에서 언제든 바꿀 수 있어요.' },
-  { icon: '🔔', text: '닉네임을 바꾸면 다음 접속 기록부터 바로 새 이름으로 남아요. 설정 화면에 안내 한 줄을 추가했어요.' }
+  { icon: '🎨', text: '마을·모달·카드·버튼의 크림/원목 색감과 반경·테두리·그림자를 하나의 디자인 토큰으로 통일했어요.' },
+  { icon: '⚡', text: '꾸미기·옷장 목록 썸네일을 192px WebP로 바꿔 목록이 훨씬 가볍고 빠르게 열려요. 벽지 40장도 고화질 WebP로 다시 저장했어요.' },
+  { icon: '✨', text: '상단 헤더·하단 독·탭·버튼의 아이콘을 깔끔한 라인 SVG로 통일하고, 방 안 고양이·가구의 그림자를 좌상단 광원 기준으로 정리했어요.' }
 ];
 
 const { state: initialState, offlineReward: initialOffline } = loadState();
 
 const TAB_ORDER = ['room', 'merge', 'cats', 'minigame', 'album'];
 
+// v115: 오버레이 헤더 아이콘도 이모지 대신 라인 SVG(icon())로 통일
 const OVERLAY_META = {
-  merge:    { ico: '🍲', title: '마법의 가마솥', sub: '5×5 머지 요리 & 주문 배달' },
-  cats:     { ico: '🎀', title: '냥이 의상실 & 쉼터', sub: '가족 입양 · 옷장 · AI 일기장' },
-  minigame: { ico: '🕹️', title: '냥이 오락실', sub: '미니게임 & 에너지 충전' },
-  album:    { ico: '📮', title: '기록 게시판', sub: '오늘의 할 일 · 업적 · 도감 · 설정' }
+  merge:    { ico: 'pot', title: '마법의 가마솥', sub: '5×5 머지 요리 & 주문 배달' },
+  cats:     { ico: 'ribbon', title: '냥이 의상실 & 쉼터', sub: '가족 입양 · 옷장 · AI 일기장' },
+  minigame: { ico: 'gamepad', title: '냥이 오락실', sub: '미니게임 & 에너지 충전' },
+  album:    { ico: 'mission', title: '기록 게시판', sub: '오늘의 할 일 · 업적 · 도감 · 설정' }
 };
 
 // 층별 가구 행동 슬롯(Hotspot) 좌표 — 고양이와 스프 스타일 관찰 행동용
@@ -3930,14 +3931,14 @@ function renderOverlay() {
   else if (app.activeTab === 'minigame') bodyHtml = renderMinigameView(app);
   else if (app.activeTab === 'album') bodyHtml = renderAlbumView(app);
 
-  const meta = OVERLAY_META[app.activeTab] || { ico: '✦', title: '마법의 레시피', sub: '' };
+  const meta = OVERLAY_META[app.activeTab] || { ico: 'decor', title: '마법의 레시피', sub: '' };
 
   overlayRoot.innerHTML = `
     <div class="overlay-backdrop" data-overlay-backdrop="true"></div>
     <div class="overlay-sheet panel-${app.activeTab}">
       <div class="overlay-sheet-head">
         <div class="osh-title">
-          <span class="osh-ico">${meta.ico}</span>
+          <span class="osh-ico">${icon(meta.ico) || meta.ico}</span>
           <div>
             <strong>${meta.title}</strong>
             <small>${meta.sub}</small>

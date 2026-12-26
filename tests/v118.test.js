@@ -46,18 +46,18 @@ async function closeAnyModal() {
   }
 }
 
-// ===== 1) 버전 · 서비스워커 · 로컬 벤더 번들 =====
-test('v118 버전: APP_VERSION v118 · CACHE_NAME v118 · 패치노트 · 프리캐시에 pixiWorld·pixi.min 포함 · 누락 0', async () => {
+// ===== 1) 버전 · 서비스워커 · 로컬 벤더 번들 (v119부터 최신 버전 표기는 정규식으로 검증) =====
+test('v118 버전: APP_VERSION 최신 · CACHE_NAME 최신 · 패치노트 · 프리캐시에 pixiWorld·pixi.min 포함 · 누락 0', async () => {
   const appSrc = await (await fetch('./js/app.js?cb=v118ver')).text();
-  assert.ok(appSrc.includes("const APP_VERSION = 'v118';"), 'APP_VERSION v118');
-  assert.ok(appSrc.includes('WebGL(PixiJS)'), '패치노트에 PixiJS WebGL 환경 레이어 안내');
+  assert.match(appSrc, /const APP_VERSION = 'v\d+';/, 'APP_VERSION 최신 버전 표기');
+  assert.match(appSrc, /const PATCH_NOTES = \[\s*\{ icon: '/, '패치노트 정의');
   assert.ok(appSrc.includes("from './pixiWorld.js'"), 'app.js 가 pixiWorld 모듈을 연결');
   assert.ok(appSrc.includes('initPixiWorld({'), '앱 부팅 시 initPixiWorld 호출');
   assert.ok(appSrc.includes('attachPixiWorld(worldRoot)'), 'renderWorld 때마다 캔버스 재부착');
   assert.equal(appSrc.includes('pixi-debug') || appSrc.includes('__nyangPixiDebug'), false, '디버그 훅 없음');
 
   const sw = await (await fetch('./sw.js?cb=v118ver')).text();
-  assert.ok(sw.includes("const CACHE_NAME = 'nyang-magic-recipe-v118';"), 'CACHE_NAME v118');
+  assert.match(sw, /const CACHE_NAME = 'nyang-magic-recipe-v\d+';/, 'CACHE_NAME 최신 버전 표기');
   const assets = [...sw.matchAll(/'\.\/([^']+)'/g)].map((m) => m[1]).filter((a) => a && !a.endsWith('/'));
   assert.ok(assets.includes('js/pixiWorld.js'), '프리캐시에 js/pixiWorld.js');
   assert.ok(assets.includes('js/vendor/pixi.min.js'), '프리캐시에 js/vendor/pixi.min.js');

@@ -14580,3 +14580,53 @@ html.pixi-world-active .world-weather-fx .wfx-rain,
 html.pixi-world-active .world-weather-fx .wfx-snow {
   display: none !important;
 }
+
+/* ==========================================================================
+   v119: 고양이 액터 60fps 절차적 모션 (catMotion.js)
+   - html.cat-motion-active 일 때만 기존 CSS 상태 애니메이션(body·shadow·torso)을 끄고
+     JS 가 .room-cat-body / .room-cat-shadow 의 transform 을 GPU 가속으로 직접 구동한다.
+   - prefers-reduced-motion: reduce 이면 클래스가 붙지 않아 기존 규칙(모션 최소화)이 그대로 동작한다.
+   - .pose-layer 는 display 대신 opacity 크로스페이드로 전환해 포즈가 툭 끊기지 않게 한다.
+   ========================================================================== */
+html.cat-motion-active .room-cat-actor .room-cat-body,
+html.cat-motion-active .room-cat-actor .room-cat-shadow,
+html.cat-motion-active .zone-mascot .cat-3d-torso,
+html.cat-motion-active .zone-mascot .zone-mascot-stage .cat-3d-torso {
+  animation: none !important;
+}
+html.cat-motion-active .room-cat-actor .room-cat-shadow {
+  transition: none !important;
+  will-change: transform, opacity;
+}
+html.cat-motion-active .room-cat-actor .room-cat-body {
+  will-change: transform;
+}
+
+/* 포즈 레이어 크로스페이드 */
+html.cat-motion-active .cat-3d-torso.has-poses > .pose-layer {
+  display: block;
+  opacity: 0;
+  transition: opacity 160ms ease-out;
+}
+html.cat-motion-active .cat-3d-torso.has-poses > .pose-sit { opacity: 1; }
+html.cat-motion-active .state-wink .has-poses > .pose-sit,
+html.cat-motion-active .state-walk .has-poses > .pose-sit,
+html.cat-motion-active .state-run .has-poses > .pose-sit,
+html.cat-motion-active .state-sleep .has-poses > .pose-sit { opacity: 0; }
+html.cat-motion-active .state-wink .has-poses > .pose-wink { opacity: 1; z-index: 3; }
+html.cat-motion-active .state-sleep .has-poses > .pose-sleep { opacity: 1; z-index: 3; }
+html.cat-motion-active .state-run .has-poses > .pose-run { opacity: 1; z-index: 3; }
+html.cat-motion-active .state-walk .has-poses > .pose-walk-a,
+html.cat-motion-active .state-walk .has-poses > .pose-walk-b { opacity: 1; z-index: 3; }
+html.cat-motion-active .state-walk .has-poses > .pose-walk-a { animation: catPoseWalkCrossA 0.52s linear infinite !important; }
+html.cat-motion-active .state-walk .has-poses > .pose-walk-b { animation: catPoseWalkCrossB 0.52s linear infinite !important; }
+@keyframes catPoseWalkCrossA {
+  0%, 42% { opacity: 1; }
+  50%, 92% { opacity: 0; }
+  100% { opacity: 1; }
+}
+@keyframes catPoseWalkCrossB {
+  0%, 42% { opacity: 0; }
+  50%, 92% { opacity: 1; }
+  100% { opacity: 0; }
+}

@@ -97,6 +97,8 @@ import { renderSeasonPassModal, summarizeSeasonClaimResult } from './views/seaso
 import { initWeatherSkyFx, setWeatherSnapshot, cycleWeatherPreview, syncWeatherFxDom } from './weatherSky.js';
 // v118: PixiJS WebGL 월드 환경 레이어 (1단계) — 실패·미지원 시 기존 DOM/CSS 연출로 폴백
 import { initPixiWorld, attachPixiWorld, refreshPixiScene } from './pixiWorld.js';
+// v119: 고양이 액터 60fps 절차적 모션 (Pixi ticker 연동 · 폴백 시 rAF) + 쓰다듬기 젤리 바운스
+import { initCatMotion, bounceCat, bounceAllCats } from './catMotion.js';
 import { mountWorldCats, syncWorldCatsPaused, stepWorldCats, stepZoneMascots, reactWorldCat } from './worldCats.js';
 import { upgradeChristmasTree, CHRISTMAS_CAT_ID } from './christmas.js';
 // v109: 힐링 ASMR · 취향 간식 · 하트 호감도 · 오늘의 부탁 · 오늘의 날씨 보너스 · 날씨 손님
@@ -116,7 +118,7 @@ import {
 import { renderFacilityUpgradeModal } from './views/facilityView.js';
 
 // ===== 앱 버전 · 패치 노트 (새 버전 배포 시 APP_VERSION과 sw.js CACHE_NAME을 함께 올려요) =====
-const APP_VERSION = 'v118';
+const APP_VERSION = 'v119';
 const APP_VERSION_STORAGE_KEY = 'nyang_seen_version';
 const NEWS_DATE_STORAGE_KEY = 'nyang_last_news_date';
 const GUESTBOOK_NICK_KEY = 'nyang_guestbook_nick_v1';
@@ -124,7 +126,7 @@ const GUESTBOOK_CAT_KEY = 'nyang_guestbook_cat_v1';
 const PHOTO_FRAME_KEY = 'nyang_photo_frame_v1';
 const PHOTO_MEMO_KEY = 'nyang_photo_memo_v1';
 const PATCH_NOTES = [
-  { icon: '✨', text: '마을과 존에 WebGL(PixiJS) 환경 레이어가 들어왔어요 — 구름 그림자·빛줄기·부유 입자·비·눈·반딧불이 살아 움직이고, 가마솥 김과 모닥불 연기도 피어올라요.' }
+  { icon: '🐾', text: '고양이들이 60fps로 더 부드럽게 움직여요 — 숨쉬기·걷기 탄성·원근감·발밑 그림자·먼지 퍼프와 쓰다듬기 젤리 바운스, 그리고 셰어하우스 실내에는 비·눈이 내리지 않아요.' }
 ];
 
 const { state: initialState, offlineReward: initialOffline } = loadState();
@@ -4618,6 +4620,8 @@ function petCat(catId, fromRoom = true, posPct = null, opts = {}) {
     // (innerHTML 재생성은 배경 <img> 를 전부 다시 꽂아 탭할 때마다 화면이 깜빡였다)
     refreshWorldAfterPet();
   }
+  // v119: 탭/쓰다듬기 순간 쫀득한 젤리 바운스 (실내·마을 고양이 모두, 렌더 뒤 요소 기준으로 발동)
+  bounceCat(catId);
   saveState(app.state);
 }
 
@@ -4654,6 +4658,7 @@ function petAllCats() {
   }, 2400);
 
   render();
+  bounceAllCats(); // v119: 모두 쓰담 → 실내 고양이 전원 젤리 바운스
   spawnParticle(
     expRes.energyGain > 0 ? `모두 쓰담 호감도+${totalH} · 최대⚡+${expRes.energyGain}` : `모두 쓰담 호감도+${totalH}`,
     50,
@@ -7299,6 +7304,8 @@ initPixiWorld({
   getViewport: getViewportSize,
   getScene: () => ({ unlockedZones: app.state.unlockedZones || ['village'] })
 });
+// v119: 고양이 60fps 절차적 모션 — Pixi ticker 에 얹어 구동(폴백 시 rAF), reduced-motion 이면 정적 유지
+initCatMotion();
 initDateTimeWeatherWidget();
 
 showNextStartupModal();

@@ -20,6 +20,9 @@ import { ZONES } from './zones.js';
 export const PIXI_VENDOR_SRC = './js/vendor/pixi.min.js';
 export const PIXI_MOUNT_ID = 'pixiWorldMount';
 export const PIXI_ACTIVE_CLASS = 'pixi-world-active';
+// v119: 비·눈·부유 입자를 가리는 셰어하우스 실내 영역 선택자 (일반 모드·꾸미기 분할 모드 모두 포함)
+export const PIXI_CLIP_ROOM_SELECTOR = '.wm-room-wrap';
+export const PIXI_CLIP_LAYERS = Object.freeze(['weather', 'mid', 'near', 'ripples']);
 // 패럴랙스 계수: far(구름 그림자 0.12) · mid(빛줄기·부유 먼지 0.25) · near(가까운 보케·반딧불·별 0.45)
 export const PIXI_PARALLAX = Object.freeze({ far: 0.12, mid: 0.25, near: 0.45, world: 1 });
 
@@ -85,6 +88,42 @@ export function worldToScreen(wx, wy, cam, vw, vh) {
   return { x: vw / 2 + (wx - cx) * s, y: vh / 2 + (wy - cy) * s };
 }
 
+// ===== v119: 역마스크(실내 제외) 순수 헬퍼 =====
+// 캔버스(뷰포트) 좌표계의 제외 사각형 목록을 뷰포트 안으로 잘라 정규화한다. 빈 사각형은 버린다.
+export function clipRectsToViewport(rects, vw, vh) {
+  const out = [];
+  const W = Number(vw) || 0, H = Number(vh) || 0;
+  if (!W || !H || !Array.isArray(rects)) return out;
+  for (const r of rects) {
+    if (!r) continue;
+    const x = Number(r.x) || 0, y = Number(r.y) || 0;
+    const w = Number(r.w) || 0, h = Number(r.h) || 0;
+    if (w <= 0 || h <= 0) continue;
+    const x1 = Math.max(0, x), y1 = Math.max(0, y);
+    const x2 = Math.min(W, x + w), y2 = Math.min(H, y + h);
+    if (x2 - x1 < 1 || y2 - y1 < 1) continue;
+    out.push({ x: x1, y: y1, w: x2 - x1, h: y2 - y1 });
+  }
+  return out;
+}
+
+// 점이 제외 사각형(실내) 안에 있는지 — mx·my 여백으로 입자 크기만큼 경계를 넓혀 판정
+export function isPointInClipRects(x, y, rects, mx = 0, my = mx) {
+  if (!Array.isArray(rects) || !rects.length) return false;
+  for (let i = 0; i < rects.length; i++) {
+    const r = rects[i];
+    if (x >= r.x - mx && x <= r.x + r.w + mx && y >= r.y - my && y <= r.y + r.h + my) return true;
+  }
+  return false;
+}
+
+// 패럴랙스 레이어 로컬 좌표 → 캔버스(화면) 좌표
+export function layerPointToScreen(layer, x, y) {
+  if (!layer || !layer.c) return { x, y };
+  const s = layer.c.scale ? (layer.c.scale.x || 1) : 1;
+  return { x: layer.c.x + x * s, y: layer.c.y + y * s };
+}
+
 // ===== 상태 (읽기 전용 노출) =====
 const status = {
   active: false,
@@ -93,6 +132,15 @@ const status = {
   particleCount: 0,
   fps: 0,
   paused: false
+};
+
+// v119: 실내 역마스크 상태 — window.__nyangClipMask 로 읽기 전용 노출
+const clipStatus = {
+  active: false,
+  rectCount: 0,
+  rects: [],
+  clippedWeather: 0,
+  clippedSoft: 0
 };
 
 const runtime = {
@@ -122,8 +170,17 @@ const runtime = {
   countTimer: 0,
   scriptPromise: null,
   spawn: { steam: 0, spark: 0, smoke: 0, ember: 0, ripple: 0 },
+  clip: { active: false, rects: [], hits: 0, softHits: 0 },
   handlers: {}
 };
+
+// v119: 외부 모듈(고양이 모션 등)을 같은 Pixi ticker 의 dt 로 구동하기 위한 콜백 목록
+const tickListeners = new Set();
+export function onPixiTick(fn) {
+  if (typeof fn !== 'function') return () => {};
+  tickListeners.add(fn);
+  return () => tickListeners.delete(fn);
+}
 
 function publishStatusGetter() {
   if (typeof window === 'undefined') return;
@@ -147,6 +204,39 @@ function publishStatusGetter() {
   } catch { /* defineProperty 불가 환경은 무시 */ }
 }
 publishStatusGetter();
+
+function publishClipGetter() {
+  if (typeof window === 'undefined') return;
+  try {
+    const desc = Object.getOwnPropertyDescriptor(window, '__nyangClipMask');
+    if (desc && typeof desc.get === 'function') return;
+    Object.defineProperty(window, '__nyangClipMask', {
+      configurable: true,
+      enumerable: true,
+      get() {
+        return Object.freeze({
+          active: clipStatus.active,
+          rectCount: clipStatus.rectCount,
+          rects: Object.freeze(clipStatus.rects.map((r) => Object.freeze({ ...r }))),
+          clippedWeather: clipStatus.clippedWeather,
+          clippedSoft: clipStatus.clippedSoft
+        });
+      }
+    });
+  } catch { /* ignore */ }
+}
+publishClipGetter();
+
+// v119: 실내 역마스크 상태 읽기 전용 사본
+export function getClipMaskStatus() {
+  return Object.freeze({
+    active: clipStatus.active,
+    rectCount: clipStatus.rectCount,
+    rects: clipStatus.rects.map((r) => ({ ...r })),
+    clippedWeather: clipStatus.clippedWeather,
+    clippedSoft: clipStatus.clippedSoft
+  });
+}
 
 export function getPixiStatus() {
   return Object.freeze({
@@ -366,7 +456,7 @@ function buildScene(PIXI, app, vw, vh) {
 
   const scene = {
     clouds: [], rays: [], motes: [], fireflies: [], stars: [], rain: [], snow: [],
-    puffs: [], smoke: [], embers: [], sparkles: [], ripples: []
+    puffs: [], smoke: [], embers: [], sparkles: [], ripples: [], dust: [], bursts: []
   };
   runtime.scene = scene;
 
@@ -524,6 +614,9 @@ function buildScene(PIXI, app, vw, vh) {
   scene.smoke = mkPool('soft', 0xffe2c4, cnt(12));
   scene.embers = mkPool('soft', 0xffb050, cnt(12), { blend: 'add' });
   scene.ripples = mkPool('ring', 0xcfe6ff, cnt(28));
+  // v119: 고양이 발밑 먼지 퍼프(수채화 크림톤) · 쓰다듬기 하트/반짝이 버스트
+  scene.dust = mkPool('soft', 0xfff1de, cnt(32));
+  scene.bursts = mkPool('sparkle', 0xffdfe9, cnt(28), { blend: 'add' });
 
   readScene();
 }
@@ -563,7 +656,7 @@ const WEATHER_VIS = {
 function resetDynamic() {
   const S = runtime.scene;
   if (!S) return;
-  for (const key of ['puffs', 'smoke', 'embers', 'sparkles', 'ripples']) {
+  for (const key of ['puffs', 'smoke', 'embers', 'sparkles', 'ripples', 'dust', 'bursts']) {
     for (const p of S[key]) { p.alive = false; p.sp.visible = false; p.sp.alpha = 0; }
   }
 }
@@ -604,8 +697,174 @@ function computeParticleCount() {
   if (!G || !S) return 0;
   let n = 0;
   n += G.motes.active + G.fireflies.active + G.stars.active + G.rain.active + G.snow.active;
-  for (const key of ['puffs', 'smoke', 'embers', 'sparkles', 'ripples']) {
+  for (const key of ['puffs', 'smoke', 'embers', 'sparkles', 'ripples', 'dust', 'bursts']) {
     for (const p of S[key]) if (p.alive) n += 1;
+  }
+  return n;
+}
+
+// ===== v119: 실내 역마스크 (셰어하우스 방 박스 DOM rect 를 스크린 공간에서 제외) =====
+// 방 안쪽의 DOM 연출(#roomWeatherFx) 중 비·눈 낙하 레이어(.wfx-rain/.wfx-snow)는
+// 방 전체가 아니라 실제 창문 아이템 박스 안으로만 떨어지도록 잘라 준다(창문 너머 날씨만 보이게).
+function confineRoomWeatherToWindow(roomEl) {
+  try {
+    const fx = roomEl.querySelector('#roomWeatherFx');
+    if (!fx) return;
+    const rr = roomEl.getBoundingClientRect ? roomEl.getBoundingClientRect() : null;
+    if (!rr || rr.width < 8 || rr.height < 8) return;
+    let box = null;
+    const win = roomEl.querySelector('.room-furn-item[data-furn-cat="window"]');
+    if (win && win.getBoundingClientRect) {
+      const wr = win.getBoundingClientRect();
+      if (wr && wr.width > 8 && wr.height > 8) {
+        const ix = wr.width * 0.12, iy = wr.height * 0.14;
+        const x1 = Math.max(rr.left, wr.left + ix), y1 = Math.max(rr.top, wr.top + iy);
+        const x2 = Math.min(rr.right, wr.right - ix), y2 = Math.min(rr.bottom, wr.bottom - iy);
+        if (x2 - x1 > 6 && y2 - y1 > 6) {
+          box = {
+            left: ((x1 - rr.left) / rr.width) * 100,
+            top: ((y1 - rr.top) / rr.height) * 100,
+            width: ((x2 - x1) / rr.width) * 100,
+            height: ((y2 - y1) / rr.height) * 100,
+            px: y2 - y1
+          };
+        }
+      }
+    }
+    const sig = box
+      ? `${box.left.toFixed(1)},${box.top.toFixed(1)},${box.width.toFixed(1)},${box.height.toFixed(1)}`
+      : 'none';
+    if (fx.dataset.winClip === sig) return;
+    fx.dataset.winClip = sig;
+    for (const sel of ['.wfx-rain', '.wfx-snow']) {
+      const layer = fx.querySelector(sel);
+      if (!layer) continue;
+      if (box) {
+        layer.style.left = box.left.toFixed(2) + '%';
+        layer.style.top = box.top.toFixed(2) + '%';
+        layer.style.width = box.width.toFixed(2) + '%';
+        layer.style.height = box.height.toFixed(2) + '%';
+        layer.style.right = 'auto';
+        layer.style.bottom = 'auto';
+        layer.style.overflow = 'hidden';
+        layer.style.setProperty('--fall', Math.round(box.px * 1.25) + 'px');
+      } else {
+        layer.style.left = ''; layer.style.top = ''; layer.style.width = ''; layer.style.height = '';
+        layer.style.right = ''; layer.style.bottom = ''; layer.style.overflow = '';
+        layer.style.removeProperty('--fall');
+      }
+    }
+  } catch { /* ignore */ }
+}
+
+function readClipRects(vw, vh) {
+  const raw = [];
+  if (typeof document === 'undefined') return [];
+  let cvLeft = 0, cvTop = 0;
+  try {
+    if (runtime.canvas && runtime.canvas.getBoundingClientRect) {
+      const cr = runtime.canvas.getBoundingClientRect();
+      cvLeft = cr.left; cvTop = cr.top;
+    }
+    const nodes = document.querySelectorAll(PIXI_CLIP_ROOM_SELECTOR);
+    for (const el of nodes) {
+      const r = el.getBoundingClientRect ? el.getBoundingClientRect() : null;
+      if (!r || r.width < 8 || r.height < 8) continue;
+      raw.push({ x: r.left - cvLeft, y: r.top - cvTop, w: r.width, h: r.height });
+      confineRoomWeatherToWindow(el);
+    }
+  } catch { /* ignore */ }
+  return clipRectsToViewport(raw, vw, vh);
+}
+
+function refreshClipRects(vw, vh) {
+  const W = vw || runtime.vw, H = vh || runtime.vh;
+  if (!W || !H) return [];
+  const rects = readClipRects(W, H);
+  runtime.clip.rects = rects;
+  runtime.clip.active = !!(status.active && !runtime.contextLost);
+  clipStatus.active = !!(runtime.clip.active && rects.length > 0);
+  clipStatus.rectCount = rects.length;
+  clipStatus.rects = rects.map((r) => ({ x: +r.x.toFixed(1), y: +r.y.toFixed(1), w: +r.w.toFixed(1), h: +r.h.toFixed(1) }));
+  return rects;
+}
+
+function clearClipStatus() {
+  runtime.clip.active = false;
+  runtime.clip.rects = [];
+  runtime.clip.hits = 0;
+  runtime.clip.softHits = 0;
+  clipStatus.active = false;
+  clipStatus.rectCount = 0;
+  clipStatus.rects = [];
+  clipStatus.clippedWeather = 0;
+  clipStatus.clippedSoft = 0;
+}
+
+// 테스트·검증용: 현재 보이는 비·눈/부유 입자 중 실내 제외 사각형 안에 남은 개수를 실측한다 (정상이면 inside 0)
+export function probeClipExclusion() {
+  const out = {
+    active: status.active,
+    rects: clipStatus.rects.map((r) => ({ ...r })),
+    weather: { visible: 0, inside: 0, clipped: clipStatus.clippedWeather },
+    soft: { visible: 0, inside: 0, clipped: clipStatus.clippedSoft }
+  };
+  const S = runtime.scene, G = runtime.groups, L = runtime.layers;
+  if (!S || !G || !L || !runtime.clip.rects.length) return out;
+  const C = runtime.clip.rects;
+  for (const key of ['rain', 'snow']) {
+    const g = G[key];
+    if (!g) continue;
+    for (const sp of g.sprites) {
+      if (!sp.visible) continue;
+      out.weather.visible += 1;
+      if (isPointInClipRects(sp.x, sp.y, C)) out.weather.inside += 1;
+    }
+  }
+  for (const [key, ln] of [['motes', 'mid'], ['fireflies', 'near'], ['stars', 'near']]) {
+    const g = G[key];
+    const Lc = L[ln] && L[ln].c;
+    if (!g || !Lc) continue;
+    const sc = Lc.scale ? (Lc.scale.x || 1) : 1;
+    for (const sp of g.sprites) {
+      if (!sp.visible) continue;
+      out.soft.visible += 1;
+      if (isPointInClipRects(Lc.x + sp.x * sc, Lc.y + sp.y * sc, C)) out.soft.inside += 1;
+    }
+  }
+  return out;
+}
+
+// ===== v119: 고양이 액션 파티클 API (월드 좌표) =====
+// 산책 고양이 발밑에서 피어오르는 크림톤 먼지 퍼프. 성공 시 true
+export function emitDust(worldX, worldY, dir = 1) {
+  if (!status.active || runtime.contextLost || !runtime.scene || !runtime.scene.dust) return false;
+  const d = (Number.isFinite(dir) && dir !== 0) ? Math.sign(dir) : 1;
+  const p = spawnFrom(runtime.scene.dust, {
+    x: worldX, y: worldY,
+    vx: -d * rr2(7, 24), vy: rr2(-22, -5),
+    life: rr2(0.5, 0.85), size: rr2(10, 19),
+    alpha: rr2(0.32, 0.54), sway: rr2(2, 6), swf: rr2(1.2, 2.4), ph: rand2() * 6.283, rot: rr2(-0.3, 0.3)
+  });
+  return !!p;
+}
+
+// 쓰다듬기/탭 반응: 하트·반짝이 소형 버스트. 생성된 개수 반환
+export function emitSparkleBurst(worldX, worldY, opts = {}) {
+  if (!status.active || runtime.contextLost || !runtime.scene || !runtime.scene.bursts) return 0;
+  const count = Math.max(1, Math.min(16, Math.round(opts.count || 9)));
+  const base = rand2() * 6.283;
+  let n = 0;
+  for (let i = 0; i < count; i++) {
+    const ang = base + (i / count) * 6.283 + rr2(-0.28, 0.28);
+    const spd = rr2(30, 78);
+    const p = spawnFrom(runtime.scene.bursts, {
+      x: worldX + Math.cos(ang) * 6, y: worldY + Math.sin(ang) * 4,
+      vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd - 28,
+      life: rr2(0.5, 0.95), size: rr2(9, 20),
+      alpha: rr2(0.7, 1), sway: 0, swf: 1, ph: rand2() * 6.283, rot: rr2(-0.6, 0.6)
+    });
+    if (p) n += 1;
   }
   return n;
 }
@@ -641,6 +900,10 @@ function updateEffects(dt, t, cam, vw, vh) {
   const vis = runtime.vis || WEATHER_VIS.off;
   if (!S || !G || !B) return;
   const s = cam.scale || 1;
+  // v119: 실내 역마스크 — 스크린 공간 제외 사각형 (셰어하우스 방 박스)
+  const C = runtime.clip.rects;
+  const hasClip = !!(runtime.clip.active && C.length);
+  let clipWeather = 0, clipSoft = 0;
 
   // ---- far: 구름 그림자 ----
   for (let i = 0; i < S.clouds.length; i++) {
@@ -673,15 +936,22 @@ function updateEffects(dt, t, cam, vw, vh) {
   // ---- mid: 먼지·꽃잎 보케 ----
   {
     const b = B.mid;
+    const Lm = runtime.layers.mid;
     for (let i = 0; i < S.motes.length; i++) {
       const p = S.motes[i], sp = G.motes.sprites[i];
       if (i >= G.motes.active) { sp.visible = false; continue; }
-      sp.visible = true;
       p.x += p.vx * dt;
       p.y += p.vy * dt;
       wrap(p, b, 60, 60);
-      sp.x = p.x + Math.sin(t * p.swf + p.phase) * p.sw;
-      sp.y = p.y + Math.cos(t * p.swf * 0.7 + p.phase) * p.sw * 0.5;
+      const mx = p.x + Math.sin(t * p.swf + p.phase) * p.sw;
+      const my = p.y + Math.cos(t * p.swf * 0.7 + p.phase) * p.sw * 0.5;
+      if (hasClip) {
+        const sc = layerPointToScreen(Lm, mx, my);
+        if (isPointInClipRects(sc.x, sc.y, C, p.size * 0.5)) { sp.visible = false; clipSoft += 1; continue; }
+      }
+      sp.visible = true;
+      sp.x = mx;
+      sp.y = my;
       sp.rotation = Math.sin(t * p.swf * 0.5 + p.phase) * 0.5;
       sp.alpha = Math.min(0.85, p.alpha * G.motes.boost * (0.78 + 0.22 * Math.sin(t * p.swf * 1.3 + p.phase)));
     }
@@ -690,14 +960,19 @@ function updateEffects(dt, t, cam, vw, vh) {
   // ---- near: 반딧불 ----
   {
     const b = B.near;
+    const Ln = runtime.layers.near;
     for (let i = 0; i < S.fireflies.length; i++) {
       const p = S.fireflies[i], sp = G.fireflies.sprites[i];
       if (i >= G.fireflies.active) { sp.visible = false; continue; }
-      sp.visible = true;
       // 살랑살랑 제자리 주변을 떠도는 유영
       p.x += (p.vx + Math.sin(t * 0.7 + p.ph) * 8) * dt;
       p.y += (p.vy + Math.cos(t * 0.6 + p.ph) * 6) * dt;
       wrap(p, b, 40, 40);
+      if (hasClip) {
+        const sc = layerPointToScreen(Ln, p.x, p.y);
+        if (isPointInClipRects(sc.x, sc.y, C, p.size * 0.5)) { sp.visible = false; clipSoft += 1; continue; }
+      }
+      sp.visible = true;
       sp.x = p.x;
       sp.y = p.y;
       sp.alpha = Math.min(1, p.alpha * G.fireflies.boost * (0.3 + 0.7 * (0.5 + 0.5 * Math.sin(t * p.spd + p.ph))));
@@ -707,11 +982,16 @@ function updateEffects(dt, t, cam, vw, vh) {
   // ---- near: 별 반짝임 ----
   {
     const b = B.near;
+    const Ln = runtime.layers.near;
     for (let i = 0; i < S.stars.length; i++) {
       const p = S.stars[i], sp = G.stars.sprites[i];
       if (i >= G.stars.active) { sp.visible = false; continue; }
-      sp.visible = true;
       wrap(p, b, 30, 30);
+      if (hasClip) {
+        const sc = layerPointToScreen(Ln, p.x, p.y);
+        if (isPointInClipRects(sc.x, sc.y, C, p.size * 0.5)) { sp.visible = false; clipSoft += 1; continue; }
+      }
+      sp.visible = true;
       sp.x = p.x;
       sp.y = p.y;
       sp.rotation = Math.sin(t * 0.4 + p.ph) * 0.5;
@@ -720,12 +1000,11 @@ function updateEffects(dt, t, cam, vw, vh) {
     }
   }
 
-  // ---- weather: 비 ----
+  // ---- weather: 비 (실내 제외 사각형 안으로 들어오는 빗줄기는 숨김) ----
   if (G.rain.active > 0) {
     for (let i = 0; i < S.rain.length; i++) {
       const p = S.rain[i], sp = G.rain.sprites[i];
       if (i >= G.rain.active) { sp.visible = false; continue; }
-      sp.visible = true;
       p.x += p.vx * dt;
       p.y += p.vy * dt;
       if (p.y - p.len > vh + 20) {
@@ -735,25 +1014,34 @@ function updateEffects(dt, t, cam, vw, vh) {
       if (p.x < -90) p.x += vw + 180;
       sp.x = p.x; sp.y = p.y;
       sp.rotation = p.rot;
+      if (hasClip && isPointInClipRects(p.x, p.y, C, p.w / 2 + 2, p.len * 0.42)) {
+        sp.visible = false; clipWeather += 1; continue;
+      }
+      sp.visible = true;
       sp.alpha = p.alpha * G.rain.boost;
     }
   } else {
     for (const sp of G.rain.sprites) sp.visible = false;
   }
 
-  // ---- weather: 눈 (다층) ----
+  // ---- weather: 눈 (다층 · 실내 제외) ----
   if (G.snow.active > 0) {
     for (let i = 0; i < S.snow.length; i++) {
       const p = S.snow[i], sp = G.snow.sprites[i];
       if (i >= G.snow.active) { sp.visible = false; continue; }
-      sp.visible = true;
       p.y += p.vy * dt;
       p.x += p.vx * dt;
       if (p.y > vh + 26) { p.y = -26 - rr2(0, 60); p.x = rr2(0, vw); }
       if (p.x < -50) p.x += vw + 100;
       else if (p.x > vw + 50) p.x -= vw + 100;
-      sp.x = p.x + Math.sin(t * p.swf + p.phase) * p.sway;
-      sp.y = p.y;
+      const sx = p.x + Math.sin(t * p.swf + p.phase) * p.sway;
+      const sy = p.y;
+      if (hasClip && isPointInClipRects(sx, sy, C, p.size * 0.5 + 1, p.size * 0.5 + 1)) {
+        sp.visible = false; clipWeather += 1; continue;
+      }
+      sp.visible = true;
+      sp.x = sx;
+      sp.y = sy;
       if (p.sparkle) {
         sp.rotation += p.vrot * dt;
         sp.alpha = p.alpha * G.snow.boost * (0.55 + 0.45 * Math.sin(t * 2.2 + p.phase));
@@ -825,9 +1113,10 @@ function updateEffects(dt, t, cam, vw, vh) {
     while (Sp.ripple <= 0 && guard++ < 4) {
       Sp.ripple += 1 / rate;
       let placed = null;
-      for (let attempt = 0; attempt < 4 && !placed; attempt++) {
+      for (let attempt = 0; attempt < 5 && !placed; attempt++) {
         const sx = rr2(0.03, 0.97) * vw;
         const sy = rr2(0.3, 0.97) * vh;
+        if (hasClip && isPointInClipRects(sx, sy, C)) continue; // v119: 실내 바닥엔 빗물 파문 금지
         const wx = cam.x + (sx - vw / 2) / s;
         const wy = cam.y + (sy - vh / 2) / s;
         if (runtime.openZones.some((z) => wx >= z.x && wx <= z.x + z.w && wy >= z.y && wy <= z.y + z.h)) {
@@ -849,6 +1138,11 @@ function updateEffects(dt, t, cam, vw, vh) {
   updatePool(S.smoke, dt, { rise: true, grow: 1.7 });
   updatePool(S.embers, dt, { grow: 0.5, twinkle: true });
   updatePool(S.ripples, dt, { grow: 0.92, fadeIn: false });
+  updatePool(S.dust, dt, { grow: 1.35 });
+  updatePool(S.bursts, dt, { grow: 0.2, twinkle: true });
+
+  runtime.clip.hits = clipWeather;
+  runtime.clip.softHits = clipSoft;
 }
 
 let _rand2 = makeRand(77118);
@@ -962,12 +1256,22 @@ function tick(ticker) {
     applyWeather(w, fx);
   }
 
+  refreshClipRects(vw, vh);
   updateEffects(dt, t, cam, vw, vh);
+  clipStatus.clippedWeather = runtime.clip.hits;
+  clipStatus.clippedSoft = runtime.clip.softHits;
 
   runtime.countTimer -= dtMs;
   if (runtime.countTimer <= 0) {
     runtime.countTimer = 180;
     status.particleCount = computeParticleCount();
+  }
+
+  // v119: 같은 ticker 의 dt 로 외부 모듈(고양이 절차적 모션 등)을 60fps 구동
+  if (tickListeners.size) {
+    for (const fn of tickListeners) {
+      try { fn(dtMs, t); } catch { /* 개별 콜백 오류는 격리 */ }
+    }
   }
 }
 
@@ -979,6 +1283,7 @@ function applyFallback(reason) {
   status.particleCount = 0;
   status.fps = 0;
   runtime.reason = reason;
+  clearClipStatus();
   try { if (typeof document !== 'undefined') document.documentElement.classList.remove(PIXI_ACTIVE_CLASS); } catch { /* ignore */ }
   if (runtime.canvas) runtime.canvas.style.display = 'none';
   try { if (runtime.app && runtime.app.ticker) runtime.app.ticker.stop(); } catch { /* ignore */ }
@@ -1027,6 +1332,7 @@ function enterContextLost() {
   status.paused = true;
   status.fps = 0;
   status.particleCount = 0;
+  clearClipStatus();
   try { document.documentElement.classList.remove(PIXI_ACTIVE_CLASS); } catch { /* ignore */ }
   try { if (runtime.app && runtime.app.ticker) runtime.app.ticker.stop(); } catch { /* ignore */ }
   if (runtime.canvas) runtime.canvas.style.display = 'none';
@@ -1042,6 +1348,7 @@ function onContextRestored() {
   status.backend = 'webgl';
   status.paused = !!(typeof document !== 'undefined' && document.hidden);
   runtime.lastTs = performance.now();
+  refreshClipRects(runtime.vw, runtime.vh);
   try { if (!status.paused) runtime.app.ticker.start(); } catch { /* ignore */ }
 }
 
@@ -1141,6 +1448,7 @@ async function startPixiApp(PIXI) {
   runtime.bounds.near = boundsOf(runtime.layers.near, vw, vh);
   runtime.bounds.world = {};
   applyWeather(resolvePixiWeather(fx), fx);
+  refreshClipRects(vw, vh);
 }
 
 export function initPixiWorld(options = {}) {
@@ -1195,12 +1503,15 @@ export function attachPixiWorld(root) {
   const mount = (scope && scope.querySelector('#' + PIXI_MOUNT_ID)) || (typeof document !== 'undefined' ? document.getElementById(PIXI_MOUNT_ID) : null);
   if (!mount) return false;
   if (runtime.canvas.parentNode !== mount) mount.appendChild(runtime.canvas);
+  // v119: renderWorld 로 방 DOM 이 새로 그려졌으므로 실내 제외 사각형을 즉시 갱신
+  try { refreshClipRects(runtime.vw, runtime.vh); } catch { /* ignore */ }
   return true;
 }
 
 // 존 해금 등으로 열린 존이 바뀌면 이미터(모닥불 등) 대상을 갱신
 export function refreshPixiScene() {
   readScene();
+  try { refreshClipRects(runtime.vw, runtime.vh); } catch { /* ignore */ }
   return runtime.openZones.map((z) => z.id);
 }
 
@@ -1226,5 +1537,6 @@ export function destroyPixiWorld() {
   status.particleCount = 0;
   status.fps = 0;
   status.paused = false;
+  clearClipStatus();
   try { if (typeof document !== 'undefined') document.documentElement.classList.remove(PIXI_ACTIVE_CLASS); } catch { /* ignore */ }
 }

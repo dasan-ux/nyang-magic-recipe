@@ -73,6 +73,9 @@ import {
 import { renderMergeView, canFulfillOrder } from './views/mergeView.js';
 import { renderCatsView } from './views/catsView.js';
 import { renderMinigameView } from './views/minigameView.js';
+// v123: 오락실 미니게임 TOP 10 랭킹 (Google 시트 웹훅 · 게임 종료 시 백그라운드 자동 제출)
+import { submitArcadeScore, fetchArcadeRanking, pickDefaultRankingGameId, getRankingNickname } from './arcadeRanking.js';
+import { renderArcadeRankingModal } from './views/arcadeRankingView.js';
 import { renderAlbumView, getReadyMissionCounts } from './views/albumView.js';
 import {
   PHOTO_CARD_FRAMES, PHOTO_CARD_MEMO_MAX,
@@ -118,7 +121,7 @@ import {
 import { renderFacilityUpgradeModal } from './views/facilityView.js';
 
 // ===== 앱 버전 · 패치 노트 (새 버전 배포 시 APP_VERSION과 sw.js CACHE_NAME을 함께 올려요) =====
-const APP_VERSION = 'v122';
+const APP_VERSION = 'v123';
 const APP_VERSION_STORAGE_KEY = 'nyang_seen_version';
 const NEWS_DATE_STORAGE_KEY = 'nyang_last_news_date';
 const GUESTBOOK_NICK_KEY = 'nyang_guestbook_nick_v1';
@@ -126,7 +129,7 @@ const GUESTBOOK_CAT_KEY = 'nyang_guestbook_cat_v1';
 const PHOTO_FRAME_KEY = 'nyang_photo_frame_v1';
 const PHOTO_MEMO_KEY = 'nyang_photo_memo_v1';
 const PATCH_NOTES = [
-  { icon: '🍃', text: '4변·4모서리 수채화 안개가 저마다 다른 구름 모양으로 자연스러워지고, 아이폰 사파리에서 터치가 빨라지고 화면이 덜 버벅여요.' }
+  { icon: '🏆', text: '오락실 미니게임별 TOP 10 랭킹이 열렸어요! 한 판 마치면 내 기록이 자동으로 올라가고, 🏆 랭킹 버튼으로 다른 냥이들과 겨뤄 보세요.' }
 ];
 
 const { state: initialState, offlineReward: initialOffline } = loadState();
@@ -180,6 +183,8 @@ const app = {
   // 오락실 상태
   activeArcadeId: null,
   arcadeCatFilter: 'all',
+  arcadeLastGameId: null,    // v123: 마지막으로 플레이한 미니게임 (랭킹 모달 기본 선택)
+  arcadeRankingReq: 0,       // v123: 랭킹 조회 요청 번호 (늦게 온 이전 응답 무시)
   // 미션·도감 탭 상태
   albumSubTab: 'daily',      // 'daily' | 'achievements' | 'stamps' | 'settings'
   dailyBoardStampFx: null,   // v80: 방금 찍은 출석 도장 팝 애니메이션 { day, at }
@@ -2663,13 +2668,20 @@ function renderModal() {
           <h3>${m.title}</h3>
           <p class="modal-desc">${m.desc}</p>
           ${renderRewardPills(m)}
+          ${renderArcadeRankInfo(m)}
           <div class="modal-btn-row">
             <button type="button" class="mini-btn outline" data-action="exit-arcade">오락실 목록</button>
             <button type="button" class="mini-btn adopt" data-action="restart-arcade">한 판 더!</button>
           </div>
+          <button type="button" class="ar-open-from-result" data-action="open-arcade-ranking" data-game-id="${m.gameId}">🏆 TOP 10 랭킹 보기</button>
         </div>
       </div>
     `;
+  } else if (m.type === 'arcade-ranking') {
+    modalRoot.innerHTML = renderArcadeRankingModal(m, {
+      localBest: app.state.arcadeHighScores?.[m.gameId] || 0,
+      nicknameUnset: !getRankingNickname(app.state)
+    });
   } else if (m.type === 'rename-cat') {
     const cat = CATS.find(c => c.id === m.catId);
     const curName = getCatDisplayName(m.catId, app.state);
@@ -3612,6 +3624,66 @@ function checkFamilyCoupons() {
   return null;
 }
 
+// v123: 오락실 결과 모달에 표시할 랭킹 반영 한 줄
+function renderArcadeRankInfo(m) {
+  if (!m || !m.rankInfo) return '';
+  const info = m.rankInfo;
+  if (info.ok && info.rank > 0) {
+    return `<div class="ar-result-rank">🏆 오락실 랭킹 <b>${info.rank}위</b> / ${info.total}명</div>`;
+  }
+  if (info.fallback) return '<div class="ar-result-rank is-muted">🏆 랭킹은 지금 준비 중이에요</div>';
+  return '';
+}
+
+// v123: 오락실 TOP 10 랭킹 모달 열기 (로딩 상태를 먼저 보여 주고 GET /api/arcade-ranking)
+function openArcadeRanking(gameId) {
+  const gid = ARCADE_GAMES.some(g => g.id === gameId) ? gameId : pickDefaultRankingGameId(app.state, app.arcadeLastGameId);
+  app.modal = {
+    type: 'arcade-ranking',
+    gameId: gid,
+    status: 'loading',
+    rankings: [],
+    myRank: 0,
+    total: 0,
+    code: ''
+  };
+  renderModal();
+  centerActiveArcadeRankPill();
+  loadArcadeRanking(gid);
+}
+
+async function loadArcadeRanking(gameId) {
+  if (!app.modal || app.modal.type !== 'arcade-ranking') return;
+  const reqId = (app.arcadeRankingReq || 0) + 1;
+  app.arcadeRankingReq = reqId;
+  app.modal.gameId = gameId;
+  app.modal.status = 'loading';
+  app.modal.rankings = [];
+  app.modal.myRank = 0;
+  app.modal.total = 0;
+  app.modal.code = '';
+  renderModal();
+  centerActiveArcadeRankPill();
+  const res = await fetchArcadeRanking(gameId);
+  if (!app.modal || app.modal.type !== 'arcade-ranking' || app.arcadeRankingReq !== reqId) return;
+  app.modal.status = res.ok ? 'ready' : 'fallback';
+  app.modal.rankings = res.rankings || [];
+  app.modal.myRank = res.myRank || 0;
+  app.modal.total = res.total || 0;
+  app.modal.code = res.code || '';
+  renderModal();
+  centerActiveArcadeRankPill();
+}
+
+// 랭킹 모달의 게임 선택 칩 줄에서 현재 게임이 가운데 오게 한다
+function centerActiveArcadeRankPill() {
+  try {
+    const row = modalRoot.querySelector('.ar-game-pills');
+    const pill = row && row.querySelector('.ar-pill.active');
+    if (row && pill) row.scrollLeft = Math.max(0, pill.offsetLeft - row.clientWidth / 2 + pill.offsetWidth / 2);
+  } catch { /* ignore */ }
+}
+
 function handleArcadeGameOver(gameId, { score, reason }) {
   const game = ARCADE_GAMES.find(g => g.id === gameId) || ARCADE_GAMES[0];
   const dateKey = app.state.daily?.dateKey || getTodayKey();
@@ -3626,6 +3698,22 @@ function handleArcadeGameOver(gameId, { score, reason }) {
   const isNewBest = score > prevBest && score > 0;
   if (isNewBest) {
     app.state.arcadeHighScores[gameId] = score;
+  }
+
+  // v123: 유효 점수(> 0)는 오락실 TOP 10 랭킹에 백그라운드로 자동 제출 (최고 기록은 서버가 판정 · 실패해도 게임 진행·보상에 영향 없음)
+  app.arcadeLastGameId = gameId;
+  if (score > 0) {
+    submitArcadeScore(app.state, gameId, score).then((res) => {
+      if (!app.modal || app.modal.type !== 'arcade-result' || app.modal.gameId !== gameId) return;
+      app.modal.rankInfo = {
+        ok: Boolean(res && res.ok),
+        rank: (res && res.rank) || 0,
+        total: (res && res.total) || 0,
+        best: (res && res.best) || score,
+        fallback: Boolean(res && res.fallback)
+      };
+      renderModal();
+    }).catch(() => {});
   }
 
   app.state.daily.arcadePlays = (app.state.daily.arcadePlays || 0) + 1;
@@ -6651,6 +6739,7 @@ document.addEventListener('click', (e) => {
       case 'start-arcade':
         audio.pop();
         app.activeArcadeId = btn.dataset.gameId;
+        app.arcadeLastGameId = btn.dataset.gameId;
         app.modal = null;
         render();
         {
@@ -6663,10 +6752,33 @@ document.addEventListener('click', (e) => {
         audio.chime();
         const pick = ARCADE_GAMES[Math.floor(Math.random() * ARCADE_GAMES.length)];
         app.activeArcadeId = pick.id;
+        app.arcadeLastGameId = pick.id;
         app.modal = null;
         render();
         const sb = document.getElementById('overlayScrollBody');
         if (sb) sb.scrollTop = 0;
+        return;
+      }
+
+      case 'open-arcade-ranking': {
+        audio.pop();
+        const gid = pickDefaultRankingGameId(app.state, btn.dataset.gameId || app.arcadeLastGameId);
+        openArcadeRanking(gid);
+        return;
+      }
+
+      case 'select-arcade-rank-game': {
+        const gid = btn.dataset.gameId || '';
+        if (!app.modal || app.modal.type !== 'arcade-ranking' || !ARCADE_GAMES.some(g => g.id === gid)) return;
+        audio.pop();
+        loadArcadeRanking(gid);
+        return;
+      }
+
+      case 'reload-arcade-ranking': {
+        if (!app.modal || app.modal.type !== 'arcade-ranking') return;
+        audio.pop();
+        loadArcadeRanking(app.modal.gameId);
         return;
       }
 

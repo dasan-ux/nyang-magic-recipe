@@ -93,14 +93,14 @@ function sameOrMirrored(listA, listB) {
 }
 
 // ===== 1) 버전 · 프리캐시 · WebGL 옵션 =====
-test('v122 버전·프리캐시: APP_VERSION·CACHE_NAME v122 · 패치노트 · 누락/중복 0 · mask-image 0 · WebGL iOS 친화 옵션', async () => {
+test('v122 버전·프리캐시: APP_VERSION·CACHE_NAME 최신 · 패치노트 · 누락/중복 0 · mask-image 0 · WebGL iOS 친화 옵션', async () => {
   const appSrc = await (await fetch('./js/app.js?cb=v122ver')).text();
-  assert.ok(appSrc.includes("const APP_VERSION = 'v122';"), 'APP_VERSION = v122');
+  // v123부터 버전 문자열은 최신 버전으로 바뀌므로 정규식으로 완화 — v122 기능(Pixi 옵션·안개·터치)은 아래 테스트로 확인한다
+  assert.match(appSrc, /const APP_VERSION = 'v\d+';/, 'APP_VERSION 최신 버전 표기');
   assert.match(appSrc, /const PATCH_NOTES = \[\s*\{ icon: '[^']+', text: '[^']+' \}\s*\];/, '패치노트 1줄');
-  assert.ok(appSrc.includes('사파리') || appSrc.includes('안개'), 'v122 패치노트 문구');
 
   const sw = await (await fetch('./sw.js?cb=v122ver')).text();
-  assert.ok(sw.includes("const CACHE_NAME = 'nyang-magic-recipe-v122';"), 'CACHE_NAME = v122');
+  assert.match(sw, /const CACHE_NAME = 'nyang-magic-recipe-v\d+';/, 'CACHE_NAME 최신 버전 표기');
   const assets = [...sw.matchAll(/'\.\/([^']+)'/g)].map((m) => m[1]).filter((a) => a && !a.endsWith('/'));
   const missing = assets.filter((a) => !fs.existsSync('./' + a));
   assert.deepEqual(missing, [], '프리캐시 누락 파일 0');

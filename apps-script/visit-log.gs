@@ -1,12 +1,14 @@
 /**
- * 냥이네 마법의 레시피 — 접속 로그 Google Sheets 웹훅 (v114)
+ * 냥이네 마법의 레시피 — 접속 로그·오락실 랭킹 Google Sheets 웹훅 (v123)
  * ---------------------------------------------------------------------------
- * Vercel 서버리스 함수(api/visit.js · api/admin/visits.js)가 POST 로 호출합니다.
+ * Vercel 서버리스 함수(api/visit.js · api/admin/visits.js · api/arcade-ranking.js)가 POST 로 호출합니다.
  *
  * 요청 본문(JSON)  { token, action, ... }
  *   - action: 'visit'  { nickname, deviceId, visitedAt }  → 접속 기록(같은 기기 30분 이내는 같은 방문으로 최근 활동만 갱신)
  *   - action: 'list'   { range: 'today'|'7d'|'30d'|'all', nickname? } → 닉네임별 요약 + 최근 접속 목록
  *   - action: 'delete' { nickname } → 해당 닉네임 기록 삭제
+ *   - action: 'arcade_submit'  { gameId, deviceId, nickname, score } → 오락실 미니게임 최고 기록(같은 gameId+deviceId 는 높을 때만 갱신)
+ *   - action: 'arcade_ranking' { gameId, deviceId? } → 해당 미니게임 점수 내림차순 TOP 10 (+ 내 순위 myRank)
  * 응답(JSON) { ok: true, ... } 또는 { ok: false, code }
  *
  * 설정 (Apps Script 편집기 → 프로젝트 설정 → 스크립트 속성)
@@ -21,8 +23,10 @@
 
 var SHEET_LOG = '접속로그';
 var SHEET_SUMMARY = '닉네임요약';
+var SHEET_ARCADE = '오락실랭킹';
 var LOG_HEADERS = ['방문ID', '닉네임', '기기ID', '방문 시각(KST)', '최근 활동(KST)', '기기 방문 횟수'];
 var SUMMARY_HEADERS = ['닉네임', '첫 접속', '최근 접속', '오늘 횟수', '누적 횟수', '기기 수', '온라인'];
+var ARCADE_HEADERS = ['gameId', 'deviceId', 'nickname', 'score', 'updatedAt'];
 
 var TZ = 'Asia/Seoul';
 var MERGE_WINDOW_MS = 30 * 60 * 1000;   // 같은 기기 30분 이내 재접속 = 같은 방문(최근 활동 갱신)
@@ -30,11 +34,15 @@ var ONLINE_WINDOW_MS = 2 * 60 * 1000;   // 최근 활동 2분 이내 = 온라인
 var MAX_NICK_LEN = 12;
 var MAX_LIST_VISITS = 300;
 var DEFAULT_NICKNAME = '주인님';
+var ARCADE_TOP_N = 10;
+var ARCADE_MAX_SCORE = 10000000;        // 비정상 점수 상한
+var ARCADE_GAME_ID_RE = /^[a-z][a-z0-9_]{1,31}$/;
+var ARCADE_PLAYER_ID_RE = /^[A-Za-z0-9_-]{8,64}$/;
 
 // ===== HTTP 진입점 =====
 
 function doGet() {
-  return jsonOut_({ ok: true, service: 'nyang-visit-log', version: 'v114' });
+  return jsonOut_({ ok: true, service: 'nyang-visit-log', version: 'v123' });
 }
 
 function doPost(e) {
@@ -54,6 +62,8 @@ function doPost(e) {
     if (action === 'visit') return jsonOut_(handleVisit_(ss, body));
     if (action === 'list') return jsonOut_(handleList_(ss, body));
     if (action === 'delete') return jsonOut_(handleDelete_(ss, body));
+    if (action === 'arcade_submit') return jsonOut_(handleArcadeSubmit_(ss, body));
+    if (action === 'arcade_ranking') return jsonOut_(handleArcadeRanking_(ss, body));
     return jsonOut_({ ok: false, code: 'unknown_action' });
   } catch (err) {
     return jsonOut_({ ok: false, code: 'server_error', message: String((err && err.message) || err) });
@@ -90,11 +100,16 @@ function ensureSheets_(ss) {
     sum.appendRow(SUMMARY_HEADERS);
     sum.setFrozenRows(1);
   }
+  if (!ss.getSheetByName(SHEET_ARCADE)) {
+    var arc = ss.insertSheet(SHEET_ARCADE);
+    arc.appendRow(ARCADE_HEADERS);
+    arc.setFrozenRows(1);
+  }
   // 새 스프레드시트의 기본 빈 시트 정리
   var leftovers = ['Sheet1', '시트1'];
   for (var i = 0; i < leftovers.length; i++) {
     var def = ss.getSheetByName(leftovers[i]);
-    if (def && def.getLastRow() === 0 && ss.getSheets().length > 2) {
+    if (def && def.getLastRow() === 0 && ss.getSheets().length > 3) {
       try { ss.deleteSheet(def); } catch (e) {}
     }
   }
@@ -242,6 +257,126 @@ function handleDelete_(ss, body) {
   for (var j = 0; j < targets.length; j++) log.deleteRow(targets[j]);
   rebuildSummary_(ss);
   return { ok: true, nickname: nickname, deleted: targets.length };
+}
+
+// ===== action: arcade_submit (v123) =====
+// 같은 (gameId, deviceId) 조합은 기존 점수보다 높을 때만 최고 기록으로 덮어쓰고,
+// 닉네임은 최신값으로 동기화한다. updatedAt 은 그 최고 기록을 세운 시각(서버 시각)이다.
+function handleArcadeSubmit_(ss, body) {
+  var gameId = String(body.gameId || '').trim();
+  if (!ARCADE_GAME_ID_RE.test(gameId)) return { ok: false, code: 'bad_game_id' };
+  var deviceId = String(body.deviceId || '').trim();
+  if (!ARCADE_PLAYER_ID_RE.test(deviceId)) return { ok: false, code: 'bad_device_id' };
+  var score = Number(body.score);
+  if (!isFinite(score) || Math.floor(score) !== score || score <= 0 || score > ARCADE_MAX_SCORE) {
+    return { ok: false, code: 'bad_score' };
+  }
+  var nickname = cleanNick_(body.nickname, deviceId);
+  var nowMs = Date.now();
+  var sheet = ss.getSheetByName(SHEET_ARCADE);
+  if (!sheet) return { ok: false, code: 'no_sheet' };
+  var rows = readArcadeRows_(ss);
+  var prev = null;
+  for (var i = 0; i < rows.length; i++) {
+    if (rows[i].gameId === gameId && rows[i].deviceId === deviceId) { prev = rows[i]; break; }
+  }
+  var updated = false;
+  var created = false;
+  var best = score;
+  if (prev) {
+    if (score > prev.score) {
+      sheet.getRange(prev.rowIndex, 3).setValue(nickname);
+      sheet.getRange(prev.rowIndex, 4).setValue(score);
+      sheet.getRange(prev.rowIndex, 5).setValue(new Date(nowMs));
+      best = score;
+      updated = true;
+    } else {
+      best = prev.score;
+      if (nickname !== prev.nickname) sheet.getRange(prev.rowIndex, 3).setValue(nickname);
+    }
+  } else {
+    sheet.appendRow([gameId, deviceId, nickname, score, new Date(nowMs)]);
+    created = true;
+  }
+  var board = buildArcadeBoard_(readArcadeRows_(ss), gameId, deviceId);
+  return {
+    ok: true, gameId: gameId, created: created, updated: updated,
+    best: best, rank: board.myRank, total: board.total
+  };
+}
+
+// ===== action: arcade_ranking (v123) =====
+// 해당 gameId 의 점수 내림차순 TOP 10 과, 요청 기기의 순위(myRank)를 돌려준다.
+// 다른 사람의 deviceId 는 응답에 넣지 않고 isMe 불리언만 내려준다.
+function handleArcadeRanking_(ss, body) {
+  var gameId = String(body.gameId || '').trim();
+  if (!ARCADE_GAME_ID_RE.test(gameId)) return { ok: false, code: 'bad_game_id' };
+  var deviceId = String(body.deviceId || '').trim();
+  if (deviceId && !ARCADE_PLAYER_ID_RE.test(deviceId)) return { ok: false, code: 'bad_device_id' };
+  var board = buildArcadeBoard_(readArcadeRows_(ss), gameId, deviceId);
+  return {
+    ok: true, gameId: gameId,
+    rankings: board.top, myRank: board.myRank, total: board.total,
+    generatedAt: toIsoKst_(Date.now())
+  };
+}
+
+function buildArcadeBoard_(rows, gameId, deviceId) {
+  var list = [];
+  for (var i = 0; i < rows.length; i++) {
+    if (rows[i].gameId === gameId) list.push(rows[i]);
+  }
+  list.sort(function (a, b) {
+    if (b.score !== a.score) return b.score - a.score;
+    if (a.updatedAt !== b.updatedAt) return a.updatedAt - b.updatedAt;
+    if (a.nickname !== b.nickname) return a.nickname < b.nickname ? -1 : 1;
+    return 0;
+  });
+  var top = [];
+  var myRank = 0;
+  for (var j = 0; j < list.length; j++) {
+    var r = list[j];
+    var isMe = Boolean(deviceId) && r.deviceId === deviceId;
+    if (isMe) myRank = j + 1;
+    if (j < ARCADE_TOP_N) {
+      top.push({
+        rank: j + 1,
+        nickname: r.nickname,
+        score: r.score,
+        updatedAt: toIsoKst_(r.updatedAt),
+        isMe: isMe
+      });
+    }
+  }
+  return { top: top, myRank: myRank, total: list.length };
+}
+
+function readArcadeRows_(ss) {
+  var sheet = ss.getSheetByName(SHEET_ARCADE);
+  if (!sheet) return [];
+  var last = sheet.getLastRow();
+  if (last < 2) return [];
+  var values = sheet.getRange(2, 1, last - 1, ARCADE_HEADERS.length).getValues();
+  var rows = [];
+  for (var i = 0; i < values.length; i++) {
+    var v = values[i];
+    var gameId = String(v[0] || '').trim();
+    var deviceId = String(v[1] || '').trim();
+    if (!gameId || !deviceId) continue;
+    var score = Number(v[3]);
+    if (!isFinite(score) || score <= 0) continue;
+    var updatedAt = toMs_(v[4]);
+    if (!updatedAt) continue;
+    rows.push({
+      rowIndex: i + 2,
+      gameId: gameId,
+      deviceId: deviceId,
+      nickname: String(v[2] || ''),
+      score: Math.floor(score),
+      updatedAt: updatedAt
+    });
+  }
+  return rows;
 }
 
 // ===== 닉네임요약 탭 갱신 =====

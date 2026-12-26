@@ -5,6 +5,7 @@ import { ARCADE_CATEGORIES, ARCADE_GAMES, getTodayBonusGameIds } from '../games/
 import { getTodayKey } from '../art/hiddenStages.js';
 import { icon } from '../art/icons.js';
 import { getCatImgPath } from '../art/cats.js';
+import { pickDefaultRankingGameId } from '../arcadeRanking.js';
 
 export function renderMinigameView(ctx) {
   const { state, activeArcadeId, arcadeCatFilter = 'all' } = ctx;
@@ -55,6 +56,7 @@ export function renderMinigameView(ctx) {
         <div class="arc-guide-strip">
           <span class="arc-guide-badge">TIP</span>
           <span class="arc-guide-text">${game.sub} <b>· ${game.control}</b></span>
+          <button type="button" class="arc-guide-rank-btn" data-action="open-arcade-ranking" data-game-id="${game.id}" aria-label="${game.title} TOP 10 랭킹 보기">🏆 랭킹</button>
         </div>
   
         <div class="arcade-canvas-card">
@@ -70,6 +72,7 @@ export function renderMinigameView(ctx) {
   // === 오락실 로비 모드 ===
   const highScores = state.arcadeHighScores || {};
   const playedToday = state.daily?.arcadeUnique || [];
+  const rankGameId = pickDefaultRankingGameId(state, ctx.arcadeLastGameId);
   const filtered = arcadeCatFilter === 'all'
     ? ARCADE_GAMES
     : ARCADE_GAMES.filter(g => g.cat === arcadeCatFilter);
@@ -88,6 +91,11 @@ export function renderMinigameView(ctx) {
             <small>출전 고양이 ${ownedIds.length > 1 ? '· 탭하여 변경' : ''}</small>
             <strong>${playerCatName}</strong>
           </div>
+        </button>
+
+        <button type="button" class="arcade-rank-btn" data-action="open-arcade-ranking" data-game-id="${rankGameId}" title="미니게임별 TOP 10 랭킹 보기">
+          <span class="arb-ico" aria-hidden="true">🏆</span>
+          <span>랭킹</span>
         </button>
 
         <button type="button" class="arcade-random-btn" data-action="random-arcade">

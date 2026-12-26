@@ -3680,7 +3680,12 @@ function centerActiveArcadeRankPill() {
   try {
     const row = modalRoot.querySelector('.ar-game-pills');
     const pill = row && row.querySelector('.ar-pill.active');
-    if (row && pill) row.scrollLeft = Math.max(0, pill.offsetLeft - row.clientWidth / 2 + pill.offsetWidth / 2);
+    if (!row || !pill) return;
+    // offsetLeft 는 백드롭(고정 위치) 기준이라 PC 처럼 백드롭이 가운데 정렬되면 어긋난다 → 화면 좌표 차이로 계산
+    const r = row.getBoundingClientRect();
+    const p = pill.getBoundingClientRect();
+    const delta = (p.left - r.left) - (row.clientWidth - p.width) / 2;
+    row.scrollLeft = Math.max(0, row.scrollLeft + delta);
   } catch { /* ignore */ }
 }
 

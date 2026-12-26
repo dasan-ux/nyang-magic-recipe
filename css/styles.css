@@ -14544,3 +14544,39 @@ body.room-split-open .wm-top-chips { display: none; }
   width: 20px;
   height: 20px;
 }
+
+/* ==========================================================================
+   v118: PixiJS WebGL 월드 환경·파티클 레이어 (1단계)
+   - .world-scale(z 0) 위 · 카메라 컨트롤/드로어/오버레이(42~46) 아래 z-index 3
+   - pointer-events: none → 기존 클릭·드래그·쓰담·랜드마크 상호작용 100% 보존
+   - PixiJS 활성화(html.pixi-world-active) 동안에는 중복 CSS 입자(world-weather-fx)만 숨기고,
+     폴백 상태에서는 기존 CSS 연출(비·눈·별)을 그대로 보여 준다.
+   ========================================================================== */
+.pixi-world-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  overflow: hidden;
+  pointer-events: none;
+  display: none;
+}
+html.pixi-world-active .pixi-world-layer {
+  display: block;
+}
+.pixi-world-layer canvas {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: block;
+  max-width: none;
+  pointer-events: none !important;
+  touch-action: none;
+}
+html.pixi-world-active .world-weather-fx .wfx-rays,
+html.pixi-world-active .world-weather-fx .wfx-motes,
+html.pixi-world-active .world-weather-fx .wfx-stars,
+html.pixi-world-active .world-weather-fx .wfx-clouds,
+html.pixi-world-active .world-weather-fx .wfx-rain,
+html.pixi-world-active .world-weather-fx .wfx-snow {
+  display: none !important;
+}

@@ -95,6 +95,8 @@ import {
 } from './seasonPass.js';
 import { renderSeasonPassModal, summarizeSeasonClaimResult } from './views/seasonPassView.js';
 import { initWeatherSkyFx, setWeatherSnapshot, cycleWeatherPreview, syncWeatherFxDom } from './weatherSky.js';
+// v118: PixiJS WebGL 월드 환경 레이어 (1단계) — 실패·미지원 시 기존 DOM/CSS 연출로 폴백
+import { initPixiWorld, attachPixiWorld, refreshPixiScene } from './pixiWorld.js';
 import { mountWorldCats, syncWorldCatsPaused, stepWorldCats, stepZoneMascots, reactWorldCat } from './worldCats.js';
 import { upgradeChristmasTree, CHRISTMAS_CAT_ID } from './christmas.js';
 // v109: 힐링 ASMR · 취향 간식 · 하트 호감도 · 오늘의 부탁 · 오늘의 날씨 보너스 · 날씨 손님
@@ -114,7 +116,7 @@ import {
 import { renderFacilityUpgradeModal } from './views/facilityView.js';
 
 // ===== 앱 버전 · 패치 노트 (새 버전 배포 시 APP_VERSION과 sw.js CACHE_NAME을 함께 올려요) =====
-const APP_VERSION = 'v117';
+const APP_VERSION = 'v118';
 const APP_VERSION_STORAGE_KEY = 'nyang_seen_version';
 const NEWS_DATE_STORAGE_KEY = 'nyang_last_news_date';
 const GUESTBOOK_NICK_KEY = 'nyang_guestbook_nick_v1';
@@ -122,7 +124,7 @@ const GUESTBOOK_CAT_KEY = 'nyang_guestbook_cat_v1';
 const PHOTO_FRAME_KEY = 'nyang_photo_frame_v1';
 const PHOTO_MEMO_KEY = 'nyang_photo_memo_v1';
 const PATCH_NOTES = [
-  { icon: '✏️', text: '설정 탭의 접속 기록 안내 문구를 지우고, 고양이가 부르는 호칭 줄을 한 줄로 깔끔하게 정리했어요.' }
+  { icon: '✨', text: '마을과 존에 WebGL(PixiJS) 환경 레이어가 들어왔어요 — 구름 그림자·빛줄기·부유 입자·비·눈·반딧불이 살아 움직이고, 가마솥 김과 모닥불 연기도 피어올라요.' }
 ];
 
 const { state: initialState, offlineReward: initialOffline } = loadState();
@@ -3881,6 +3883,8 @@ function renderWorld() {
   const sameCat = lastRenderedDecorCat === app.activeDecorCat;
 
   worldRoot.innerHTML = renderWorldMap(app);
+  // v118: 다시 그려진 뷰포트의 #pixiWorldMount 로 Pixi 캔버스를 옮겨 붙인다 (WebGL 컨텍스트 유지)
+  attachPixiWorld(worldRoot);
   mountWorldCats(worldRoot, app);
   if (worldDrawerRoot) {
     worldDrawerRoot.innerHTML = renderWorldDrawer(app);
@@ -3900,6 +3904,7 @@ function renderWorld() {
   app.decorSplitEnter = false;
   app.houseRestoreAnim = false;
   applyWorldCamera();
+  refreshPixiScene(); // v118: 열린 존(모닥불 이미터 등) 변경을 Pixi 레이어에 반영
   syncAllCatsDOM();
   predecodeImages(worldRoot);
   syncFurnitureGizmo();
@@ -7288,6 +7293,12 @@ if (tickZoneEvents(app.state, Date.now()).changed) saveState(app.state);
 // v112: v109~v111 연동(오늘의 부탁·날씨 손님·시설 강화·사진 추억)으로 쌓인 시즌 포인트 동기화
 if (syncSeasonPassFromState(app.state, Date.now()).added > 0) saveState(app.state);
 render();
+// v118: PixiJS WebGL 월드 환경·파티클 레이어 시작 — 비동기 로드이고, 실패·WebGL 미지원·모션 최소화 시 기존 DOM/CSS 연출 그대로 유지
+initPixiWorld({
+  camera: worldCam,
+  getViewport: getViewportSize,
+  getScene: () => ({ unlockedZones: app.state.unlockedZones || ['village'] })
+});
 initDateTimeWeatherWidget();
 
 showNextStartupModal();

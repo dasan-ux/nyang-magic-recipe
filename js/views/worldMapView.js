@@ -835,6 +835,8 @@ export function renderWorldMap(ctx) {
       </div>
       </div>
       ${renderWorldWeatherFx()}
+      <!-- v118: PixiJS WebGL 월드 환경·파티클 레이어 마운트 (pixiWorld.js 가 이 안에 캔버스를 옮겨 넣는다) -->
+      <div class="pixi-world-layer" id="pixiWorldMount" aria-hidden="true"></div>
       ${splitPanel ? `<div class="split-ladder-layer" id="splitLadderLayer" aria-hidden="true">${renderSplitLadderSvg('left')}${renderSplitLadderSvg('right')}</div>` : ''}
       ${splitPanel ? `<div class="decor-split-top" id="decorSplitTop">${houseLandmarkHtml}</div>` : ''}
     </div>

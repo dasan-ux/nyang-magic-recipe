@@ -12,14 +12,16 @@ import fs from 'node:fs';
 import { createInitialState } from '../js/storage.js';
 import { renderAlbumView } from '../js/views/albumView.js';
 
-// ===== 1) 버전 · 서비스워커 =====
-test('v117 버전: APP_VERSION v117 · CACHE_NAME v117 · 패치노트 · 프리캐시 누락 0', async () => {
+// ===== 1) 버전 · 서비스워커 (v118부터 최신 버전 표기는 정규식으로 검증) =====
+test('v117 버전: APP_VERSION 최신 · CACHE_NAME 최신 · 패치노트 · 프리캐시 누락 0', async () => {
   const appSrc = await (await fetch('./js/app.js?cb=v117ver')).text();
-  assert.ok(appSrc.includes("const APP_VERSION = 'v117';"), 'APP_VERSION v117');
-  assert.ok(appSrc.includes('접속 기록 안내 문구를 지우고'), '패치노트에 설정 안내 문구 제거 안내');
+  assert.match(appSrc, /const APP_VERSION = 'v\d+';/, 'APP_VERSION 최신 버전 표기');
+  assert.match(appSrc, /const PATCH_NOTES = \[\s*\{ icon: '/, '패치노트 정의');
+  const albumSrc = await (await fetch('./js/views/albumView.js?cb=v117ver')).text();
+  assert.ok(albumSrc.includes('고양이가 부르는 호칭'), 'v117 호칭 행 정리 유지');
 
   const sw = await (await fetch('./sw.js?cb=v117ver')).text();
-  assert.ok(sw.includes("const CACHE_NAME = 'nyang-magic-recipe-v117';"), 'CACHE_NAME v117');
+  assert.match(sw, /const CACHE_NAME = 'nyang-magic-recipe-v\d+';/, 'CACHE_NAME 최신 버전 표기');
   const assets = [...sw.matchAll(/'\.\/([^']+)'/g)].map((m) => m[1]).filter((a) => a && !a.endsWith('/'));
   const missing = assets.filter((a) => !fs.existsSync('./' + a));
   assert.deepEqual(missing, [], '프리캐시 누락 파일 0');

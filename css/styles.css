@@ -14295,16 +14295,30 @@ body.room-split-open .wm-top-chips { display: none; }
   width: 100%;
 }
 
-.nickname-log-notice {
-  flex-basis: 100%;
-  width: 100%;
-  margin-top: 7px;
-  padding: 7px 10px;
-  border-radius: 10px;
-  background: #FFF6E3;
-  border: 1px solid #EED4A4;
-  color: #6B4F35;
-  font-weight: 600;
+/* ==========================================================================
+   v117 · 설정 탭 '고양이가 부르는 호칭' 행 — 접속 기록 안내 박스 제거 후 한 줄 정렬
+   (라벨은 한 줄 유지, 좁은 화면에서는 입력칸이 먼저 줄고 그래도 안 되면 자연스럽게 2단으로 내려감)
+   ========================================================================== */
+.setting-row.nickname-row {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.setting-row.nickname-row > strong {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.setting-row.nickname-row .nickname-input-wrap {
+  flex: 1 1 150px;
+  justify-content: flex-end;
+  min-width: 0;
+}
+
+.setting-row.nickname-row .nickname-input-wrap .text-input {
+  flex: 0 1 110px;
+  width: 110px;
+  min-width: 64px;
 }
 
 /* ==========================================================================

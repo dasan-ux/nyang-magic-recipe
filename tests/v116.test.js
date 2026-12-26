@@ -3,7 +3,7 @@
 //
 // - 이름 등록 화면 입력칸 예시(placeholder)를 '예: 주인님'으로 변경
 // - 관리자에게 접속 시각을 알려준다는 안내 문구 삭제 (다정한 한 줄 안내만 유지)
-// - 설정 화면의 접속 기록 고지문은 그대로 유지 (건드리지 않음)
+// - 설정 화면의 접속 기록 고지문은 그대로 유지 (v117에서 사용자 요청으로 삭제 — 아래 3번 단언은 v117 기준으로 갱신)
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -21,11 +21,12 @@ function nickOnboardBlock(appSrc) {
 // ===== 1) 버전 · 서비스워커 =====
 test('v116 버전: APP_VERSION v116 · CACHE_NAME v116 · 패치노트 · 프리캐시 누락 0', async () => {
   const appSrc = await (await fetch('./js/app.js?cb=v116ver')).text();
-  assert.ok(appSrc.includes("const APP_VERSION = 'v116';"), 'APP_VERSION v116');
-  assert.ok(appSrc.includes('"주인님"으로 바꾸고'), '패치노트에 이름 등록 화면 문구 정리 안내');
+  assert.match(appSrc, /const APP_VERSION = 'v\d+';/, 'APP_VERSION 최신 버전 표기');
+  assert.match(appSrc, /const PATCH_NOTES = \[\s*\{ icon: '/, '패치노트 정의');
+  assert.ok(appSrc.includes('placeholder="예: 주인님"'), 'v116 이름 등록 화면 예시 주인님 유지');
 
   const sw = await (await fetch('./sw.js?cb=v116ver')).text();
-  assert.ok(sw.includes("const CACHE_NAME = 'nyang-magic-recipe-v116';"), 'CACHE_NAME v116');
+  assert.match(sw, /const CACHE_NAME = 'nyang-magic-recipe-v\d+';/, 'CACHE_NAME 최신 버전 표기');
   const assets = [...sw.matchAll(/'\.\/([^']+)'/g)].map((m) => m[1]).filter((a) => a && !a.endsWith('/'));
   const missing = assets.filter((a) => !fs.existsSync('./' + a));
   assert.deepEqual(missing, [], '프리캐시 누락 파일 0');
@@ -53,11 +54,13 @@ test('v116 이름 등록 화면: placeholder 예: 주인님 · 관리자 안내 
   assert.ok(appSrc.includes('markNicknameOnboarded()'), '온보딩 완료 표시 유지');
 });
 
-// ===== 3) 다른 화면 고지문은 유지 =====
-test('v116 설정 화면 접속 기록 고지문은 그대로 (요청 범위 밖 — 삭제하지 않음)', () => {
+// ===== 3) 설정 화면 고지문 — v117 사용자 요청("관리자에게 기록된다는 내용 안보이게 해줘")으로 삭제됨 =====
+test('v117 설정 화면: 접속 기록 고지문 미포함 확인 (v116까지는 유지했음) · 닉네임 입력은 유지', () => {
   const s = createInitialState();
   const html = renderAlbumView({ state: s, albumSubTab: 'settings', geoEnabled: false });
-  assert.ok(html.includes('닉네임과 접속 시각이 관리자에게 기록됩니다'), '설정 고지문 1줄 유지');
-  assert.ok(html.includes('nickname-log-notice'), '설정 고지문 클래스 유지');
+  assert.equal(html.includes('닉네임과 접속 시각이 관리자에게 기록됩니다'), false, '설정 고지문 미포함');
+  assert.equal(html.includes('nickname-log-notice'), false, '설정 고지문 클래스 미포함');
+  assert.equal(html.includes('닉네임을 바꾸면 바로 새 이름으로 반영돼요'), false, '고지문 둘째 문장도 미포함');
   assert.ok(html.includes('id="nicknameInput" maxlength="12"'), '설정 닉네임 입력 유지');
+  assert.ok(html.includes('data-action="save-nickname"'), '설정 닉네임 저장 버튼 유지');
 });

@@ -235,14 +235,14 @@ test('v114 닉네임 온보딩: nyang_nick_onboarded_v1 없고 닉네임이 기�
   assert.equal(shouldShowNicknameOnboarding(s3, makeStorage()), true);
 });
 
-// ===== 5) 설정 화면 고지문 · UI =====
-test('v114 설정 화면: 접속 기록 고지문 1줄 + 닉네임 12자 입력 · 변경 즉시 반영 안내', () => {
+// ===== 5) 설정 화면 닉네임 UI (v114의 접속 기록 고지문은 v117 사용자 요청으로 제거됨) =====
+test('v114 설정 화면: 닉네임 12자 입력 · 저장 버튼 유지 (접속 기록 고지문은 v117에서 제거)', () => {
   const s = createInitialState();
   const html = renderAlbumView({ state: s, albumSubTab: 'settings', geoEnabled: false });
-  assert.ok(html.includes('닉네임과 접속 시각이 관리자에게 기록됩니다'), '고지문 1줄');
-  assert.ok(html.includes('닉네임을 바꾸면 바로 새 이름으로 반영돼요'), '변경 즉시 반영 표기');
   assert.ok(html.includes('id="nicknameInput" maxlength="12"'), '닉네임 12자 입력');
-  assert.ok(html.includes('nickname-log-notice'));
+  assert.ok(html.includes('data-action="save-nickname"'), '닉네임 저장 버튼');
+  assert.equal(html.includes('nickname-log-notice'), false, 'v117에서 고지문 박스 제거');
+  assert.equal(html.includes('관리자에게 기록됩니다'), false, 'v117에서 접속 기록 고지 문구 제거');
 });
 
 test('v114 앱 소스: 첫 실행 온보딩 모달 · 저장 시 방명록 동기화 + 즉시 /api/visit · 앱 로드 기록', async () => {

@@ -114,7 +114,7 @@ import {
 import { renderFacilityUpgradeModal } from './views/facilityView.js';
 
 // ===== 앱 버전 · 패치 노트 (새 버전 배포 시 APP_VERSION과 sw.js CACHE_NAME을 함께 올려요) =====
-const APP_VERSION = 'v116';
+const APP_VERSION = 'v117';
 const APP_VERSION_STORAGE_KEY = 'nyang_seen_version';
 const NEWS_DATE_STORAGE_KEY = 'nyang_last_news_date';
 const GUESTBOOK_NICK_KEY = 'nyang_guestbook_nick_v1';
@@ -122,7 +122,7 @@ const GUESTBOOK_CAT_KEY = 'nyang_guestbook_cat_v1';
 const PHOTO_FRAME_KEY = 'nyang_photo_frame_v1';
 const PHOTO_MEMO_KEY = 'nyang_photo_memo_v1';
 const PATCH_NOTES = [
-  { icon: '✏️', text: '첫 실행 이름 등록 화면의 예시를 "주인님"으로 바꾸고, 안내 문구를 더 다정하게 정리했어요.' }
+  { icon: '✏️', text: '설정 탭의 접속 기록 안내 문구를 지우고, 고양이가 부르는 호칭 줄을 한 줄로 깔끔하게 정리했어요.' }
 ];
 
 const { state: initialState, offlineReward: initialOffline } = loadState();

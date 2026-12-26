@@ -10944,13 +10944,14 @@ body.room-split-open .decor-grid > .decor-card .decor-btn {
    v97: 빈 모서리 안개 숲 · 존 겹침 재배치 · 포즈 레이어 · 팬 성능 안정화
    - 마을(1800x1260)이 월드 1520,980에 놓이고 네 방향 존이 280px씩 마을 안쪽으로 겹친다.
    - 존 배경은 겹친 안쪽 가장자리에서 투명→불투명으로 페더링되어 아래의 마을 배경과 이어진다.
-   - 네 모서리(1500x980)에는 수채화 구름바다 타일(corner-mist.webp)을 미러 배치한다.
+   - 네 모서리(1500x980)에는 수채화 숲·안개 타일 4장(corner-nw/ne/sw/se.webp)을 미러 없이 저마다 따로 배치한다(v124).
    ========================================================================== */
 .world-canvas {
   background-color: #F3EFE1;
 }
 
-/* 네 모서리: 수채화 구름바다·안개 숲 — 그림 자체에 알파 페더가 구워져 있어 이음매가 없다 */
+/* 네 모서리: 수채화 숲·안개 타일 4종 — 그림 자체에 알파 페더가 구워져 있어 이음매가 없다.
+   v124: 각 모서리가 자기만의 풍경(corner-nw/ne/sw/se.webp)을 그대로 쓴다 — 미러(scaleX/scaleY) transform 0건. */
 .corner-scene {
   position: absolute;
   z-index: 2;
@@ -10964,9 +10965,6 @@ body.room-split-open .decor-grid > .decor-card .decor-btn {
   user-select: none;
   -webkit-user-drag: none;
 }
-.corner-ne { transform: scaleX(-1); }
-.corner-sw { transform: scaleY(-1); }
-.corner-se { transform: scale(-1, -1); }
 
 /* 존 스트립은 마을 배경(캔버스 배경) 위에 오지만, 마을 랜드마크(z12)·산책 고양이(z10) 아래에 있다 */
 .zone-strip { z-index: 5; }
@@ -11051,7 +11049,7 @@ body.room-split-open .decor-grid > .decor-card .decor-btn {
 /* ==========================================================================
    v98: 배경 소실·깜빡임 근본 수정 + 직각 경계 페더 마감
    - CSS 마스크(mask) 전면 제거 (Android Chromium 에서 직각 절단·깜빡임·소프트웨어 폴백 유발)
-     → village-bg·zone-*.webp·corner-mist.webp 알파 채널 자체에 둥근 모서리·코사인 페더를 구워 모든 기기에서 동일하게 렌더
+     → village-bg·zone-*.webp·corner-nw/ne/sw/se.webp 알파 채널 자체에 둥근 모서리·코사인 페더를 구워 모든 기기에서 동일하게 렌더
    - 마을 배경을 거대 world-canvas 의 CSS background-image 에서 .village-layer 안의 개별 <img> 로 이동
    - .world-scale 래퍼가 월드를 0.84배로 합성 → 월드 레이어 실제 크기 4066x2705 (양쪽 4096px 이하)
    - world-canvas 의 will-change / isolation / backface-visibility 승격 제거, 시간대 틴트 ::before 오버레이 제거

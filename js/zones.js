@@ -24,11 +24,12 @@ export const WORLD_RENDER_HEIGHT = TOTAL_WORLD_HEIGHT * WORLD_RENDER_SCALE;  // 
 // 다음 잠긴 존을 카메라가 미리 보여줄 수 있는 폭(px) — 안개 너머 해금 카드가 보이는 정도
 export const ZONE_PREVIEW_WIDTH = 560;
 // v97: 북서·북동·남서·남동의 빈 모서리(안개 숲 타일) 영역. 각 타일은 VILLAGE_X x VILLAGE_Y 크기다.
+// v124: 네 모서리가 미러 복제가 아닌 저마다 다른 수채화 풍경 타일을 가진다(각 1280x854 RGBA WebP, 알파 페더 베이크).
 export const WORLD_CORNERS = [
-  { id: 'nw', x: 0, y: 0, width: VILLAGE_X, height: VILLAGE_Y },
-  { id: 'ne', x: TOTAL_WORLD_WIDTH - VILLAGE_X, y: 0, width: VILLAGE_X, height: VILLAGE_Y },
-  { id: 'sw', x: 0, y: TOTAL_WORLD_HEIGHT - VILLAGE_Y, width: VILLAGE_X, height: VILLAGE_Y },
-  { id: 'se', x: TOTAL_WORLD_WIDTH - VILLAGE_X, y: TOTAL_WORLD_HEIGHT - VILLAGE_Y, width: VILLAGE_X, height: VILLAGE_Y }
+  { id: 'nw', x: 0, y: 0, width: VILLAGE_X, height: VILLAGE_Y, img: 'assets/world/corner-nw.webp' },
+  { id: 'ne', x: TOTAL_WORLD_WIDTH - VILLAGE_X, y: 0, width: VILLAGE_X, height: VILLAGE_Y, img: 'assets/world/corner-ne.webp' },
+  { id: 'sw', x: 0, y: TOTAL_WORLD_HEIGHT - VILLAGE_Y, width: VILLAGE_X, height: VILLAGE_Y, img: 'assets/world/corner-sw.webp' },
+  { id: 'se', x: TOTAL_WORLD_WIDTH - VILLAGE_X, y: TOTAL_WORLD_HEIGHT - VILLAGE_Y, width: VILLAGE_X, height: VILLAGE_Y, img: 'assets/world/corner-se.webp' }
 ];
 // v97: 카메라 중심이 빈 모서리(활성 존 밖)에 들어가지 않도록 활성 존 영역의 합집합으로 당긴다.
 // (존들은 서로 겹치거나 맞닿아 있어 합집합이 이어진 십자 모양이 되고, 빈 모서리만 잘린다)

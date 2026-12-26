@@ -82,15 +82,16 @@ const TOP10 = [
 // ===== 1) 버전 · 프리캐시 · 패치노트 =====
 test('v123 버전·프리캐시: APP_VERSION·CACHE_NAME v123 · 패치노트 1줄 · arcadeRanking 프리캐시 · mask-image 0건', async () => {
   const appSrc = await (await fetch('./js/app.js?cb=v123ver')).text();
-  assert.ok(appSrc.includes("const APP_VERSION = 'v123';"), 'APP_VERSION = v123');
+  // v124부터 버전 문자열은 최신 버전으로 바뀌므로 정규식으로 완화 — v123 기능(랭킹 모달·자동 제출)은 아래 테스트로 확인한다
+  assert.match(appSrc, /const APP_VERSION = 'v\d+';/, 'APP_VERSION 최신 버전 표기');
   assert.match(appSrc, /const PATCH_NOTES = \[\s*\{ icon: '[^']+', text: '[^']+' \}\s*\];/, '패치노트 1줄');
-  assert.ok(appSrc.includes('랭킹'), 'v123 패치노트 문구');
+  assert.ok(appSrc.includes('arcade-ranking'), 'v123 랭킹 기능 유지');
   assert.ok(appSrc.includes("data-action=\"open-arcade-ranking\""), '결과 모달 랭킹 버튼');
   assert.ok(appSrc.includes("type: 'arcade-ranking'"), '랭킹 모달 타입');
   assert.ok(appSrc.includes('submitArcadeScore(app.state, gameId, score)'), '게임 종료 자동 제출');
 
   const sw = await (await fetch('./sw.js?cb=v123ver')).text();
-  assert.ok(sw.includes("const CACHE_NAME = 'nyang-magic-recipe-v123';"), 'CACHE_NAME = v123');
+  assert.match(sw, /const CACHE_NAME = 'nyang-magic-recipe-v\d+';/, 'CACHE_NAME 최신 버전 표기');
   assert.ok(sw.includes("'./js/arcadeRanking.js'"), 'arcadeRanking.js 프리캐시');
   assert.ok(sw.includes("'./js/views/arcadeRankingView.js'"), 'arcadeRankingView.js 프리캐시');
   const assets = [...sw.matchAll(/'\.\/([^']+)'/g)].map((m) => m[1]).filter((a) => a && !a.endsWith('/'));

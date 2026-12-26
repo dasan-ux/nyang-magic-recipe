@@ -121,7 +121,7 @@ import {
 import { renderFacilityUpgradeModal } from './views/facilityView.js';
 
 // ===== 앱 버전 · 패치 노트 (새 버전 배포 시 APP_VERSION과 sw.js CACHE_NAME을 함께 올려요) =====
-const APP_VERSION = 'v123';
+const APP_VERSION = 'v124';
 const APP_VERSION_STORAGE_KEY = 'nyang_seen_version';
 const NEWS_DATE_STORAGE_KEY = 'nyang_last_news_date';
 const GUESTBOOK_NICK_KEY = 'nyang_guestbook_nick_v1';
@@ -129,7 +129,7 @@ const GUESTBOOK_CAT_KEY = 'nyang_guestbook_cat_v1';
 const PHOTO_FRAME_KEY = 'nyang_photo_frame_v1';
 const PHOTO_MEMO_KEY = 'nyang_photo_memo_v1';
 const PATCH_NOTES = [
-  { icon: '🏆', text: '오락실 미니게임별 TOP 10 랭킹이 열렸어요! 한 판 마치면 내 기록이 자동으로 올라가고, 🏆 랭킹 버튼으로 다른 냥이들과 겨뤄 보세요.' }
+  { icon: '🌿', text: '전체보기 네 모서리 숲·안개 배경이 저마다 다른 수채화 풍경 4종으로 바뀌었어요.' }
 ];
 
 const { state: initialState, offlineReward: initialOffline } = loadState();

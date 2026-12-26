@@ -294,16 +294,17 @@ function renderVillageMistLayer(renderedRects) {
   return `<div class="village-mist-layer" style="left:${v.x}px; top:${v.y}px; width:${v.w}px; height:${v.h}px;" aria-hidden="true">${inner}</div>`;
 }
 
-// v97: 북서·북동·남서·남동 빈 모서리는 수채화 '구름 바다 · 안개 숲' 한 장(assets/world/corner-mist.webp)을
-// 네 모서리에 미러 배치해 채운다. 그림 안의 숲 능선이 안쪽 모서리(마을·존 쪽)를 향하고, 가장자리는
-// 알파 채널 자체에 베이크된 둥근 페더로 투명해져 월드 바탕의 안개 톤과 이음매 없이 이어진다.
+// v124: 북서·북동·남서·남동 빈 모서리는 저마다 다른 수채화 풍경 타일 4장(corner-nw/ne/sw/se.webp)을
+// 미러 없이 그대로 배치해 채운다(NW 소나무·자작나무 능선 / NE 활엽수 숲·뭉게구름 / SW 구릉·안개 골짜기 /
+// SE 삼나무 숲·이끼 언덕). 그림 안의 숲 능선이 안쪽 모서리(마을·존 쪽)를 향하고, 가장자리는
+// 알파 채널 자체에 베이크된 코사인 페더로 투명해져 월드 바탕의 안개 톤과 이음매 없이 이어진다.
 // v98: CSS 배경·마스크 대신 개별 <img>로 그리고, 마을 네 모서리(십자·ㄱ자 교차점)에 정적 안개 구름을 겹친다.
 // v106: 마을과 열린 존이 맞닿은 내부 경계에는 안개를 걷어 낸다 — 모서리 양쪽 존이 모두 열렸을 때는
 // 그 교차점의 .seam-mist를 그리지 않고(잠긴 존이 하나라도 있으면 유지), 월드 바깥 모서리 타일은 항상 둔다.
 function renderCornerFog(state) {
   const tiles = WORLD_CORNERS.map(c => `
     <div class="corner-scene corner-${c.id}" style="left:${c.x}px; top:${c.y}px; width:${c.width}px; height:${c.height}px;" aria-hidden="true">
-      <img class="corner-mist-img" src="./assets/world/corner-mist.webp" alt="" draggable="false" loading="eager" decoding="sync" fetchpriority="high" />
+      <img class="corner-mist-img" src="./${c.img}" data-corner="${c.id}" alt="" draggable="false" loading="eager" decoding="sync" fetchpriority="high" />
     </div>`).join('');
   const keep = new Set(getSeamMistCorners(state));
   const seams = [

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'nyang-magic-recipe-v123';
+const CACHE_NAME = 'nyang-magic-recipe-v124';
 // v115: UI 리스킨 1차 — 192px WebP 썸네일(assets/thumbs/ 수백 장)은 프리캐시에 넣지 않고 런타임 캐시(cache-first)로만 받아 초기 설치 용량을 유지한다. 구버전 캐시는 activate에서 삭제된다.
 const ASSETS = [
   './',
@@ -219,7 +219,10 @@ const ASSETS = [
   './assets/zones/cats/poses/mascot-arcade_walk_b.webp',
   './assets/zones/cats/poses/mascot-arcade_wink.webp',
   './assets/zones/cats/poses/mascot-arcade_sleep.webp',
-  './assets/world/corner-mist.webp',
+  './assets/world/corner-nw.webp',
+  './assets/world/corner-ne.webp',
+  './assets/world/corner-sw.webp',
+  './assets/world/corner-se.webp',
   './assets/cats/poses/cloud_run.webp',
   './assets/cats/poses/cloud_sleep.webp',
   './assets/cats/poses/latte_run.webp',

@@ -32,6 +32,20 @@ export function shouldEnableCatMotion({ reducedMotion = false, hasDom = true } =
   return !reducedMotion && !!hasDom;
 }
 
+// ===== v120: 4프레임 걷기 사이클(모찌 시범) 순수 헬퍼 =====
+// stride 위상 2π = 두 발걸음 = 4프레임 한 바퀴 (walk_a → walk_mid_a → walk_b → walk_mid_b)
+export const WALK4_FRAMES = 4;
+export function computeWalk4Frame(stridePhase) {
+  const cycles = (Number(stridePhase) || 0) / (Math.PI * 2);
+  const frac = ((cycles % 1) + 1) % 1;
+  return Math.min(WALK4_FRAMES - 1, Math.floor(frac * WALK4_FRAMES));
+}
+// 현재 stride 위상에서 4프레임 사이클이 어디쯤인지(0..1) — 검증·디버그용
+export function computeWalk4Phase(stridePhase) {
+  const cycles = (Number(stridePhase) || 0) / (Math.PI * 2);
+  return ((cycles % 1) + 1) % 1;
+}
+
 // 개체별 위상차(0 ~ 2π) — 같은 박자로 군무처럼 보이지 않게 문자열 키를 해시한다
 export function hashPhase(key) {
   const s = String(key == null ? '' : key);
@@ -282,6 +296,24 @@ function updateActor(a, dt, t) {
   if (a.move > 0.02) {
     const hz = a.move > 1.25 ? CAT_MOTION_TUNING.runStrideHz : CAT_MOTION_TUNING.walkStrideHz;
     a.stride += dt * hz * Math.PI * 2 * (0.3 + 0.7 * mNorm);
+  }
+
+  // v120: 모찌 등 4프레임 걷기 액터(.cat-3d-torso.has-walk4)는 stride 위상으로 현재 프레임을 직접 고른다
+  // (data-walk-frame="0..3" → CSS 가 walk_a / walk_mid_a / walk_b / walk_mid_b 레이어 opacity 전환).
+  if (a.hasWalk4 !== false) {
+    if (!a.torso4 || !a.torso4.isConnected) {
+      a.torso4 = el.querySelector('.cat-3d-torso.has-walk4');
+      a.hasWalk4 = !!a.torso4;
+      a.walk4Frame = -1;
+    }
+    if (a.torso4) {
+      const frame = isWalk ? computeWalk4Frame(a.stride) : -1;
+      if (frame !== a.walk4Frame) {
+        a.walk4Frame = frame;
+        if (frame >= 0) a.torso4.dataset.walkFrame = String(frame);
+        else delete a.torso4.dataset.walkFrame;
+      }
+    }
   }
 
   const breath = computeBreathing(t, a.phase, isSleep ? 'sleep' : 'idle');

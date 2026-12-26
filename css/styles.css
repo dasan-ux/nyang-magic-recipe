@@ -4768,6 +4768,22 @@ button {
 @keyframes poseStepA { 0% { opacity: 1; } 50% { opacity: 0; } }
 @keyframes poseStepB { 0% { opacity: 0; } 50% { opacity: 1; } }
 
+/* ===== v120: 모찌 4프레임 걷기 시범 (walk_a → walk_mid_a → walk_b → walk_mid_b) ===== */
+.has-poses > .pose-walk-mid-a,
+.has-poses > .pose-walk-mid-b { display: none; }
+.state-walk .has-poses.has-walk4 > .pose-walk-a,
+.state-walk .has-poses.has-walk4 > .pose-walk-mid-a,
+.state-walk .has-poses.has-walk4 > .pose-walk-b,
+.state-walk .has-poses.has-walk4 > .pose-walk-mid-b { display: block; transform: scale(1.1); animation: none; }
+.state-walk .has-poses.has-walk4 > .pose-walk-a { animation: poseStep4A 0.56s linear infinite; }
+.state-walk .has-poses.has-walk4 > .pose-walk-mid-a { animation: poseStep4MidA 0.56s linear infinite; }
+.state-walk .has-poses.has-walk4 > .pose-walk-b { animation: poseStep4B 0.56s linear infinite; }
+.state-walk .has-poses.has-walk4 > .pose-walk-mid-b { animation: poseStep4MidB 0.56s linear infinite; }
+@keyframes poseStep4A { 0%, 20% { opacity: 1; } 25%, 95% { opacity: 0; } 100% { opacity: 1; } }
+@keyframes poseStep4MidA { 0%, 5% { opacity: 0; } 10%, 45% { opacity: 1; } 50%, 100% { opacity: 0; } }
+@keyframes poseStep4B { 0%, 30% { opacity: 0; } 35%, 70% { opacity: 1; } 75%, 100% { opacity: 0; } }
+@keyframes poseStep4MidB { 0%, 55% { opacity: 0; } 60%, 95% { opacity: 1; } 100% { opacity: 0; } }
+
 .state-run .has-poses > .pose-run { display: block; transform: scale(1.2); }
 
 .room-cat-actor.state-walk .room-cat-body:has(.has-poses) { animation: poseBobWalk 0.56s ease-in-out infinite; }
@@ -14630,3 +14646,17 @@ html.cat-motion-active .state-walk .has-poses > .pose-walk-b { animation: catPos
   50%, 92% { opacity: 1; }
   100% { opacity: 0; }
 }
+/* v120: 모찌 4프레임 걷기 — CSS 타이머 대신 catMotion 의 stride 위상이 data-walk-frame(0..3)을 고른다.
+   0=walk_a · 1=walk_mid_a · 2=walk_b · 3=walk_mid_b, 짧은 크로스페이드로 부드럽게 잇는다. */
+html.cat-motion-active .state-walk .has-poses.has-walk4 > .pose-walk-a,
+html.cat-motion-active .state-walk .has-poses.has-walk4 > .pose-walk-mid-a,
+html.cat-motion-active .state-walk .has-poses.has-walk4 > .pose-walk-b,
+html.cat-motion-active .state-walk .has-poses.has-walk4 > .pose-walk-mid-b {
+  opacity: 0; z-index: 3;
+  animation: none !important;
+  transition: opacity 85ms linear;
+}
+html.cat-motion-active .state-walk .has-poses.has-walk4[data-walk-frame="0"] > .pose-walk-a,
+html.cat-motion-active .state-walk .has-poses.has-walk4[data-walk-frame="1"] > .pose-walk-mid-a,
+html.cat-motion-active .state-walk .has-poses.has-walk4[data-walk-frame="2"] > .pose-walk-b,
+html.cat-motion-active .state-walk .has-poses.has-walk4[data-walk-frame="3"] > .pose-walk-mid-b { opacity: 1; }

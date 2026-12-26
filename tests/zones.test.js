@@ -513,12 +513,15 @@ test('v106 내부 경계 정리: 열린 존은 마을과 맞닿은 변의 페더
     assert.ok(fs.existsSync(new URL(`../assets/zones/zone-${id}-open.webp`, import.meta.url)), `zone-${id}-open.webp`);
   }
   const alphaAt = async (src, x, y) => {
+    // v120: 좌표는 1080×756 기준 — HD(1800×1260) 배경은 같은 비율 위치로 환산해 샘플한다
     const img = new Image();
     img.src = '/' + src;
     await img.decode();
     const cv = document.createElement('canvas'); cv.width = img.naturalWidth; cv.height = img.naturalHeight;
     const cx = cv.getContext('2d'); cx.drawImage(img, 0, 0);
-    return cx.getImageData(x, y, 1, 1).data[3];
+    const sx = Math.min(cv.width - 1, Math.round(x * cv.width / 1080));
+    const sy = Math.min(cv.height - 1, Math.round(y * cv.height / 756));
+    return cx.getImageData(sx, sy, 1, 1).data[3];
   };
   // [zone, 마을과 맞닿은 변의 한 점, 반대쪽(월드 외곽) 변의 한 점]
   const cases = [

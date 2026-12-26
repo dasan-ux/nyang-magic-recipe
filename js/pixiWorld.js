@@ -23,6 +23,24 @@ export const PIXI_ACTIVE_CLASS = 'pixi-world-active';
 // v119: 비·눈·부유 입자를 가리는 셰어하우스 실내 영역 선택자 (일반 모드·꾸미기 분할 모드 모두 포함)
 export const PIXI_CLIP_ROOM_SELECTOR = '.wm-room-wrap';
 export const PIXI_CLIP_LAYERS = Object.freeze(['weather', 'mid', 'near', 'ripples']);
+// v120: 창문 유리 안쪽 실측 비율 — 기본 창문 아트(assets/furniture/win_basic.webp 488x512)의 픽셀을 직접 측정했다.
+// 좌·우 커튼 안쪽(가로 36%~64%)과 위 창틀·아래 창턱 안쪽(세로 17%~80%)만 비·눈이 내리는 유리 영역이다.
+// #roomWeatherFx 의 비·눈 낙하 레이어는 창문 아이템 슬롯 박스가 아니라 실제 창문 그림(contain-fit) 안의 이 유리 영역으로 제한한다.
+export const WINDOW_GLASS_INSET = Object.freeze({ left: 0.36, right: 0.36, top: 0.17, bottom: 0.20 });
+// v120: 방 사각형 안에서 창문 그림 사각형의 유리 영역(뷰포트 px)을 계산한다. 값이 없거나 너무 작으면 null
+export function computeWindowGlassBox(roomRect, windowRect, inset = WINDOW_GLASS_INSET) {
+  if (!roomRect || !windowRect) return null;
+  const rw = Number(roomRect.width) || 0, rh = Number(roomRect.height) || 0;
+  const ww = Number(windowRect.width) || 0, wh = Number(windowRect.height) || 0;
+  if (rw < 8 || rh < 8 || ww < 8 || wh < 8) return null;
+  const ins = inset || WINDOW_GLASS_INSET;
+  const x1 = Math.max(roomRect.left, windowRect.left + ww * ins.left);
+  const y1 = Math.max(roomRect.top, windowRect.top + wh * ins.top);
+  const x2 = Math.min(roomRect.left + rw, windowRect.left + ww * (1 - ins.right));
+  const y2 = Math.min(roomRect.top + rh, windowRect.top + wh * (1 - ins.bottom));
+  if (x2 - x1 < 6 || y2 - y1 < 6) return null;
+  return { x1, y1, x2, y2, width: x2 - x1, height: y2 - y1 };
+}
 // 패럴랙스 계수: far(구름 그림자 0.12) · mid(빛줄기·부유 먼지 0.25) · near(가까운 보케·반딧불·별 0.45)
 export const PIXI_PARALLAX = Object.freeze({ far: 0.12, mid: 0.25, near: 0.45, world: 1 });
 
@@ -714,22 +732,28 @@ function confineRoomWeatherToWindow(roomEl) {
     if (!rr || rr.width < 8 || rr.height < 8) return;
     let box = null;
     const win = roomEl.querySelector('.room-furn-item[data-furn-cat="window"]');
+    let winRect = null;
     if (win && win.getBoundingClientRect) {
-      const wr = win.getBoundingClientRect();
-      if (wr && wr.width > 8 && wr.height > 8) {
-        const ix = wr.width * 0.12, iy = wr.height * 0.14;
-        const x1 = Math.max(rr.left, wr.left + ix), y1 = Math.max(rr.top, wr.top + iy);
-        const x2 = Math.min(rr.right, wr.right - ix), y2 = Math.min(rr.bottom, wr.bottom - iy);
-        if (x2 - x1 > 6 && y2 - y1 > 6) {
-          box = {
-            left: ((x1 - rr.left) / rr.width) * 100,
-            top: ((y1 - rr.top) / rr.height) * 100,
-            width: ((x2 - x1) / rr.width) * 100,
-            height: ((y2 - y1) / rr.height) * 100,
-            px: y2 - y1
-          };
-        }
+      // v120: 창문 아이템 슬롯 박스(w46%×h40%)는 그림보다 훨씬 넓어 contain-fit 좌우 여백이 생긴다.
+      // (모바일 390 실측: 슬롯 145.9px vs 그림 83.1px → 좌우 여백만 31px(21%)씩) 실제 창문 그림(room-furn-png)의 사각형을
+      // 기준으로 유리 안쪽(좌·우 커튼, 위 창틀·아래 창턱 안쪽)을 계산해야 눈·비가 커튼 밖으로 새지 않는다.
+      const img = win.querySelector('img.room-furn-png');
+      const ir = img && img.getBoundingClientRect ? img.getBoundingClientRect() : null;
+      if (ir && ir.width > 8 && ir.height > 8) winRect = ir;
+      else {
+        const wr = win.getBoundingClientRect();
+        if (wr && wr.width > 8 && wr.height > 8) winRect = wr;
       }
+    }
+    const glass = computeWindowGlassBox(rr, winRect, WINDOW_GLASS_INSET);
+    if (glass) {
+      box = {
+        left: ((glass.x1 - rr.left) / rr.width) * 100,
+        top: ((glass.y1 - rr.top) / rr.height) * 100,
+        width: (glass.width / rr.width) * 100,
+        height: (glass.height / rr.height) * 100,
+        px: glass.height
+      };
     }
     const sig = box
       ? `${box.left.toFixed(1)},${box.top.toFixed(1)},${box.width.toFixed(1)},${box.height.toFixed(1)}`

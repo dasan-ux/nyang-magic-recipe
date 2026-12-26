@@ -18,11 +18,26 @@ export {
   RARITY_INFO, getRarityLabel
 };
 
+// ===== v120: 다프레임 걷기 시범 =====
+// 핵심 고양이 '모찌'만 걷기 사이클을 4프레임(walk_a → walk_mid_a → walk_b → walk_mid_b)으로 순환한다.
+// 나머지 고양이는 기존 2프레임(walk_a ↔ walk_b)을 그대로 유지한다.
+export const CAT_WALK_CYCLES = Object.freeze({
+  mochi: Object.freeze(['walk_a', 'walk_mid_a', 'walk_b', 'walk_mid_b'])
+});
+export const DEFAULT_WALK_CYCLE = Object.freeze(['walk_a', 'walk_b']);
+export function getCatWalkCycle(catId) {
+  return CAT_WALK_CYCLES[catId] || DEFAULT_WALK_CYCLE;
+}
+export function hasWalk4Cycle(catId) {
+  return Array.isArray(CAT_WALK_CYCLES[catId]) && CAT_WALK_CYCLES[catId].length === 4;
+}
+
 export const CATS = [
   {
     id: 'mochi',
     name: '모찌',
     breed: '치즈 태비',
+    walkFrames: CAT_WALK_CYCLES.mochi,
     tag: '따뜻한 수셰프',
     personality: '다정한 요리사',
     magicTitle: '따끈 스프 마법',

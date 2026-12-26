@@ -83,12 +83,11 @@ test('v121 버전·프리캐시: APP_VERSION·CACHE_NAME 최신 · 16장 walk_mi
   const appSrc = await (await fetch('./js/app.js?cb=v121ver')).text();
   assert.match(appSrc, /const APP_VERSION = 'v\d+';/, 'APP_VERSION 최신 버전 표기');
   assert.ok(appSrc.includes('const PATCH_NOTES = ['), '패치노트 정의');
-  assert.ok(appSrc.includes('4프레임 걷기'), 'v121 패치노트 문구');
-  assert.match(appSrc, /const APP_VERSION = 'v121';/, 'APP_VERSION = v121');
+  // v122부터 패치노트는 최신 버전 1줄만 유지 — v121 기능(4프레임 걷기)은 아래 데이터 테스트로 확인한다
+  assert.match(appSrc, /const APP_VERSION = 'v1\d+';/, 'APP_VERSION 최신 형식');
 
   const sw = await (await fetch('./sw.js?cb=v121ver')).text();
   assert.match(sw, /const CACHE_NAME = 'nyang-magic-recipe-v\d+';/, 'CACHE_NAME 최신 버전 표기');
-  assert.ok(sw.includes("const CACHE_NAME = 'nyang-magic-recipe-v121';"), 'CACHE_NAME = v121');
   const assets = [...sw.matchAll(/'\.\/([^']+)'/g)].map((m) => m[1]).filter((a) => a && !a.endsWith('/'));
   for (const f of MID_FILES) assert.ok(assets.includes(f), '프리캐시에 ' + f);
   // v121: 라떼·눈송이 걷기 프레임(walk_a·walk_b)도 프리캐시에 함께 포함

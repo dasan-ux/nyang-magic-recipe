@@ -783,7 +783,7 @@ button {
   display: flex;
   flex-direction: column;
   align-items: center;
-  will-change: left, top;
+  /* v122: 레이아웃 속성(left, top) 승격 제거 — 합성 레이어 승격 비용만 늘었다 */
 }
 
 .room-cat-shadow {
@@ -4966,9 +4966,10 @@ body.world-body {
   width: min(560px, calc(100% - 16px));
   z-index: 50;
   border-radius: 20px;
-  background: rgba(255, 250, 242, 0.90);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  background: rgba(255, 250, 242, 0.96);
+  /* v122: iOS GPU 합성 부담을 줄이려 blur 10px → 4px, 배경은 조금 더 불투명한 크림으로 */
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
   border: 1.5px solid rgba(154, 114, 82, 0.28);
   box-shadow: 0 8px 22px rgba(72, 48, 32, 0.14);
 }
@@ -5482,9 +5483,10 @@ body.world-body {
   height: 42px;
   border-radius: 14px;
   border: 1.5px solid rgba(154, 114, 82, 0.34);
-  background: rgba(255, 250, 242, 0.92);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  background: rgba(255, 250, 242, 0.97);
+  /* v122: blur 8px → 2px */
+  backdrop-filter: blur(2px);
+  -webkit-backdrop-filter: blur(2px);
   color: #5F4334;
   font-size: 18px;
   font-weight: 800;
@@ -5529,9 +5531,10 @@ body.world-body {
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
   border-radius: 22px;
-  background: rgba(255, 251, 245, 0.96);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  background: rgba(255, 251, 245, 0.98);
+  /* v122: blur 12px → 4px (드로어는 열릴 때만 뜨지만 크기가 커서 iOS 합성 비용이 크다) */
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
   border: 1.5px solid rgba(166, 127, 94, 0.32);
   box-shadow: 0 12px 32px rgba(68, 44, 28, 0.22);
   padding: 12px;
@@ -5689,9 +5692,10 @@ body.world-body {
   width: min(460px, calc(100% - 20px));
   z-index: 50;
   border-radius: 24px;
-  background: rgba(255, 250, 242, 0.94);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  background: rgba(255, 250, 242, 0.97);
+  /* v122: blur 12px → 4px (상시 노출 하단 독) */
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
   border: 1.5px solid rgba(154, 114, 82, 0.3);
   box-shadow: 0 10px 26px rgba(64, 42, 26, 0.2);
   padding: 6px 8px;
@@ -8287,8 +8291,8 @@ body.room-split-open .world-viewport::before {
     rgba(255, 246, 232, 0.24) 46%,
     rgba(252, 240, 220, 0.34) 100%
   );
-  -webkit-backdrop-filter: blur(7px) saturate(1.06);
-  backdrop-filter: blur(7px) saturate(1.06);
+  -webkit-backdrop-filter: blur(3px) saturate(1.04);
+  backdrop-filter: blur(3px) saturate(1.04);
 }
 
 body.room-split-open .world-viewport.period-night::before {
@@ -9706,8 +9710,8 @@ body.room-split-open .world-viewport::before {
     radial-gradient(circle at 86% 80%, rgba(255, 232, 198, 0.46) 0, rgba(255, 232, 198, 0) 34%),
     radial-gradient(circle at 50% 50%, rgba(255, 252, 245, 0.30) 0%, rgba(255, 247, 234, 0.20) 52%, rgba(250, 235, 212, 0.34) 100%),
     linear-gradient(180deg, rgba(255, 250, 240, 0.34) 0%, rgba(255, 246, 232, 0.26) 46%, rgba(252, 239, 218, 0.36) 100%);
-  -webkit-backdrop-filter: blur(9px) saturate(1.08);
-  backdrop-filter: blur(9px) saturate(1.08);
+  -webkit-backdrop-filter: blur(3px) saturate(1.04);
+  backdrop-filter: blur(3px) saturate(1.04);
 }
 
 /* 상단 분할 영역: 아래 사다리 틈(padding-bottom 24px)을 남기고 카드를 세로 가운데 정렬 */
@@ -12846,49 +12850,100 @@ button.zone-mascot:focus-visible { outline: 3px solid #E2A84C; outline-offset: 4
 }
 .mist-n, .mist-s { height: 600px; }
 .mist-w, .mist-e { width: 600px; }
+/* v122: 4변 위치 — 미러(scaleX/scaleY 반전) 없이 각 변이 자기만의 구름 배경을 가진다 */
 .mist-n { top: -170px; }
-.mist-s { bottom: -170px; transform: scaleY(-1); }
+.mist-s { bottom: -170px; }
 .mist-w { left: -170px; }
-.mist-e { right: -170px; transform: scaleX(-1); }
+.mist-e { right: -170px; }
 
-/* 가로 변(북/남): 변을 따라 구름 덩어리 6개가 겹친다. 바깥(요소 끝)은 0, 존 경계 부근에서 가장 진하고
-   존 안쪽으로 약 330~380px 흐려진다. */
-.mist-n, .mist-s {
+/* v122: 4변 개별 자연 안개 — 변마다 퍼프 위치·크기·타원 비율·따뜻한 크림/세이지 색조가 모두 다르다.
+   (blur 필터 없이 다중 radial-gradient 만 사용 — CSS 마스크 0건 유지, iOS GPU 부담 없음)
+   가로 변(북/남): 바깥(요소 끝)은 0, 존 경계 부근에서 가장 진하고 존 안쪽으로 흐려진다. */
+.mist-n {
   background:
-    radial-gradient(ellipse 15% 42% at 15% 42%, rgba(255, 253, 247, 0.97) 0%, rgba(248, 244, 232, 0.86) 42%, rgba(243, 239, 225, 0) 100%),
-    radial-gradient(ellipse 15% 46% at 29% 46%, rgba(240, 236, 222, 0.98) 0%, rgba(243, 239, 225, 0.82) 44%, rgba(243, 239, 225, 0) 100%),
-    radial-gradient(ellipse 15% 42% at 43% 42%, rgba(254, 251, 244, 0.96) 0%, rgba(245, 241, 229, 0.86) 42%, rgba(243, 239, 225, 0) 100%),
-    radial-gradient(ellipse 15% 46% at 57% 46%, rgba(235, 233, 217, 0.96) 0%, rgba(243, 239, 225, 0.82) 44%, rgba(243, 239, 225, 0) 100%),
-    radial-gradient(ellipse 15% 42% at 71% 42%, rgba(255, 253, 247, 0.97) 0%, rgba(247, 243, 231, 0.86) 42%, rgba(243, 239, 225, 0) 100%),
-    radial-gradient(ellipse 15% 46% at 85% 46%, rgba(238, 236, 222, 0.98) 0%, rgba(243, 239, 225, 0.82) 44%, rgba(243, 239, 225, 0) 100%);
+    radial-gradient(ellipse 13% 38% at 6% 41%, rgba(255, 253, 247, 0.97) 0%, rgba(248, 244, 232, 0.86) 42%, rgba(243, 239, 225, 0) 100%),
+    radial-gradient(ellipse 11% 43% at 19% 39%, rgba(238, 242, 229, 0.95) 0%, rgba(243, 239, 225, 0.80) 45%, rgba(243, 239, 225, 0) 100%),
+    radial-gradient(ellipse 16% 46% at 33% 44%, rgba(252, 249, 241, 0.95) 0%, rgba(245, 241, 229, 0.84) 42%, rgba(243, 239, 225, 0) 100%),
+    radial-gradient(ellipse 12% 40% at 47% 41%, rgba(244, 235, 221, 0.95) 0%, rgba(243, 239, 225, 0.80) 44%, rgba(243, 239, 225, 0) 100%),
+    radial-gradient(ellipse 15% 45% at 62% 46%, rgba(255, 253, 247, 0.96) 0%, rgba(247, 243, 231, 0.85) 42%, rgba(243, 239, 225, 0) 100%),
+    radial-gradient(ellipse 12% 42% at 77% 40%, rgba(233, 239, 226, 0.94) 0%, rgba(238, 242, 230, 0.80) 44%, rgba(243, 239, 225, 0) 100%),
+    radial-gradient(ellipse 14% 43% at 93% 43%, rgba(253, 247, 236, 0.95) 0%, rgba(245, 240, 228, 0.82) 44%, rgba(243, 239, 225, 0) 100%);
 }
-/* 세로 변(서/동): 같은 구름 은행을 90도 회전한 형태 */
-.mist-w, .mist-e {
+.mist-s {
   background:
-    radial-gradient(ellipse 42% 15% at 42% 15%, rgba(255, 253, 247, 0.97) 0%, rgba(248, 244, 232, 0.86) 42%, rgba(243, 239, 225, 0) 100%),
-    radial-gradient(ellipse 46% 15% at 46% 29%, rgba(240, 236, 222, 0.98) 0%, rgba(243, 239, 225, 0.82) 44%, rgba(243, 239, 225, 0) 100%),
-    radial-gradient(ellipse 42% 15% at 42% 43%, rgba(254, 251, 244, 0.96) 0%, rgba(245, 241, 229, 0.86) 42%, rgba(243, 239, 225, 0) 100%),
-    radial-gradient(ellipse 46% 15% at 46% 57%, rgba(235, 233, 217, 0.96) 0%, rgba(243, 239, 225, 0.82) 44%, rgba(243, 239, 225, 0) 100%),
-    radial-gradient(ellipse 42% 15% at 42% 71%, rgba(255, 253, 247, 0.97) 0%, rgba(247, 243, 231, 0.86) 42%, rgba(243, 239, 225, 0) 100%),
-    radial-gradient(ellipse 46% 15% at 46% 85%, rgba(238, 236, 222, 0.98) 0%, rgba(243, 239, 225, 0.82) 44%, rgba(243, 239, 225, 0) 100%);
+    radial-gradient(ellipse 15% 44% at 8% 58%, rgba(240, 236, 222, 0.96) 0%, rgba(243, 239, 225, 0.82) 44%, rgba(243, 239, 225, 0) 100%),
+    radial-gradient(ellipse 12% 41% at 23% 55%, rgba(255, 253, 247, 0.97) 0%, rgba(248, 244, 232, 0.85) 43%, rgba(243, 239, 225, 0) 100%),
+    radial-gradient(ellipse 17% 47% at 39% 60%, rgba(233, 239, 227, 0.95) 0%, rgba(239, 242, 230, 0.80) 45%, rgba(243, 239, 225, 0) 100%),
+    radial-gradient(ellipse 13% 42% at 54% 57%, rgba(252, 249, 241, 0.95) 0%, rgba(245, 241, 229, 0.83) 43%, rgba(243, 239, 225, 0) 100%),
+    radial-gradient(ellipse 16% 45% at 68% 61%, rgba(244, 235, 221, 0.95) 0%, rgba(243, 239, 225, 0.82) 44%, rgba(243, 239, 225, 0) 100%),
+    radial-gradient(ellipse 11% 40% at 83% 56%, rgba(254, 251, 244, 0.96) 0%, rgba(246, 242, 230, 0.84) 43%, rgba(243, 239, 225, 0) 100%),
+    radial-gradient(ellipse 14% 43% at 95% 59%, rgba(236, 241, 229, 0.94) 0%, rgba(243, 239, 225, 0.81) 44%, rgba(243, 239, 225, 0) 100%);
+}
+/* 세로 변(서/동): 가로 변을 회전·반전하지 않고 각자 다른 퍼프 배치를 가진다. */
+.mist-w {
+  background:
+    radial-gradient(ellipse 42% 14% at 44% 7%, rgba(255, 253, 247, 0.97) 0%, rgba(248, 244, 232, 0.86) 42%, rgba(243, 239, 225, 0) 100%),
+    radial-gradient(ellipse 37% 12% at 41% 20%, rgba(240, 236, 222, 0.96) 0%, rgba(243, 239, 225, 0.82) 44%, rgba(243, 239, 225, 0) 100%),
+    radial-gradient(ellipse 45% 15% at 44% 34%, rgba(233, 239, 226, 0.95) 0%, rgba(239, 242, 230, 0.80) 44%, rgba(243, 239, 225, 0) 100%),
+    radial-gradient(ellipse 38% 13% at 40% 47%, rgba(254, 251, 244, 0.96) 0%, rgba(245, 241, 229, 0.85) 42%, rgba(243, 239, 225, 0) 100%),
+    radial-gradient(ellipse 43% 14% at 45% 61%, rgba(244, 235, 221, 0.95) 0%, rgba(243, 239, 225, 0.81) 44%, rgba(243, 239, 225, 0) 100%),
+    radial-gradient(ellipse 36% 13% at 41% 74%, rgba(255, 253, 247, 0.97) 0%, rgba(247, 243, 231, 0.85) 43%, rgba(243, 239, 225, 0) 100%),
+    radial-gradient(ellipse 44% 15% at 43% 89%, rgba(238, 242, 229, 0.95) 0%, rgba(243, 239, 225, 0.82) 44%, rgba(243, 239, 225, 0) 100%);
+}
+.mist-e {
+  background:
+    radial-gradient(ellipse 40% 13% at 57% 6%, rgba(236, 241, 229, 0.95) 0%, rgba(243, 239, 225, 0.82) 44%, rgba(243, 239, 225, 0) 100%),
+    radial-gradient(ellipse 44% 15% at 61% 19%, rgba(254, 251, 244, 0.96) 0%, rgba(246, 242, 230, 0.84) 43%, rgba(243, 239, 225, 0) 100%),
+    radial-gradient(ellipse 36% 12% at 55% 32%, rgba(244, 235, 221, 0.95) 0%, rgba(243, 239, 225, 0.80) 44%, rgba(243, 239, 225, 0) 100%),
+    radial-gradient(ellipse 43% 14% at 59% 45%, rgba(255, 253, 247, 0.97) 0%, rgba(248, 244, 232, 0.86) 42%, rgba(243, 239, 225, 0) 100%),
+    radial-gradient(ellipse 38% 13% at 54% 59%, rgba(238, 242, 229, 0.95) 0%, rgba(243, 239, 225, 0.80) 45%, rgba(243, 239, 225, 0) 100%),
+    radial-gradient(ellipse 45% 15% at 60% 73%, rgba(252, 249, 241, 0.95) 0%, rgba(245, 241, 229, 0.84) 42%, rgba(243, 239, 225, 0) 100%),
+    radial-gradient(ellipse 37% 12% at 56% 87%, rgba(240, 236, 222, 0.96) 0%, rgba(243, 239, 225, 0.81) 44%, rgba(243, 239, 225, 0) 100%);
 }
 
-/* 모서리 구름 덩어리: 북서 기준으로 쓰고 나머지는 미러 */
+/* v122: 4모서리 개별 자연 안개 — 미러 없이 모서리마다 자기만의 구름 퍼프 배치(좌표·원 반지름·색조) */
 .mist-corner {
   position: absolute;
   width: 620px;
   height: 620px;
   pointer-events: none;
-  background:
-    radial-gradient(circle 217px at 35% 35%, rgba(255, 253, 247, 0.97) 0%, rgba(247, 243, 231, 0.87) 42%, rgba(243, 239, 225, 0.42) 76%, rgba(243, 239, 225, 0) 100%),
-    radial-gradient(circle 175px at 46% 62%, rgba(240, 237, 224, 0.85) 0%, rgba(243, 239, 225, 0.4) 55%, rgba(243, 239, 225, 0) 100%),
-    radial-gradient(circle 175px at 62% 46%, rgba(253, 250, 242, 0.8) 0%, rgba(253, 250, 242, 0.35) 55%, rgba(253, 250, 242, 0) 100%),
-    radial-gradient(circle 150px at 48% 48%, rgba(236, 234, 220, 0.6) 0%, rgba(236, 234, 220, 0) 100%);
 }
-.mist-corner.mist-nw { left: -170px; top: -170px; }
-.mist-corner.mist-ne { right: -170px; top: -170px; transform: scaleX(-1); }
-.mist-corner.mist-sw { left: -170px; bottom: -170px; transform: scaleY(-1); }
-.mist-corner.mist-se { right: -170px; bottom: -170px; transform: scale(-1, -1); }
+.mist-corner.mist-nw {
+  left: -170px; top: -170px;
+  background:
+    radial-gradient(circle 212px at 36% 34%, rgba(255, 253, 247, 0.97) 0%, rgba(247, 243, 231, 0.87) 42%, rgba(243, 239, 225, 0.42) 76%, rgba(243, 239, 225, 0) 100%),
+    radial-gradient(circle 166px at 48% 61%, rgba(233, 239, 226, 0.86) 0%, rgba(238, 242, 230, 0.40) 55%, rgba(243, 239, 225, 0) 100%),
+    radial-gradient(circle 172px at 64% 47%, rgba(253, 250, 242, 0.80) 0%, rgba(253, 250, 242, 0.35) 55%, rgba(253, 250, 242, 0) 100%),
+    radial-gradient(circle 146px at 49% 49%, rgba(236, 234, 220, 0.60) 0%, rgba(236, 234, 220, 0) 100%),
+    radial-gradient(circle 118px at 29% 53%, rgba(244, 236, 222, 0.55) 0%, rgba(244, 236, 222, 0) 100%);
+}
+.mist-corner.mist-ne {
+  right: -170px; top: -170px;
+  background:
+    radial-gradient(circle 226px at 63% 33%, rgba(255, 253, 247, 0.97) 0%, rgba(247, 243, 231, 0.86) 42%, rgba(243, 239, 225, 0.40) 76%, rgba(243, 239, 225, 0) 100%),
+    radial-gradient(circle 158px at 51% 59%, rgba(240, 236, 222, 0.88) 0%, rgba(243, 239, 225, 0.42) 55%, rgba(243, 239, 225, 0) 100%),
+    radial-gradient(circle 184px at 37% 46%, rgba(233, 239, 226, 0.82) 0%, rgba(238, 242, 230, 0.38) 55%, rgba(243, 239, 225, 0) 100%),
+    radial-gradient(circle 136px at 55% 47%, rgba(236, 234, 220, 0.58) 0%, rgba(236, 234, 220, 0) 100%),
+    radial-gradient(circle 110px at 66% 54%, rgba(252, 246, 234, 0.58) 0%, rgba(252, 246, 234, 0) 100%);
+}
+.mist-corner.mist-sw {
+  left: -170px; bottom: -170px;
+  background:
+    radial-gradient(circle 198px at 34% 65%, rgba(255, 253, 247, 0.97) 0%, rgba(247, 243, 231, 0.86) 43%, rgba(243, 239, 225, 0.40) 75%, rgba(243, 239, 225, 0) 100%),
+    radial-gradient(circle 174px at 49% 39%, rgba(238, 242, 229, 0.84) 0%, rgba(243, 239, 225, 0.38) 54%, rgba(243, 239, 225, 0) 100%),
+    radial-gradient(circle 150px at 62% 56%, rgba(244, 235, 221, 0.82) 0%, rgba(244, 235, 221, 0.36) 55%, rgba(243, 239, 225, 0) 100%),
+    radial-gradient(circle 134px at 46% 53%, rgba(236, 234, 220, 0.58) 0%, rgba(236, 234, 220, 0) 100%),
+    radial-gradient(circle 116px at 27% 49%, rgba(253, 247, 236, 0.55) 0%, rgba(253, 247, 236, 0) 100%);
+}
+.mist-corner.mist-se {
+  right: -170px; bottom: -170px;
+  background:
+    radial-gradient(circle 218px at 66% 66%, rgba(255, 253, 247, 0.97) 0%, rgba(247, 243, 231, 0.86) 42%, rgba(243, 239, 225, 0.42) 76%, rgba(243, 239, 225, 0) 100%),
+    radial-gradient(circle 156px at 52% 40%, rgba(252, 246, 234, 0.84) 0%, rgba(252, 246, 234, 0.36) 55%, rgba(243, 239, 225, 0) 100%),
+    radial-gradient(circle 180px at 39% 57%, rgba(233, 239, 226, 0.82) 0%, rgba(238, 242, 230, 0.38) 55%, rgba(243, 239, 225, 0) 100%),
+    radial-gradient(circle 138px at 57% 52%, rgba(236, 234, 220, 0.56) 0%, rgba(236, 234, 220, 0) 100%),
+    radial-gradient(circle 124px at 68% 43%, rgba(244, 236, 222, 0.56) 0%, rgba(244, 236, 222, 0) 100%);
+}
 
 /* ==========================================================================
    v103: 신규 존 메뉴 버튼 갈색톤 통일 (중앙 마을 나무 팻말·원목 팔레트 기준)
@@ -14660,3 +14715,35 @@ html.cat-motion-active .state-walk .has-poses.has-walk4[data-walk-frame="0"] > .
 html.cat-motion-active .state-walk .has-poses.has-walk4[data-walk-frame="1"] > .pose-walk-mid-a,
 html.cat-motion-active .state-walk .has-poses.has-walk4[data-walk-frame="2"] > .pose-walk-b,
 html.cat-motion-active .state-walk .has-poses.has-walk4[data-walk-frame="3"] > .pose-walk-mid-b { opacity: 1; }
+
+/* ==========================================================================
+   v122: iOS Safari · 터치 최적화
+   - 버튼·탭·독·퀵바·랜드마크·고양이 액터에 touch-action: manipulation (더블탭 줌 대기 300ms 제거)
+     + -webkit-tap-highlight-color: transparent
+   - 월드 드래그 영역(.world-stage-layer)의 touch-action: none 은 그대로 보존한다
+   - iOS(@supports -webkit-touch-callout)에서는 상시 HUD/시트의 backdrop-filter 를 꺼서
+     GPU 합성 메모리 압박을 크게 줄인다(반투명 크림 배경은 유지해 수채화 감성 보존)
+   ========================================================================== */
+button, [role="button"],
+.nav-btn, .bottom-nav .nav-btn, .bottom-nav.world-dock .nav-btn, .zone-dock-btn,
+.wm-house-quickbar .wm-qbtn, .wm-qbtn, .wm-landmark, .wm-spot-label,
+.wm-cauldron-spot, .wm-spot-building, .wm-house-landmark,
+.zone-sign, .zone-slot, .zone-activity-chip, .zone-event-chip,
+.world-cat-actor, .room-cat-actor, .cat-3d-torso, .zone-mascot,
+.overlay-close-btn, .quick-actions button {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+@supports (-webkit-touch-callout: none) {
+  /* 상단 HUD·하단 독은 월드 스킨에서 이미 투명+blur none 이므로, 실제로 blur 가 남는 시트·버튼·분할 배경만 끈다 */
+  .world-drawer-sheet,
+  .cam-ctrl-btn,
+  .pill-badge,
+  body.room-split-open .world-viewport::before {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .world-drawer-sheet { background: rgba(255, 251, 245, 0.985); }
+  .cam-ctrl-btn { background: rgba(255, 250, 242, 0.98); }
+}

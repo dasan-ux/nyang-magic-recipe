@@ -118,7 +118,7 @@ import {
 import { renderFacilityUpgradeModal } from './views/facilityView.js';
 
 // ===== 앱 버전 · 패치 노트 (새 버전 배포 시 APP_VERSION과 sw.js CACHE_NAME을 함께 올려요) =====
-const APP_VERSION = 'v121';
+const APP_VERSION = 'v122';
 const APP_VERSION_STORAGE_KEY = 'nyang_seen_version';
 const NEWS_DATE_STORAGE_KEY = 'nyang_last_news_date';
 const GUESTBOOK_NICK_KEY = 'nyang_guestbook_nick_v1';
@@ -126,7 +126,7 @@ const GUESTBOOK_CAT_KEY = 'nyang_guestbook_cat_v1';
 const PHOTO_FRAME_KEY = 'nyang_photo_frame_v1';
 const PHOTO_MEMO_KEY = 'nyang_photo_memo_v1';
 const PATCH_NOTES = [
-  { icon: '🐾', text: '마을 고양이 8마리 모두 4프레임 걷기로 한결 부드럽게 걸어요. 오레오·콩이·구름이·라떼·눈송이·보리·복숭아까지 걷기 동작이 자연스러워졌어요.' }
+  { icon: '🍃', text: '4변·4모서리 수채화 안개가 저마다 다른 구름 모양으로 자연스러워지고, 아이폰 사파리에서 터치가 빨라지고 화면이 덜 버벅여요.' }
 ];
 
 const { state: initialState, offlineReward: initialOffline } = loadState();
@@ -305,6 +305,10 @@ const headerQuestBadge = document.getElementById('headerQuestBadge');
 const headerSoundIcon = document.getElementById('headerSoundIcon');
 const modalRoot = document.getElementById('modalRoot');
 const toastEl = document.getElementById('toastBox');
+
+// v122: 카메라 팬/드래그 판정 임계값 — 모바일 손가락 터치는 11px(작은 탭이 드래그로 씹히지 않게), PC 마우스는 6px
+const WORLD_TOUCH_DRAG_SLOP = 11;
+const WORLD_MOUSE_DRAG_SLOP = 6;
 
 // ===== 2D 자유 탐색 월드맵 카메라 엔진 (드래그 · 관성 · 핀치 줌 · 마우스 휠) =====
 const worldCam = {
@@ -591,7 +595,7 @@ function bindWorldCameraGestures() {
       const dy = t.clientY - touchState.lastY;
       const totalDist = Math.hypot(t.clientX - touchState.startX, t.clientY - touchState.startY);
 
-      if (totalDist > 8) touchState.moved = true;
+      if (totalDist > WORLD_TOUCH_DRAG_SLOP) touchState.moved = true;
       if (touchState.moved) {
         if (e.cancelable) e.preventDefault();
         const now = performance.now();
@@ -685,7 +689,7 @@ function bindWorldCameraGestures() {
     if (!mouseState) return;
     const dx = e.clientX - mouseState.lastX;
     const dy = e.clientY - mouseState.lastY;
-    if (Math.hypot(e.clientX - mouseState.startX, e.clientY - mouseState.startY) > 6) {
+    if (Math.hypot(e.clientX - mouseState.startX, e.clientY - mouseState.startY) > WORLD_MOUSE_DRAG_SLOP) {
       mouseState.moved = true;
     }
     if (mouseState.moved) {

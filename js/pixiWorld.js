@@ -52,19 +52,77 @@ export const PIXI_EMITTERS = Object.freeze({
 
 // ===== 순수 헬퍼 (테스트에서 바로 검증) =====
 
-// DPR 은 성능 보호를 위해 최대 2 로 클램프 (최소 1)
-export function computePixiDpr(value) {
-  const n = Number(value);
-  if (!Number.isFinite(n) || n < 1) return 1;
-  return Math.min(n, 2);
+// ===== v122: iOS Safari GPU 메모리 보호 · 클립 rect 캐시 =====
+// iOS(또는 Safari)는 WebGL 백버퍼 메모리 압박으로 탭이 튕길 수 있어 resolution 상한을 1.5 로 낮추고,
+// 파티클 예산도 약 68% 로 캡한다. 일반 데스크톱·안드로이드 크롬은 기존 상한 2 를 그대로 유지한다.
+export const PIXI_RESOLUTION_CAP_DEFAULT = 2;
+export const PIXI_RESOLUTION_CAP_IOS = 1.5;
+export const PIXI_PARTICLE_CAP_SMALL = 0.62;
+export const PIXI_PARTICLE_CAP_IOS = 0.68;
+// 클립 rect 캐시가 새로 읽은 횟수를 셀 때 쓰는 실제 DOM rect 읽기 횟수(프레임당 0회가 목표)
+
+// UA · 플랫폼 · 터치 포인트로 기기 성능 프로필을 판별 (테스트에서 값을 주입할 수 있게 순수 함수)
+export function detectPixiDevice({ ua = '', platform = '', maxTouchPoints = 0 } = {}) {
+  const u = String(ua || '');
+  const p = String(platform || '');
+  const touch = Number(maxTouchPoints) || 0;
+  const isIOS = /iPad|iPhone|iPod/i.test(u) || (p === 'MacIntel' && touch > 1);
+  const isSafari = /Safari/i.test(u) && !/Chrome|Chromium|CriOS|FxiOS|Edg|OPR|Android/i.test(u);
+  const iosLike = isIOS || isSafari;
+  return Object.freeze({
+    isIOS,
+    isSafari,
+    resolutionCap: iosLike ? PIXI_RESOLUTION_CAP_IOS : PIXI_RESOLUTION_CAP_DEFAULT,
+    particleScale: iosLike ? PIXI_PARTICLE_CAP_IOS : 1
+  });
 }
 
-// 실제 렌더 resolution: DPR 클램프(≤2) + 백버퍼 한 변이 4096px 를 넘지 않도록 한 번 더 제한
-export function computePixiResolution(vw, vh, dpr) {
-  const base = computePixiDpr(dpr);
+// 브라우저 환경(navigator)에서 기기 성능 프로필 읽기
+export function readPixiDevice(env = {}) {
+  const nav = env.navigator || (typeof navigator !== 'undefined' ? navigator : null);
+  const ua = env.userAgent != null ? env.userAgent : (nav ? nav.userAgent : '');
+  const platform = env.platform != null ? env.platform : (nav ? nav.platform : '');
+  const maxTouchPoints = env.maxTouchPoints != null ? env.maxTouchPoints : (nav ? nav.maxTouchPoints : 0);
+  return detectPixiDevice({ ua, platform, maxTouchPoints });
+}
+
+// DPR 은 성능 보호를 위해 cap(기본 2, iOS/Safari 1.5) 으로 클램프 (최소 1)
+export function computePixiDpr(value, cap = PIXI_RESOLUTION_CAP_DEFAULT) {
+  const n = Number(value);
+  if (!Number.isFinite(n) || n < 1) return 1;
+  const c = (Number.isFinite(cap) && cap > 0) ? cap : PIXI_RESOLUTION_CAP_DEFAULT;
+  return Math.min(n, c);
+}
+
+// 실제 렌더 resolution: DPR 클램프(≤cap) + 백버퍼 한 변이 4096px 를 넘지 않도록 한 번 더 제한
+export function computePixiResolution(vw, vh, dpr, cap = PIXI_RESOLUTION_CAP_DEFAULT) {
+  const base = computePixiDpr(dpr, cap);
   const maxSide = Math.max(1, Number(vw) || 1, Number(vh) || 1);
-  const cap = 4096 / maxSide;
-  return Math.max(0.5, Math.min(base, cap));
+  const sideCap = 4096 / maxSide;
+  return Math.max(0.5, Math.min(base, sideCap));
+}
+
+// 파티클 예산 배율 — 작은 화면(≤62%) · iOS/Safari(≤68%) 중 더 낮은 쪽을 쓴다
+export function computePixiParticleScale({ small = false, isIOS = false, isSafari = false } = {}) {
+  let s = 1;
+  if (small) s = Math.min(s, PIXI_PARTICLE_CAP_SMALL);
+  if (isIOS || isSafari) s = Math.min(s, PIXI_PARTICLE_CAP_IOS);
+  return s;
+}
+
+export function computePixiParticleCount(base, profile = {}) {
+  const n = Number(base);
+  if (!Number.isFinite(n) || n <= 0) return 0;
+  return Math.max(2, Math.round(n * computePixiParticleScale(profile)));
+}
+
+// v122: 클립 rect 캐시 키 — 카메라(x·y·scale) · 뷰포트(vw·vh) · DOM 변경 리비전이 바뀔 때만 달라진다.
+// 값이 그대로면 프레임마다 getBoundingClientRect() 를 읽지 않는다(가만히 있을 때 0회/프레임).
+export function computeClipCacheKey(cam, vw, vh, rev = 0) {
+  const s = (cam && Number.isFinite(cam.scale) && cam.scale > 0) ? cam.scale : 1;
+  const x = (cam && Number.isFinite(cam.x)) ? cam.x : 0;
+  const y = (cam && Number.isFinite(cam.y)) ? cam.y : 0;
+  return `${x.toFixed(2)},${y.toFixed(2)},${s.toFixed(4)}|${Math.round(Number(vw) || 0)}x${Math.round(Number(vh) || 0)}|${Number(rev) || 0}`;
 }
 
 // weatherSky.getWeatherFxState() → Pixi 레이어가 해석하는 단일 날씨 키
@@ -188,7 +246,10 @@ const runtime = {
   countTimer: 0,
   scriptPromise: null,
   spawn: { steam: 0, spark: 0, smoke: 0, ember: 0, ripple: 0 },
-  clip: { active: false, rects: [], hits: 0, softHits: 0 },
+  // v122: rev(레이아웃 변경 리비전) · signature(마지막 캐시 키) · reads/skippedFrames(캐시 통계)
+  clip: { active: false, rects: [], hits: 0, softHits: 0, rev: 0, signature: '', reads: 0, skippedFrames: 0, domReads: 0, observers: null },
+  device: null,
+  particleScale: 1,
   handlers: {}
 };
 
@@ -264,6 +325,37 @@ export function getPixiStatus() {
     particleCount: status.particleCount,
     fps: status.fps,
     paused: status.paused
+  });
+}
+
+// v122: 클립 rect 캐시 통계 (읽기 전용) — 가만히 있을 때 reads 가 늘지 않으면 프레임마다 DOM rect 를 안 읽는 것
+export function getPixiClipCacheStats() {
+  const c = runtime.clip;
+  return Object.freeze({
+    reads: c.reads,
+    skippedFrames: c.skippedFrames,
+    domReads: c.domReads,
+    rev: c.rev,
+    signature: c.signature,
+    cachedRectCount: c.rects.length
+  });
+}
+
+// v122: 기기 성능 프로필 스냅샷 — 라이브 검증에서 iOS UA 의 resolution 1.5 클램프 · 파티클 캡 실측
+export function getPixiPerfSnapshot() {
+  const dev = runtime.device || readPixiDevice();
+  let resolution = runtime.dpr;
+  try {
+    if (runtime.app && runtime.app.renderer && Number.isFinite(runtime.app.renderer.resolution)) resolution = runtime.app.renderer.resolution;
+  } catch { /* ignore */ }
+  return Object.freeze({
+    resolution,
+    resolutionCap: dev.resolutionCap,
+    isIOS: dev.isIOS,
+    isSafari: dev.isSafari,
+    particleScale: runtime.particleScale,
+    small: runtime.small,
+    clip: getPixiClipCacheStats()
   });
 }
 
@@ -461,7 +553,11 @@ function buildScene(PIXI, app, vw, vh) {
 
   const small = Math.min(vw, vh) <= 480 || (typeof window !== 'undefined' && window.innerWidth <= 640);
   runtime.small = small;
-  const cnt = (n) => Math.max(2, Math.round(n * (small ? 0.62 : 1)));
+  // v122: 작은 화면(≤62%) · iOS/Safari(≤68%) 파티클 예산 캡 — 저사양·iOS GPU 메모리 보호
+  const dev = runtime.device || readPixiDevice();
+  const budget = { small, isIOS: dev.isIOS, isSafari: dev.isSafari };
+  runtime.particleScale = computePixiParticleScale(budget);
+  const cnt = (n) => computePixiParticleCount(n, budget);
 
   const rand = makeRand(11826);
   const rr = (a, b) => a + rand() * (b - a);
@@ -728,6 +824,7 @@ function confineRoomWeatherToWindow(roomEl) {
   try {
     const fx = roomEl.querySelector('#roomWeatherFx');
     if (!fx) return;
+    runtime.clip.domReads += 1;
     const rr = roomEl.getBoundingClientRect ? roomEl.getBoundingClientRect() : null;
     if (!rr || rr.width < 8 || rr.height < 8) return;
     let box = null;
@@ -738,9 +835,11 @@ function confineRoomWeatherToWindow(roomEl) {
       // (모바일 390 실측: 슬롯 145.9px vs 그림 83.1px → 좌우 여백만 31px(21%)씩) 실제 창문 그림(room-furn-png)의 사각형을
       // 기준으로 유리 안쪽(좌·우 커튼, 위 창틀·아래 창턱 안쪽)을 계산해야 눈·비가 커튼 밖으로 새지 않는다.
       const img = win.querySelector('img.room-furn-png');
+      runtime.clip.domReads += 1;
       const ir = img && img.getBoundingClientRect ? img.getBoundingClientRect() : null;
       if (ir && ir.width > 8 && ir.height > 8) winRect = ir;
       else {
+        runtime.clip.domReads += 1;
         const wr = win.getBoundingClientRect();
         if (wr && wr.width > 8 && wr.height > 8) winRect = wr;
       }
@@ -787,12 +886,15 @@ function readClipRects(vw, vh) {
   let cvLeft = 0, cvTop = 0;
   try {
     if (runtime.canvas && runtime.canvas.getBoundingClientRect) {
+      runtime.clip.domReads += 1;
       const cr = runtime.canvas.getBoundingClientRect();
       cvLeft = cr.left; cvTop = cr.top;
     }
     const nodes = document.querySelectorAll(PIXI_CLIP_ROOM_SELECTOR);
     for (const el of nodes) {
-      const r = el.getBoundingClientRect ? el.getBoundingClientRect() : null;
+      if (!el.getBoundingClientRect) continue;
+      runtime.clip.domReads += 1;
+      const r = el.getBoundingClientRect();
       if (!r || r.width < 8 || r.height < 8) continue;
       raw.push({ x: r.left - cvLeft, y: r.top - cvTop, w: r.width, h: r.height });
       confineRoomWeatherToWindow(el);
@@ -801,16 +903,92 @@ function readClipRects(vw, vh) {
   return clipRectsToViewport(raw, vw, vh);
 }
 
-function refreshClipRects(vw, vh) {
+// v122: rect 캐시 — 마지막으로 읽은 키(카메라·뷰포트·DOM 리비전)가 그대로면 DOM 을 다시 읽지 않는다.
+// force=true 이거나 키가 바뀔 때만 readClipRects() 로 실제 getBoundingClientRect 를 수행한다.
+function refreshClipRects(vw, vh, cam, force = false) {
   const W = vw || runtime.vw, H = vh || runtime.vh;
   if (!W || !H) return [];
+  const c = runtime.clip;
+  const camNow = cam || (runtime.opts && runtime.opts.camera) || null;
+  const key = computeClipCacheKey(camNow, W, H, c.rev);
+  if (!force && key === c.signature) {
+    c.skippedFrames += 1;
+    return c.rects;
+  }
+  c.signature = key;
+  c.reads += 1;
   const rects = readClipRects(W, H);
-  runtime.clip.rects = rects;
-  runtime.clip.active = !!(status.active && !runtime.contextLost);
-  clipStatus.active = !!(runtime.clip.active && rects.length > 0);
+  c.rects = rects;
+  c.active = !!(status.active && !runtime.contextLost);
+  clipStatus.active = !!(c.active && rects.length > 0);
   clipStatus.rectCount = rects.length;
   clipStatus.rects = rects.map((r) => ({ x: +r.x.toFixed(1), y: +r.y.toFixed(1), w: +r.w.toFixed(1), h: +r.h.toFixed(1) }));
   return rects;
+}
+
+// v122: 레이아웃 변경(방 DOM 교체·크기/위치 변화·창 회전)을 dirty 리비전으로 받아 다음 프레임에만 다시 읽게 한다.
+// 방 안쪽 고양이의 매 프레임 style 갱신까지 관찰하지 않도록, attributes 관찰은 방 엘리먼트 자신에게만 건다.
+function invalidateClipRects() {
+  runtime.clip.rev = (runtime.clip.rev || 0) + 1;
+}
+
+function syncClipObservers() {
+  const obs = runtime.clip.observers;
+  if (!obs || typeof document === 'undefined') return;
+  const rooms = Array.from(document.querySelectorAll(PIXI_CLIP_ROOM_SELECTOR));
+  const same = rooms.length === obs.rooms.length && rooms.every((el, i) => obs.rooms[i] === el);
+  if (same) return;
+  try { if (obs.resize) obs.resize.disconnect(); } catch { /* ignore */ }
+  try { if (obs.mutation) obs.mutation.disconnect(); } catch { /* ignore */ }
+  for (const el of rooms) {
+    try { if (obs.resize) obs.resize.observe(el); } catch { /* ignore */ }
+    try {
+      if (obs.mutation) {
+        obs.mutation.observe(el, { childList: true, subtree: true });
+        obs.mutation.observe(el, { attributes: true, attributeFilter: ['class', 'style'] });
+      }
+    } catch { /* ignore */ }
+  }
+  obs.rooms = rooms;
+  invalidateClipRects();
+}
+
+function setupClipObservers() {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return;
+  const c = runtime.clip;
+  if (c.observers) return;
+  const bump = () => {
+    invalidateClipRects();
+    // 방 입장·분할 모드 전환 애니메이션처럼 잠깐 움직였다가 멈추는 전환을 위해 한두 번만 더 확인한다
+    try {
+      setTimeout(() => { if (c.observers) invalidateClipRects(); }, 140);
+      setTimeout(() => { if (c.observers) invalidateClipRects(); }, 460);
+    } catch { /* ignore */ }
+  };
+  const obs = { rooms: [], resize: null, mutation: null, onResize: null };
+  try { if (typeof ResizeObserver === 'function') obs.resize = new ResizeObserver(bump); } catch { /* ignore */ }
+  try { if (typeof MutationObserver === 'function') obs.mutation = new MutationObserver(bump); } catch { /* ignore */ }
+  obs.onResize = () => bump();
+  try {
+    window.addEventListener('resize', obs.onResize);
+    window.addEventListener('orientationchange', obs.onResize);
+  } catch { /* ignore */ }
+  c.observers = obs;
+  syncClipObservers();
+}
+
+function teardownClipObservers() {
+  const obs = runtime.clip.observers;
+  if (!obs) return;
+  try { if (obs.resize) obs.resize.disconnect(); } catch { /* ignore */ }
+  try { if (obs.mutation) obs.mutation.disconnect(); } catch { /* ignore */ }
+  try {
+    if (typeof window !== 'undefined') {
+      window.removeEventListener('resize', obs.onResize);
+      window.removeEventListener('orientationchange', obs.onResize);
+    }
+  } catch { /* ignore */ }
+  runtime.clip.observers = null;
 }
 
 function clearClipStatus() {
@@ -823,6 +1001,8 @@ function clearClipStatus() {
   clipStatus.rects = [];
   clipStatus.clippedWeather = 0;
   clipStatus.clippedSoft = 0;
+  runtime.clip.signature = '';
+  runtime.clip.rev = (runtime.clip.rev || 0) + 1;
 }
 
 // 테스트·검증용: 현재 보이는 비·눈/부유 입자 중 실내 제외 사각형 안에 남은 개수를 실측한다 (정상이면 inside 0)
@@ -1242,7 +1422,8 @@ function tick(ticker) {
   }
 
   const vp = normalizeViewport(runtime.opts.getViewport());
-  const dpr = computePixiResolution(vp.vw, vp.vh, window.devicePixelRatio || 1);
+  const resCap = (runtime.device && runtime.device.resolutionCap) || PIXI_RESOLUTION_CAP_DEFAULT;
+  const dpr = computePixiResolution(vp.vw, vp.vh, window.devicePixelRatio || 1, resCap);
   if (vp.vw !== runtime.vw || vp.vh !== runtime.vh || dpr !== runtime.dpr) {
     runtime.vw = vp.vw;
     runtime.vh = vp.vh;
@@ -1280,7 +1461,7 @@ function tick(ticker) {
     applyWeather(w, fx);
   }
 
-  refreshClipRects(vw, vh);
+  refreshClipRects(vw, vh, cam);
   updateEffects(dt, t, cam, vw, vh);
   clipStatus.clippedWeather = runtime.clip.hits;
   clipStatus.clippedSoft = runtime.clip.softHits;
@@ -1372,7 +1553,7 @@ function onContextRestored() {
   status.backend = 'webgl';
   status.paused = !!(typeof document !== 'undefined' && document.hidden);
   runtime.lastTs = performance.now();
-  refreshClipRects(runtime.vw, runtime.vh);
+  refreshClipRects(runtime.vw, runtime.vh, runtime.opts && runtime.opts.camera, true);
   try { if (!status.paused) runtime.app.ticker.start(); } catch { /* ignore */ }
 }
 
@@ -1398,7 +1579,9 @@ function setPaused(paused) {
 async function startPixiApp(PIXI) {
   const opts = runtime.opts;
   const { vw, vh } = normalizeViewport(opts.getViewport());
-  const dpr = computePixiResolution(vw, vh, window.devicePixelRatio || 1);
+  // v122: iOS/Safari 는 resolution 상한 1.5 (데스크톱·안드로이드 2 유지)
+  runtime.device = readPixiDevice();
+  const dpr = computePixiResolution(vw, vh, window.devicePixelRatio || 1, runtime.device.resolutionCap);
 
   const app = new PIXI.Application();
   await app.init({
@@ -1409,7 +1592,8 @@ async function startPixiApp(PIXI) {
     autoDensity: false,
     resolution: dpr,
     preference: 'webgl',
-    powerPreference: 'low-power',
+    powerPreference: 'default',
+    preserveDrawingBuffer: false,
     hello: false
   });
 
@@ -1450,6 +1634,8 @@ async function startPixiApp(PIXI) {
   status.active = true;
   status.backend = 'webgl';
   try { document.documentElement.classList.add(PIXI_ACTIVE_CLASS); } catch { /* ignore */ }
+  // v122: 방 DOM·크기/위치 변경을 감지하는 클립 rect 캐시 옵저버
+  setupClipObservers();
 
   // 첫 날씨 상태 즉시 반영
   let fx = null;
@@ -1472,7 +1658,8 @@ async function startPixiApp(PIXI) {
   runtime.bounds.near = boundsOf(runtime.layers.near, vw, vh);
   runtime.bounds.world = {};
   applyWeather(resolvePixiWeather(fx), fx);
-  refreshClipRects(vw, vh);
+  syncClipObservers();
+  refreshClipRects(vw, vh, cam, true);
 }
 
 export function initPixiWorld(options = {}) {
@@ -1528,19 +1715,24 @@ export function attachPixiWorld(root) {
   if (!mount) return false;
   if (runtime.canvas.parentNode !== mount) mount.appendChild(runtime.canvas);
   // v119: renderWorld 로 방 DOM 이 새로 그려졌으므로 실내 제외 사각형을 즉시 갱신
-  try { refreshClipRects(runtime.vw, runtime.vh); } catch { /* ignore */ }
+  // v122: 새 DOM 에 맞춰 옵저버 대상을 다시 연결하고 리비전을 올린 뒤 한 번만 다시 읽는다
+  invalidateClipRects();
+  syncClipObservers();
+  try { refreshClipRects(runtime.vw, runtime.vh, runtime.opts && runtime.opts.camera, true); } catch { /* ignore */ }
   return true;
 }
 
 // 존 해금 등으로 열린 존이 바뀌면 이미터(모닥불 등) 대상을 갱신
 export function refreshPixiScene() {
   readScene();
-  try { refreshClipRects(runtime.vw, runtime.vh); } catch { /* ignore */ }
+  invalidateClipRects();
+  try { refreshClipRects(runtime.vw, runtime.vh, runtime.opts && runtime.opts.camera, true); } catch { /* ignore */ }
   return runtime.openZones.map((z) => z.id);
 }
 
 export function destroyPixiWorld() {
   const app = runtime.app;
+  teardownClipObservers();
   try { if (app && app.ticker) app.ticker.stop(); } catch { /* ignore */ }
   const canvas = runtime.canvas;
   if (canvas && canvas.parentNode) canvas.parentNode.removeChild(canvas);

@@ -50,6 +50,8 @@ export function renderSeasonPassModal(state, opts = {}) {
   const titles = st.unlockedTitles || [];
   const frames = st.unlockedFrames || [];
   const maxPoints = st.thresholds[st.totalTiers - 1];
+  // v126: 부제 축약 — 미니 시즌은 "8일 한정 미니 시즌 · D-4"로 한 줄에 깔끔하게
+  const headSubText = s.type === 'mini' ? `${st.totalDays}일 한정 미니 시즌` : esc(s.tagline);
 
   const tracksHtml = st.tiers.map(t => {
     const stateKey = t.claimed ? 'claimed' : (t.claimable ? 'claimable' : 'locked');
@@ -80,7 +82,7 @@ export function renderSeasonPassModal(state, opts = {}) {
         <div class="sp-head">
           <div class="sp-head-title">
             ${ribbonTitle(esc(s.name), { cls: 'v125-ribbon-modal' })}
-            <div class="sp-head-sub">시즌 패스 · ${esc(s.tagline)} · <strong>${esc(st.ddayLabel)}</strong> ${st.daysLeft > 0 ? `(${st.daysLeft}일 남음)` : '(오늘 마지막 날)'}</div>
+            <div class="sp-head-sub">${headSubText} · <strong>${esc(st.ddayLabel)}</strong>${st.daysLeft > 0 ? '' : ' (오늘 마지막 날)'}</div>
           </div>
           <button type="button" class="icon-close-btn" data-action="close-modal" aria-label="닫기">${icon('close')}</button>
         </div>

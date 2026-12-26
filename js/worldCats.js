@@ -770,7 +770,8 @@ function createMascotActor(zoneId, el, now) {
     zoneId,
     fixedLane: true,
     bounds: b,
-    zBase: 0,
+    // v126: 노래방 에코는 무대 데크 위(y 840~890)를 걸으므로 placed 무대 소품(z 890)보다 앞에 서도록 보정
+    zBase: zoneId === 'karaoke' ? -90 : 0,
     isWalkable: (x, y) => x >= b.x1 && x <= b.x2 && y >= b.y1 && y <= b.y2,
     st: {
       x: sx, y: sy, tx: sx, ty: sy,

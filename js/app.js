@@ -44,7 +44,7 @@ import {
 } from './views/worldMapView.js';
 import {
   getZoneById, isZoneUnlocked, getNextLockedZone, canUnlockZone,
-  getCameraBounds, clampCameraCenterToZones, ZONE_OVERLAP, VILLAGE_X, VILLAGE_Y, WORLD_RENDER_SCALE,
+  getCameraBounds, clampCameraCenterToZones, ZONE_OVERLAP, ZONE_PREVIEW_WIDTH, VILLAGE_X, VILLAGE_Y, WORLD_RENDER_SCALE,
   findZoneFacilityOption, findZoneDecorOption, grantUnlockedZoneCats, ZONE_CAT_IDS
 } from './zones.js';
 // v99: 존 DLC 1단계 — 4개 존 전용 활동·보상 루프 + 활성 버프
@@ -123,7 +123,7 @@ import { renderFacilityUpgradeModal } from './views/facilityView.js';
 import { ribbonTitle } from './viewChrome.js';
 
 // ===== 앱 버전 · 패치 노트 (새 버전 배포 시 APP_VERSION과 sw.js CACHE_NAME을 함께 올려요) =====
-const APP_VERSION = 'v125';
+const APP_VERSION = 'v126';
 const APP_VERSION_STORAGE_KEY = 'nyang_seen_version';
 const NEWS_DATE_STORAGE_KEY = 'nyang_last_news_date';
 const GUESTBOOK_NICK_KEY = 'nyang_guestbook_nick_v1';
@@ -131,7 +131,7 @@ const GUESTBOOK_CAT_KEY = 'nyang_guestbook_cat_v1';
 const PHOTO_FRAME_KEY = 'nyang_photo_frame_v1';
 const PHOTO_MEMO_KEY = 'nyang_photo_memo_v1';
 const PATCH_NOTES = [
-  { icon: '🌙', text: '월드 전체가 하나로 이어지는 황혼 풍경과 원목·리본 테마 UI로 새 단장했어요.' }
+  { icon: '✨', text: '낮/밤 하늘 분리, PC·모달 잘림 수정, 야외 고양이 접지 그림자와 UI 디테일을 대폭 다듬었어요.' }
 ];
 
 const { state: initialState, offlineReward: initialOffline } = loadState();
@@ -431,6 +431,40 @@ function applyWorldCamera() {
   const inv = 1 / WORLD_RENDER_SCALE;
   canvasEl.style.transformOrigin = '0 0';
   canvasEl.style.transform = `translate(${(tx * inv).toFixed(2)}px, ${(ty * inv).toFixed(2)}px) scale(${(worldCam.scale * inv).toFixed(5)})`;
+  // v126: 잠긴 존 카드 역스케일 — 최소 배율에서도 본문 글자가 11 CSS px 이상 읽히도록
+  // (월드 좌표 0.62배 기준 → 카드가 화면에서 가로 217px 안팎으로 유지, 과확대 상한 4.5배)
+  // + 카드가 화면 밖으로 잘리지 않게 화면 안으로 밀어 넣는다(--lock-shift-x / --lock-shift-y).
+  const lockScale = Math.max(1, Math.min(4.5, 0.62 / Math.max(0.05, worldCam.scale)));
+  let lockShiftX = 0;
+  let lockShiftY = 0;
+  const nextLocked = getNextLockedZone(app.state);
+  if (nextLocked && lockScale > 1.001) {
+    const dist = ZONE_PREVIEW_WIDTH;
+    const cx = nextLocked.dir === 'east' ? nextLocked.x + dist
+      : nextLocked.dir === 'west' ? nextLocked.x + nextLocked.width - dist
+      : nextLocked.x + nextLocked.width / 2;
+    const cy = nextLocked.dir === 'north' ? nextLocked.y + nextLocked.height - dist
+      : nextLocked.dir === 'south' ? nextLocked.y + dist
+      : nextLocked.y + nextLocked.height / 2;
+    const sx = vw / 2 + (cx - worldCam.x) * worldCam.scale;
+    const sy = vh / 2 + (cy - worldCam.y) * worldCam.scale;
+    const halfW = 175 * lockScale * worldCam.scale;
+    const halfH = 150 * lockScale * worldCam.scale;
+    const mx = 10;
+    const topSafe = 78;
+    const bottomSafe = 84;
+    if (sx - halfW < mx) lockShiftX = (mx - (sx - halfW)) / worldCam.scale;
+    else if (sx + halfW > vw - mx) lockShiftX = ((vw - mx) - (sx + halfW)) / worldCam.scale;
+    if (sy - halfH < topSafe) lockShiftY = (topSafe - (sy - halfH)) / worldCam.scale;
+    else if (sy + halfH > vh - bottomSafe) lockShiftY = ((vh - bottomSafe) - (sy + halfH)) / worldCam.scale;
+  }
+  const lockKey = lockScale.toFixed(3) + '|' + lockShiftX.toFixed(1) + '|' + lockShiftY.toFixed(1);
+  if (canvasEl.dataset.lockScale !== lockKey) {
+    canvasEl.dataset.lockScale = lockKey;
+    canvasEl.style.setProperty('--lock-card-scale', lockScale.toFixed(3));
+    canvasEl.style.setProperty('--lock-shift-x', lockShiftX.toFixed(1) + 'px');
+    canvasEl.style.setProperty('--lock-shift-y', lockShiftY.toFixed(1) + 'px');
+  }
 }
 
 function focusWorldLandmark(key, customOffsetY = 0) {
@@ -466,6 +500,10 @@ function focusZone(zoneId) {
     } else {
       // v104: 모바일에서도 존 원목 간판이 상단 헤더·이벤트 배너 아래로 보이도록 시야를 맞춘다
       worldCam.targetScale = Math.min(0.92, Math.max(getDefaultCamScale(), 0.66));
+      // v126: 북쪽 존(노래방)은 아래로 마을 지붕이 비치지 않게 조금 더 당기고,
+      //        서쪽 존(캠핑장)은 모닥이 이름표가 하단 독 위로 올라오도록 살짝 넓게 잡는다.
+      if (zone.dir === 'north') worldCam.targetScale = Math.min(0.92, Math.max(worldCam.targetScale, 0.78));
+      else if (zone.dir === 'west') worldCam.targetScale = Math.min(0.92, Math.min(worldCam.targetScale, 0.60));
       const signScreenY = vh >= 700 ? 128 : 112;
       worldCam.targetY = zone.y + 120 + (vh / 2 - signScreenY) / worldCam.targetScale;
     }
@@ -1517,9 +1555,18 @@ function renderDateTimeWidgetClock() {
   dateEl.textContent = `${ymd} (${KOR_WEEKDAYS[c.weekday]}) ${pad2(c.hour)}:${pad2(c.minute)}`;
 }
 
+// v126: 온도 데이터가 없을 때 '–°'처럼 도 기호만 남기지 않는다 → 빈 문자열(요소 숨김)
 function formatWeatherWidgetTemp(v) {
-  if (typeof v !== 'number' || !Number.isFinite(v)) return '–°';
+  if (typeof v !== 'number' || !Number.isFinite(v)) return '';
   return `${Math.round(v)}°`;
+}
+
+function setWeatherWidgetTemp(text) {
+  const tempEl = document.getElementById('dtwTemp');
+  if (!tempEl) return;
+  tempEl.textContent = text || '';
+  tempEl.hidden = !text;
+  tempEl.classList.toggle('is-empty', !text);
 }
 
 // v109: 날씨 보너스·ASMR 추천 서명 — 바뀔 때만 마을 상단 칩·헤더 수익률을 가볍게 갱신
@@ -1552,7 +1599,7 @@ function applyWeatherWidgetData(data) {
   const curSky = typeof data.currentSky === 'string' ? data.currentSky.trim() : '';
   setText('dtwLoc', data.locationShort || data.location || '');
   setText('dtwIcon', curIcon);
-  setText('dtwTemp', formatWeatherWidgetTemp(curTemp));
+  setWeatherWidgetTemp(formatWeatherWidgetTemp(curTemp));
   const wrap = document.getElementById('dtwWeather');
   if (wrap) {
     wrap.setAttribute('aria-label', `현재 날씨 ${data.location ? `${data.location} ` : ''}${curSky ? `${curSky} ` : ''}${formatWeatherWidgetTemp(curTemp)}`.replace(/\s+/g, ' ').trim());
@@ -1564,9 +1611,8 @@ function applyWeatherWidgetData(data) {
 }
 
 function setWeatherWidgetUnavailable() {
-  const tempEl = document.getElementById('dtwTemp');
   const iconEl = document.getElementById('dtwIcon');
-  if (tempEl) tempEl.textContent = '–°';
+  setWeatherWidgetTemp('');
   if (iconEl) iconEl.textContent = '⛅';
 }
 
@@ -2900,6 +2946,28 @@ function renderModal() {
       fxTier: (fx && Date.now() - (fx.at || 0) < 1600) ? fx.tier : 0
     });
   }
+  // v126: 가로 스크롤 탭(오락실 랭킹 게임 칩 · 존 도감 탭) — 선택된 탭을 가운데로 정렬
+  const activeScrollTab = modalRoot.querySelector('.zc-tabs .zc-tab.active, .ar-game-pills .ar-pill.active');
+  if (activeScrollTab && typeof activeScrollTab.scrollIntoView === 'function') {
+    activeScrollTab.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'instant' });
+  }
+  markScrollablePanels();
+}
+
+// v126: 스크롤이 실제로 넘칠 때만 모달 하단 페이드(::after)를 보여 준다 (.is-scrollable)
+function markScrollablePanels() {
+  const check = (el, bodySel) => {
+    if (!el) return;
+    let scrollable = el.scrollHeight > el.clientHeight + 2;
+    const body = el.querySelector(bodySel);
+    if (body) scrollable = scrollable || body.scrollHeight > body.clientHeight + 2;
+    el.classList.toggle('is-scrollable', scrollable);
+  };
+  const sheet = overlayRoot ? overlayRoot.querySelector('.overlay-sheet') : null;
+  if (sheet) check(sheet, '.overlay-sheet-body');
+  if (modalRoot) {
+    modalRoot.querySelectorAll('.modal-card').forEach(card => check(card, '.zc-body, .za-body, .zeum-body, .zqm-body, .ar-body, .fu-scroll, .pa-body, .zone-panel-body, .news-list'));
+  }
 }
 
 // ===== v77 방 스냅샷 · 포토카드 저장 =====
@@ -4057,6 +4125,7 @@ function renderOverlay() {
   overlayRoot.classList.toggle('panel-is-merge', app.activeTab === 'merge');
   overlayRoot.classList.add('open');
   overlayRoot.setAttribute('aria-hidden', 'false');
+  markScrollablePanels();
 }
 
 function render() {

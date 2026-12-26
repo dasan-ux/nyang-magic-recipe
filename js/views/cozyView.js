@@ -26,7 +26,7 @@ function escapeHtml(v) {
 // 고양이 하트 호감도 배지 (♥ Lv.n)
 export function renderAffectionChip(catId, state) {
   const info = getAffectionInfo(state?.catAffection?.[catId] || 0);
-  return `<span class="affection-chip lv-${info.lv}" title="하트 호감도 Lv.${info.lv} · ${info.current}/${info.needed}">♥ Lv.${info.lv}</span>`;
+  return `<span class="affection-chip lv-${info.lv}" title="하트 호감도 Lv.${info.lv} · ${info.current}/${info.needed} — 쓰다듬기·간식·오늘의 부탁으로 올려요" aria-label="하트 호감도 Lv.${info.lv}">♥ Lv.${info.lv}</span>`;
 }
 
 // ===== 힐링 ASMR 컨트롤 (설정 탭 · 날씨 안내 팝업 공용) =====

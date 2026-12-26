@@ -113,15 +113,17 @@ export function renderArcadeRankingModal(m, ctx = {}) {
         </div>
         <div class="ar-sub">${escapeRankingHtml(game.title)}</div>
 
-        <div class="ar-game-pills" role="tablist" aria-label="미니게임 선택">
-          ${ARCADE_GAMES.map((g) => `
-            <button type="button" role="tab" aria-selected="${g.id === game.id ? 'true' : 'false'}"
-                    class="ar-pill ${g.id === game.id ? 'active' : ''}"
-                    data-action="select-arcade-rank-game" data-game-id="${g.id}">${escapeRankingHtml(g.title)}</button>
-          `).join('')}
+        <div class="ar-tabs-wrap">
+          <div class="ar-game-pills" role="tablist" aria-label="미니게임 선택">
+            ${ARCADE_GAMES.map((g) => `
+              <button type="button" role="tab" aria-selected="${g.id === game.id ? 'true' : 'false'}"
+                      class="ar-pill ${g.id === game.id ? 'active' : ''}"
+                      data-action="select-arcade-rank-game" data-game-id="${g.id}">${escapeRankingHtml(g.title)}</button>
+            `).join('')}
+          </div>
         </div>
 
-        <div class="ar-body">${bodyHtml}</div>
+        <div class="ar-body-wrap"><div class="ar-body">${bodyHtml}</div></div>
 
         ${footHtml ? `<div class="ar-foot">${footHtml}</div>` : ''}
       </div>

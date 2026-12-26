@@ -53,15 +53,15 @@ function loadImage(src) {
 }
 
 // ===== 1) 버전 · 프리캐시 · 프리로드 =====
-test('v124→v125 버전·프리캐시: APP_VERSION·CACHE_NAME v125 · 패치노트 1줄 · world-backdrop·viewport-dusk 프리캐시/프리로드 · corner 타일 참조 0건', async () => {
-  const appSrc = await (await fetch('./js/app.js?cb=v125ver')).text();
-  assert.ok(appSrc.includes("const APP_VERSION = 'v125';"), 'APP_VERSION = v125');
+test('v124→v126 버전·프리캐시: APP_VERSION·CACHE_NAME v126 · 패치노트 1줄 · world-backdrop·viewport-day·viewport-dusk 프리캐시/프리로드 · corner 타일 참조 0건', async () => {
+  const appSrc = await (await fetch('./js/app.js?cb=v126ver')).text();
+  assert.ok(appSrc.includes("const APP_VERSION = 'v126';"), 'APP_VERSION = v126');
   assert.match(appSrc, /const PATCH_NOTES = \[\s*\{ icon: '[^']+', text: '[^']+' \}\s*\];/, '패치노트 1줄');
-  assert.ok(appSrc.includes('하나로 이어지는'), 'v125 패치노트 문구');
+  assert.ok(appSrc.includes('낮/밤 하늘 분리'), 'v126 패치노트 문구');
 
-  const sw = await (await fetch('./sw.js?cb=v125ver')).text();
-  assert.ok(sw.includes("const CACHE_NAME = 'nyang-magic-recipe-v125';"), 'CACHE_NAME = v125');
-  for (const a of ['./assets/world/world-backdrop.webp', './assets/world/viewport-dusk.webp']) {
+  const sw = await (await fetch('./sw.js?cb=v126ver')).text();
+  assert.ok(sw.includes("const CACHE_NAME = 'nyang-magic-recipe-v126';"), 'CACHE_NAME = v126');
+  for (const a of ['./assets/world/world-backdrop.webp', './assets/world/viewport-day.webp', './assets/world/viewport-dusk.webp']) {
     assert.ok(sw.includes(`'${a}'`), `${a} 프리캐시`);
   }
   for (const id of CORNER_IDS) {

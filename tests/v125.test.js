@@ -258,7 +258,8 @@ test('v125 라이브 시즌 패스·도감 모달: 리본 타이틀 · 원목 �
   let card = document.querySelector('.season-pass-modal');
   let ribbon = card.querySelector('.sp-head .v125-ribbon');
   assert.ok(ribbon && ribbon.textContent.includes('별빛'), '시즌 패스 리본 타이틀');
-  assert.ok(card.querySelector('.sp-head-sub').textContent.includes('시즌 패스'), '시즌 패스 부제');
+  // v126: 부제를 "8일 한정 미니 시즌 · D-4"로 축약(한 줄)
+  assert.ok(card.querySelector('.sp-head-sub').textContent.includes('한정 미니 시즌'), '시즌 패스 부제 (v126 축약)');
   assert.ok(card.scrollWidth <= card.clientWidth + 1, '시즌 패스 가로 넘침 0');
   assert.ok(ribbon.scrollWidth <= ribbon.clientWidth + 1, '시즌 패스 리본 넘침 0');
   assert.ok(parseFloat(getComputedStyle(card).borderTopWidth) >= 4, '시즌 패스 원목 프레임');

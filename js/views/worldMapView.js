@@ -153,21 +153,10 @@ function renderZoneStrip(state, zone, renderNow = Date.now(), renderedRects = []
 
   let lockHtml = '';
   if (!unlocked) {
-    const check = canUnlockZone(state, zone.id);
-    const afford = check.ok;
+    // v126: 잠금 카드는 마을 레이어(z12)에 가리지 않도록 별도 월드 레이어(z20)에 그린다 — 여기엔 안개만.
     lockHtml = `
       <div class="zone-lock-overlay">
         ${renderZoneFog()}
-        <div class="zone-lock-card dir-${zone.dir}">
-          <div class="zone-lock-ico">${icon('lock')}</div>
-          <h3>${zoneIconHtml(zone.tabIcon, zone.icon, 'zone-title-ico')} ${zone.name}</h3>
-          <p>${zone.desc}</p>
-          <p class="zone-lock-cost">🐾 ${formatNum(zone.unlockCost.jelly)} · ★ ${formatNum(zone.unlockCost.stars)}</p>
-          <button type="button" class="modal-primary-btn zone-unlock-btn ${afford ? '' : 'disabled'}"
-                  data-action="unlock-zone" data-zone="${zone.id}">
-            ${afford ? '존 열기' : `🐾 ${formatNum(check.missingJelly)} · ★ ${formatNum(check.missingStars)} 더 필요`}
-          </button>
-        </div>
       </div>`;
   }
 
@@ -190,6 +179,28 @@ function renderZoneStrip(state, zone, renderNow = Date.now(), renderedRects = []
         ${renderZoneMascotSvg(state, zone)}
       ` : lockHtml}
     </section>`;
+}
+
+// v126: 잠금 카드 레이어 — 마을 랜드마크(z12)·고양이(z10)보다 위(z20)에 그려
+// 역스케일(--lock-card-scale)로 커진 카드가 마을 건물에 가리지 않게 한다. 월드 좌표계 안이라 카메라와 같이 움직인다.
+function renderLockedZoneCardLayer(state) {
+  const zone = getNextLockedZone(state);
+  if (!zone || isZoneUnlocked(state, zone.id)) return '';
+  const check = canUnlockZone(state, zone.id);
+  const afford = check.ok;
+  return `
+    <div class="zone-lock-layer" style="left:${zone.x}px; top:${zone.y}px; width:${zone.width}px; height:${zone.height}px;">
+      <div class="zone-lock-card dir-${zone.dir}">
+        <div class="zone-lock-ico">${icon('lock')}</div>
+        <h3>${zoneIconHtml(zone.tabIcon, zone.icon, 'zone-title-ico')} ${zone.name}</h3>
+        <p>${zone.desc}</p>
+        <p class="zone-lock-cost">🐾 ${formatNum(zone.unlockCost.jelly)} · ★ ${formatNum(zone.unlockCost.stars)}</p>
+        <button type="button" class="modal-primary-btn zone-unlock-btn ${afford ? '' : 'disabled'}"
+                data-action="unlock-zone" data-zone="${zone.id}">
+          ${afford ? '존 열기' : `🐾 ${formatNum(check.missingJelly)} · ★ ${formatNum(check.missingStars)} 더 필요`}
+        </button>
+      </div>
+    </div>`;
 }
 
 // ===== v103: 미오픈 존 안개 경계 마감 =====
@@ -339,6 +350,24 @@ function renderWorldAmbient() {
   return `<div class="world-ambient" aria-hidden="true">${clouds}${flies}</div>`;
 }
 
+// v126: 밤 마을 랜턴 글로우 — 마을 배경의 랜턴·등불 자리에 따뜻한 금빛 워시.
+// 낮에는 opacity 0(CSS), 노을 45% · 밤 100%. 월드 좌표(1800×1260) 안이라 카메라와 같이 움직인다.
+const VILLAGE_LANTERN_GLOWS = [
+  { x: 260,  y: 244,  g: 190, d: 0.0 },
+  { x: 619,  y: 156,  g: 130, d: 0.7 },
+  { x: 1169, y: 165,  g: 130, d: 1.3 },
+  { x: 1570, y: 244,  g: 190, d: 0.4 },
+  { x: 537,  y: 481,  g: 150, d: 1.0 },
+  { x: 314,  y: 630,  g: 160, d: 0.2 },
+  { x: 1492, y: 620,  g: 160, d: 0.9 },
+  { x: 663,  y: 818,  g: 160, d: 1.5 }
+];
+function renderVillageNightGlow() {
+  const spans = VILLAGE_LANTERN_GLOWS.map(g =>
+    `<span style="left:${g.x}px;top:${g.y}px;--g:${g.g}px;--dl:${g.d}s;"></span>`).join('');
+  return `<div class="village-night-glow" aria-hidden="true">${spans}</div>`;
+}
+
 // 오픈된 존 + 다음 잠긴 존(미리보기)까지만 렌더한다
 export function renderZoneStrips(state, renderNow = Date.now(), renderedRects = []) {
   const next = getNextLockedZone(state);
@@ -418,6 +447,7 @@ export function renderZonePanelModal(state, zoneId) {
           </div>
           <button type="button" class="icon-close-btn" data-action="close-modal" aria-label="닫기">${icon('close')}</button>
         </div>
+        <div class="zone-panel-body-wrap">
         <div class="zone-panel-body">
           ${menuHtml}
           <h4>${icon('hammer')} 시설 <small class="zp-h4-sub">(슬롯마다 2종 중 선택 · 보유 시설은 무료 교체)</small></h4>
@@ -432,6 +462,7 @@ export function renderZonePanelModal(state, zoneId) {
               <div class="zone-slot-group-name">${zoneIconHtml(slot.img, slot.icon, 'zone-group-ico')} ${slot.name}</div>
               ${slot.options.map(opt => optionCard('decor', slot, opt, decor[slot.id], ownedDecor)).join('')}
             </div>`).join('')}
+        </div>
         </div>
         <div class="modal-btn-row">
           <button type="button" class="mini-btn outline" data-action="focus-zone" data-zone="${zone.id}">존으로 이동</button>
@@ -689,6 +720,7 @@ export function renderWorldMap(ctx) {
   const splitPanel = !!(showDecorPanel || showSnacks);
   const houseLandmarkHtml = `
         <section class="wm-house-landmark ${splitPanel ? 'is-split' : ''} ${splitPanel && decorSplitEnter ? 'decor-split-enter' : ''} ${!splitPanel && houseRestoreAnim ? 'decor-house-restore' : ''}"${splitPanel ? '' : ' style="left:900px; top:515px;"'}>
+          <div class="house-window-glow" aria-hidden="true"></div>
           ${splitPanel ? '' : `
           <div class="wm-house-roof">
             <div class="wm-roof-sign">🏡 냥이네 셰어하우스</div>
@@ -758,7 +790,7 @@ export function renderWorldMap(ctx) {
   const facTotalLv = getTotalFacilityLevels(state);
 
   return `
-    <div class="world-viewport period-${period}" id="worldViewport">
+    <div class="world-viewport period-${period}" id="worldViewport" data-period="${period}">
       <!-- v113: 상단 칩 3종(날씨·부탁·날씨 손님) 제거 · 조건부 돌발 이벤트 1줄 안내만 남긴다 -->
       <div class="wm-top-chips" id="wmTopChips">
         <div class="wm-event-banner-slot" id="wmEventBannerSlot" data-sig="${activeEvent ? activeEvent.id : ''}">${renderVillageEventBanner(state, eventNow)}</div>
@@ -771,6 +803,7 @@ export function renderWorldMap(ctx) {
         <!-- v106: 마을 배경은 산책 고양이(z10) 아래·존 배경(z5) 위(z9)에 따로 둔다(고양이가 배경에 가려지지 않게) -->
         <div class="village-bg-layer" style="left:${VILLAGE_X}px; top:${VILLAGE_Y}px; width:${WORLD_WIDTH}px; height:${WORLD_HEIGHT}px;" aria-hidden="true">
           <img class="village-bg-img" src="./assets/world/village-bg.webp" alt="" draggable="false" loading="eager" decoding="sync" fetchpriority="high" />
+          ${renderVillageNightGlow()}
         </div>
         <div class="village-layer" style="left:${VILLAGE_X}px; top:${VILLAGE_Y}px; width:${WORLD_WIDTH}px; height:${WORLD_HEIGHT}px;">
         <!-- 1) 중앙 구역: 3층 냥이 셰어하우스 (살아 움직이는 메인 무대) -->
@@ -854,6 +887,7 @@ export function renderWorldMap(ctx) {
         </button>
         </div>
         <div class="world-cats-mount" id="worldCatsMount"></div>
+        ${renderLockedZoneCardLayer(state)}
       </div>
       </div>
       <!-- v125: 시간대별 은은한 빛 베일 (화면 고정 · transform/opacity만 — 월드 캔버스 재합성 없음) -->

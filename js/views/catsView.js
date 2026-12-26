@@ -289,7 +289,7 @@ export function renderCatsView(ctx) {
                 ${icon('edit')}
               </button>
               <span class="care-pill ${care.cls}">${cleanCareTag}</span>
-              <span class="lv-badge">Lv.${lvInfo.lv}</span>
+              <span class="lv-badge" title="성장 레벨 Lv.${lvInfo.lv} — 쓰다듬기·간식으로 경험치가 올라가요" aria-label="성장 레벨 Lv.${lvInfo.lv}">Lv.${lvInfo.lv}</span>
               ${renderAffectionChip(cat.id, state)}
             </div>
             <div class="cat-stat-chips">
@@ -367,7 +367,7 @@ export function renderCatsView(ctx) {
   return `
     <section class="view-cats">
       <div class="compact-view-head">
-        <h2>함께 사는 고양이 <span>${ownedList.length}/${CATS.length}</span></h2>
+        <h2>함께 사는 고양이 <span>가족 ${ownedList.length}/${CATS.length}</span></h2>
         <div class="cvh-right">
           <button type="button" class="ls-entry-chip" data-action="open-photo-album">${icon('book')} 사진첩</button>
           <button type="button" class="ls-entry-chip" data-action="open-limited-shop">${icon('sparkle')} 한정 상점</button>

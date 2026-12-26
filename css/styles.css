@@ -14771,19 +14771,21 @@ body.room-split-open .wm-top-chips { display: none; }
 .hud-top-scrim {
   position: fixed;
   top: 0;
-  left: 50%;
-  transform: translateX(-50%);
-  width: min(640px, 100%);
+  left: 0;
+  right: 0;
+  width: 100%;
+  max-width: none;
   height: calc(84px + env(safe-area-inset-top, 0px));
   z-index: 49;
   pointer-events: none;
-  background: radial-gradient(120% 100% at 50% 0%, rgba(250, 243, 231, 0.96) 0%, rgba(250, 243, 231, 0.86) 54%, rgba(250, 243, 231, 0) 100%);
+  /* v126: 640px 사각형 스크림 → 전폭 소프트 그라데이션 (PC 좌우 하드 세로선 제거) */
+  background: linear-gradient(180deg, rgba(44, 30, 28, 0.42) 0%, rgba(44, 30, 28, 0.16) 55%, rgba(44, 30, 28, 0) 100%);
 }
 @media (max-width: 520px) {
   .hud-top-scrim {
     width: 100%;
     height: calc(80px + env(safe-area-inset-top, 0px));
-    background: linear-gradient(180deg, rgba(250, 243, 231, 0.97) 0%, rgba(250, 243, 231, 0.92) 58%, rgba(250, 243, 231, 0) 100%);
+    background: linear-gradient(180deg, rgba(44, 30, 28, 0.42) 0%, rgba(44, 30, 28, 0.16) 55%, rgba(44, 30, 28, 0) 100%);
   }
 }
 
@@ -15135,12 +15137,27 @@ button, [role="button"],
   --chip-butter: #FFD98A;
 }
 
-/* 1) 월드 뷰포트: 단색 크림 → 황혼 하늘과 초원이 화면 끝까지 이어지는 풀블리드 배경
-      · 전체보기(최소 배율)에서 월드 위아래로 보이던 빈 베이지 여백을 없앤다.
-      · 색은 월드 배경 가장자리(하늘 #667ba9 · 초원 #6f8161)와 이어지도록 맞췄다. */
+/* 1) 월드 뷰포트: 시간대에 따라 낮 풍경(viewport-day) ↔ 황혼·밤 풍경(viewport-dusk)
+      · v126: '낮' 최소 배율에 보름달·별·황혼 하늘이 그대로 나오던 문제를 분리한다.
+      · 아침/오후 = 맑은 파스텔 하늘·뭉게구름·햇살 초원(달·별 없음) / 노을/밤 = 황혼 풍경 */
 .world-viewport,
 .world-viewport.period-morning,
-.world-viewport.period-afternoon,
+.world-viewport.period-afternoon {
+  background-color: #b9d8f4;
+  background-image:
+    url("../assets/world/viewport-day.webp"),
+    linear-gradient(180deg,
+      #b9d8f4 0%,
+      #cfe8f8 18%,
+      #e8f3fa 34%,
+      #d7ecd0 50%,
+      #b9dc94 62%,
+      #98c46f 78%,
+      #7aa955 100%);
+  background-position: center 42%, center center;
+  background-size: cover, 100% 100%;
+  background-repeat: no-repeat, no-repeat;
+}
 .world-viewport.period-sunset,
 .world-viewport.period-night {
   background-color: #6f9c4c;
@@ -15240,20 +15257,46 @@ button, [role="button"],
   background: linear-gradient(180deg, rgba(24, 30, 72, 0.30) 0%, rgba(22, 28, 66, 0.16) 55%, rgba(20, 26, 60, 0.10) 100%);
 }
 
-/* 5) 상단 HUD 뒤 크림 페이드 → 황혼 하늘에 어울리는 부드러운 딥톤 페이드 */
-.hud-top-scrim {
-  background: linear-gradient(180deg, rgba(40, 32, 54, 0.55) 0%, rgba(40, 32, 54, 0.30) 56%, rgba(40, 32, 54, 0) 100%);
-}
-@media (max-width: 520px) {
-  .hud-top-scrim {
-    background: linear-gradient(180deg, rgba(40, 32, 54, 0.58) 0%, rgba(40, 32, 54, 0.32) 58%, rgba(40, 32, 54, 0) 100%);
-  }
-}
-
+/* 5) 상단 HUD 뒤 페이드 (v126: 전폭 스크림 · 좌우 하드 세로선 0 · 640px 직사각형 제거)
+      — 배경은 아래 .hud-top-scrim 기본 규칙(전폭 linear-gradient)을 그대로 쓴다. */
 @media (prefers-reduced-motion: reduce) {
   .wa-cloud,
   .wa-firefly { animation: none; }
   .wa-firefly { opacity: 0.55; }
+}
+
+/* v126 6) 낮(아침·오후)에는 반딧불을 끈다 — 반딧불은 노을/밤 전용 */
+.world-viewport.period-morning .wa-firefly,
+.world-viewport.period-afternoon .wa-firefly {
+  animation: none !important;
+  opacity: 0 !important;
+}
+
+/* v126 7) 밤 마을 — 따뜻한 랜턴 글로우 (월드 좌표 레이어) */
+.village-night-glow {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.5s ease;
+}
+.world-viewport.period-sunset .village-night-glow { opacity: 0.45; }
+.world-viewport.period-night .village-night-glow { opacity: 1; }
+.village-night-glow span {
+  position: absolute;
+  width: var(--g, 170px);
+  height: var(--g, 170px);
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(circle, rgba(255, 222, 146, 0.88) 0%, rgba(255, 188, 96, 0.46) 30%, rgba(255, 170, 70, 0) 70%);
+  animation: villageLanternBreathe 4.8s ease-in-out var(--dl, 0s) infinite alternate;
+}
+@keyframes villageLanternBreathe {
+  0%   { opacity: 0.76; }
+  100% { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .village-night-glow span { animation: none; }
 }
 
 /* ==========================================================================
@@ -15714,3 +15757,306 @@ button, [role="button"],
 
 /* v125 폴리시: 잠긴 존 안개는 살짝 톤 다운해 황혼 월드와 어울리게 (구름 배경 자체는 v122 그대로) */
 .zone-fog { opacity: 0.86; }
+
+/* ==========================================================================
+   v126: 전문가 비평 반영 — 최종 마감 폴리시
+   · 잠금 카드 역스케일·안개 톤 정돈 · 모달 하단 여백/페이드 · 가로 탭 페이드
+   · 7일 출석 보드 여유 · 시즌패스 카드 · 2× 칩 전체 이름 · 크리스마스 진행바 단색
+   · 코드x 부제 평문화 · 야외 고양이 접지 그림자 · HUD 온도 폴백
+   ========================================================================== */
+
+/* 1) 잠긴 존 카드 — 월드 배율에 따른 역스케일(최소 배율에서도 글자 11 CSS px 이상) + 화면 안으로 밀어 넣기 */
+.zone-lock-layer {
+  position: absolute;
+  z-index: 20;
+  pointer-events: none;
+}
+.zone-lock-layer .zone-lock-card { pointer-events: auto; }
+.zone-lock-card {
+  transform: translate(calc(-50% + var(--lock-shift-x, 0px)), calc(-50% + var(--lock-shift-y, 0px))) scale(var(--lock-card-scale, 1));
+  transform-origin: 50% 50%;
+}
+/* 잠긴 존 안개: 밀키한 흰 덩어리 → 부드러운 반투명 보랏빛-크림 안개 */
+.zone-fog {
+  opacity: 0.58;
+  filter: saturate(0.72) brightness(0.96) sepia(0.2) hue-rotate(-22deg);
+}
+
+/* 2) 모달 하단 절단 제거 — 스크롤 본문 여백 + 양피지 하단 페이드
+      · 페이드 ::after 는 실제로 스크롤이 넘칠 때(.is-scrollable, app.js가 표시)만 보인다 */
+.overlay-sheet { position: relative; }
+.overlay-sheet-body { padding-bottom: 40px; }
+.overlay-sheet.is-scrollable::after {
+  content: '';
+  position: absolute;
+  left: 0; right: 0; bottom: 0;
+  height: 26px;
+  border-radius: 0 0 22px 22px;
+  pointer-events: none;
+  z-index: 6;
+  background: linear-gradient(to top, var(--parchment) 0%, rgba(255, 246, 230, 0.9) 42%, rgba(255, 246, 230, 0) 100%);
+}
+.modal-card.zone-codex-modal,
+.modal-card.zone-activity-modal,
+.modal-card.zone-event-modal,
+.modal-card.zone-quest-modal,
+.modal-card.facility-upgrade-modal,
+.modal-card.photo-album-modal,
+.modal-card.news-modal,
+.modal-card.arcade-rank-card { position: relative; }
+
+.modal-card.is-scrollable.zone-codex-modal::after,
+.modal-card.is-scrollable.zone-activity-modal::after,
+.modal-card.is-scrollable.zone-event-modal::after,
+.modal-card.is-scrollable.zone-quest-modal::after,
+.modal-card.is-scrollable.news-modal::after {
+  content: '';
+  position: absolute;
+  left: 5px; right: 5px; bottom: 5px;
+  height: 26px;
+  border-radius: 0 0 18px 18px;
+  pointer-events: none;
+  z-index: 4;
+  background: linear-gradient(to top, var(--parchment) 0%, rgba(255, 246, 230, 0.88) 42%, rgba(255, 246, 230, 0) 100%);
+}
+.modal-card .zc-body { padding-bottom: 36px; }
+.modal-card .za-body { padding-bottom: 34px; }
+.modal-card .zeum-body { padding-bottom: 34px; }
+.modal-card .zqm-body { padding-bottom: 36px; }
+.modal-card .news-list { padding-bottom: 22px; }
+
+/* 스크롤 본문 + 고정 풋터(랭킹·시설 강화·사진첩·존 패널) — 본문 영역 끝에만 페이드 */
+.ar-body-wrap,
+.fu-scroll-wrap,
+.pa-body-wrap {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+.zone-panel-body-wrap { position: relative; }
+.ar-body-wrap > .ar-body,
+.fu-scroll-wrap > .fu-scroll,
+.pa-body-wrap > .pa-body { flex: 1 1 auto; min-height: 0; }
+.modal-card.is-scrollable .ar-body-wrap::after,
+.modal-card.is-scrollable .fu-scroll-wrap::after,
+.modal-card.is-scrollable .pa-body-wrap::after,
+.modal-card.is-scrollable .zone-panel-body-wrap::after {
+  content: '';
+  position: absolute;
+  left: 0; right: 0; bottom: 0;
+  height: 26px;
+  pointer-events: none;
+  z-index: 3;
+  background: linear-gradient(to top, var(--parchment) 0%, rgba(255, 246, 230, 0.88) 42%, rgba(255, 246, 230, 0) 100%);
+}
+.modal-card .ar-body { padding-bottom: 26px; }
+.modal-card .fu-scroll { padding-bottom: 30px; }
+.modal-card .pa-body { padding-bottom: 28px; }
+.modal-card .zone-panel-body { padding-bottom: 30px; }
+
+/* 통째로 스크롤되는 모달(시즌 패스·크리스마스·한정 상점·사진 보기 등) — 하단 여백 + 스티키 페이드 */
+.modal-card.season-pass-modal,
+.modal-card.christmas-modal,
+.modal-card.daily-board-modal,
+.modal-card.limited-shop-modal,
+.modal-card.photo-viewer-modal,
+.modal-card.cozy-weather-modal,
+.modal-card.photo-card-modal { padding-bottom: 40px; }
+.modal-card.is-scrollable.season-pass-modal::after,
+.modal-card.is-scrollable.christmas-modal::after,
+.modal-card.is-scrollable.daily-board-modal::after,
+.modal-card.is-scrollable.limited-shop-modal::after,
+.modal-card.is-scrollable.photo-viewer-modal::after,
+.modal-card.is-scrollable.cozy-weather-modal::after,
+.modal-card.is-scrollable.photo-card-modal::after {
+  content: '';
+  position: sticky;
+  bottom: 0;
+  display: block;
+  height: 26px;
+  margin-top: 4px;
+  pointer-events: none;
+  background: linear-gradient(to top, var(--parchment) 0%, rgba(255, 246, 230, 0.88) 42%, rgba(255, 246, 230, 0) 100%);
+}
+
+/* 2b) 오락실 TOP 10 랭킹 모달 — PC에서도 뷰포트 안에 쏘옥 들어오고 폭을 다른 모달과 통일 */
+.modal-backdrop .modal-card.arcade-rank-card {
+  max-height: min(86vh, 640px);
+  display: flex;
+  flex-direction: column;
+}
+@media (min-width: 720px) {
+  .modal-backdrop .modal-card.arcade-rank-card {
+    width: 480px;
+    max-width: 480px;
+  }
+}
+
+/* 3) 존 수집 도감 부제 — 알약 테두리 → 다른 모달처럼 평문 부제 */
+.modal-card .zc-head .zc-head-badge {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: #7A5C42;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+/* 4) 가로 스크롤 탭 — 우측 페이드 + 오른쪽 여백(글자 중간 절단 0) */
+.zc-tabs-wrap { position: relative; margin: 9px 0 8px; }
+.zc-tabs-wrap::after {
+  content: '';
+  position: absolute;
+  top: 0; right: 0; bottom: 2px;
+  width: 34px;
+  border-radius: 0 14px 14px 0;
+  pointer-events: none;
+  background: linear-gradient(to left, #FFF9EC 0%, rgba(255, 249, 236, 0.85) 45%, rgba(255, 249, 236, 0) 100%);
+}
+.zc-tabs-wrap .zc-tabs { margin: 0; padding: 0 30px 2px 0; scroll-padding-inline: 14px; }
+
+.ar-tabs-wrap { position: relative; margin: 0 -2px; min-width: 0; }
+.ar-tabs-wrap::after {
+  content: '';
+  position: absolute;
+  top: 2px; right: 0; bottom: 8px;
+  width: 34px;
+  pointer-events: none;
+  background: linear-gradient(to left, var(--parchment) 0%, rgba(255, 246, 230, 0.86) 45%, rgba(255, 246, 230, 0) 100%);
+}
+.ar-tabs-wrap .ar-game-pills { margin: 0; padding: 2px 30px 8px 3px; scroll-padding-inline: 14px; }
+
+/* 5) 7일 출석 보드 — '4일 ★10'이 카드 우측 테두리에 닿지 않게 여유 확보 */
+.db-stamp { padding: 5px 4px; gap: 3px; }
+.db-stamp .db-stamp-mark { width: 22px; height: 22px; flex-basis: 22px; font-size: 12px; }
+.db-stamp-info { flex: 1 1 auto; }
+.db-stamp-top { gap: 2px; }
+.db-stamp .db-day { font-size: 9px; letter-spacing: -0.02em; }
+.db-stamp .db-r-star { font-size: 8.5px; letter-spacing: -0.02em; }
+.db-stamp .db-r-jelly { letter-spacing: -0.02em; }
+
+/* 6) 시즌 패스 미니 카드 — 연보라 그라데이션 → 따뜻한 양피지/세이지 · 화살표 세로 중앙 */
+.sp-banner {
+  background: linear-gradient(135deg, #FFFCF4 0%, #F9EBCF 55%, #EAF0DA 100%);
+}
+.sp-banner-arrow {
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+.modal-card .sp-head-sub {
+  max-width: calc(100% - 88px);
+  margin-left: auto;
+  margin-right: auto;
+}
+
+/* 7) 크리스마스 진행바 — 무지개 그라데이션 → 따뜻한 단색 골드 */
+.xmas-progress span.on {
+  background: #E8B04B;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+
+/* 8) 오락실 로비 — 2× 보상 게임 칩 이름 전체 표시(flex-wrap + keep-all) · 설명 단어 중간 줄바꿈 방지 */
+.abs-game-chip {
+  flex-wrap: wrap;
+  row-gap: 3px;
+  align-content: flex-start;
+  align-items: center;
+}
+.abs-game-chip .arc-2x-tag { order: 2; margin-left: auto; }
+.abs-name {
+  order: 3;
+  flex: 1 0 100%;
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  line-height: 1.25;
+  font-size: 10.5px;
+}
+.arcade-card .ac-title,
+.arcade-card .ac-sub,
+.arcade-card .ac-ctrl { word-break: keep-all; overflow-wrap: anywhere; }
+
+/* 9) 노래방 등 존 이벤트 참여 칩 — ✦/🌙 간격 분리 */
+.zone-event-chip { gap: 6px; }
+.zec-text { gap: 4px; }
+.zec-text small { line-height: 1.25; }
+.zec-spark { font-size: 16px; }
+
+/* 10) 코드x/의상실 라벨 구분 — 금색 Lv(성장) vs 분홍 ♥Lv(호감) · '가족 12/13' 한 줄 유지 */
+.compact-view-head h2 { white-space: nowrap; flex: 0 0 auto; font-size: 16px; }
+.compact-view-head h2 span { font-size: 12px; white-space: nowrap; }
+.cat-name-row .lv-badge {
+  background: linear-gradient(180deg, #FFF1C9 0%, #F6D98A 100%);
+  border: 1px solid #D9A441;
+  color: #7A4E08;
+}
+.cat-name-row .lv-badge::before { content: '성장 '; font-size: 8.5px; font-weight: 800; opacity: 0.9; }
+.cat-name-row .affection-chip { border-color: #E08DA4; background: #FFE4EC; }
+.affection-chip::before { content: '호감 '; font-size: 8.5px; font-weight: 800; opacity: 0.9; margin-right: 1.5px; }
+
+/* 11) 야외 고양이 · 존 마스코트 접지 그림자 — 발밑에 땅에 착 붙는 타원 그림자 */
+.world-cat-actor .room-cat-shadow {
+  bottom: -2%;
+  width: 80%;
+  margin-left: -40%;
+  height: 16%;
+  background: radial-gradient(ellipse 58% 50% at 50% 50%, rgba(45, 28, 16, 0.40) 0%, rgba(45, 28, 16, 0.22) 46%, rgba(45, 28, 16, 0) 72%);
+}
+.zone-mascot .room-cat-shadow {
+  bottom: 9px;
+  width: 78%;
+  margin-left: -39%;
+  height: 22px;
+  background: radial-gradient(ellipse 58% 50% at 50% 50%, rgba(45, 28, 16, 0.36) 0%, rgba(45, 28, 16, 0.18) 46%, rgba(45, 28, 16, 0) 72%);
+}
+
+/* 11b) 밤 마을 창문 글로우 — 지붕 다락창·방 창문에서 새어 나오는 따뜻한 금빛 (v126: 밤 베일을 살짝 낮춰 글로우가 살아남게) */
+.world-period-veil.period-night {
+  background: linear-gradient(180deg, rgba(24, 30, 72, 0.22) 0%, rgba(22, 28, 66, 0.11) 55%, rgba(20, 26, 60, 0.05) 100%);
+}
+.house-window-glow {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% - 76px);
+  transform: translateX(-50%);
+  width: 584px;
+  height: 328px;
+  pointer-events: none;
+  z-index: 3;
+  opacity: 0;
+  transition: opacity 0.5s ease;
+  background:
+    radial-gradient(ellipse 16% 22% at 20.7% 56.3%, rgba(255, 236, 160, 0.98) 0%, rgba(255, 196, 90, 0.55) 42%, rgba(255, 180, 80, 0) 100%),
+    radial-gradient(ellipse 21% 30% at 48.4% 63.2%, rgba(255, 236, 160, 1) 0%, rgba(255, 196, 90, 0.6) 42%, rgba(255, 180, 80, 0) 100%),
+    radial-gradient(ellipse 16% 22% at 78.8% 56.3%, rgba(255, 236, 160, 0.98) 0%, rgba(255, 196, 90, 0.55) 42%, rgba(255, 180, 80, 0) 100%);
+}
+.world-viewport.period-sunset .house-window-glow { opacity: 0.5; }
+.world-viewport.period-night .house-window-glow { opacity: 1; }
+.world-viewport.period-night .wm-house-landmark::before {
+  filter: sepia(0.35) saturate(1.15) brightness(1.05);
+}
+.world-viewport.period-night .wm-house-frame::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 30;
+  background:
+    radial-gradient(ellipse 30% 27% at 50% 30%, rgba(255, 224, 146, 0.72) 0%, rgba(255, 200, 104, 0.32) 52%, rgba(255, 190, 90, 0) 80%),
+    radial-gradient(ellipse 72% 46% at 50% 100%, rgba(255, 190, 100, 0.24) 0%, rgba(255, 190, 100, 0) 72%);
+  box-shadow: inset 0 0 30px 6px rgba(255, 186, 96, 0.45);
+}
+
+/* 12) HUD 온도 폴백 — 온도 미수신 시 도 기호만 남기지 않고 숨김 */
+.world-dt-widget .dtw-wtemp[hidden],
+.world-dt-widget .dtw-wtemp.is-empty { display: none; }

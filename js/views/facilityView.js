@@ -110,12 +110,14 @@ export function renderFacilityUpgradeModal(state, opts = {}) {
           <strong>초당 수익 +${cpsPct}% · 최대 에너지 +${maxE} · 에너지 회복 ${rec.interval}초</strong>
         </div>
 
+        <div class="fu-scroll-wrap">
         <div class="fu-scroll" id="fuScroll">
           <h4 class="fu-sec-title">${FACILITY_GROUP_LABELS.village}</h4>
           <div class="fu-grid">${villageDefs.map(d => renderFacilityCard(state, d, { justUpgraded: just })).join('')}</div>
 
           <h4 class="fu-sec-title">${FACILITY_GROUP_LABELS.zone} <small>열린 존 ${unlockedZoneCount}/4</small></h4>
           <div class="fu-grid">${zoneDefs.map(d => renderFacilityCard(state, d, { justUpgraded: just })).join('')}</div>
+        </div>
         </div>
 
         <div class="modal-btn-row fu-btn-row">

@@ -566,7 +566,7 @@ export function renderZoneCodexModal(state, modal = {}, ctx = {}) {
             </div>
             ${renderMilestoneStrip(summary)}
           </section>
-          <div class="zc-tabs" role="tablist">${tabsHtml}</div>
+          <div class="zc-tabs-wrap"><div class="zc-tabs" role="tablist">${tabsHtml}</div></div>
           <div class="zc-content">${contentHtml}</div>
           <p class="zc-foot">각 존 <strong>3종 달성 → 전체 수익 +${CODEX_MILESTONES.three.cpsPct}%</strong> · <strong>5종 올클리어 → 전체 수익 +${CODEX_MILESTONES.five.cpsPct}% + 별 획득 +${CODEX_MILESTONES.five.starPct}%</strong>가 영구 적용돼요. 네 존을 모두 완성하면 전체 수익 <strong>+${CODEX_MILESTONES.three.cpsPct * 4 + CODEX_MILESTONES.five.cpsPct * 4}%</strong> · 별 <strong>+${CODEX_MILESTONES.five.starPct * 4}%</strong>!</p>
         </div>

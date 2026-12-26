@@ -137,7 +137,7 @@ export function renderPhotoAlbumModal(state, opts = {}) {
         </div>
 
         ${chipsHtml}
-        <div class="pa-body">${bodyHtml}</div>
+        <div class="pa-body-wrap"><div class="pa-body">${bodyHtml}</div></div>
 
         <div class="pa-foot">최대 ${maxPhotos}장 · 가득 차면 가장 오래된 사진부터 정리돼요 · 사진은 이 기기에만 저장됩니다</div>
       </div>

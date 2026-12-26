@@ -118,7 +118,7 @@ import {
 import { renderFacilityUpgradeModal } from './views/facilityView.js';
 
 // ===== 앱 버전 · 패치 노트 (새 버전 배포 시 APP_VERSION과 sw.js CACHE_NAME을 함께 올려요) =====
-const APP_VERSION = 'v120';
+const APP_VERSION = 'v121';
 const APP_VERSION_STORAGE_KEY = 'nyang_seen_version';
 const NEWS_DATE_STORAGE_KEY = 'nyang_last_news_date';
 const GUESTBOOK_NICK_KEY = 'nyang_guestbook_nick_v1';
@@ -126,7 +126,7 @@ const GUESTBOOK_CAT_KEY = 'nyang_guestbook_cat_v1';
 const PHOTO_FRAME_KEY = 'nyang_photo_frame_v1';
 const PHOTO_MEMO_KEY = 'nyang_photo_memo_v1';
 const PATCH_NOTES = [
-  { icon: '🖼️', text: '존 배경이 고해상도로 더 선명해지고, 집 창문의 유리 안쪽에만 비·눈이 내려요. 모찌는 4프레임 걷기로 한결 부드럽게 걸어요.' }
+  { icon: '🐾', text: '마을 고양이 8마리 모두 4프레임 걷기로 한결 부드럽게 걸어요. 오레오·콩이·구름이·라떼·눈송이·보리·복숭아까지 걷기 동작이 자연스러워졌어요.' }
 ];
 
 const { state: initialState, offlineReward: initialOffline } = loadState();

@@ -1,7 +1,7 @@
 // 냥이네 마법의 레시피 - 수채화 고양이 렌더러 & Kenney Pixepal 스타일 262종 코스튬/배지 아트워크 시스템
 
 import { COSTUMES } from '../catalog.js';
-// v120: 모찌 다프레임 걷기 시범 — 어떤 고양이가 4프레임 사이클을 쓰는지는 js/data.js 가 단일 소스다.
+// v120: 다프레임 걷기 — 어떤 고양이가 4프레임 사이클을 쓰는지는 js/data.js 가 단일 소스다 (v121: 마을 고양이 8종 전원).
 import { CAT_WALK_CYCLES } from '../data.js';
 
 const STORY_INK = '#5A3E30';
@@ -1180,7 +1180,7 @@ const POSE_SETS = {
   bori: buildStandardPoseSet('bori'),
   peach: buildStandardPoseSet('peach')
 };
-// v120: 4프레임 걷기 시범 — CAT_WALK_CYCLES 에 등록된 고양이(현재 모찌)만
+// v120: 4프레임 걷기 → v121: 마을 고양이 8종 전원 — CAT_WALK_CYCLES 에 등록된 고양이 모두
 // 중간 프레임 레이어(walkMidA = walk_mid_a, walkMidB = walk_mid_b)를 포즈 세트에 더한다.
 // 순서: walkA → walkMidA → walkB → walkMidB (의상 앵커는 walkA/walkB 와 동일한 좌표계).
 for (const catId of Object.keys(CAT_WALK_CYCLES)) {
@@ -1227,7 +1227,7 @@ export const POSE_CAT_IDS = Object.keys(POSE_SETS);
 export function getPoseKeyFromSrc(src = '') {
   if (/_sleep\.(png|webp|svg)$/.test(src)) return 'sleep';
   if (/_wink\.(png|webp|svg)$/.test(src)) return 'wink';
-  if (/_walk_mid_a\.(png|webp|svg)$/.test(src)) return 'walkMidA'; // v120 모찌 4프레임 시범
+  if (/_walk_mid_a\.(png|webp|svg)$/.test(src)) return 'walkMidA'; // v120 4프레임 / v121 8종 확장
   if (/_walk_mid_b\.(png|webp|svg)$/.test(src)) return 'walkMidB';
   if (/_walk(_a)?\.(png|webp|svg)$/.test(src)) return 'walkA';
   if (/_walk_b\.(png|webp|svg)$/.test(src)) return 'walkB';
@@ -1265,7 +1265,7 @@ export function render3DCatActorInner(catId, dispName, costume = 'none') {
   if (!set) {
     return `<div class="cat-3d-torso">${sit}</div>`;
   }
-  // v120: 4프레임 걷기 시범(모찌) — 중간 프레임 레이어 2장을 끼워 넣고 has-walk4 클래스로 표시한다.
+  // v120: 4프레임 걷기 — 중간 프레임 레이어 2장을 끼워 넣고 has-walk4 클래스로 표시한다 (v121: 8종 전원).
   const walk4 = !!(set.walkMidA && set.walkMidB);
   return `
     <div class="cat-3d-torso has-poses${walk4 ? ' has-walk4' : ''}">

@@ -222,15 +222,20 @@ test('v120 모찌 4프레임 데이터: CAT_WALK_CYCLES · CATS.walkFrames · �
   assert.equal(getCatWalkCycle('mochi'), CAT_WALK_CYCLES.mochi, 'getCatWalkCycle(mochi)');
   assert.deepEqual([...DEFAULT_WALK_CYCLE], ['walk_a', 'walk_b'], '기본 2프레임 사이클');
   for (const id of ['oreo', 'kong', 'cloud', 'latte', 'snow', 'bori', 'peach']) {
-    assert.deepEqual([...getCatWalkCycle(id)], ['walk_a', 'walk_b'], `${id} 는 기존 2프레임 유지`);
+    // v121: 마을 고양이 7종도 4프레임으로 확장 — 기본 2프레임은 존 고양이만
+    assert.deepEqual([...getCatWalkCycle(id)], MOCHI_FRAMES, `${id} 도 v121부터 4프레임`);
+    assert.equal(hasWalk4Cycle(id), true, `${id} 도 v121부터 4프레임`);
+  }
+  for (const id of ['podo', 'soli', 'melo', 'soda', 'santany']) {
+    assert.deepEqual([...getCatWalkCycle(id)], ['walk_a', 'walk_b'], `${id} 는 기본 2프레임 유지`);
     assert.equal(hasWalk4Cycle(id), false, `${id} 는 4프레임 아님`);
   }
-  assert.equal(hasWalk4Cycle('mochi'), true, '모찌만 4프레임');
+  assert.equal(hasWalk4Cycle('mochi'), true, '모찌 4프레임');
   const mochiCat = CATS.find((c) => c.id === 'mochi');
   assert.ok(mochiCat && Array.isArray(mochiCat.walkFrames), 'CATS 모찌 walkFrames');
   assert.deepEqual([...mochiCat.walkFrames], MOCHI_FRAMES, 'CATS.walkFrames 4장');
   const oreoCat = CATS.find((c) => c.id === 'oreo');
-  assert.equal(oreoCat.walkFrames, undefined, '다른 고양이는 walkFrames 없음');
+  assert.deepEqual([...oreoCat.walkFrames], MOCHI_FRAMES, '오레오도 v121부터 walkFrames 4장');
 
   const setM = getCatPoseSet('mochi');
   assert.ok(setM.walkMidA && setM.walkMidB, '모찌 포즈 세트에 중간 프레임 2장');
@@ -240,9 +245,8 @@ test('v120 모찌 4프레임 데이터: CAT_WALK_CYCLES · CATS.walkFrames · �
   assert.deepEqual(setM.walkMidA.anchors, setM.walkA.anchors, 'walkMidA 의상 앵커 = walkA');
   assert.deepEqual(setM.walkMidB.anchors, setM.walkB.anchors, 'walkMidB 의상 앵커 = walkB');
   const setO = getCatPoseSet('oreo');
-  assert.equal(setO.walkMidA, undefined, '오레오는 중간 프레임 없음');
-  assert.equal(setO.walkCycle, undefined, '오레오는 2프레임 유지');
-  assert.deepEqual([...WALK4_CAT_IDS], ['mochi'], '4프레임 시범 대상 = 모찌만');
+  assert.ok(setO.walkMidA && setO.walkMidB, '오레오도 v121부터 중간 프레임 2장');
+  assert.deepEqual([...WALK4_CAT_IDS], ['mochi', 'oreo', 'kong', 'cloud', 'latte', 'snow', 'bori', 'peach'], 'v121 4프레임 대상 = 마을 고양이 8종 전원');
 
   assert.equal(getPoseKeyFromSrc('./assets/cats/poses/mochi_walk_mid_a.webp'), 'walkMidA', 'src → walkMidA');
   assert.equal(getPoseKeyFromSrc('./assets/cats/poses/mochi_walk_mid_b.webp'), 'walkMidB', 'src → walkMidB');
@@ -302,12 +306,15 @@ test('v120 모찌 4프레임 순환: stride 위상 → 프레임 0~3 · has-walk
     const center = (192 * 384 + 192) * 4 + 3;
     assert.ok(d[center] > 200, src + ' 몸통 중앙은 불투명');
   }
-  // 다른 고양이는 has-walk4 없음 + walk 레이어 2장만
+  // v121: 마을 고양이 8종은 모두 has-walk4 — 남는 has-poses(존 고양이 등)는 기존 2프레임 유지
+  const VILLAGE8 = ['mochi', 'oreo', 'kong', 'cloud', 'latte', 'snow', 'bori', 'peach'];
   const others = Array.from(document.querySelectorAll('.cat-3d-torso.has-poses:not(.has-walk4)'));
   for (const torso of others) {
+    const actor = torso.closest('[data-cat-id],[data-world-cat-id]');
+    const cid = actor ? (actor.getAttribute('data-cat-id') || actor.getAttribute('data-world-cat-id')) : null;
+    assert.equal(VILLAGE8.includes(cid), false, '마을 고양이는 모두 has-walk4: ' + cid);
     assert.equal(torso.querySelector(':scope > .pose-walk-mid-a'), null, '다른 고양이는 mid 레이어 없음');
     assert.equal(torso.querySelector(':scope > .pose-walk-mid-b'), null, '다른 고양이는 mid-b 레이어 없음');
-    assert.ok(torso.querySelector(':scope > .pose-walk-a') && torso.querySelector(':scope > .pose-walk-b'), '기존 2프레임 유지');
   }
 
   // 라이브 순환: 마을 모찌를 걷게 두고 data-walk-frame 이 0~3 을 돌며, 그 프레임 레이어만 opacity 1

@@ -18,11 +18,18 @@ export {
   RARITY_INFO, getRarityLabel
 };
 
-// ===== v120: 다프레임 걷기 시범 =====
-// 핵심 고양이 '모찌'만 걷기 사이클을 4프레임(walk_a → walk_mid_a → walk_b → walk_mid_b)으로 순환한다.
-// 나머지 고양이는 기존 2프레임(walk_a ↔ walk_b)을 그대로 유지한다.
+// ===== v120: 다프레임 걷기 시범 → v121: 마을 고양이 8종 전원 4프레임 확장 =====
+// 마을 고양이 8종 모두 걷기 사이클을 4프레임(walk_a → walk_mid_a → walk_b → walk_mid_b)으로 순환한다.
+// (v120 모찌 시범 → v121 오레오·콩이·구름이·라떼·눈송이·보리·복숭아 확장)
 export const CAT_WALK_CYCLES = Object.freeze({
-  mochi: Object.freeze(['walk_a', 'walk_mid_a', 'walk_b', 'walk_mid_b'])
+  mochi: Object.freeze(['walk_a', 'walk_mid_a', 'walk_b', 'walk_mid_b']),
+  oreo: Object.freeze(['walk_a', 'walk_mid_a', 'walk_b', 'walk_mid_b']),
+  kong: Object.freeze(['walk_a', 'walk_mid_a', 'walk_b', 'walk_mid_b']),
+  cloud: Object.freeze(['walk_a', 'walk_mid_a', 'walk_b', 'walk_mid_b']),
+  latte: Object.freeze(['walk_a', 'walk_mid_a', 'walk_b', 'walk_mid_b']),
+  snow: Object.freeze(['walk_a', 'walk_mid_a', 'walk_b', 'walk_mid_b']),
+  bori: Object.freeze(['walk_a', 'walk_mid_a', 'walk_b', 'walk_mid_b']),
+  peach: Object.freeze(['walk_a', 'walk_mid_a', 'walk_b', 'walk_mid_b'])
 });
 export const DEFAULT_WALK_CYCLE = Object.freeze(['walk_a', 'walk_b']);
 export function getCatWalkCycle(catId) {
@@ -69,6 +76,7 @@ export const CATS = [
     id: 'oreo',
     name: '오레오',
     breed: '턱시도 냥',
+    walkFrames: CAT_WALK_CYCLES.oreo,
     tag: '깔끔한 파티시에',
     personality: '외향적인 깔끔쟁이',
     magicTitle: '달콤 오븐 마법',
@@ -100,6 +108,7 @@ export const CATS = [
     id: 'kong',
     name: '콩이',
     breed: '삼색 냥',
+    walkFrames: CAT_WALK_CYCLES.kong,
     tag: '행운의 티마스터',
     personality: '애교 만점 복덩이',
     magicTitle: '에너지 충전 마법',
@@ -131,6 +140,7 @@ export const CATS = [
     id: 'cloud',
     name: '구름이',
     breed: '러시안블루',
+    walkFrames: CAT_WALK_CYCLES.cloud,
     tag: '조용한 독서광',
     personality: '차분한 사색가',
     magicTitle: '티타임 향기 마법',
@@ -163,6 +173,7 @@ export const CATS = [
     id: 'latte',
     name: '라떼',
     breed: '크림 샴냥',
+    walkFrames: CAT_WALK_CYCLES.latte,
     tag: '달콤한 바리스타',
     personality: '섬세한 미식가',
     magicTitle: '소망 별 보너스',
@@ -195,6 +206,7 @@ export const CATS = [
     id: 'snow',
     name: '눈송이',
     breed: '화이트 페르시안',
+    walkFrames: CAT_WALK_CYCLES.snow,
     tag: '솜사탕 패셔니스타',
     personality: '우아한 멋쟁이',
     magicTitle: '반짝 젤리 보너스',
@@ -227,6 +239,7 @@ export const CATS = [
     id: 'bori',
     name: '보리',
     breed: '고등어 태비',
+    walkFrames: CAT_WALK_CYCLES.bori,
     tag: '정원 탐험가',
     personality: '호기심 많은 나비사냥꾼',
     magicTitle: '더블 머지 행운',
@@ -259,6 +272,7 @@ export const CATS = [
     id: 'peach',
     name: '복숭아',
     breed: '크림 칼리코 아기냥',
+    walkFrames: CAT_WALK_CYCLES.peach,
     tag: '별빛 막내요정',
     personality: '사랑둥이 막내',
     magicTitle: '별빛 에너지 샘',

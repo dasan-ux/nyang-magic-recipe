@@ -15,9 +15,9 @@ import { canFulfillOrder } from './mergeView.js';
 import { getReadyMissionCounts } from './albumView.js';
 import { renderWorldWeatherFx } from '../weatherSky.js';
 import {
-  ZONES, VILLAGE_X, VILLAGE_Y, TOTAL_WORLD_WIDTH, TOTAL_WORLD_HEIGHT, WORLD_CORNERS, WORLD_RENDER_SCALE,
+  ZONES, VILLAGE_X, VILLAGE_Y, TOTAL_WORLD_WIDTH, TOTAL_WORLD_HEIGHT, WORLD_BACKDROP, WORLD_RENDER_SCALE,
   getZoneById, isZoneUnlocked, getNextLockedZone, canUnlockZone,
-  getZoneIncomePerSec, getSeamMistCorners
+  getZoneIncomePerSec
 } from '../zones.js';
 import { isChristmasEventActive, getTreeStageInfo, getNextTreeCost, canMeetSanta, CHRISTMAS_PERIOD_LABEL, TREE_MAX_STAGE, CHRISTMAS_CAT_ID, XMAS_SPOT, XMAS_SPOT_SIZE } from '../christmas.js';
 // v112: 크리스마스 트리 모달 안의 ✨ 겨울 별빛 시즌 패스 연결 버튼
@@ -34,6 +34,8 @@ import { renderSnackPicker } from './cozyView.js';
 // v110: 마법 시설 강화 — 마을 입구 랜드마크 + 존 메뉴 타일
 import { getTotalFacilityUpgrades, getTotalFacilityLevels } from '../facilityUpgrade.js';
 import { renderZoneFacilityTile } from './facilityView.js';
+// v125: 리본형 타이틀 배너
+import { ribbonTitle } from '../viewChrome.js';
 
 // 수채화 아이콘 이미지 (없으면 이모지 폴백)
 function zoneIconHtml(img, emoji, cls = 'zone-ico-img') {
@@ -174,7 +176,6 @@ function renderZoneStrip(state, zone, renderNow = Date.now(), renderedRects = []
              style="left:${zone.x}px; top:${zone.y}px; width:${zone.width}px; height:${zone.height}px;"
              aria-label="${zone.name}">
       ${renderZoneBg(zone, unlocked)}
-      ${unlocked ? renderExposedMistRims(zone, renderedRects) : ''}
       ${unlocked ? `
         <button type="button" class="zone-sign" data-action="open-zone-panel" data-zone="${zone.id}"
                 aria-label="${zone.name} 기능 메뉴 열기">
@@ -284,38 +285,58 @@ function renderExposedMistRims(zone, renderedRects) {
   return inner ? `<div class="zone-mist-rims" aria-hidden="true">${inner}</div>` : '';
 }
 
-// 마을(중앙) 바깥 외곽 변 안개: 고양이(z10)·존 스트립(z5) 위, 마을 레이어(z12) 아래(z11)
-function renderVillageMistLayer(renderedRects) {
-  const v = renderedRects.find(r => r.id === 'village');
-  if (!v) return '';
-  const others = renderedRects.filter(r => r.id !== 'village');
-  const inner = renderExposedMist(v, others);
-  if (!inner) return '';
-  return `<div class="village-mist-layer" style="left:${v.x}px; top:${v.y}px; width:${v.w}px; height:${v.h}px;" aria-hidden="true">${inner}</div>`;
+// ===== v125: '고양이와 스프' 감성 — 하나로 이어지는 동화 마을 =====
+// v124까지는 4모서리 풍경 타일(corner-*.webp)이 각자 사각형 페더를 갖고 십자형 5존과 따로 떠 있어,
+// 전체보기에서 '네모난 섬 4장 + 십자형'으로 보였다(모서리 타일은 서로 점 하나로만 맞닿는다).
+// v125는 월드 전체(4840x3220)를 덮는 연속 풍경 배경(world-backdrop.webp) 하나를 깔고,
+// 마을·4존 배경은 알파 채널에 구운 유기적 노이즈 페더로 그 위에 자연스럽게 녹아든다.
+// 4모서리 전용 타일·십자 교차점 안개(.seam-mist)·직선 안개 띠(village-mist-layer / zone-mist-rims)는 걷어냈다.
+// (잠긴 존의 안개 .zone-fog 는 그대로 둔다 — 아직 열지 않은 존이라는 표시)
+function renderWorldBackdrop() {
+  return `
+    <div class="world-backdrop" aria-hidden="true">
+      <img class="world-backdrop-img" src="./${WORLD_BACKDROP.img}" alt="" draggable="false" loading="eager" decoding="sync" fetchpriority="high" />
+    </div>
+    ${renderWorldAmbient()}`;
 }
 
-// v124: 북서·북동·남서·남동 빈 모서리는 저마다 다른 수채화 풍경 타일 4장(corner-nw/ne/sw/se.webp)을
-// 미러 없이 그대로 배치해 채운다(NW 소나무·자작나무 능선 / NE 활엽수 숲·뭉게구름 / SW 구릉·안개 골짜기 /
-// SE 삼나무 숲·이끼 언덕). 그림 안의 숲 능선이 안쪽 모서리(마을·존 쪽)를 향하고, 가장자리는
-// 알파 채널 자체에 베이크된 코사인 페더로 투명해져 월드 바탕의 안개 톤과 이음매 없이 이어진다.
-// v98: CSS 배경·마스크 대신 개별 <img>로 그리고, 마을 네 모서리(십자·ㄱ자 교차점)에 정적 안개 구름을 겹친다.
-// v106: 마을과 열린 존이 맞닿은 내부 경계에는 안개를 걷어 낸다 — 모서리 양쪽 존이 모두 열렸을 때는
-// 그 교차점의 .seam-mist를 그리지 않고(잠긴 존이 하나라도 있으면 유지), 월드 바깥 모서리 타일은 항상 둔다.
-function renderCornerFog(state) {
-  const tiles = WORLD_CORNERS.map(c => `
-    <div class="corner-scene corner-${c.id}" style="left:${c.x}px; top:${c.y}px; width:${c.width}px; height:${c.height}px;" aria-hidden="true">
-      <img class="corner-mist-img" src="./${c.img}" data-corner="${c.id}" alt="" draggable="false" loading="eager" decoding="sync" fetchpriority="high" />
-    </div>`).join('');
-  const keep = new Set(getSeamMistCorners(state));
-  const seams = [
-    ['nw', VILLAGE_X, VILLAGE_Y],
-    ['ne', VILLAGE_X + WORLD_WIDTH, VILLAGE_Y],
-    ['sw', VILLAGE_X, VILLAGE_Y + WORLD_HEIGHT],
-    ['se', VILLAGE_X + WORLD_WIDTH, VILLAGE_Y + WORLD_HEIGHT]
-  ]
-    .filter(([id]) => keep.has(id))
-    .map(([id, x, y]) => `<div class="seam-mist seam-${id}" style="left:${x}px; top:${y}px;" aria-hidden="true"></div>`).join('');
-  return tiles + seams;
+// 살아있는 동화 마을 — 아주 느리게 흐르는 수채화 구름 3겹 + 길목·숲속 반딧불(순수 CSS transform/opacity).
+// Pixi 파티클과 별개로 transform·opacity만 움직여 합성 비용이 거의 없다(합성된 레이어 재페인트 없음).
+const WORLD_CLOUDS = [
+  { cls: 'a', x: '4%',  y: '70px',  w: 1500, h: 460, d: 170, dx: 460, op: 0.34 },
+  { cls: 'b', x: '46%', y: '150px', w: 1380, h: 420, d: 210, dx: -360, op: 0.28 },
+  { cls: 'c', x: '22%', y: '2330px', w: 1700, h: 500, d: 240, dx: 420, op: 0.22 }
+];
+const WORLD_FIREFLIES = [
+  // 북쪽 길 (마을 ↔ 노래방)
+  { x: 2366, y: 1180, d: 8.5, delay: 0.2, dx: 26, dy: -34 },
+  { x: 2472, y: 860,  d: 9.5, delay: 2.1, dx: -22, dy: -30 },
+  { x: 2440, y: 560,  d: 7.8, delay: 3.4, dx: 20, dy: -26 },
+  { x: 2530, y: 250,  d: 10.2, delay: 1.2, dx: -18, dy: 24 },
+  // 남쪽 길 (마을 ↔ 게임존)
+  { x: 2560, y: 2260, d: 9.0, delay: 0.8, dx: 24, dy: 30 },
+  { x: 2700, y: 2620, d: 8.2, delay: 2.9, dx: -26, dy: -28 },
+  { x: 2585, y: 2930, d: 9.8, delay: 1.7, dx: 22, dy: 26 },
+  // 서쪽 길 (마을 ↔ 캠핑장)
+  { x: 1420, y: 1650, d: 8.8, delay: 0.5, dx: -30, dy: -24 },
+  { x: 980,  y: 1690, d: 9.6, delay: 2.4, dx: -26, dy: 26 },
+  { x: 520,  y: 1620, d: 8.0, delay: 3.8, dx: 24, dy: -30 },
+  // 동쪽 길 (마을 ↔ 실험실)
+  { x: 3420, y: 1650, d: 9.2, delay: 1.0, dx: 30, dy: -24 },
+  { x: 3880, y: 1700, d: 8.4, delay: 3.0, dx: 26, dy: 26 },
+  { x: 4330, y: 1740, d: 9.9, delay: 2.0, dx: -24, dy: -28 },
+  // 네 모서리 숲
+  { x: 700,  y: 430,  d: 10.4, delay: 1.4, dx: 24, dy: 28 },
+  { x: 4020, y: 520,  d: 9.4, delay: 2.6, dx: -22, dy: 30 },
+  { x: 660,  y: 2520, d: 8.6, delay: 0.9, dx: 26, dy: -26 },
+  { x: 4160, y: 2650, d: 9.1, delay: 3.3, dx: -24, dy: -24 }
+];
+function renderWorldAmbient() {
+  const clouds = WORLD_CLOUDS.map(c =>
+    `<span class="wa-cloud wa-cloud-${c.cls}" style="left:${c.x};top:${c.y};width:${c.w}px;height:${c.h}px;opacity:${c.op};--d:${c.d}s;--dx:${c.dx}px;"></span>`).join('');
+  const flies = WORLD_FIREFLIES.map(f =>
+    `<span class="wa-firefly" style="left:${f.x}px;top:${f.y}px;--d:${f.d}s;--delay:${f.delay}s;--dx:${f.dx}px;--dy:${f.dy}px;"></span>`).join('');
+  return `<div class="world-ambient" aria-hidden="true">${clouds}${flies}</div>`;
 }
 
 // 오픈된 존 + 다음 잠긴 존(미리보기)까지만 렌더한다
@@ -392,7 +413,7 @@ export function renderZonePanelModal(state, zoneId) {
       <div class="modal-card modal-pop zone-panel-modal">
         <div class="zone-panel-head">
           <div>
-            <h3>${zoneIconHtml(zone.tabIcon, zone.icon, 'zone-title-ico')} ${zone.name}</h3>
+            ${ribbonTitle(zone.name, { icon: zoneIconHtml(zone.tabIcon, zone.icon, 'v125-ribbon-img'), cls: 'v125-ribbon-modal' })}
             <p>${zone.desc} · 마스코트 ${zone.mascot ? `${zone.mascot.mark} ${zone.mascot.name}` : ''}</p>
           </div>
           <button type="button" class="icon-close-btn" data-action="close-modal" aria-label="닫기">${icon('close')}</button>
@@ -576,7 +597,8 @@ export function renderChristmasModal(state) {
     <div class="modal-card modal-pop christmas-modal" role="dialog" aria-label="크리스마스 이벤트">
       <button type="button" class="icon-close-btn xmas-close" data-action="close-modal" aria-label="닫기">${icon('close')}</button>
       <div class="xmas-badge">🎄 기간 한정 · ${CHRISTMAS_PERIOD_LABEL}</div>
-      <h3>마을 크리스마스 트리 키우기</h3>
+      ${ribbonTitle('크리스마스 트리', { icon: '🎄', cls: 'v125-ribbon-modal' })}
+      <p class="xmas-head-desc">마을 크리스마스 트리 키우기</p>
       <div class="xmas-tree-wrap stage-${info.stage}">
         <img src="${info.img}" alt="${info.name}" class="xmas-tree-img" draggable="false" decoding="sync" />
         ${info.stage >= TREE_MAX_STAGE ? `<img src="./assets/christmas/poses/santany_wink.webp" alt="산타냥" class="xmas-tree-santa" draggable="false" decoding="sync" />` : ''}
@@ -744,9 +766,8 @@ export function renderWorldMap(ctx) {
       <!-- v98: 월드 캔버스는 4840x3220 그대로 두되, 이 래퍼가 0.84배로 합성해 실제 렌더 크기를 4096px 이하로 묶는다 -->
       <div class="world-scale" id="worldScale" style="transform:scale(${WORLD_RENDER_SCALE});">
       <div class="world-canvas" id="worldCanvas" style="width:${TOTAL_WORLD_WIDTH}px; height:${TOTAL_WORLD_HEIGHT}px;">
-        ${renderCornerFog(state)}
+        ${renderWorldBackdrop()}
         ${renderZoneStrips(state, eventNow, renderedRects)}
-        ${renderVillageMistLayer(renderedRects)}
         <!-- v106: 마을 배경은 산책 고양이(z10) 아래·존 배경(z5) 위(z9)에 따로 둔다(고양이가 배경에 가려지지 않게) -->
         <div class="village-bg-layer" style="left:${VILLAGE_X}px; top:${VILLAGE_Y}px; width:${WORLD_WIDTH}px; height:${WORLD_HEIGHT}px;" aria-hidden="true">
           <img class="village-bg-img" src="./assets/world/village-bg.webp" alt="" draggable="false" loading="eager" decoding="sync" fetchpriority="high" />
@@ -835,6 +856,8 @@ export function renderWorldMap(ctx) {
         <div class="world-cats-mount" id="worldCatsMount"></div>
       </div>
       </div>
+      <!-- v125: 시간대별 은은한 빛 베일 (화면 고정 · transform/opacity만 — 월드 캔버스 재합성 없음) -->
+      <div class="world-period-veil period-${period}" aria-hidden="true"></div>
       ${renderWorldWeatherFx()}
       <!-- v118: PixiJS WebGL 월드 환경·파티클 레이어 마운트 (pixiWorld.js 가 이 안에 캔버스를 옮겨 넣는다) -->
       <div class="pixi-world-layer" id="pixiWorldMount" aria-hidden="true"></div>

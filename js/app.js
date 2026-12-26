@@ -119,9 +119,11 @@ import {
   upgradeFacility, getFacilityEffectLines, getFacilitySoupLv2Chance, getFacilityArcadeRewardMultiplier
 } from './facilityUpgrade.js';
 import { renderFacilityUpgradeModal } from './views/facilityView.js';
+// v125: '고양이와 스프' 감성 공용 UI 크롬 — 리본형 타이틀 배너
+import { ribbonTitle } from './viewChrome.js';
 
 // ===== 앱 버전 · 패치 노트 (새 버전 배포 시 APP_VERSION과 sw.js CACHE_NAME을 함께 올려요) =====
-const APP_VERSION = 'v124';
+const APP_VERSION = 'v125';
 const APP_VERSION_STORAGE_KEY = 'nyang_seen_version';
 const NEWS_DATE_STORAGE_KEY = 'nyang_last_news_date';
 const GUESTBOOK_NICK_KEY = 'nyang_guestbook_nick_v1';
@@ -129,7 +131,7 @@ const GUESTBOOK_CAT_KEY = 'nyang_guestbook_cat_v1';
 const PHOTO_FRAME_KEY = 'nyang_photo_frame_v1';
 const PHOTO_MEMO_KEY = 'nyang_photo_memo_v1';
 const PATCH_NOTES = [
-  { icon: '🌿', text: '전체보기 네 모서리 숲·안개 배경이 저마다 다른 수채화 풍경 4종으로 바뀌었어요.' }
+  { icon: '🌙', text: '월드 전체가 하나로 이어지는 황혼 풍경과 원목·리본 테마 UI로 새 단장했어요.' }
 ];
 
 const { state: initialState, offlineReward: initialOffline } = loadState();
@@ -2207,7 +2209,7 @@ function syncSingleCatDOM(catId, m) {
 // v97: 포즈·배경 이미지를 미리 decode() 해 두어 처음 상태가 바뀔 때도 빈 프레임이 보이지 않게 한다
 export function predecodeImages(root) {
   if (!root) return;
-  root.querySelectorAll('img.pose-img, img.room-cat-img, img.zone-bg-img, img.zone-mascot-img, img.village-bg-img, img.corner-mist-img').forEach((img) => {
+  root.querySelectorAll('img.pose-img, img.room-cat-img, img.zone-bg-img, img.zone-mascot-img, img.village-bg-img, img.world-backdrop-img').forEach((img) => {
     const run = () => { if (typeof img.decode === 'function') img.decode().catch(() => {}); };
     if (img.complete) run();
     else img.addEventListener('load', run, { once: true });
@@ -4039,11 +4041,8 @@ function renderOverlay() {
     <div class="overlay-sheet panel-${app.activeTab}">
       <div class="overlay-sheet-head">
         <div class="osh-title">
-          <span class="osh-ico">${icon(meta.ico) || meta.ico}</span>
-          <div>
-            <strong>${meta.title}</strong>
-            <small>${meta.sub}</small>
-          </div>
+          ${ribbonTitle(meta.title, { icon: icon(meta.ico) || meta.ico, cls: 'v125-ribbon-sheet' })}
+          <small class="osh-sub">${meta.sub}</small>
         </div>
         <button type="button" class="overlay-close-btn" data-action="close-overlay" aria-label="마을로 돌아가기">
           <span>마을</span>

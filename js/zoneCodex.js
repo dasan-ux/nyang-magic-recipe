@@ -538,11 +538,8 @@ export function renderZoneCodexModal(state, modal = {}, ctx = {}) {
       <div class="modal-card modal-pop zone-codex-modal" role="dialog" aria-label="존 수집 도감">
         <div class="zc-head">
           <div class="zc-head-title">
-            <span class="zc-head-ico" aria-hidden="true">📖</span>
-            <div>
-              <span class="zc-head-badge">존 한정 수집 도감</span>
-              <h3>존 수집 도감</h3>
-            </div>
+            <div class="v125-ribbon v125-ribbon-modal"><span class="v125-ribbon-tail l" aria-hidden="true"></span><span class="v125-ribbon-face"><span class="v125-ribbon-ico" aria-hidden="true">📖</span><strong class="v125-ribbon-text">존 수집 도감</strong></span><span class="v125-ribbon-tail r" aria-hidden="true"></span></div>
+            <span class="zc-head-badge">존 한정 수집 도감</span>
           </div>
           <button type="button" class="icon-close-btn" data-action="close-modal" aria-label="닫기">✕</button>
         </div>

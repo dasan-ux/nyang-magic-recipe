@@ -10944,26 +10944,10 @@ body.room-split-open .decor-grid > .decor-card .decor-btn {
    v97: 빈 모서리 안개 숲 · 존 겹침 재배치 · 포즈 레이어 · 팬 성능 안정화
    - 마을(1800x1260)이 월드 1520,980에 놓이고 네 방향 존이 280px씩 마을 안쪽으로 겹친다.
    - 존 배경은 겹친 안쪽 가장자리에서 투명→불투명으로 페더링되어 아래의 마을 배경과 이어진다.
-   - 네 모서리(1500x980)에는 수채화 숲·안개 타일 4장(corner-nw/ne/sw/se.webp)을 미러 없이 저마다 따로 배치한다(v124).
+   - (v125) 네 모서리는 별도 타일 없이 연속 월드 배경(world-backdrop.webp)이 풍경째 덮는다 — '네모난 섬 4장' 결함 제거.
    ========================================================================== */
 .world-canvas {
   background-color: #F3EFE1;
-}
-
-/* 네 모서리: 수채화 숲·안개 타일 4종 — 그림 자체에 알파 페더가 구워져 있어 이음매가 없다.
-   v124: 각 모서리가 자기만의 풍경(corner-nw/ne/sw/se.webp)을 그대로 쓴다 — 미러(scaleX/scaleY) transform 0건. */
-.corner-scene {
-  position: absolute;
-  z-index: 2;
-  pointer-events: none;
-}
-.corner-mist-img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-  user-select: none;
-  -webkit-user-drag: none;
 }
 
 /* 존 스트립은 마을 배경(캔버스 배경) 위에 오지만, 마을 랜드마크(z12)·산책 고양이(z10) 아래에 있다 */
@@ -11142,17 +11126,6 @@ body.room-split-open .decor-grid > .decor-card .decor-btn {
 }
 .zone-strip.dir-south .zone-lock-overlay {
   background: linear-gradient(to bottom, rgba(52, 60, 84, 0) 0, rgba(52, 60, 84, 0.04) 280px, rgba(52, 60, 84, 0.24) 520px, rgba(52, 60, 84, 0.3) 100%);
-}
-
-/* 마을 네 모서리(십자·ㄱ자 교차점)에 겹치는 정적 안개 구름 — 이음매를 그림책처럼 녹인다 */
-.seam-mist {
-  position: absolute;
-  z-index: 8;
-  width: 660px;
-  height: 660px;
-  margin: -330px 0 0 -330px;
-  pointer-events: none;
-  background: radial-gradient(closest-side, rgba(247, 243, 233, 0.92) 0%, rgba(245, 240, 227, 0.62) 38%, rgba(243, 238, 224, 0.26) 68%, rgba(243, 238, 224, 0) 100%);
 }
 
 /* 존 꾸미기 아이템: 흰 사각 카드 대신 아이템 그림 자체가 존에 놓인 것처럼 (이름만 말랑한 크림 칩) */
@@ -15143,3 +15116,601 @@ button, [role="button"],
   .world-drawer-sheet { background: rgba(255, 251, 245, 0.985); }
   .cam-ctrl-btn { background: rgba(255, 250, 242, 0.98); }
 }
+
+/* ==========================================================================
+   v125: '고양이와 스프: 마법의 레시피' 감성 아트 디렉션
+   — 하나로 이어지는 동화 마을(연속 월드 배경 + 유기적 알파) · 잉크/원목/양피지 토큰
+   ========================================================================== */
+:root {
+  --ink-dark: #564137;
+  --wood-frame: #8B6548;
+  --wood-bevel: #A87F5D;
+  --wood-deep: #6B4A33;
+  --parchment: #FFF6E6;
+  --parchment-deep: #F3E5CC;
+  --ink-shadow: 0 3px 0 #564137;
+  --gold-select: #E8B04B;
+  --chip-coral: #F2907B;
+  --chip-mint: #8FD6BD;
+  --chip-butter: #FFD98A;
+}
+
+/* 1) 월드 뷰포트: 단색 크림 → 황혼 하늘과 초원이 화면 끝까지 이어지는 풀블리드 배경
+      · 전체보기(최소 배율)에서 월드 위아래로 보이던 빈 베이지 여백을 없앤다.
+      · 색은 월드 배경 가장자리(하늘 #667ba9 · 초원 #6f8161)와 이어지도록 맞췄다. */
+.world-viewport,
+.world-viewport.period-morning,
+.world-viewport.period-afternoon,
+.world-viewport.period-sunset,
+.world-viewport.period-night {
+  background-color: #6f9c4c;
+  background-image:
+    url("../assets/world/viewport-dusk.webp"),
+    linear-gradient(180deg,
+      #4d5a99 0%,
+      #8a7fb6 18%,
+      #e2a291 32%,
+      #f2c49c 36%,
+      #b6ce84 58%,
+      #98c06b 68%,
+      #75a34e 100%);
+  background-position: center center, center center;
+  background-size: cover, 100% 100%;
+  background-repeat: no-repeat, no-repeat;
+}
+
+/* 월드 캔버스 바탕은 투명 — 연속 월드 배경(world-backdrop)의 페더 가장자리 뒤로 뷰포트 하늘·초원이 비친다 */
+.world-canvas {
+  background: transparent !important;
+  background-color: transparent !important;
+}
+
+/* 2) 연속 월드 배경 (z1: 존 z5 · 마을 배경 z9 아래) */
+.world-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+.world-backdrop-img {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: fill;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+/* 3) 살아있는 동화 마을 — 느리게 흐르는 구름 3겹 + 길목·숲속 반딧불
+      transform / opacity 만 움직이는 순수 CSS 합성(캔버스 재페인트 없음) */
+.world-ambient {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  overflow: hidden;
+}
+.wa-cloud {
+  position: absolute;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(255, 248, 236, 0.92) 0%, rgba(255, 243, 226, 0.5) 48%, rgba(255, 243, 226, 0) 100%);
+  animation: waCloudDrift var(--d, 180s) ease-in-out infinite alternate;
+}
+@keyframes waCloudDrift {
+  0%   { transform: translate3d(0, 0, 0); }
+  100% { transform: translate3d(var(--dx, 380px), 0, 0); }
+}
+.wa-firefly {
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  margin: -8px 0 0 -8px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 252, 224, 1) 0%, rgba(255, 228, 136, 0.92) 38%, rgba(255, 214, 120, 0) 72%);
+  box-shadow: 0 0 22px 7px rgba(255, 224, 140, 0.5);
+  animation: waFireflyFloat var(--d, 9s) ease-in-out var(--delay, 0s) infinite alternate;
+}
+@keyframes waFireflyFloat {
+  0%   { transform: translate3d(0, 0, 0) scale(0.72); opacity: 0.2; }
+  45%  { opacity: 0.95; }
+  100% { transform: translate3d(var(--dx, 24px), var(--dy, -28px), 0) scale(1.08); opacity: 0.28; }
+}
+
+/* 4) 시간대별 은은한 빛 베일 (화면 고정 · z2: 월드 위, Pixi z3·상단 칩 z40 아래) */
+.world-period-veil {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+.world-period-veil.period-morning {
+  background: linear-gradient(180deg, rgba(255, 244, 208, 0.16) 0%, rgba(255, 236, 200, 0.05) 46%, rgba(255, 236, 200, 0) 78%);
+}
+.world-period-veil.period-afternoon {
+  background: linear-gradient(180deg, rgba(255, 248, 222, 0.07) 0%, rgba(255, 248, 222, 0) 60%);
+}
+.world-period-veil.period-sunset {
+  background: linear-gradient(180deg, rgba(255, 150, 92, 0.22) 0%, rgba(255, 150, 92, 0.09) 52%, rgba(255, 170, 110, 0) 90%);
+}
+.world-period-veil.period-night {
+  background: linear-gradient(180deg, rgba(24, 30, 72, 0.30) 0%, rgba(22, 28, 66, 0.16) 55%, rgba(20, 26, 60, 0.10) 100%);
+}
+
+/* 5) 상단 HUD 뒤 크림 페이드 → 황혼 하늘에 어울리는 부드러운 딥톤 페이드 */
+.hud-top-scrim {
+  background: linear-gradient(180deg, rgba(40, 32, 54, 0.55) 0%, rgba(40, 32, 54, 0.30) 56%, rgba(40, 32, 54, 0) 100%);
+}
+@media (max-width: 520px) {
+  .hud-top-scrim {
+    background: linear-gradient(180deg, rgba(40, 32, 54, 0.58) 0%, rgba(40, 32, 54, 0.32) 58%, rgba(40, 32, 54, 0) 100%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wa-cloud,
+  .wa-firefly { animation: none; }
+  .wa-firefly { opacity: 0.55; }
+}
+
+/* ==========================================================================
+   v125 UI: '고양이와 스프' 감성 — 원목 프레임 · 리본 타이틀 · 골든 선택 · 에스프레소 HUD/독
+   ========================================================================== */
+
+/* ---------- 0) 공용 리본형 타이틀 배너 (js/viewChrome.js ribbonTitle) ---------- */
+.v125-ribbon {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  max-width: 100%;
+  vertical-align: middle;
+}
+.v125-ribbon-face {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 5px 15px 6px;
+  border-radius: 14px;
+  border: 2.5px solid var(--ink-dark);
+  background: linear-gradient(180deg, #FFFAEC 0%, #FFE6B4 100%);
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.85), 0 3px 0 var(--ink-dark);
+}
+.v125-ribbon-text {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 17px;
+  line-height: 1.12;
+  color: var(--ink-dark);
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.v125-ribbon-ico {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 9px;
+  background: linear-gradient(180deg, #FFE08F 0%, #F2B95B 100%);
+  border: 2px solid var(--ink-dark);
+  font-size: 14px;
+  line-height: 1;
+}
+.v125-ribbon-ico .ui-svg, .v125-ribbon-img, .v125-ribbon-ico img {
+  width: 17px;
+  height: 17px;
+  object-fit: contain;
+}
+.v125-ribbon-tail {
+  flex: 0 0 auto;
+  width: 20px;
+  height: 27px;
+  border: 2.5px solid var(--ink-dark);
+  border-radius: 5px;
+  background: linear-gradient(180deg, #EE8866 0%, #C95F3D 100%);
+  transform: translateY(4px);
+  box-shadow: 0 2px 0 rgba(60, 30, 18, 0.4);
+}
+.v125-ribbon-tail.l { clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 32% 50%); margin-right: -5px; }
+.v125-ribbon-tail.r { clip-path: polygon(0 0, 100% 0, 68% 50%, 100% 100%, 0 100%); margin-left: -5px; }
+
+/* ---------- 1) 상단 HUD — 따뜻한 반투명 에스프레소 캡슐 + 잉크 아웃라인 ---------- */
+.app-header.world-header .curr-pill {
+  background: linear-gradient(180deg, rgba(92, 65, 48, 0.88) 0%, rgba(56, 38, 29, 0.92) 100%);
+  border: 2px solid #33231a;
+  box-shadow: inset 0 1px 0 rgba(255, 228, 190, 0.42), 0 2px 0 rgba(22, 14, 10, 0.55), 0 4px 10px rgba(16, 10, 8, 0.22);
+  color: #FFF6E2;
+  font-weight: 800;
+  text-shadow: 0 1px 0 rgba(20, 12, 8, 0.65);
+}
+.app-header.world-header .curr-pill.jelly .curr-ico { color: #FFB65C; }
+.app-header.world-header .curr-pill.star .curr-ico { color: #FFE07A; }
+.app-header.world-header .curr-pill.energy .curr-ico { color: #93E6C2; }
+.app-header.world-header .hud-icon-btn {
+  background: linear-gradient(180deg, rgba(92, 65, 48, 0.88) 0%, rgba(56, 38, 29, 0.92) 100%);
+  border: 2px solid #33231a;
+  border-radius: 12px;
+  color: #FFE9BC;
+  box-shadow: inset 0 1px 0 rgba(255, 228, 190, 0.42), 0 2px 0 rgba(22, 14, 10, 0.55);
+}
+.app-header.world-header .world-dt-widget {
+  padding: 3px 8px;
+  border-radius: 14px;
+  background: linear-gradient(180deg, rgba(92, 65, 48, 0.88) 0%, rgba(56, 38, 29, 0.92) 100%);
+  border: 2px solid #33231a;
+  box-shadow: inset 0 1px 0 rgba(255, 228, 190, 0.42), 0 2px 0 rgba(22, 14, 10, 0.55);
+  text-shadow: none;
+}
+.app-header.world-header .world-dt-widget .dtw-date { color: #FFF6E2; }
+.app-header.world-header .world-dt-widget .dtw-loc,
+.app-header.world-header .world-dt-widget .dtw-wlbl { color: #FFD88F; }
+.app-header.world-header .world-dt-widget .dtw-wtemp { color: #FFF6E2; }
+@media (max-width: 520px) {
+  .app-header.world-header .world-dt-widget { padding: 2px 6px; }
+}
+
+/* ---------- 2) 하단 이동 독 — 진갈색 원목 독 바 + 골든 활성 하이라이트 ---------- */
+.bottom-nav.world-dock.auto-hide-nav .dock-group-tabs {
+  padding: 5px 6px;
+  border-radius: 23px;
+  background:
+    linear-gradient(180deg, rgba(255, 226, 180, 0.20) 0%, rgba(255, 226, 180, 0) 46%),
+    linear-gradient(180deg, #76553e 0%, #5c4030 55%, #4a3224 100%);
+  border: 2.5px solid #32221a;
+  box-shadow: inset 0 2px 0 rgba(255, 228, 186, 0.30), inset 0 -2px 0 rgba(24, 14, 10, 0.45), 0 4px 0 rgba(24, 15, 11, 0.85), 0 10px 22px rgba(16, 10, 8, 0.38);
+}
+.bottom-nav.world-dock.auto-hide-nav .dock-group-tabs .nav-btn {
+  border-radius: 15px;
+  height: 44px;
+  color: #FFEFD2;
+  text-shadow: 0 1px 2px rgba(20, 10, 6, 0.65);
+}
+.bottom-nav.world-dock.auto-hide-nav .dock-group-tabs .nav-btn .nav-ico { color: #FFE2AE; }
+.bottom-nav.world-dock.auto-hide-nav .dock-group-tabs .nav-btn.active {
+  background: linear-gradient(180deg, #FFE4A0 0%, #F2B95B 100%);
+  border: 2px solid var(--ink-dark);
+  color: #564137;
+  text-shadow: none;
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.6), 0 2px 0 #33231a;
+  transform: translateY(-1px);
+}
+.bottom-nav.world-dock.auto-hide-nav .dock-group-tabs .nav-btn.active .nav-ico { color: #8B5A2B; }
+
+/* ---------- 3) 닫기 버튼 — 동글동글 코랄핑크 원형 × (잉크 테두리 + 입체 그림자) ---------- */
+.icon-close-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(180deg, #FF9E8B 0%, #EE7664 100%);
+  border: 2.5px solid var(--ink-dark);
+  color: #FFF9F0;
+  font-size: 16px;
+  font-weight: 800;
+  box-shadow: inset 0 2px 0 rgba(255, 235, 225, 0.55), 0 3px 0 #6d3a2c, 0 6px 10px rgba(20, 10, 8, 0.28);
+  flex-shrink: 0;
+  touch-action: manipulation;
+}
+.icon-close-btn .ui-svg { width: 17px; height: 17px; }
+.icon-close-btn:active { transform: translateY(2px); box-shadow: inset 0 2px 0 rgba(255, 235, 225, 0.55), 0 1px 0 #6d3a2c; }
+
+/* ---------- 4) 오버레이 시트(기록 게시판·오락실·의상실·가마솥) — 원목 프레임 + 양피지 ---------- */
+.overlay-sheet {
+  border: 4px solid var(--wood-frame);
+  border-radius: 26px;
+  background: linear-gradient(180deg, var(--parchment) 0%, var(--parchment-deep) 100%);
+  box-shadow: inset 0 0 0 2px #A87F5D, inset 0 0 0 4px rgba(255, 244, 224, 0.6), 0 5px 0 var(--ink-dark), 0 20px 40px rgba(24, 14, 10, 0.42);
+}
+.overlay-sheet.panel-album {
+  background: linear-gradient(180deg, rgba(255, 247, 233, 0.72), rgba(246, 233, 211, 0.8)), #FFF7E9 url('../assets/world/bg-parchment.webp') center center / cover no-repeat;
+}
+.overlay-sheet.panel-merge {
+  background: linear-gradient(180deg, rgba(255, 247, 233, 0.66), rgba(246, 233, 211, 0.78)), #FFF7E9 url('../assets/world/bg-cauldron.webp') center center / cover no-repeat;
+}
+.overlay-sheet.panel-cats {
+  background: linear-gradient(180deg, rgba(255, 247, 233, 0.66), rgba(246, 233, 211, 0.78)), #FFF7E9 url('../assets/world/bg-boutique.webp') center center / cover no-repeat;
+}
+.overlay-sheet.panel-minigame {
+  background: linear-gradient(180deg, rgba(255, 247, 233, 0.66), rgba(246, 233, 211, 0.78)), #FFF7E9 url('../assets/world/bg-arcade.webp') center center / cover no-repeat;
+}
+.overlay-sheet .overlay-sheet-head,
+.overlay-sheet.panel-album .overlay-sheet-head,
+#overlayRoot.panel-is-merge .overlay-sheet-head {
+  position: relative;
+  display: block;
+  padding: 12px 54px 10px;
+  background:
+    repeating-linear-gradient(90deg, rgba(255, 236, 200, 0.05) 0 26px, rgba(60, 36, 20, 0.06) 26px 27px),
+    linear-gradient(180deg, #B2896A 0%, #966D4E 44%, #7E5A42 100%);
+  border-bottom: 3px solid var(--ink-dark);
+  box-shadow: inset 0 2px 0 rgba(255, 232, 196, 0.36), inset 0 -2px 0 rgba(50, 30, 18, 0.35);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.overlay-sheet .overlay-sheet-head .osh-title {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  width: 100%;
+  text-align: center;
+}
+.overlay-sheet .overlay-sheet-head .osh-sub {
+  display: block;
+  max-width: 100%;
+  font-size: 11px;
+  font-weight: 700;
+  color: #FFE9C8;
+  text-shadow: 0 1px 0 rgba(40, 22, 10, 0.55);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.overlay-close-btn {
+  position: absolute;
+  right: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 38px;
+  height: 38px;
+  padding: 0;
+  justify-content: center;
+  gap: 0;
+  border-radius: 50%;
+  border: 2.5px solid var(--ink-dark);
+  background: linear-gradient(180deg, #FF9E8B 0%, #EE7664 100%);
+  color: #FFF9F0;
+  box-shadow: inset 0 2px 0 rgba(255, 235, 225, 0.55), 0 3px 0 #6d3a2c, 0 6px 10px rgba(20, 10, 8, 0.3);
+}
+.overlay-close-btn span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+.overlay-close-btn .ui-svg { width: 18px; height: 18px; }
+.overlay-close-btn:active { transform: translateY(calc(-50% + 2px)); box-shadow: inset 0 2px 0 rgba(255, 235, 225, 0.55), 0 1px 0 #6d3a2c; }
+
+/* ---------- 5) 모달 카드 — 원목 프레임 + 양피지 + 잉크 접지 그림자 ---------- */
+.modal-backdrop .modal-card {
+  background: linear-gradient(180deg, var(--parchment) 0%, var(--parchment-deep) 100%);
+  border: 4px solid var(--wood-frame);
+  border-radius: 26px;
+  box-shadow: inset 0 0 0 2px #A87F5D, inset 0 0 0 4px rgba(255, 244, 224, 0.55), 0 5px 0 var(--ink-dark), 0 22px 44px rgba(18, 10, 8, 0.5);
+}
+.modal-backdrop .modal-card.arcade-rank-card,
+.modal-backdrop .modal-card.season-pass-modal,
+.modal-backdrop .modal-card.zone-codex-modal,
+.modal-backdrop .modal-card.zone-panel-modal,
+.modal-backdrop .modal-card.christmas-modal {
+  background: linear-gradient(180deg, var(--parchment) 0%, var(--parchment-deep) 100%);
+  border: 4px solid var(--wood-frame);
+}
+
+/* ---------- 6) 모달 머리줄 — 리본 타이틀 중앙 정렬 + 우상단 원형 닫기 ---------- */
+.modal-card .ar-head,
+.modal-card .sp-head,
+.modal-card .zc-head,
+.modal-card.zone-panel-modal .zone-panel-head {
+  position: relative;
+  display: block;
+  text-align: center;
+  padding: 0 42px;
+  margin-bottom: 6px;
+}
+.modal-card .ar-head .icon-close-btn,
+.modal-card .sp-head .icon-close-btn,
+.modal-card .zc-head .icon-close-btn,
+.modal-card.zone-panel-modal .zone-panel-head .icon-close-btn {
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+}
+.modal-card .ar-head .icon-close-btn:active,
+.modal-card .sp-head .icon-close-btn:active,
+.modal-card .zc-head .icon-close-btn:active,
+.modal-card.zone-panel-modal .zone-panel-head .icon-close-btn:active {
+  transform: translateY(calc(-50% + 2px));
+}
+.modal-card .ar-sub {
+  text-align: center;
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #8B6548;
+  margin: -2px 0 8px;
+}
+.modal-card .sp-head-title,
+.modal-card .zc-head-title {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  width: 100%;
+  min-width: 0;
+}
+.modal-card .sp-head-sub {
+  text-align: center;
+  font-size: 10.5px;
+  line-height: 1.4;
+  color: #7A5C42;
+  font-weight: 700;
+  word-break: keep-all;
+}
+.modal-card .zc-head-badge {
+  margin: 0;
+  border: 1.5px solid #D9B98C;
+  background: #FFEFD2;
+  color: #8B5A2B;
+}
+.modal-card.zone-panel-modal .zone-panel-head p {
+  text-align: center;
+  font-size: 12px;
+  color: #7A5C42;
+  margin: 4px 0 0;
+}
+.modal-card.christmas-modal .xmas-head-desc {
+  margin: 4px 0 8px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #7A5C42;
+}
+.modal-card.christmas-modal .xmas-close { top: 8px; right: 8px; transform: none; }
+.modal-card.christmas-modal .xmas-close:active { transform: translateY(2px); }
+
+/* ---------- 7) 골든 선택 상태 · 칩 · 리스트 ---------- */
+.segmented-tabs {
+  background: #F0DFC4;
+  border: 2px solid #C8A47B;
+  border-radius: 14px;
+  padding: 3px;
+}
+.seg-btn {
+  border-radius: 11px;
+  color: #7B5A41;
+  font-weight: 800;
+}
+.seg-btn.active {
+  background: linear-gradient(180deg, #FFF9EA 0%, #FFE7B8 100%);
+  color: #564137;
+  box-shadow: inset 0 0 0 2px var(--gold-select), 0 2px 0 #B98632;
+}
+.dot-badge {
+  background: var(--chip-coral);
+  border: 1.5px solid var(--ink-dark);
+}
+.ar-pill {
+  height: 30px;
+  border: 2px solid #D7BC98;
+  background: #FFF4E0;
+  color: #7B5A41;
+  font-weight: 800;
+}
+.ar-pill.active {
+  background: linear-gradient(180deg, #FFE4A0 0%, #F2B95B 100%);
+  border-color: var(--ink-dark);
+  color: #564137;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6), 0 2px 0 #B98632;
+}
+.ar-body { border-top: 2px solid #E7D2AE; }
+.ar-row {
+  border-radius: 14px;
+  border: 2px solid #E7D2AE;
+  background: #FFF9EC;
+  padding: 7px 8px;
+}
+.ar-row.is-podium {
+  background: linear-gradient(180deg, #FFF8E3 0%, #FFEFC6 100%);
+  border-color: #E6BE6E;
+}
+.ar-row.is-me {
+  background: linear-gradient(180deg, #FFF2EC 0%, #FFE0D6 100%);
+  border-color: var(--gold-select);
+  box-shadow: 0 2px 0 rgba(185, 134, 50, 0.35);
+}
+.ar-rank { border-radius: 10px; background: #FFF1D8; border: 1.5px solid #E7D2AE; }
+.ar-rank.is-medal { background: transparent; border: none; }
+.ar-me-tag {
+  background: var(--chip-coral);
+  border: 1.5px solid var(--ink-dark);
+  border-radius: 7px;
+  color: #FFFBF2;
+  padding: 1px 6px;
+}
+.ar-foot { border-top: 2px dashed #E0C8A2; }
+.ar-myrank b { color: #B85A2C; }
+
+/* ---------- 8) 버튼 — 두툼한 잉크 테두리 + 입체 그림자 ---------- */
+.modal-primary-btn {
+  border: 2.5px solid var(--ink-dark);
+  border-radius: 15px;
+  background: linear-gradient(180deg, #FF9E72 0%, #EF6E48 100%);
+  color: #FFFBF2;
+  text-shadow: 0 1px 0 rgba(120, 40, 20, 0.55);
+  box-shadow: inset 0 2px 0 rgba(255, 236, 214, 0.55), 0 3px 0 var(--ink-dark);
+  font-weight: 800;
+}
+.modal-primary-btn:active { transform: translateY(2px); box-shadow: inset 0 2px 0 rgba(255, 236, 214, 0.55), 0 1px 0 var(--ink-dark); }
+
+/* ---------- 9) 꾸미기 드로어 시트 — 원목 테두리 ---------- */
+.world-drawer-sheet {
+  border: 3px solid var(--wood-frame);
+  border-radius: 22px;
+  box-shadow: inset 0 0 0 2px #A87F5D, 0 4px 0 var(--ink-dark), 0 14px 30px rgba(20, 12, 8, 0.32);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+}
+
+/* ---------- 10) 랩·작은 화면 보정 ---------- */
+@media (max-width: 420px) {
+  .overlay-sheet .overlay-sheet-head,
+  .overlay-sheet.panel-album .overlay-sheet-head,
+  #overlayRoot.panel-is-merge .overlay-sheet-head { padding: 10px 50px 9px; }
+  .v125-ribbon-text { font-size: 16px; }
+  .v125-ribbon-face { padding: 4px 12px 5px; }
+  .v125-ribbon-tail { width: 16px; height: 24px; }
+  .v125-ribbon-ico { width: 24px; height: 24px; }
+}
+
+/* v125 폴리시: 세그먼트 탭 한 줄 고정 · 브랜드 배지 잉크 테두리 · 퀘스트 배지 코랄 칩 */
+.segmented-tabs .seg-btn {
+  padding: 0 3px;
+  gap: 3px;
+  font-size: 11.5px;
+  white-space: nowrap;
+  letter-spacing: -0.02em;
+}
+.segmented-tabs .seg-btn .dot-badge {
+  min-width: 15px;
+  height: 15px;
+  font-size: 9.5px;
+}
+.app-header.world-header .brand-icon {
+  border: 2.5px solid #33231a;
+  border-radius: 12px;
+  box-shadow: 0 2px 0 rgba(22, 14, 10, 0.55), 0 4px 10px rgba(16, 10, 8, 0.25);
+}
+.app-header.world-header .hud-quest-badge {
+  background: linear-gradient(180deg, #FF9E8B 0%, #EE7664 100%);
+  border: 1.5px solid var(--ink-dark);
+  color: #FFFBF2;
+  box-shadow: 0 1px 0 rgba(60, 30, 18, 0.5);
+}
+
+/* v125 폴리시: 모달 변형별 닫기 버튼도 모두 코랄 원형 × 로 통일 */
+.modal-card .za-head .icon-close-btn,
+.modal-card .zc-head .icon-close-btn,
+.modal-card .zeum-head .icon-close-btn,
+.modal-card .zqm-head .icon-close-btn,
+.modal-card .pa-head .icon-close-btn,
+.modal-card .pv-head .icon-close-btn,
+.modal-card .fu-head .icon-close-btn,
+.modal-card .photo-modal-head .icon-close-btn,
+.modal-card .xmas-close {
+  background: linear-gradient(180deg, #FF9E8B 0%, #EE7664 100%);
+  border: 2.5px solid var(--ink-dark);
+  color: #FFF9F0;
+  box-shadow: inset 0 2px 0 rgba(255, 235, 225, 0.55), 0 3px 0 #6d3a2c, 0 6px 10px rgba(20, 10, 8, 0.28);
+}
+
+/* v125 폴리시: 잠긴 존 안개는 살짝 톤 다운해 황혼 월드와 어울리게 (구름 배경 자체는 v122 그대로) */
+.zone-fog { opacity: 0.86; }

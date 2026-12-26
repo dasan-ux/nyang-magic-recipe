@@ -106,7 +106,9 @@ test('v120 존 배경 HD: 오픈 존 배경 4장 1800×1260 RGBA WebP · 알파 
     assert.equal(bmp.height, 1260, `${zone} 세로 1260`);
     assert.ok(Math.abs(bmp.width / bmp.height - 10 / 7) < 1e-6, `${zone} 10:7 구도 보존`);
 
-    // 픽셀 알파: 중앙 불투명(255) · 닫힌 모서리 투명(0) · 오픈 변(이음매) 알파 255
+    // 픽셀 알파(v125): 중앙 불투명(255) · 모서리 투명(0) · 네 변 모두 유기적 페더
+    // → v125에서 마을과 맞닿은 '열린 변 255' 경계 규칙을 폐기하고, 모든 변을 유기적 페더로 바꿨다.
+    //   (연속 월드 배경 world-backdrop 위에 네 변이 모두 자연스럽게 녹아든다 — tests/v124.test.js 참고)
     const cv = document.createElement('canvas');
     cv.width = 180; cv.height = 126;
     const ctx = cv.getContext('2d');
@@ -116,10 +118,12 @@ test('v120 존 배경 HD: 오픈 존 배경 4장 1800×1260 RGBA WebP · 알파 
     const cx = 90, cy = 63;
     assert.equal(A(cx, cy), 255, `${zone} 중앙 알파 255 (불투명)`);
     assert.ok(A(0, 0) < 8, `${zone} 모서리는 알파 페더로 투명`);
-    if (open === 'left') { assert.ok(A(1, cy) >= 250, 'lab 왼쪽(마을 쪽) 이음매 알파 255'); assert.ok(A(178, cy) < 8, 'lab 오른쪽 페더'); }
-    if (open === 'right') { assert.ok(A(178, cy) >= 250, 'camp 오른쪽 이음매 알파 255'); assert.ok(A(1, cy) < 8, 'camp 왼쪽 페더'); }
-    if (open === 'top') { assert.ok(A(cx, 1) >= 250, 'arcade 위쪽 이음매 알파 255'); assert.ok(A(cx, 124) < 8, 'arcade 아래쪽 페더'); }
-    if (open === 'bottom') { assert.ok(A(cx, 124) >= 250, 'karaoke 아래쪽 이음매 알파 255'); assert.ok(A(cx, 1) < 8, 'karaoke 위쪽 페더'); }
+    for (const [px, py, side] of [[1, cy, '왼쪽'], [178, cy, '오른쪽'], [cx, 1, '위쪽'], [cx, 124, '아래쪽']]) {
+      assert.ok(A(px, py) < 130, `${zone} ${side} 변 유기 페더 (${A(px, py)})`);
+    }
+    for (const [px, py] of [[38, cy], [141, cy], [cx, 38], [cx, 87]]) {
+      assert.equal(A(px, py), 255, `${zone} 안쪽(380px) 불투명 (${px},${py}=${A(px, py)})`);
+    }
     bmp.close();
   }
 });

@@ -4,6 +4,8 @@
 
 import { icon } from '../art/icons.js';
 import { formatNum } from '../data.js';
+// v125: 리본형 타이틀 배너
+import { ribbonTitle } from '../viewChrome.js';
 import {
   SEASON_POINTS, SEASON_FRAME_LABEL,
   getSeasonPassStatus
@@ -77,9 +79,8 @@ export function renderSeasonPassModal(state, opts = {}) {
       <div class="modal-card season-pass-modal" role="dialog" aria-label="시즌 패스">
         <div class="sp-head">
           <div class="sp-head-title">
-            <div class="modal-top-badge">✨ 시즌 패스</div>
-            <h3>${esc(s.name)}</h3>
-            <div class="sp-head-sub">${esc(s.tagline)} · <strong>${esc(st.ddayLabel)}</strong> ${st.daysLeft > 0 ? `(${st.daysLeft}일 남음)` : '(오늘 마지막 날)'}</div>
+            ${ribbonTitle(esc(s.name), { cls: 'v125-ribbon-modal' })}
+            <div class="sp-head-sub">시즌 패스 · ${esc(s.tagline)} · <strong>${esc(st.ddayLabel)}</strong> ${st.daysLeft > 0 ? `(${st.daysLeft}일 남음)` : '(오늘 마지막 날)'}</div>
           </div>
           <button type="button" class="icon-close-btn" data-action="close-modal" aria-label="닫기">${icon('close')}</button>
         </div>

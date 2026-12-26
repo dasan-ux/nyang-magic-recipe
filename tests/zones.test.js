@@ -530,10 +530,14 @@ test('v106 내부 경계 정리: 열린 존은 마을과 맞닿은 변의 페더
     ['karaoke', [540, 753], [540, 2]],
     ['arcade', [540, 2], [540, 753]]
   ];
+  // v125: -open 배경도 마을과 맞닿은 변을 포함해 네 변 모두 유기적 페더로 연속 월드 배경(world-backdrop) 위에 녹아든다.
+  //      (v106의 '열린 변 알파 255' 경계 규칙은 v125에서 폐기 — tests/v124.test.js참고)
+  const deep = { lab: [230, 378], camp: [850, 378], karaoke: [540, 525], arcade: [540, 230] };
   for (const [id, inner, outer] of cases) {
     assert.ok(await alphaAt(`assets/zones/zone-${id}.webp`, inner[0], inner[1]) < 30, `${id} 기본 배경은 내부 변이 투명`);
-    assert.ok(await alphaAt(`assets/zones/zone-${id}-open.webp`, inner[0], inner[1]) > 240, `${id} -open 배경은 내부 변이 불투명`);
+    assert.ok(await alphaAt(`assets/zones/zone-${id}-open.webp`, inner[0], inner[1]) < 130, `${id} -open 배경도 내부 변이 유기 페더`);
     assert.ok(await alphaAt(`assets/zones/zone-${id}-open.webp`, outer[0], outer[1]) < 30, `${id} -open 배경도 바깥 변은 페더 유지`);
+    assert.ok(await alphaAt(`assets/zones/zone-${id}-open.webp`, deep[id][0], deep[id][1]) > 240, `${id} -open 안쪽(380px)은 불투명`);
   }
   // seam-mist: 모서리에 맞닿은 두 존이 모두 열렸을 때만 걷는다
   assert.deepEqual(SEAM_CORNER_ZONES.ne, ['lab', 'karaoke']);

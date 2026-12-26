@@ -23,8 +23,18 @@ export const WORLD_RENDER_WIDTH = TOTAL_WORLD_WIDTH * WORLD_RENDER_SCALE;    // 
 export const WORLD_RENDER_HEIGHT = TOTAL_WORLD_HEIGHT * WORLD_RENDER_SCALE;  // 2704.8 (≤ 4096)
 // 다음 잠긴 존을 카메라가 미리 보여줄 수 있는 폭(px) — 안개 너머 해금 카드가 보이는 정도
 export const ZONE_PREVIEW_WIDTH = 560;
+// v125: '고양이와 스프' 감성 — 월드 전체(4840x3220)를 덮는 하나의 연속 풍경 배경.
+// 마을·4개 존은 유기적 알파로 이 위에 녹아들어, 전체보기에서도 '네모난 섬'이나 직선 테두리가 보이지 않는다.
+// 실제 파일은 2420x1610(0.5배) RGBA WebP — 알파 채널에 노이즈 유기 페더를 구워 월드 바깥과 뷰포트 하늘·초원으로 부드럽게 이어진다.
+export const WORLD_BACKDROP = {
+  img: 'assets/world/world-backdrop.webp',
+  width: TOTAL_WORLD_WIDTH,
+  height: TOTAL_WORLD_HEIGHT
+};
 // v97: 북서·북동·남서·남동의 빈 모서리(안개 숲 타일) 영역. 각 타일은 VILLAGE_X x VILLAGE_Y 크기다.
 // v124: 네 모서리가 미러 복제가 아닌 저마다 다른 수채화 풍경 타일을 가진다(각 1280x854 RGBA WebP, 알파 페더 베이크).
+// v125: 화면에는 더 이상 개별 타일을 그리지 않고 WORLD_BACKDROP 이 모서리 풍경까지 한 그림으로 담는다.
+//       (좌표·해금 판정 호환용으로 정의는 남겨 둔다)
 export const WORLD_CORNERS = [
   { id: 'nw', x: 0, y: 0, width: VILLAGE_X, height: VILLAGE_Y, img: 'assets/world/corner-nw.webp' },
   { id: 'ne', x: TOTAL_WORLD_WIDTH - VILLAGE_X, y: 0, width: VILLAGE_X, height: VILLAGE_Y, img: 'assets/world/corner-ne.webp' },

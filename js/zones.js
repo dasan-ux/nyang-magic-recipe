@@ -209,7 +209,7 @@ export const ZONES = [
     mascot: { name: '에코', img: 'assets/zones/cats/cat-karaoke.webp', body: '#FFF0F7', fur: '#F4B8D4', stripe: '#DE7FAE', accent: '#E05A9C', mark: '🎤' },
     // v126: 노래방 모바일 프레이밍(간판을 배너 아래에 두고 확대)에서도 에코가 하단 독 위로 보이도록
     //       무대 데크 앞쪽(로컬 y 840~890)에서 산책한다. zBase -90으로 무대 소품(z 890) 앞에 선다.
-    mascotLane: { x1: 560, x2: 1220, y1: 840, y2: 890 },
+    mascotLane: { x1: 560, x2: 1220, y1: 836, y2: 884 },
     facilities: [
       {
         id: 'stage', name: '노래 무대', icon: '🎤', img: 'assets/zones/icons/mic.webp',

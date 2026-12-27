@@ -81,11 +81,13 @@ export const MID_POINT_CAP_MOBILE = 20;
 export const MID_POINT_CAP_DESKTOP = 28;
 export const MOOD_LERP_DURATION_S = 75;
 
-// 마을 중앙 가시 영역(월드 x 2100-2750, y 1200-1950) 낮에도 은은히 보이는 국소 따뜻한 빛 · 작은 반짝임
+// 마을 중앙 가시 영역(월드 x 2100-2750, y 1200-1950) 낮에도 은은히 보이는 국소 따뜻한 빛 · 작은 반짝임 (베일 금지)
 export const VILLAGE_CENTER_WARM_SPOTS = Object.freeze([
-  Object.freeze({ x: 2245, y: 1795, size: 132, alpha: 0.085, phase: 0.4 }),
-  Object.freeze({ x: 2595, y: 1795, size: 132, alpha: 0.085, phase: 2.1 }),
-  Object.freeze({ x: 2420, y: 1725, size: 146, alpha: 0.095, phase: 1.2 })
+  Object.freeze({ x: 2245, y: 1795, size: 132, alpha: 0.088, phase: 0.4 }),
+  Object.freeze({ x: 2595, y: 1795, size: 132, alpha: 0.088, phase: 2.1 }),
+  Object.freeze({ x: 2420, y: 1725, size: 146, alpha: 0.098, phase: 1.2 }),
+  Object.freeze({ x: 2175, y: 1610, size: 124, alpha: 0.078, phase: 3.4 }),
+  Object.freeze({ x: 2665, y: 1620, size: 124, alpha: 0.078, phase: 4.8 })
 ]);
 
 export const VILLAGE_CENTER_SPARKLES = Object.freeze([
@@ -1120,15 +1122,15 @@ function buildScene(PIXI, app, vw, vh) {
     runtime.groups.canopy = { sprites, active: 0, boost: 1 };
   }
   {
-    const n = cnt(6);
+    const n = cnt(8);
     const sprites = [];
     for (let i = 0; i < n; i++) {
       const sp = mkSprite(PIXI, T.sparkle, groundFxC, { tint: 0xf2ffff, blend: 'add' });
-      const size = rr(7, 11);
+      const size = rr(7, 11.5);
       sp.width = size; sp.height = size;
       sprites.push(sp);
       const ang = (i / Math.max(1, n)) * Math.PI * 2 + rr(-0.25, 0.25);
-      const rad = 0.22 + 0.72 * Math.sqrt(rand());
+      const rad = 0.20 + 0.74 * Math.sqrt(rand());
       scene.pondSparkles.push({
         x: VILLAGE_POND_CENTER.x + Math.cos(ang) * VILLAGE_POND_CENTER.rx * rad,
         y: VILLAGE_POND_CENTER.y + Math.sin(ang) * VILLAGE_POND_CENTER.ry * rad,
@@ -1304,11 +1306,11 @@ function setGroup(name, factor) {
 }
 
 const WEATHER_VIS = {
-  clear:  { clouds: 0.85, rays: 0.85, motes: 0.85, pollen: 0.6,  petals: 0.4,  fireflies: 0,    stars: 0,    rain: 0, snow: 0, canopy: 1.0,  pondSparkles: 1.0,  fgFoliage: 1.0 },
-  cloudy: { clouds: 1.35, rays: 0.15, motes: 0.35, pollen: 0.45, petals: 0.35, fireflies: 0,    stars: 0,    rain: 0, snow: 0, canopy: 0.35, pondSparkles: 0.5,  fgFoliage: 1.0 },
+  clear:  { clouds: 0.85, rays: 0.85, motes: 0.80, pollen: 0.78, petals: 0.52, fireflies: 0,    stars: 0,    rain: 0, snow: 0, canopy: 1.0,  pondSparkles: 1.0,  fgFoliage: 1.0 },
+  cloudy: { clouds: 1.35, rays: 0.15, motes: 0.35, pollen: 0.50, petals: 0.35, fireflies: 0,    stars: 0,    rain: 0, snow: 0, canopy: 0.35, pondSparkles: 0.5,  fgFoliage: 1.0 },
   rain:   { clouds: 0.45, rays: 0,    motes: 0.2,  pollen: 0,    petals: 0,    fireflies: 0,    stars: 0,    rain: 1, snow: 0, canopy: 0,    pondSparkles: 0.35, fgFoliage: 0 },
   snow:   { clouds: 0.45, rays: 0.1,  motes: 0.2,  pollen: 0,    petals: 0,    fireflies: 0,    stars: 0,    rain: 0, snow: 1, canopy: 0,    pondSparkles: 0.45, fgFoliage: 0 },
-  sunset: { clouds: 0.75, rays: 0.75, motes: 0.8,  pollen: 0.75, petals: 1.0,  fireflies: 0.35, stars: 0.15, rain: 0, snow: 0, canopy: 0.8,  pondSparkles: 1.0,  fgFoliage: 1.0 },
+  sunset: { clouds: 0.75, rays: 0.75, motes: 0.75, pollen: 0.75, petals: 1.0,  fireflies: 0.55, stars: 0.15, rain: 0, snow: 0, canopy: 0.8,  pondSparkles: 1.0,  fgFoliage: 1.0 },
   night:  { clouds: 0.35, rays: 0,    motes: 0.16, pollen: 0,    petals: 0,    fireflies: 1.0,  stars: 1.0,  rain: 0, snow: 0, canopy: 0,    pondSparkles: 0.85, fgFoliage: 0.9 },
   off:    { clouds: 0,    rays: 0,    motes: 0,    pollen: 0,    petals: 0,    fireflies: 0,    stars: 0,    rain: 0, snow: 0, canopy: 0,    pondSparkles: 0,    fgFoliage: 0 }
 };
@@ -2394,7 +2396,8 @@ function tick(ticker) {
         weather: status.weather,
         fxActive: runtime.emittersOn,
         moodBlend: runtime.moodBlend,
-        paused: !(L.cats && L.cats.c && L.cats.c.visible)
+        paused: !(L.cats && L.cats.c && L.cats.c.visible),
+        onDust: emitDust
       });
     } catch { /* roamCats 틱 오류 격리 */ }
     clipStatus.clippedWeather = runtime.clip.hits;

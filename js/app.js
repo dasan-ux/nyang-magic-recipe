@@ -178,7 +178,7 @@ const ROOM_FURNITURE_HOTSPOTS = {
 
 const app = {
   state: initialState,
-  activeTab: 'merge',        // 'merge'(가마솥 코어 루프) | 'room'(월드맵) | 'cats' | 'minigame' | 'album'
+  activeTab: 'room',         // 'room'(월드맵 메인) | 'merge'(가마솥 보조 오버레이) | 'cats' | 'minigame' | 'album'
   activeFloor: 'kitchen',    // 'kitchen' | 'study' | 'terrace'
   showDecorPanel: false,
   activeDecorCat: 'wallpaper',

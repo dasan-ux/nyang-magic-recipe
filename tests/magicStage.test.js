@@ -551,7 +551,7 @@ test('mergeView · CSS · app.js 통합 및 정적 무결성: 가마솥 무대 �
     assert.ok(imgTag.includes("onerror=\"this.style.display='none'\""), `폴백 이미지 깨진 아이콘 숨김 onerror 적용: ${imgTag}`);
   }
 
-  // CSS: dvh 연동 고정 스테이지 높이(~32dvh, 소형 ~28dvh) · 컴팩트 하단 주문 행(상단 비가림·ready 높이 고정) · 소형 폰 보드 수납 · 베일/디밍 금지
+  // CSS: dvh 연동 보조 스테이지 높이(~24dvh, 소형 ~21dvh) · 컴팩트 하단 주문 행(상단 비가림·ready 높이 고정) · 소형 폰 보드 수납 · 베일/디밍 금지
   const css = fs.readFileSync(new URL('../css/styles.css', import.meta.url), 'utf8');
   const stageCssIdx = css.indexOf('#overlayRoot.panel-is-merge {\n  --magic-stage-h:');
   assert.ok(stageCssIdx > -1, 'styles.css 에 마법의 가마솥 #overlayRoot.panel-is-merge 블록 정의');
@@ -559,8 +559,8 @@ test('mergeView · CSS · app.js 통합 및 정적 무결성: 가마솥 무대 �
   assert.ok(stageCss.includes('.magic-stage-section'), 'styles.css 에 .magic-stage-section 정의');
   assert.ok(stageCss.includes('.magic-stage-mount'), '.magic-stage-mount 규칙');
   assert.ok(stageCss.includes('.magic-stage-order-bubbles'), '.magic-stage-order-bubbles 규칙');
-  assert.ok(stageCss.includes('clamp(168px, 32dvh, 280px)'), '스테이지 높이 clamp(168px, 32dvh, 280px) 연동');
-  assert.ok(stageCss.includes('clamp(150px, 28dvh, 210px)'), '소형 높이 스테이지 clamp(150px, 28dvh, 210px) 연동');
+  assert.ok(stageCss.includes('clamp(132px, 24dvh, 200px)'), '스테이지 높이 clamp(132px, 24dvh, 200px) 연동');
+  assert.ok(stageCss.includes('clamp(118px, 21dvh, 168px)'), '소형 높이 스테이지 clamp(118px, 21dvh, 168px) 연동');
   assert.ok(stageCss.includes('height: var(--magic-stage-h'), '주문 ready 전환 시 높이 흔들림 없는 고정 height 사용');
   assert.ok(stageCss.includes('height: 60px'), '주문 말풍선 카드 고정 높이');
   assert.ok(stageCss.includes('max-height: 740px'), '소형 폰 한 화면 수납 미디어 쿼리');
@@ -568,10 +568,10 @@ test('mergeView · CSS · app.js 통합 및 정적 무결성: 가마솥 무대 �
   assert.equal(/backdrop-filter\s*:/i.test(stageCss), false, '스테이지 CSS 에 뿌연 베일(backdrop-filter) 금지');
   assert.equal(/brightness\s*\(\s*0\./i.test(stageCss), false, '폴백 나무 디밍 필터 제거');
 
-  // app.js: 마운트/해제 연동 · 월드 Pixi 일시정지 연동 · 초기 탭 merge · 마을 버튼 유지
+  // app.js: 마운트/해제 연동 · 월드 Pixi 일시정지 연동 · 초기 탭 room(마을 메인) · 마을 버튼 유지
   const appJs = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
   assert.ok(appJs.includes("from './magicStage.js'"), 'app.js 가 magicStage.js import');
-  assert.ok(appJs.includes("activeTab: 'merge'"), "초기 activeTab 이 'merge'");
+  assert.ok(appJs.includes("activeTab: 'room'"), "초기 activeTab 이 'room'(마을 메인)");
   assert.ok(appJs.includes('mountMagicStage('), '머지 렌더 시 mountMagicStage 호출');
   assert.ok(appJs.includes('destroyMagicStage()'), '탭 전환 시 destroyMagicStage 호출');
   assert.ok(appJs.includes('setPixiWorldPaused(true)'), '머지 오버레이 시 월드 Pixi 일시정지');

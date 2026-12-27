@@ -76,14 +76,14 @@ export function canMountMagicStage({ reducedMotion = false, hasPixi = false, has
 /** 스테이지 크기(w × h) 기준 밤하늘·달·나무·가로등·큰 가마솥·2마리 고양이 배치 좌표를 계산한다. */
 export function computeStageLayout(width, height) {
   const w = Math.max(180, Number(width) || MAGIC_STAGE_DEFAULT_W);
-  const h = Math.max(120, Number(height) || MAGIC_STAGE_DEFAULT_H);
+  const h = Math.max(48, Number(height) || MAGIC_STAGE_DEFAULT_H);
   const unit = Math.min(w / 360, h / 196);
   const groundY = h * 0.91;
   const horizonY = h * 0.56;
-  const potSize = Math.max(76, Math.min(148, h * 0.54));
-  const catSize = Math.max(58, Math.min(116, h * 0.43));
-  const treeSize = Math.max(96, Math.min(184, h * 0.72));
-  const lanternSize = Math.max(52, Math.min(100, h * 0.40));
+  const potSize = Math.max(44, Math.min(148, h * 0.62));
+  const catSize = Math.max(34, Math.min(116, h * 0.48));
+  const treeSize = Math.max(52, Math.min(184, h * 0.76));
+  const lanternSize = Math.max(30, Math.min(100, h * 0.44));
   const cauldronX = w * 0.5;
   const cauldronY = groundY + potSize * 0.04;
   const cauldronRimY = cauldronY - potSize * 0.56;
@@ -98,7 +98,7 @@ export function computeStageLayout(width, height) {
     moon: {
       x: w * 0.84,
       y: h * 0.22,
-      radius: Math.max(14, Math.min(26, h * 0.10))
+      radius: Math.max(8, Math.min(26, h * 0.10))
     },
     trees: [
       { id: 'tree_l', x: w * 0.08, y: groundY - h * 0.03, size: treeSize, flip: 1, phase: 0.3 },
@@ -1359,7 +1359,7 @@ export function triggerMagicStageBurst() {
 
 function readMountSize(el, opts) {
   const w = Math.max(180, Math.round((opts && Number(opts.width)) || (el && el.clientWidth) || MAGIC_STAGE_DEFAULT_W));
-  const h = Math.max(120, Math.round((opts && Number(opts.height)) || (el && el.clientHeight) || MAGIC_STAGE_DEFAULT_H));
+  const h = Math.max(48, Math.round((opts && Number(opts.height)) || (el && el.clientHeight) || MAGIC_STAGE_DEFAULT_H));
   return { w, h };
 }
 

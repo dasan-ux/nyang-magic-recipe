@@ -16,6 +16,8 @@ import {
   computeContactShadow,
   computeGallop,
   computeWalkBounceSync,
+  computeEarTwitch,
+  nextEarTwitchDelay,
   computeTailSway
 } from './catMotionMath.js';
 
@@ -27,12 +29,15 @@ export const ROAM_PROP_ANCHOR_Y = 268 / 280;       // 280x280 재슬라이스: �
 export const ROAM_LANTERN_GLOW_Y_FRAC = 0.60;      // prop-lantern 램프 헤드 중심(y≈100/280) → 0.957-0.357=0.60
 export const ROAM_WALK_SPEED = 44;
 export const ROAM_RUN_SPEED = 118;
+export const ROAM_DASH_SPEED_MULT = 1.16;          // 돌발 우다다/대시 가속 배율
+export const ROAM_LANDING_SQUASH_S = 0.24;         // 착지 스쿼시·스트레치 지속 시간(초)
 export const ROAM_OBSTACLE_INFLATE = 40;           // 고양이 몸체 폭·높이가 건물/연못과 겹치지 않게 40px 확장
 export const ROAM_POSE_CROSSFADE_S = 0.15;         // 포즈 전환 150ms 크로스페이드
 
 export const ROAM_COATS = Object.freeze(['orange', 'grey', 'cream', 'tux']);
 export const ROAM_POSES = Object.freeze(['walk', 'run', 'sit', 'sleep']);
 export const ROAM_STATES = Object.freeze(['walk', 'run', 'sit', 'sleep']);
+export const ROAM_SUB_ACTIONS = Object.freeze(['none', 'groom', 'look', 'play', 'chase', 'flee']);
 
 // 마을 로컬(1800x1260) 산책 경계
 export const ROAM_LOCAL_BOUNDS = Object.freeze({
@@ -121,16 +126,16 @@ export const ROAM_WAYPOINTS = Object.freeze([
   Object.freeze({ id: 'wp_se_corner',   lx: 1630, ly: 1114 })
 ]);
 
-// 8마리 자유 산책 고양이 정의 — 5마리 이상 모바일 첫 화면(x 605~1195) 중앙 배치, walk/sit/sleep/run 혼합
+// 8마리 자유 산책 고양이 정의 — 5마리 이상 모바일 첫 화면(x 605~1195) 중앙 배치, 개체별 개성 속도·혼합 상태
 export const ROAM_CAT_SPECS = Object.freeze([
-  Object.freeze({ id: 'roam_orange_1', coat: 'orange', spawnX: 675,  spawnY: 865,  initState: 'walk',  facing: 1,  baseW: 90, speedMult: 1.00 }),
-  Object.freeze({ id: 'roam_grey_1',   coat: 'grey',   spawnX: 648,  spawnY: 965,  initState: 'sit',   facing: 1,  baseW: 86, speedMult: 0.94 }),
-  Object.freeze({ id: 'roam_cream_1',  coat: 'cream',  spawnX: 1135, spawnY: 865,  initState: 'walk',  facing: -1, baseW: 88, speedMult: 1.06 }),
-  Object.freeze({ id: 'roam_tux_1',    coat: 'tux',    spawnX: 1168, spawnY: 995,  initState: 'sleep', facing: -1, baseW: 88, speedMult: 0.98 }),
-  Object.freeze({ id: 'roam_grey_2',   coat: 'grey',   spawnX: 860,  spawnY: 1114, initState: 'run',   facing: 1,  baseW: 90, speedMult: 1.08 }),
-  Object.freeze({ id: 'roam_orange_2', coat: 'orange', spawnX: 472,  spawnY: 468,  initState: 'sit',   facing: 1,  baseW: 84, speedMult: 1.04 }),
-  Object.freeze({ id: 'roam_cream_2',  coat: 'cream',  spawnX: 225,  spawnY: 1082, initState: 'sleep', facing: 1,  baseW: 85, speedMult: 0.92 }),
-  Object.freeze({ id: 'roam_tux_2',    coat: 'tux',    spawnX: 1510, spawnY: 845,  initState: 'walk',  facing: -1, baseW: 89, speedMult: 1.02 })
+  Object.freeze({ id: 'roam_orange_1', coat: 'orange', spawnX: 675,  spawnY: 865,  initState: 'walk',  facing: 1,  baseW: 90, speedMult: 1.02 }),
+  Object.freeze({ id: 'roam_grey_1',   coat: 'grey',   spawnX: 648,  spawnY: 965,  initState: 'sit',   facing: 1,  baseW: 86, speedMult: 0.90 }),
+  Object.freeze({ id: 'roam_cream_1',  coat: 'cream',  spawnX: 1135, spawnY: 865,  initState: 'walk',  facing: -1, baseW: 88, speedMult: 1.10 }),
+  Object.freeze({ id: 'roam_tux_1',    coat: 'tux',    spawnX: 1168, spawnY: 995,  initState: 'sleep', facing: -1, baseW: 88, speedMult: 0.95 }),
+  Object.freeze({ id: 'roam_grey_2',   coat: 'grey',   spawnX: 860,  spawnY: 1114, initState: 'run',   facing: 1,  baseW: 90, speedMult: 1.14 }),
+  Object.freeze({ id: 'roam_orange_2', coat: 'orange', spawnX: 472,  spawnY: 468,  initState: 'sit',   facing: 1,  baseW: 84, speedMult: 1.06 }),
+  Object.freeze({ id: 'roam_cream_2',  coat: 'cream',  spawnX: 225,  spawnY: 1082, initState: 'sleep', facing: 1,  baseW: 85, speedMult: 0.88 }),
+  Object.freeze({ id: 'roam_tux_2',    coat: 'tux',    spawnX: 1510, spawnY: 845,  initState: 'walk',  facing: -1, baseW: 89, speedMult: 1.04 })
 ]);
 
 // ===== 순수 헬퍼 (단위 테스트 대상) =====
@@ -372,19 +377,40 @@ export function pickNextRoamBehavior(catState, rand = Math.random) {
 
   const route = findVillageRoute(catState.lx, catState.ly, target.lx, target.ly);
   const pathLen = computeRouteLength(catState.lx, catState.ly, route);
-  const speed = (mode === 'run' ? ROAM_RUN_SPEED : ROAM_WALK_SPEED) * speedMult;
+  const paceMult = 0.85 + r() * 0.33; // 0.85 ~ 1.18 걸음마다 달라지는 생동감 속도
+  const speed = (mode === 'run' ? ROAM_RUN_SPEED : ROAM_WALK_SPEED) * speedMult * paceMult;
 
   return {
     state: mode,
     route,
     arrivalAction,
     arrivalFacing,
+    paceMult,
     timer: computeRoamTravelTimer(pathLen, speed)
   };
 }
 
 function nextRestDuration(state, r) {
   return state === 'sleep' ? (10.0 + r() * 7.5) : (6.5 + r() * 5.0);
+}
+
+function pickSitSubAction(r) {
+  const roll = r();
+  if (roll < 0.48) return 'groom';
+  if (roll < 0.72) return 'look';
+  return 'none';
+}
+
+function pickNearbyDetourTarget(lx, ly, rand = Math.random) {
+  const r = typeof rand === 'function' ? rand : Math.random;
+  for (let i = 0; i < 12; i++) {
+    const ang = r() * Math.PI * 2;
+    const dist = 120 + r() * 210;
+    const nx = Math.round(lx + Math.cos(ang) * dist);
+    const ny = Math.round(ly + Math.sin(ang) * dist);
+    if (isVillageLocalWalkable(nx, ny)) return { lx: nx, ly: ny };
+  }
+  return pickRandomWalkableTarget(r);
 }
 
 /** 고양이 개체별 상태 머신 초기 상태를 생성한다. */
@@ -403,13 +429,25 @@ export function createRoamCatState(spec, rand = Math.random) {
     vx: 0,
     vy: 0,
     state: initState,
+    subAction: initState === 'sit' ? pickSitSubAction(r) : 'none',
     baseW: spec.baseW || ROAM_CAT_BASE_W,
     speedMult: spec.speedMult || 1,
+    paceMult: 1,
     phase,
     timer: initState === 'sleep' ? (10.0 + r() * 7.5) : (initState === 'sit' ? (6.5 + r() * 5.0) : 4.0),
     route: [],
     arrivalAction: 'roam',
-    arrivalFacing: null
+    arrivalFacing: null,
+    dashCooldown: 4.5 + r() * 7.5,
+    dashRemaining: 0,
+    detourCooldown: 5.5 + r() * 8.5,
+    lookTimer: 1.8 + r() * 2.4,
+    pairId: null,
+    pairTimer: 0,
+    pairCooldown: 6.0 + r() * 10.0,
+    pairRerouteTimer: 0,
+    landingTrigger: 0,
+    landingStrength: 0.7
   };
   if (initState === 'walk' || initState === 'run') {
     const target = pickRandomWalkableTarget(r);
@@ -421,11 +459,21 @@ export function createRoamCatState(spec, rand = Math.random) {
 }
 
 function applyBehaviorToState(st, next) {
+  const prev = st.state;
   st.state = next.state;
   st.route = Array.isArray(next.route) ? next.route : [];
   st.arrivalAction = next.arrivalAction || 'roam';
   st.arrivalFacing = next.arrivalFacing != null ? next.arrivalFacing : null;
+  st.paceMult = Number.isFinite(next.paceMult) && next.paceMult > 0 ? next.paceMult : 1;
   st.timer = next.timer;
+  st.dashRemaining = 0;
+  if (st.state === 'walk' || st.state === 'run') {
+    if (!st.pairId) st.subAction = 'none';
+  }
+  if (prev === 'run' && st.state !== 'run') {
+    st.landingTrigger = (st.landingTrigger || 0) + 1;
+    st.landingStrength = 1.0;
+  }
 }
 
 /** 고양이 상태 머신을 dt(초) 만큼 전진시킨다. */
@@ -438,31 +486,75 @@ export function stepRoamCatState(catState, dt, rand = Math.random) {
   if (!Number.isFinite(st.flipScale)) {
     st.flipScale = st.state === 'sit' ? 1 : (st.facing < 0 ? -1 : 1);
   }
+  if (!Number.isFinite(st.paceMult) || st.paceMult <= 0) st.paceMult = 1;
+  if (typeof st.subAction !== 'string') st.subAction = 'none';
+  if (!Number.isFinite(st.dashCooldown)) st.dashCooldown = 6.0;
+  if (!Number.isFinite(st.dashRemaining)) st.dashRemaining = 0;
+  if (!Number.isFinite(st.detourCooldown)) st.detourCooldown = 7.0;
+  if (!Number.isFinite(st.lookTimer)) st.lookTimer = 2.2;
+
+  if (st.dashCooldown > 0) st.dashCooldown = Math.max(0, st.dashCooldown - stepDt);
+  if (st.detourCooldown > 0) st.detourCooldown = Math.max(0, st.detourCooldown - stepDt);
 
   if (st.state === 'sit' || st.state === 'sleep') {
     st.vx = 0;
     st.vy = 0;
-    const targetFlip = st.state === 'sit' ? 1 : (st.facing < 0 ? -1 : 1);
+    const targetFlip = (st.state === 'sit' && st.subAction !== 'play') ? 1 : (st.facing < 0 ? -1 : 1);
     st.flipScale += (targetFlip - st.flipScale) * (1 - Math.exp(-stepDt * 15));
     if (Math.abs(targetFlip - st.flipScale) < 0.01) st.flipScale = targetFlip;
+    if (st.state === 'sit' && !st.pairId) {
+      st.lookTimer -= stepDt;
+      if (st.lookTimer <= 0) {
+        st.lookTimer = 2.0 + r() * 2.8;
+        if (st.subAction === 'look') {
+          st.facing = st.facing < 0 ? 1 : -1;
+          if (r() < 0.45) st.subAction = 'groom';
+        } else if (st.subAction === 'none' && r() < 0.35) {
+          st.subAction = 'groom';
+        } else if (st.subAction === 'groom' && r() < 0.28) {
+          st.subAction = 'look';
+        }
+      }
+    }
     st.timer -= stepDt;
-    if (st.timer <= 0) {
+    if (st.timer <= 0 && !st.pairId) {
+      st.subAction = 'none';
       applyBehaviorToState(st, pickNextRoamBehavior(st, r));
     }
     return st;
   }
 
+  // 돌발 우다다/대시 버스트 종료 처리 → 자연스럽게 걷기로 감속 + 착지 스쿼시
+  if (st.state === 'run' && st.dashRemaining > 0 && !st.pairId) {
+    st.dashRemaining = Math.max(0, st.dashRemaining - stepDt);
+    if (st.dashRemaining <= 0) {
+      st.state = 'walk';
+      st.paceMult = 0.9 + r() * 0.22;
+      st.landingTrigger = (st.landingTrigger || 0) + 1;
+      st.landingStrength = 0.95;
+      const remLen = computeRouteLength(st.lx, st.ly, st.route);
+      if (remLen > 12) {
+        st.timer = computeRoamTravelTimer(remLen, ROAM_WALK_SPEED * (st.speedMult || 1) * st.paceMult);
+      }
+    }
+  }
+
   // walk 또는 run 이동
   if (!Array.isArray(st.route) || st.route.length === 0) {
+    const wasRun = st.state === 'run';
     st.vx = 0;
     st.vy = 0;
     if (st.arrivalAction === 'sit' || st.arrivalAction === 'sleep') {
       st.state = st.arrivalAction;
+      st.subAction = st.state === 'sit' ? pickSitSubAction(r) : 'none';
       if (st.arrivalFacing != null) st.facing = st.arrivalFacing < 0 ? -1 : 1;
       st.arrivalAction = 'roam';
       st.arrivalFacing = null;
+      st.dashRemaining = 0;
+      st.landingTrigger = (st.landingTrigger || 0) + 1;
+      st.landingStrength = wasRun ? 1.0 : 0.6;
       st.timer = nextRestDuration(st.state, r);
-    } else {
+    } else if (!st.pairId) {
       applyBehaviorToState(st, pickNextRoamBehavior(st, r));
     }
     return st;
@@ -472,6 +564,26 @@ export function stepRoamCatState(catState, dt, rand = Math.random) {
   const dx = wp.lx - st.lx;
   const dy = wp.ly - st.ly;
   const dist = Math.hypot(dx, dy);
+
+  // 걷는 중 가끔 돌발 대시 버스트 또는 호기심 방향 전환
+  if (st.state === 'walk' && !st.pairId) {
+    if (st.dashCooldown <= 0 && dist > 115) {
+      st.dashCooldown = 9.0 + r() * 11.0;
+      if (r() < 0.22) {
+        st.state = 'run';
+        st.dashRemaining = 1.2 + r() * 1.4;
+        st.paceMult = ROAM_DASH_SPEED_MULT;
+      }
+    } else if (st.detourCooldown <= 0 && st.arrivalAction === 'roam') {
+      st.detourCooldown = 9.5 + r() * 11.5;
+      if (r() < 0.16) {
+        const detour = pickNearbyDetourTarget(st.lx, st.ly, r);
+        st.route = findVillageRoute(st.lx, st.ly, detour.lx, detour.ly);
+        const speed = ROAM_WALK_SPEED * (st.speedMult || 1) * st.paceMult;
+        st.timer = computeRoamTravelTimer(computeRouteLength(st.lx, st.ly, st.route), speed);
+      }
+    }
+  }
 
   if (Math.abs(dx) > 1.5) {
     st.facing = dx >= 0 ? 1 : -1;
@@ -484,7 +596,7 @@ export function stepRoamCatState(catState, dt, rand = Math.random) {
   const flipSpeedEase = Math.max(0.05, Math.min(1, Math.abs(st.flipScale)));
 
   const baseSpeed = st.state === 'run' ? ROAM_RUN_SPEED : ROAM_WALK_SPEED;
-  const stepDist = baseSpeed * (st.speedMult || 1) * flipSpeedEase * stepDt;
+  const stepDist = baseSpeed * (st.speedMult || 1) * st.paceMult * flipSpeedEase * stepDt;
   st.timer -= stepDt * flipSpeedEase;
 
   if (dist > 0.001) {
@@ -500,27 +612,187 @@ export function stepRoamCatState(catState, dt, rand = Math.random) {
     st.ly = wp.ly;
     st.route.shift();
     if (st.route.length === 0) {
+      const wasRun = st.state === 'run';
       st.vx = 0;
       st.vy = 0;
       if (st.arrivalAction === 'sit' || st.arrivalAction === 'sleep') {
         st.state = st.arrivalAction;
+        st.subAction = st.state === 'sit' ? pickSitSubAction(r) : 'none';
         if (st.arrivalFacing != null) st.facing = st.arrivalFacing < 0 ? -1 : 1;
         st.arrivalAction = 'roam';
         st.arrivalFacing = null;
+        st.dashRemaining = 0;
+        st.landingTrigger = (st.landingTrigger || 0) + 1;
+        st.landingStrength = wasRun ? 1.0 : 0.6;
         st.timer = nextRestDuration(st.state, r);
-      } else {
+      } else if (!st.pairId) {
         applyBehaviorToState(st, pickNextRoamBehavior(st, r));
       }
     }
   } else {
     st.lx += (dx / dist) * stepDist;
     st.ly += (dy / dist) * stepDist;
-    if (st.timer <= 0) {
+    if (st.timer <= 0 && !st.pairId) {
       applyBehaviorToState(st, pickNextRoamBehavior(st, r));
     }
   }
 
   return st;
+}
+
+/** 2마리 짝짓기 술래잡기(chase/flee) · 장난치기(play) 코디네이터 (순수 상태 갱신) */
+export function stepRoamCatPairs(catStates, dt, rand = Math.random) {
+  if (!Array.isArray(catStates) || catStates.length < 2) return 0;
+  const stepDt = Math.max(0, Math.min(0.25, Number(dt) || 0));
+  const r = typeof rand === 'function' ? rand : Math.random;
+  const byId = new Map();
+  for (let i = 0; i < catStates.length; i++) {
+    const c = catStates[i];
+    if (!c) continue;
+    byId.set(c.id, c);
+    if (!Number.isFinite(c.pairCooldown)) c.pairCooldown = 6;
+    if (c.pairCooldown > 0 && !c.pairId) c.pairCooldown = Math.max(0, c.pairCooldown - stepDt);
+  }
+
+  let activePairLinks = 0;
+  const processed = new Set();
+
+  // 1) 진행 중인 페어 갱신 및 종료
+  for (let i = 0; i < catStates.length; i++) {
+    const a = catStates[i];
+    if (!a || !a.pairId || processed.has(a.id)) continue;
+    const b = byId.get(a.pairId);
+    if (!b || b.pairId !== a.id || a.state === 'sleep' || b.state === 'sleep') {
+      a.pairId = null;
+      a.subAction = 'none';
+      a.pairTimer = 0;
+      continue;
+    }
+    processed.add(a.id);
+    processed.add(b.id);
+    a.pairTimer = (Number(a.pairTimer) || 0) - stepDt;
+    b.pairTimer = a.pairTimer;
+
+    if (a.pairTimer <= 0) {
+      const wasChase = a.subAction === 'chase' || a.subAction === 'flee';
+      for (const c of [a, b]) {
+        c.pairId = null;
+        c.pairTimer = 0;
+        c.pairCooldown = 13.0 + r() * 10.0;
+        c.landingTrigger = (c.landingTrigger || 0) + 1;
+        c.landingStrength = wasChase ? 1.0 : 0.8;
+        if (r() < 0.48) {
+          c.state = 'sit';
+          c.subAction = pickSitSubAction(r);
+          c.route = [];
+          c.vx = 0;
+          c.vy = 0;
+          c.timer = 4.5 + r() * 4.0;
+        } else {
+          c.subAction = 'none';
+          applyBehaviorToState(c, pickNextRoamBehavior(c, r));
+        }
+      }
+      continue;
+    }
+
+    activePairLinks += 1;
+
+    if (a.subAction === 'play' && b.subAction === 'play') {
+      // 서로 마주 보며 장난치기 점프
+      const dx = b.lx - a.lx;
+      if (Math.abs(dx) > 2) {
+        a.facing = dx >= 0 ? 1 : -1;
+        b.facing = -a.facing;
+      }
+      a.state = 'sit';
+      b.state = 'sit';
+      a.timer = Math.max(a.timer, 0.5);
+      b.timer = Math.max(b.timer, 0.5);
+    } else if (a.subAction === 'chase' || b.subAction === 'chase') {
+      const chaser = a.subAction === 'chase' ? a : b;
+      const runner = chaser === a ? b : a;
+      // 도망가는 고양이가 경로 끝에 다다르면 새 원거리 웨이포인트 선택
+      if (!runner.route || runner.route.length === 0) {
+        const nextWp = ROAM_WAYPOINTS[Math.floor(r() * ROAM_WAYPOINTS.length) % ROAM_WAYPOINTS.length];
+        runner.route = findVillageRoute(runner.lx, runner.ly, nextWp.lx, nextWp.ly);
+        runner.timer = computeRoamTravelTimer(computeRouteLength(runner.lx, runner.ly, runner.route), ROAM_RUN_SPEED * (runner.speedMult || 1));
+      }
+      runner.state = 'run';
+      chaser.state = 'run';
+      chaser.pairRerouteTimer = (Number(chaser.pairRerouteTimer) || 0) - stepDt;
+      const dist = Math.hypot(runner.lx - chaser.lx, runner.ly - chaser.ly);
+      if (chaser.pairRerouteTimer <= 0 || !chaser.route || chaser.route.length === 0) {
+        chaser.pairRerouteTimer = 0.42;
+        if (dist > 54) {
+          const backX = runner.lx - (runner.vx || 0) * 44;
+          const backY = runner.ly - (runner.vy || 0) * 44;
+          const dest = isVillageLocalWalkable(backX, backY) ? { lx: backX, ly: backY } : { lx: runner.lx, ly: runner.ly };
+          chaser.route = findVillageRoute(chaser.lx, chaser.ly, dest.lx, dest.ly);
+          chaser.timer = Math.max(1.5, chaser.pairTimer + 0.5);
+        }
+      }
+    }
+  }
+
+  // 2) 새로운 술래잡기/장난 페어 가끔 생성 (동시 최대 2쌍으로 차분하게 유지)
+  if (activePairLinks < 2 && stepDt > 0) {
+    const chance = Math.min(0.45, stepDt * 0.42);
+    if (r() < chance) {
+      const eligible = catStates.filter((c) => c && !c.pairId && c.state !== 'sleep' && (c.pairCooldown || 0) <= 0);
+      for (let i = 0; i < eligible.length && activePairLinks < 2; i++) {
+        const a = eligible[i];
+        if (a.pairId) continue;
+        for (let j = i + 1; j < eligible.length; j++) {
+          const b = eligible[j];
+          if (b.pairId) continue;
+          const dist = Math.hypot(b.lx - a.lx, b.ly - a.ly);
+          if (dist < 52 || dist > 360) continue;
+          const doPlay = dist <= 185 && r() < 0.52;
+          const dur = doPlay ? (2.4 + r() * 1.6) : (2.8 + r() * 2.0);
+          a.pairId = b.id;
+          b.pairId = a.id;
+          a.pairTimer = dur;
+          b.pairTimer = dur;
+          if (doPlay) {
+            a.state = 'sit';
+            b.state = 'sit';
+            a.subAction = 'play';
+            b.subAction = 'play';
+            a.route = [];
+            b.route = [];
+            a.vx = 0; a.vy = 0;
+            b.vx = 0; b.vy = 0;
+            a.facing = (b.lx - a.lx) >= 0 ? 1 : -1;
+            b.facing = -a.facing;
+            a.timer = dur + 0.5;
+            b.timer = dur + 0.5;
+          } else {
+            const runner = r() < 0.5 ? a : b;
+            const chaser = runner === a ? b : a;
+            runner.subAction = 'flee';
+            chaser.subAction = 'chase';
+            runner.state = 'run';
+            chaser.state = 'run';
+            runner.paceMult = 1.08 + r() * 0.12;
+            chaser.paceMult = 1.12 + r() * 0.12;
+            runner.arrivalAction = 'roam';
+            chaser.arrivalAction = 'roam';
+            const wp = ROAM_WAYPOINTS[Math.floor(r() * ROAM_WAYPOINTS.length) % ROAM_WAYPOINTS.length];
+            runner.route = findVillageRoute(runner.lx, runner.ly, wp.lx, wp.ly);
+            chaser.route = findVillageRoute(chaser.lx, chaser.ly, runner.lx, runner.ly);
+            runner.timer = dur + 1.0;
+            chaser.timer = dur + 1.0;
+            chaser.pairRerouteTimer = 0.35;
+          }
+          activePairLinks += 1;
+          break;
+        }
+      }
+    }
+  }
+
+  return activePairLinks;
 }
 
 /** 150ms 포즈 크로스페이드 알파(현재 포즈, 이전 포즈, 활성 여부)를 계산한다. */
@@ -535,15 +807,70 @@ export function computePoseCrossfadeAlphas(elapsed, duration = ROAM_POSE_CROSSFA
   };
 }
 
-/** 고양이 절차적 모션(숨쉬기·스쿼시·걷기 홉/바디롤·강화된 달리기 갤럽·진행방향 틸트·방향 플립·접지 그림자)을 계산한다. */
+/** 착지 순간 스쿼시·스트레치(압착 후 탄성 복귀)를 계산한다. */
+export function computeLandingSquash(elapsed, duration = ROAM_LANDING_SQUASH_S, strength = 1) {
+  const dur = Math.max(0.05, Number(duration) || ROAM_LANDING_SQUASH_S);
+  const el = Number(elapsed);
+  const str = Math.max(0, Math.min(1.4, Number(strength) || 0));
+  if (!Number.isFinite(el) || el < 0 || el >= dur || str <= 0) {
+    return { active: false, scaleX: 1, scaleY: 1, shadowBoost: 1 };
+  }
+  const u = el / dur;
+  // 초반 빠른 압착(+) 후 부드러운 1회 리바운드(−)
+  const damp = Math.exp(-u * 4.2);
+  const wave = Math.sin(u * Math.PI * 1.65) * damp;
+  const amp = 0.11 * str;
+  return {
+    active: true,
+    scaleX: 1 + amp * wave,
+    scaleY: 1 - amp * 0.92 * wave,
+    shadowBoost: 1 + Math.max(0, wave) * 0.16 * str
+  };
+}
+
+/** 앉아서 그루밍(세수·털 고르기) 리듬 모션을 계산한다. */
+export function computeGroomMotion(t, phase = 0) {
+  const time = Number(t) || 0;
+  const ph = Number(phase) || 0;
+  // 2~3회 핥고 잠깐 멈추는 리듬
+  const bout = Math.max(0, Math.sin(time * 0.85 + ph));
+  const lick = Math.sin(time * 5.2 + ph * 1.7) * bout;
+  return {
+    scaleX: 1 + 0.016 * lick,
+    scaleY: 1 - 0.022 * Math.abs(lick),
+    tiltDeg: 3.1 * lick,
+    bobY: -0.9 * Math.abs(lick)
+  };
+}
+
+/** 두 고양이가 마주 보며 장난치는 통통 뜀 모션을 계산한다. */
+export function computePlayHopMotion(t, phase = 0, facing = 1) {
+  const time = Number(t) || 0;
+  const ph = Number(phase) || 0;
+  const dir = facing < 0 ? -1 : 1;
+  const cyc = Math.sin(time * 4.4 + ph);
+  const arc = Math.max(0, cyc);
+  const squash = Math.max(0, -cyc);
+  return {
+    hopY: -7.2 * arc * arc,
+    scaleX: 1 - 0.055 * arc + 0.065 * squash,
+    scaleY: 1 + 0.065 * arc - 0.058 * squash,
+    tiltDeg: dir * (5.2 * arc - 2.4 * squash)
+  };
+}
+
+/** 고양이 절차적 모션(숨쉬기·스쿼시·걷기 홉/바디롤·강화된 달리기 갤럽·착지 스쿼시·그루밍·장난·꼬리/귀 살랑임·진행방향 틸트·방향 플립·접지 그림자)을 계산한다. */
 export function computeRoamCatMotion(catState, motionRt, dt, t) {
   const stepDt = Math.max(0.0005, Math.min(0.05, Number(dt) || 0.0167));
   const time = Number(t) || 0;
   const phase = Number(catState.phase) || 0;
   const state = catState.state || 'sit';
+  const subAction = catState.subAction || 'none';
   const isRun = state === 'run';
   const isWalk = state === 'walk';
   const isSleep = state === 'sleep';
+  const isPlay = state === 'sit' && subAction === 'play';
+  const isGroom = state === 'sit' && subAction === 'groom';
   const facing = catState.facing < 0 ? -1 : 1;
 
   const targetMove = isRun ? 1.7 : (isWalk ? 1.0 : 0);
@@ -552,18 +879,61 @@ export function computeRoamCatMotion(catState, motionRt, dt, t) {
   const mNorm = Math.min(1, Math.max(0, motionRt.move));
 
   if (motionRt.move > 0.02) {
-    const hz = motionRt.move > 1.25 ? CAT_MOTION_TUNING.runStrideHz : CAT_MOTION_TUNING.walkStrideHz;
+    const pace = Number.isFinite(catState.paceMult) && catState.paceMult > 0 ? catState.paceMult : 1;
+    const hz = (motionRt.move > 1.25 ? CAT_MOTION_TUNING.runStrideHz : CAT_MOTION_TUNING.walkStrideHz) * (0.85 + 0.15 * pace);
     motionRt.stride += stepDt * hz * Math.PI * 2 * (0.3 + 0.7 * mNorm);
   }
 
-  // sit 은 정면 포즈라 플립을 중립(1) 쪽으로 두고, walk/run 은 catState.flipScale 과 동기화
-  const targetFlip = (state === 'sit') ? 1 : facing;
+  // sit 은 정면 포즈(장난치기 제외)라 플립을 중립(1) 쪽으로 두고, walk/run/play 는 catState.flipScale 과 동기화
+  const targetFlip = (state === 'sit' && !isPlay) ? 1 : facing;
   if (Number.isFinite(catState.flipScale)) {
     motionRt.flipScale = catState.flipScale;
   } else {
     motionRt.flipScale += (targetFlip - motionRt.flipScale) * (1 - Math.exp(-stepDt * 15));
     if (Math.abs(targetFlip - motionRt.flipScale) < 0.01) motionRt.flipScale = targetFlip;
   }
+
+  // 착지 스쿼시·스트레치 타이머 갱신 (상태 전환 착지 + 달리기 갤럽 착지 순간 감지)
+  const triggerSeq = Number(catState.landingTrigger) || 0;
+  if (!Number.isFinite(motionRt.lastLandingTrigger)) motionRt.lastLandingTrigger = triggerSeq;
+  if (!Number.isFinite(motionRt.landingElapsed)) motionRt.landingElapsed = ROAM_LANDING_SQUASH_S;
+  if (!Number.isFinite(motionRt.landingStrength)) motionRt.landingStrength = 0;
+  if (triggerSeq !== motionRt.lastLandingTrigger) {
+    motionRt.lastLandingTrigger = triggerSeq;
+    motionRt.landingElapsed = 0;
+    motionRt.landingStrength = Math.max(0.55, Number(catState.landingStrength) || 0.85);
+  }
+  const gallop = isRun ? computeGallop(motionRt.stride, motionRt.move) : null;
+  const curArc = isRun ? Math.max(0, Math.sin(motionRt.stride)) : 0;
+  if (Number.isFinite(motionRt.prevGallopArc) && motionRt.prevGallopArc > 0.25 && curArc <= 0.08 && isRun) {
+    motionRt.landingElapsed = 0;
+    motionRt.landingStrength = 0.78;
+  }
+  motionRt.prevGallopArc = curArc;
+  if (motionRt.landingElapsed < ROAM_LANDING_SQUASH_S) {
+    motionRt.landingElapsed = Math.min(ROAM_LANDING_SQUASH_S, motionRt.landingElapsed + stepDt);
+  }
+  const landSq = computeLandingSquash(motionRt.landingElapsed, ROAM_LANDING_SQUASH_S, motionRt.landingStrength);
+
+  // 정지·산책 중 주기적 귀 쫑긋(ear twitch) 절차 모션
+  if (!Number.isFinite(motionRt.earCount)) motionRt.earCount = 0;
+  if (!Number.isFinite(motionRt.earTimer)) motionRt.earTimer = nextEarTwitchDelay(phase, 0) * 0.5;
+  if (!Number.isFinite(motionRt.earElapsed)) motionRt.earElapsed = 1;
+  if (!isSleep && !isRun) {
+    if (motionRt.earElapsed < 0.34) {
+      motionRt.earElapsed += stepDt;
+    } else {
+      motionRt.earTimer -= stepDt;
+      if (motionRt.earTimer <= 0) {
+        motionRt.earElapsed = 0;
+        motionRt.earCount += 1;
+        motionRt.earTimer = nextEarTwitchDelay(phase, motionRt.earCount);
+      }
+    }
+  } else {
+    motionRt.earElapsed = 1;
+  }
+  const ear = computeEarTwitch(motionRt.earElapsed, 0.34);
 
   const breath = computeBreathing(time, phase, isSleep ? 'sleep' : 'idle');
   const breathDamp = 1 - mNorm;
@@ -572,6 +942,10 @@ export function computeRoamCatMotion(catState, motionRt, dt, t) {
   const sq = computeSquashStretch(motionRt.stride, mNorm, isRun ? 'run' : 'walk');
   const walkSync = isWalk ? computeWalkBounceSync(motionRt.stride, mNorm) : { bounceY: 0, scaleX: 1, scaleY: 1 };
   const tailSway = computeTailSway(time, phase, isSleep ? 'sleep' : (isRun ? 'run' : (isWalk ? 'walk' : 'idle')));
+  const tailBoost = isWalk ? 1.0 : 1.55; // 앉기·대기 시 꼬리 살랑임 강조, 걷기 홉/바디롤 범위는 유지
+
+  const groom = isGroom ? computeGroomMotion(time, phase) : { scaleX: 1, scaleY: 1, tiltDeg: 0, bobY: 0 };
+  const playHop = isPlay ? computePlayHopMotion(time, phase, facing) : { hopY: 0, scaleX: 1, scaleY: 1, tiltDeg: 0 };
 
   // 걷기 5~6px 홉 + 좌우 발구름 바디 롤
   const walkStep = Math.abs(Math.sin(motionRt.stride));
@@ -588,19 +962,19 @@ export function computeRoamCatMotion(catState, motionRt, dt, t) {
   motionRt.tilt += (tiltTarget - motionRt.tilt) * (1 - Math.exp(-stepDt * 4.5));
 
   // 달리기 갤럽 강화 (아크 도약 + 척추 신축 + 피칭 진동)
-  const gallop = isRun ? computeGallop(motionRt.stride, motionRt.move) : null;
   const gallopArcY = gallop ? gallop.arcY * 1.45 : 0;
   const gallopSx = gallop ? (1 + (gallop.scaleX - 1) * 1.6) : 1;
   const gallopSy = gallop ? (1 + (gallop.scaleY - 1) * 1.6) : 1;
   const gallopTilt = gallop ? (gallop.tiltOsc * 1.55 * facing) : 0;
 
-  const sx = breathSx * sq.scaleX * walkSync.scaleX * gallopSx;
-  const sy = breathSy * sq.scaleY * walkSync.scaleY * gallopSy;
-  const hopY = sq.hopY + walkSync.bounceY + walkExtraHop + tailSway.bobY + gallopArcY;
-  const tiltDeg = motionRt.tilt + motionRt.dirTilt + walkBodyRoll + tailSway.tiltDeg + gallopTilt;
+  const sx = breathSx * sq.scaleX * walkSync.scaleX * gallopSx * landSq.scaleX * ear.scaleX * groom.scaleX * playHop.scaleX;
+  const sy = breathSy * sq.scaleY * walkSync.scaleY * gallopSy * landSq.scaleY * ear.scaleY * groom.scaleY * playHop.scaleY;
+  const hopY = sq.hopY + walkSync.bounceY + walkExtraHop + tailSway.bobY + gallopArcY + groom.bobY + playHop.hopY;
+  const tiltDeg = motionRt.tilt + motionRt.dirTilt + walkBodyRoll + tailSway.tiltDeg * tailBoost + gallopTilt + ear.tiltDeg + groom.tiltDeg + playHop.tiltDeg;
 
-  const maxHop = isRun ? (CAT_MOTION_TUNING.runHop + 8.5) : (isWalk ? (CAT_MOTION_TUNING.walkHop + 3.2) : 1);
+  const maxHop = isRun ? (CAT_MOTION_TUNING.runHop + 8.5) : (isPlay ? 8.0 : (isWalk ? (CAT_MOTION_TUNING.walkHop + 3.2) : 1));
   const sh = computeContactShadow(hopY, Math.max(1, maxHop), sx);
+  const shLand = landSq.shadowBoost || 1;
 
   return {
     stride: motionRt.stride,
@@ -609,11 +983,13 @@ export function computeRoamCatMotion(catState, motionRt, dt, t) {
     scaleY: sy,
     hopY,
     tiltDeg,
+    landingActive: landSq.active,
+    earActive: ear.active,
     shadowOffsetX: sh.offsetX,
     shadowOffsetY: sh.offsetY,
-    shadowScaleX: sh.scaleX,
-    shadowScaleY: sh.scaleY,
-    shadowOpacity: sh.opacity
+    shadowScaleX: sh.scaleX * shLand,
+    shadowScaleY: sh.scaleY * (1 + (shLand - 1) * 0.6),
+    shadowOpacity: Math.min(1, sh.opacity * (1 + (shLand - 1) * 0.25))
   };
 }
 
@@ -621,7 +997,7 @@ export function computeRoamCatMotion(catState, motionRt, dt, t) {
 export function computeRoamCatLayout(catState, motion) {
   const world = villageLocalToWorld(catState.lx, catState.ly);
   const baseW = (catState && Number.isFinite(catState.baseW) && catState.baseW > 0) ? catState.baseW : ROAM_CAT_BASE_W;
-  const depth = computeDepthScale(catState.ly, ROAM_LOCAL_BOUNDS.y1, ROAM_LOCAL_BOUNDS.y2, 0.84, 1.08);
+  const depth = computeDepthScale(catState.ly, ROAM_LOCAL_BOUNDS.y1, ROAM_LOCAL_BOUNDS.y2, 0.82, 1.10);
   const flipScale = (motion && Number.isFinite(motion.flipScale)) ? motion.flipScale : (catState.facing < 0 ? -1 : 1);
   const sx = (motion && Number.isFinite(motion.scaleX)) ? motion.scaleX : 1;
   const sy = (motion && Number.isFinite(motion.scaleY)) ? motion.scaleY : 1;
@@ -647,27 +1023,40 @@ export function computeRoamCatLayout(catState, motion) {
     shadow: {
       x: shOffX * depth,
       y: shOffY * depth,
-      w: 0.72 * baseW * depth * shSx,
-      h: 0.16 * baseW * depth * shSy,
+      w: 0.74 * baseW * depth * shSx,
+      h: 0.17 * baseW * depth * shSy,
       alpha: Math.max(0, Math.min(1, shAlpha))
     }
   };
 }
 
-/** 나무·덤불 소품의 부드러운 바람 흔들림(sway)을 계산한다. */
+/** 나무·덤불 소품의 부드러운 바람 흔들림(sway · 돌풍 엔벨로프 포함)을 계산한다. */
 export function computePropSway(t, phase = 0, kind = 'tree') {
   if (kind !== 'tree' && kind !== 'bush') {
     return { rotation: 0, scaleX: 1, scaleY: 1 };
   }
   const time = Number(t) || 0;
   const ph = Number(phase) || 0;
-  const amp = kind === 'tree' ? 0.022 : 0.030;
-  const wave = Math.sin(time * 1.15 + ph) * amp + Math.sin(time * 2.15 + ph * 1.3) * (amp * 0.32);
-  const breeze = Math.sin(time * 1.45 + ph) * 0.012;
+  const gust = 0.78 + 0.32 * Math.sin(time * 0.42 + ph * 0.7);
+  const amp = (kind === 'tree' ? 0.028 : 0.036) * gust;
+  const wave = Math.sin(time * 1.18 + ph) * amp + Math.sin(time * 2.25 + ph * 1.35) * (amp * 0.34);
+  const breeze = Math.sin(time * 1.48 + ph) * 0.015 * gust;
   return {
     rotation: wave,
     scaleX: 1 + breeze,
-    scaleY: 1 - breeze * 0.4
+    scaleY: 1 - breeze * 0.45
+  };
+}
+
+/** 연못 수면 소품의 미세 물결 호흡(shimmer)을 계산한다. */
+export function computePondShimmer(t, phase = 0, fxActive = true) {
+  if (!fxActive) return { scaleX: 1, scaleY: 1 };
+  const time = Number(t) || 0;
+  const ph = Number(phase) || 0;
+  const ripple = Math.sin(time * 1.35 + ph) * 0.008;
+  return {
+    scaleX: 1 + ripple,
+    scaleY: 1 - ripple * 0.7
   };
 }
 
@@ -822,10 +1211,11 @@ function makeCanvas(w, h, draw) {
 function buildShadowTexture(PIXI) {
   const c = makeCanvas(96, 36, (g, w, h) => {
     const cx = w / 2, cy = h / 2;
-    const gr = g.createRadialGradient(cx, cy, 2, cx, cy, w * 0.48);
-    gr.addColorStop(0, 'rgba(38, 22, 10, 0.34)');
-    gr.addColorStop(0.62, 'rgba(38, 22, 10, 0.14)');
-    gr.addColorStop(1, 'rgba(38, 22, 10, 0)');
+    const gr = g.createRadialGradient(cx, cy, 1, cx, cy, w * 0.48);
+    gr.addColorStop(0, 'rgba(42, 26, 14, 0.32)');
+    gr.addColorStop(0.42, 'rgba(42, 26, 14, 0.20)');
+    gr.addColorStop(0.74, 'rgba(42, 26, 14, 0.07)');
+    gr.addColorStop(1, 'rgba(42, 26, 14, 0)');
     g.save();
     g.translate(cx, cy);
     g.scale(1, h / w);
@@ -981,6 +1371,7 @@ function createPropNode(prop) {
   runtime.roamLayer.addChild(container);
 
   let glowSp = null;
+  let groundGlowSp = null;
   if (prop.glow && runtime.glowLayer) {
     glowSp = new PIXI.Sprite(runtime.glowTex);
     glowSp.anchor.set(0.5);
@@ -990,9 +1381,18 @@ function createPropNode(prop) {
     glowSp.alpha = 0;
     glowSp.eventMode = 'none';
     runtime.glowLayer.addChild(glowSp);
+
+    groundGlowSp = new PIXI.Sprite(runtime.glowTex);
+    groundGlowSp.anchor.set(0.5);
+    groundGlowSp.blendMode = 'add';
+    groundGlowSp.tint = 0xffcb6d;
+    groundGlowSp.visible = false;
+    groundGlowSp.alpha = 0;
+    groundGlowSp.eventMode = 'none';
+    runtime.glowLayer.addChild(groundGlowSp);
   }
 
-  return { prop, phase: hashPhase(prop.id), container, sp, glowSp, lastTex: null };
+  return { prop, phase: hashPhase(prop.id), container, sp, glowSp, groundGlowSp, lastTex: null };
 }
 
 function createCatNode(spec) {
@@ -1037,7 +1437,14 @@ function createCatNode(spec) {
       stride: st.phase,
       tilt: 0,
       dirTilt: 0,
-      flipScale: st.flipScale
+      flipScale: st.flipScale,
+      lastLandingTrigger: st.landingTrigger || 0,
+      landingElapsed: ROAM_LANDING_SQUASH_S,
+      landingStrength: 0,
+      prevGallopArc: 0,
+      earCount: 0,
+      earTimer: nextEarTwitchDelay(st.phase, 0) * 0.5,
+      earElapsed: 1
     },
     container,
     shadowSp,
@@ -1047,7 +1454,9 @@ function createCatNode(spec) {
     fadeElapsed: ROAM_POSE_CROSSFADE_S,
     hasReadyTexture: false,
     lastPoseSrc: '',
-    lastSize: 0
+    lastSize: 0,
+    dustCooldown: 0,
+    lastDustLandingTrigger: 0
   };
 }
 
@@ -1105,6 +1514,7 @@ export function updateRoamCats(dtMs, t, opts = {}) {
     for (let i = 0; i < runtime.props.length; i++) {
       const pr = runtime.props[i];
       if (pr.glowSp) pr.glowSp.visible = false;
+      if (pr.groundGlowSp) pr.groundGlowSp.visible = false;
     }
     runtime.status.visibleCats = 0;
     runtime.status.culledCats = runtime.cats.length;
@@ -1118,8 +1528,9 @@ export function updateRoamCats(dtMs, t, opts = {}) {
   const EMPTY = runtime.PIXI.Texture.EMPTY;
   const isReadyTex = (tx) => !!(tx && tx !== EMPTY && !tx.destroyed && tx.width > 1 && tx.height > 1);
   const moodTint = computeRoamMoodTint(mood, moodBlend);
+  const onDust = typeof opts.onDust === 'function' ? opts.onDust : null;
 
-  // 1) 마을 소품 업데이트 (y-정렬 · 시간대 틴트 · 나무/덤불 흔들림 · 가로등 헤드 중심 글로우)
+  // 1) 마을 소품 업데이트 (y-정렬 · 시간대 틴트 · 나무/덤불 흔들림 · 연못 물결 · 가로등 헤드/지면 국소 글로우)
   let visibleProps = 0;
   let activeLanternGlows = 0;
   for (let i = 0; i < runtime.props.length; i++) {
@@ -1130,6 +1541,7 @@ export function updateRoamCats(dtMs, t, opts = {}) {
     if (!inView) {
       pRt.container.visible = false;
       if (pRt.glowSp) pRt.glowSp.visible = false;
+      if (pRt.groundGlowSp) pRt.groundGlowSp.visible = false;
       continue;
     }
 
@@ -1137,6 +1549,7 @@ export function updateRoamCats(dtMs, t, opts = {}) {
     if (!isReadyTex(tex)) {
       pRt.container.visible = false;
       if (pRt.glowSp) pRt.glowSp.visible = false;
+      if (pRt.groundGlowSp) pRt.groundGlowSp.visible = false;
       continue;
     }
 
@@ -1156,6 +1569,9 @@ export function updateRoamCats(dtMs, t, opts = {}) {
     pRt.sp.rotation = layout.rotation;
     if (prop.sway && pRt.baseScaleX && pRt.baseScaleY) {
       pRt.sp.scale.set(pRt.baseScaleX * layout.scaleX, pRt.baseScaleY * layout.scaleY);
+    } else if (prop.kind === 'pond' && pRt.baseScaleX && pRt.baseScaleY) {
+      const shimmer = computePondShimmer(time, pRt.phase, fxActive);
+      pRt.sp.scale.set(pRt.baseScaleX * shimmer.scaleX, pRt.baseScaleY * shimmer.scaleY);
     }
     visibleProps += 1;
 
@@ -1172,15 +1588,33 @@ export function updateRoamCats(dtMs, t, opts = {}) {
         pRt.glowSp.alpha = g.alpha;
         activeLanternGlows += 1;
       }
+      if (pRt.groundGlowSp) {
+        pRt.groundGlowSp.visible = g.visible;
+        if (g.visible) {
+          const poolW = 136 * layout.depth * g.scale;
+          pRt.groundGlowSp.x = layout.x;
+          pRt.groundGlowSp.y = layout.y + 4 * layout.depth;
+          pRt.groundGlowSp.width = poolW;
+          pRt.groundGlowSp.height = poolW * 0.52;
+          pRt.groundGlowSp.tint = g.tint;
+          pRt.groundGlowSp.alpha = Math.min(0.22, g.alpha * 0.38);
+        }
+      }
     }
   }
 
-  // 2) 8마리 산책 고양이 업데이트 (상태 머신 · 좌우 반전 · 원근 스케일 · y-정렬 · 150ms 크로스페이드 · 시간대 틴트)
+  // 2) 8마리 산책 고양이 업데이트 (상태 머신 · 술래잡기/장난 페어 · 좌우 반전 · 원근 스케일 · y-정렬 · 150ms 크로스페이드 · 시간대 틴트)
+  const catStates = runtime.cats.map((cRt) => cRt.st);
+  for (let i = 0; i < runtime.cats.length; i++) {
+    stepRoamCatState(catStates[i], dt);
+  }
+  stepRoamCatPairs(catStates, dt);
+
   let visibleCats = 0;
   let culledCats = 0;
   for (let i = 0; i < runtime.cats.length; i++) {
     const cRt = runtime.cats[i];
-    stepRoamCatState(cRt.st, dt);
+    if (cRt.dustCooldown > 0) cRt.dustCooldown = Math.max(0, cRt.dustCooldown - dt);
 
     const motion = computeRoamCatMotion(cRt.st, cRt.motionRt, dt, time);
     const layout = computeRoamCatLayout(cRt.st, motion);
@@ -1192,6 +1626,19 @@ export function updateRoamCats(dtMs, t, opts = {}) {
       cRt.catPrevSp.visible = false;
       culledCats += 1;
       continue;
+    }
+
+    // 달리기/착지 순간 발밑 미세 먼지 퍼프 (과도하지 않게 개체별 쿨다운 적용)
+    if (onDust && fxActive && cRt.dustCooldown <= 0) {
+      const landedNow = cRt.st.landingTrigger !== cRt.lastDustLandingTrigger;
+      if (landedNow) {
+        cRt.lastDustLandingTrigger = cRt.st.landingTrigger;
+        cRt.dustCooldown = 0.55;
+        onDust(layout.x, layout.y - 2, cRt.st.facing);
+      } else if (cRt.st.state === 'run' && motion.landingActive) {
+        cRt.dustCooldown = 0.48;
+        onDust(layout.x - cRt.st.facing * 12, layout.y - 2, cRt.st.facing);
+      }
     }
 
     const poseSrc = resolveRoamCatSrc(cRt.st.coat, cRt.st.state);
@@ -1278,6 +1725,7 @@ export function onRoamCatsContextLost() {
   if (runtime.roamLayer) runtime.roamLayer.visible = false;
   for (let i = 0; i < runtime.props.length; i++) {
     if (runtime.props[i].glowSp) runtime.props[i].glowSp.visible = false;
+    if (runtime.props[i].groundGlowSp) runtime.props[i].groundGlowSp.visible = false;
   }
 }
 
@@ -1320,6 +1768,10 @@ export function destroyRoamCats() {
       if (pRt.glowSp) {
         if (pRt.glowSp.parent) pRt.glowSp.parent.removeChild(pRt.glowSp);
         pRt.glowSp.destroy();
+      }
+      if (pRt.groundGlowSp) {
+        if (pRt.groundGlowSp.parent) pRt.groundGlowSp.parent.removeChild(pRt.groundGlowSp);
+        pRt.groundGlowSp.destroy();
       }
     } catch { /* ignore */ }
   }
@@ -1366,11 +1818,13 @@ export function getRoamCatsSnapshot() {
   return runtime.cats.map((cRt) => {
     const st = cRt.st;
     const world = villageLocalToWorld(st.lx, st.ly);
-    const depth = computeDepthScale(st.ly, ROAM_LOCAL_BOUNDS.y1, ROAM_LOCAL_BOUNDS.y2, 0.84, 1.08);
+    const depth = computeDepthScale(st.ly, ROAM_LOCAL_BOUNDS.y1, ROAM_LOCAL_BOUNDS.y2, 0.82, 1.10);
     return Object.freeze({
       id: st.id,
       coat: st.coat,
       state: st.state,
+      subAction: st.subAction || 'none',
+      pairId: st.pairId || null,
       lx: st.lx,
       ly: st.ly,
       x: world.x,

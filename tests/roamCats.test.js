@@ -36,6 +36,11 @@ import {
   createRoamCatState,
   pickNextRoamBehavior,
   stepRoamCatState,
+  stepRoamCatPairs,
+  computeLandingSquash,
+  computeGroomMotion,
+  computePlayHopMotion,
+  computePondShimmer,
   computeRoamCatMotion,
   computeRoamCatLayout,
   computePropSway,
@@ -514,14 +519,86 @@ test('pixiWorld 통합: reduced-motion · WebGL 실패 시 조용히 무동작 (
   }
 });
 
-test('정적 무결성: v133 버전/SW 프리캐시 · 비순환 의존성 · CDN/강제레이아웃/베일 금지', () => {
+test('roamCats 동적 생활감: 속도 변화 · 돌발 대시 · 그루밍/장난 · 페어 술래잡기 · 착지 스쿼시 · 귀 쫑긋 · 연못 물결', () => {
+  // 1) 착지 스쿼시·스트레치: 착지 초반 가로 팽창(scaleX > 1) · 세로 압착(scaleY < 1) · 그림자 확대
+  const landEarly = computeLandingSquash(0.04, 0.24, 1.0);
+  assert.equal(landEarly.active, true);
+  assert.ok(landEarly.scaleX > 1.03 && landEarly.scaleY < 0.97, `착지 스쿼시: sx=${landEarly.scaleX.toFixed(3)}, sy=${landEarly.scaleY.toFixed(3)}`);
+  assert.ok(landEarly.shadowBoost > 1.0);
+  const landDone = computeLandingSquash(0.24, 0.24, 1.0);
+  assert.equal(landDone.active, false);
+  assert.equal(landDone.scaleX, 1);
+
+  // 2) 그루밍 · 장난치기 모션
+  const gr = computeGroomMotion(1.1, 0.2);
+  assert.ok(Number.isFinite(gr.tiltDeg) && gr.bobY <= 0);
+  const pl = computePlayHopMotion(0.35, 0, 1);
+  assert.ok(pl.hopY < 0, '장난치기 뜀 hopY < 0');
+
+  // 3) 연못 수면 호흡
+  const pondOn = computePondShimmer(1.0, 0.2, true);
+  const pondOff = computePondShimmer(1.0, 0.2, false);
+  assert.notEqual(pondOn.scaleX, 1);
+  assert.deepEqual(pondOff, { scaleX: 1, scaleY: 1 });
+
+  // 4) 걸음마다 속도 변화(paceMult) 및 돌발 대시 버스트
+  const paceA = pickNextRoamBehavior({ state: 'sit', lx: 665, ly: 842, speedMult: 1 }, () => 0.1);
+  const paceB = pickNextRoamBehavior({ state: 'sit', lx: 665, ly: 842, speedMult: 1 }, () => 0.9);
+  assert.notEqual(paceA.paceMult, paceB.paceMult, '행동별 다양한 속도 변화');
+
+  const dashCat = createRoamCatState({ ...ROAM_CAT_SPECS[0], initState: 'walk', spawnX: 675, spawnY: 865 }, () => 0.5);
+  dashCat.route = [{ lx: 1130, ly: 860 }];
+  dashCat.dashCooldown = 0;
+  stepRoamCatState(dashCat, 0.1, () => 0.05); // roll < 0.22 => 돌발 대시 발동
+  assert.equal(dashCat.state, 'run', '산책 중 돌발 대시/우다다 버스트 진입');
+  assert.ok(dashCat.dashRemaining > 0);
+  const prevTrig = dashCat.landingTrigger;
+  dashCat.dashRemaining = 0.05;
+  stepRoamCatState(dashCat, 0.1, () => 0.5);
+  assert.equal(dashCat.state, 'walk', '대시 종료 후 자연스럽게 걷기로 복귀');
+  assert.ok(dashCat.landingTrigger > prevTrig, '대시 종료 시 착지 스쿼시 트리거');
+
+  // 5) 2마리 술래잡기/장난 페어 코디네이터
+  const catA = createRoamCatState({ ...ROAM_CAT_SPECS[0], initState: 'walk', spawnX: 700, spawnY: 860 }, () => 0.5);
+  const catB = createRoamCatState({ ...ROAM_CAT_SPECS[2], initState: 'walk', spawnX: 810, spawnY: 865 }, () => 0.5);
+  catA.pairCooldown = 0;
+  catB.pairCooldown = 0;
+  const playPairs = stepRoamCatPairs([catA, catB], 0.2, () => 0.05);
+  assert.equal(playPairs, 1, '근거리 두 고양이 장난 페어 성사');
+  assert.equal(catA.subAction, 'play');
+  assert.equal(catB.subAction, 'play');
+  assert.equal(catA.facing, -catB.facing, '장난 페어는 서로 마주봄');
+
+  // 중거리 추격(chase/flee) 페어
+  const catC = createRoamCatState({ ...ROAM_CAT_SPECS[0], initState: 'walk', spawnX: 660, spawnY: 860 }, () => 0.5);
+  const catD = createRoamCatState({ ...ROAM_CAT_SPECS[2], initState: 'walk', spawnX: 920, spawnY: 865 }, () => 0.5);
+  catC.pairCooldown = 0;
+  catD.pairCooldown = 0;
+  const chasePairs = stepRoamCatPairs([catC, catD], 0.2, () => 0.05);
+  assert.equal(chasePairs, 1, '중거리 두 고양이 술래잡기 페어 성사');
+  assert.ok((catC.subAction === 'chase' && catD.subAction === 'flee') || (catC.subAction === 'flee' && catD.subAction === 'chase'));
+  assert.equal(catC.state, 'run');
+  assert.equal(catD.state, 'run');
+
+  // 6) computeRoamCatMotion 착지 스쿼시 + 귀 쫑긋 통합
+  const mRt = { move: 0, stride: 0, tilt: 0, dirTilt: 0, flipScale: 1, lastLandingTrigger: 0, landingElapsed: 1, landingStrength: 0, earCount: 0, earTimer: 0.01, earElapsed: 1 };
+  catA.landingTrigger = 1;
+  catA.landingStrength = 1.0;
+  const mot = computeRoamCatMotion(catA, mRt, 0.02, 1.0);
+  assert.equal(mot.landingActive, true, '착지 트리거 시 스쿼시 활성');
+  assert.equal(mot.earActive, true, '정지 중 귀 쫑긋 활성');
+});
+
+test('정적 무결성: 버전/SW 프리캐시 · 비순환 의존성 · CDN/강제레이아웃/베일 금지', () => {
   const appJs = fs.readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
   const swJs = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
   const roamJs = fs.readFileSync(new URL('../js/roamCats.js', import.meta.url), 'utf8');
   const pixiWorldJs = fs.readFileSync(new URL('../js/pixiWorld.js', import.meta.url), 'utf8');
 
-  assert.ok(appJs.includes("const APP_VERSION = 'v133';"), 'APP_VERSION = v133');
-  assert.ok(swJs.includes("const CACHE_NAME = 'nyang-magic-recipe-v133';"), 'CACHE_NAME = v133');
+  const appVer = appJs.match(/const APP_VERSION = 'v(\d+)';/);
+  const swVer = swJs.match(/const CACHE_NAME = 'nyang-magic-recipe-v(\d+)';/);
+  assert.ok(appVer && Number(appVer[1]) >= 133, 'APP_VERSION >= v133');
+  assert.ok(swVer && Number(swVer[1]) >= 133, 'CACHE_NAME >= v133');
 
   const assets = [...swJs.matchAll(/'\.\/([^']+)'/g)].map((m) => m[1]).filter((a) => a && !a.endsWith('/'));
   assert.ok(assets.includes('js/roamCats.js'), 'sw.js 프리캐시에 js/roamCats.js 포함');

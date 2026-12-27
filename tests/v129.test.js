@@ -112,8 +112,8 @@ test('v129 고양이 탭: 대표 스테이지·빠른 배치·가족 그리드·
 });
 
 test('v129 버전: APP_VERSION·SW 캐시·패치노트 동기화', () => {
-  assert.ok(appJs.includes("const APP_VERSION = 'v132'"));
-  assert.ok(swJs.includes("nyang-magic-recipe-v132-gpu"));
+  assert.ok(appJs.includes("const APP_VERSION = 'v133'"));
+  assert.ok(swJs.includes("nyang-magic-recipe-v133"));
   assert.ok(appJs.includes('대표 고양이'));
 });
 

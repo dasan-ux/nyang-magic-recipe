@@ -22,6 +22,10 @@ import {
   onPixiCatsContextLost, onPixiCatsContextRestored, getPixiCatsStatus,
   computeWorldViewBounds, isCatInViewBounds
 } from './pixiCats.js';
+import {
+  initRoamCats, updateRoamCats, destroyRoamCats,
+  onRoamCatsContextLost, onRoamCatsContextRestored, getRoamCatsStatus
+} from './roamCats.js';
 import { getWorldCatsSnapshot } from './worldCats.js';
 
 export const PIXI_VENDOR_SRC = './js/vendor/pixi.min.js';
@@ -536,7 +540,8 @@ function publishStatusGetter() {
           particleCount: status.particleCount,
           fps: status.fps,
           paused: status.paused,
-          cats: getPixiCatsStatus()
+          cats: getPixiCatsStatus(),
+          roam: getRoamCatsStatus()
         });
       }
     });
@@ -585,7 +590,8 @@ export function getPixiStatus() {
     particleCount: status.particleCount,
     fps: status.fps,
     paused: status.paused,
-    cats: getPixiCatsStatus()
+    cats: getPixiCatsStatus(),
+    roam: getRoamCatsStatus()
   });
 }
 
@@ -924,6 +930,7 @@ function buildScene(PIXI, app, vw, vh) {
   const nearC = mkLayer('near', PIXI_PARALLAX.near, 0.96);
   const groundFxC = mkLayer('groundFx', 1, 1);
   const catsGlowC = mkLayer('catsGlow', 1, 1);
+  const roamC = mkLayer('roam', 1, 1);
   const catsC = mkLayer('cats', 1, 1);
   const worldC = mkLayer('world', 1, 1);
   const fgC = mkLayer('fg', PIXI_PARALLAX.fg, 1.04);
@@ -937,6 +944,9 @@ function buildScene(PIXI, app, vw, vh) {
     getCatsSnapshot: getWorldCatsSnapshot
   });
   if (!catsOk) throw new Error('cats-init-failed');
+  try {
+    initRoamCats({ PIXI, roamLayer: roamC, glowLayer: catsGlowC });
+  } catch { /* roamCats 실패 시 조용히 무동작 */ }
 
   const small = Math.min(vw, vh) <= 480 || (typeof window !== 'undefined' && window.innerWidth <= 640);
   runtime.small = small;
@@ -2333,6 +2343,7 @@ function tick(ticker) {
     layoutLayer(L.near, cam, vw, vh);
     layoutLayer(L.groundFx, cam, vw, vh);
     layoutLayer(L.catsGlow, cam, vw, vh);
+    layoutLayer(L.roam, cam, vw, vh);
     layoutLayer(L.cats, cam, vw, vh);
     layoutLayer(L.world, cam, vw, vh);
     layoutLayer(L.fg, cam, vw, vh);
@@ -2372,6 +2383,18 @@ function tick(ticker) {
       campfire: runtime.campfire,
       openZones: runtime.openZones
     });
+    try {
+      updateRoamCats(dtMs, t, {
+        cam,
+        vw,
+        vh,
+        mood: runtime.mood,
+        weather: status.weather,
+        fxActive: runtime.emittersOn,
+        moodBlend: runtime.moodBlend,
+        paused: !(L.cats && L.cats.c && L.cats.c.visible)
+      });
+    } catch { /* roamCats 틱 오류 격리 */ }
     clipStatus.clippedWeather = runtime.clip.hits;
     clipStatus.clippedSoft = runtime.clip.softHits;
 
@@ -2406,6 +2429,7 @@ function applyFallback(reason) {
   status.fps = 0;
   runtime.reason = reason;
   try { onPixiCatsContextLost(); } catch { /* ignore */ }
+  try { onRoamCatsContextLost(); } catch { /* ignore */ }
   clearClipStatus();
   clearDomFallbackState();
   if (runtime.canvas) runtime.canvas.style.display = 'none';
@@ -2462,6 +2486,7 @@ function enterContextLost() {
   status.particleCount = 0;
   runtime.reason = 'context-lost';
   try { onPixiCatsContextLost(); } catch { /* ignore */ }
+  try { onRoamCatsContextLost(); } catch { /* ignore */ }
   clearClipStatus();
   clearDomFallbackState();
   try { if (runtime.app && runtime.app.ticker) runtime.app.ticker.stop(); } catch { /* ignore */ }
@@ -2479,6 +2504,7 @@ function onContextRestored() {
   status.backend = 'webgl';
   status.paused = !!(typeof document !== 'undefined' && document.hidden);
   onPixiCatsContextRestored();
+  try { onRoamCatsContextRestored(); } catch { /* ignore */ }
   const now = (typeof performance !== 'undefined' ? performance.now() : Date.now());
   runtime.lastTs = now;
   runtime.watchdog.lastTickAt = now;
@@ -2626,6 +2652,7 @@ async function startPixiApp(PIXI) {
   layoutLayer(runtime.layers.near, cam, vw, vh);
   layoutLayer(runtime.layers.groundFx, cam, vw, vh);
   layoutLayer(runtime.layers.catsGlow, cam, vw, vh);
+  layoutLayer(runtime.layers.roam, cam, vw, vh);
   layoutLayer(runtime.layers.cats, cam, vw, vh);
   layoutLayer(runtime.layers.world, cam, vw, vh);
   layoutLayer(runtime.layers.fg, cam, vw, vh);
@@ -2650,6 +2677,18 @@ async function startPixiApp(PIXI) {
     campfire: runtime.campfire,
     openZones: runtime.openZones
   });
+  try {
+    updateRoamCats(16.7, startNow / 1000, {
+      cam,
+      vw,
+      vh,
+      mood: runtime.mood,
+      weather: status.weather,
+      fxActive: runtime.emittersOn,
+      moodBlend: runtime.moodBlend,
+      paused: !(runtime.layers.cats && runtime.layers.cats.c && runtime.layers.cats.c.visible)
+    });
+  } catch { /* ignore */ }
   startWatchdog();
   checkPixiWatchdog(startNow);
 }
@@ -2730,6 +2769,7 @@ export function destroyPixiWorld() {
   stopWatchdog();
   teardownClipObservers();
   destroyPixiCats();
+  try { destroyRoamCats(); } catch { /* ignore */ }
   try { if (app && app.ticker) app.ticker.stop(); } catch { /* ignore */ }
   const canvas = runtime.canvas;
   if (canvas && canvas.parentNode) canvas.parentNode.removeChild(canvas);

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'nyang-magic-recipe-v132-gpu';
+const CACHE_NAME = 'nyang-magic-recipe-v133';
 // v115: UI 리스킨 1차 — 192px WebP 썸네일(assets/thumbs/ 수백 장)은 프리캐시에 넣지 않고 런타임 캐시(cache-first)로만 받아 초기 설치 용량을 유지한다. 구버전 캐시는 activate에서 삭제된다.
 const ASSETS = [
   './',
@@ -21,6 +21,7 @@ const ASSETS = [
   './js/weatherSky.js',
   './js/pixiWorld.js',
   './js/pixiCats.js',
+  './js/roamCats.js',
   './js/vendor/pixi.min.js',
   './js/catMotionMath.js',
   './js/catMotion.js',
@@ -279,6 +280,32 @@ const ASSETS = [
   './assets/zones/items/tent_tent_pro.webp',
   './assets/zones/items/tent_wall_basic.webp',
   './assets/zones/items/tent_wall_pro.webp',
+  './assets/roam/cat-orange-walk.svg',
+  './assets/roam/cat-orange-run.svg',
+  './assets/roam/cat-orange-sit.svg',
+  './assets/roam/cat-orange-sleep.svg',
+  './assets/roam/cat-grey-walk.svg',
+  './assets/roam/cat-grey-run.svg',
+  './assets/roam/cat-grey-sit.svg',
+  './assets/roam/cat-grey-sleep.svg',
+  './assets/roam/cat-cream-walk.svg',
+  './assets/roam/cat-cream-run.svg',
+  './assets/roam/cat-cream-sit.svg',
+  './assets/roam/cat-cream-sleep.svg',
+  './assets/roam/cat-tux-walk.svg',
+  './assets/roam/cat-tux-run.svg',
+  './assets/roam/cat-tux-sit.svg',
+  './assets/roam/cat-tux-sleep.svg',
+  './assets/roam/prop-lantern.svg',
+  './assets/roam/prop-bench.svg',
+  './assets/roam/prop-pond.svg',
+  './assets/roam/prop-tree.svg',
+  './assets/roam/prop-bush.svg',
+  './assets/roam/prop-fence.svg',
+  './assets/roam/prop-mushroom.svg',
+  './assets/roam/prop-basket.svg',
+  './assets/roam/prop-sign.svg',
+  './assets/roam/prop-pot.svg',
 ];
 
 const isCoreAsset = (a) => a === './' || a.endsWith('index.html') || a.endsWith('styles.css') || a.indexOf('js/') === 2;

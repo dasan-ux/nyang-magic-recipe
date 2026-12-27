@@ -208,9 +208,9 @@ test('폴백/미초기화 상태: pixiWorld · pixiCats · worldCats 스냅샷 �
   assert.deepEqual(getWorldCatsSnapshot(), []);
 });
 
-test('정적 무결성: sw.js(v132-gpu·프리캐시) · styles.css(GPU 모드 visibility) · CDN·강제레이아웃 금지', () => {
+test('정적 무결성: sw.js(v133·프리캐시) · styles.css(GPU 모드 visibility) · CDN·강제레이아웃 금지', () => {
   const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.ok(sw.includes("const CACHE_NAME = 'nyang-magic-recipe-v132-gpu';"));
+  assert.ok(sw.includes("const CACHE_NAME = 'nyang-magic-recipe-v133';"));
   const assets = [...sw.matchAll(/'\.\/([^']+)'/g)].map((m) => m[1]).filter((a) => a && !a.endsWith('/'));
   assert.ok(assets.includes('js/pixiCats.js'), 'sw.js 프리캐시에 js/pixiCats.js 포함');
   assert.ok(assets.includes('js/catMotionMath.js'), 'sw.js 프리캐시에 js/catMotionMath.js 포함');

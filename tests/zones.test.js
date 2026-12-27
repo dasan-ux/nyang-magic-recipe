@@ -508,7 +508,7 @@ test('v106 통합 자유 산책: 열린 존이 늘수록 마을과 이어진 산
   assert.equal(getCatZoneId(legacy, 'podo'), 'lab');
 });
 
-test('v106 내부 경계 정리: 열린 존은 마을과 맞닿은 변의 페더를 없앤 -open 배경을 쓰고, 잠긴 존·월드 모서리 안개는 유지', async () => {
+test('v106 내부 경계 정리: 열린 존은 마을과 맞닿은 변의 페더를 없앤 -open 배경을 쓰고, 잠긴 존·월드 모서리 안개는 유지', { skip: typeof Image === 'undefined' ? '브라우저 전용(Image/canvas) — node에서는 건너뜀' : false }, async () => {
   for (const id of ['lab', 'camp', 'karaoke', 'arcade']) {
     assert.ok(fs.existsSync(new URL(`../assets/zones/zone-${id}-open.webp`, import.meta.url)), `zone-${id}-open.webp`);
   }
@@ -547,7 +547,7 @@ test('v106 내부 경계 정리: 열린 존은 마을과 맞닿은 변의 페더
   assert.deepEqual(getSeamMistCorners({ unlockedZones: ['village', 'lab', 'tent', 'karaoke', 'arcade'] }), []);
 });
 
-test('v106 교차 보행: 신규 고양이·마스코트 8종의 walk_a ↔ walk_b가 대각선 교차 보행으로 갈린다', async () => {
+test('v106 교차 보행: 신규 고양이·마스코트 8종의 walk_a ↔ walk_b가 대각선 교차 보행으로 갈린다', { skip: typeof Image === 'undefined' ? '브라우저 전용(Image/canvas) — node에서는 건너뜀' : false }, async () => {
   const NAMES = ['podo', 'soli', 'melo', 'soda', 'mascot-lab', 'mascot-camp', 'mascot-karaoke', 'mascot-arcade'];
   const loadAlpha = async (src) => {
     const img = new Image(); img.src = '/' + src; await img.decode();

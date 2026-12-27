@@ -482,6 +482,8 @@ export function sanitizeLoadedState(parsed) {
       ? { ...parsed.arcadeHighScores }
       : {},
     arcadeSelectedCat: ownedCatsFinal.includes(parsed.arcadeSelectedCat) ? parsed.arcadeSelectedCat : ownedCatsFinal[0],
+    // v129: 대표 고양이 — 보유하지 않은/오염된 id는 보유 첫 고양이로 되돌린다
+    representativeCatId: ownedCatsFinal.includes(parsed.representativeCatId) ? parsed.representativeCatId : ownedCatsFinal[0],
     unlockedHiddenItems: Array.isArray(parsed.unlockedHiddenItems) ? parsed.unlockedHiddenItems : [],
     unlockedCoupons: Array.isArray(parsed.unlockedCoupons) ? parsed.unlockedCoupons : [],
     claimedAchievements: Array.isArray(parsed.claimedAchievements) ? parsed.claimedAchievements : [],
@@ -513,6 +515,13 @@ export function sanitizeLoadedState(parsed) {
   return state;
 }
 
+// v129: 대표 고양이 id (보유 목록에 없으면 첫 보유 고양이, 없으면 mochi)
+export function getRepresentativeCatId(state) {
+  const owned = Array.isArray(state?.ownedCats) ? state.ownedCats : [];
+  if (state?.representativeCatId && owned.includes(state.representativeCatId)) return state.representativeCatId;
+  return owned[0] || 'mochi';
+}
+
 export function createInitialState() {
   const now = Date.now();
   const base = {
@@ -524,6 +533,7 @@ export function createInitialState() {
     stars: 8,
     energy: 50,
     ownedCats: ['mochi'],
+    representativeCatId: 'mochi', // v129: 대표 고양이 (구세이브는 보유 첫 고양이로 안전 병합)
     catExp: { mochi: 0 },
     facilityLevels: createDefaultFacilityLevels(),
     photoAlbumMeta: createDefaultPhotoAlbumMeta(),

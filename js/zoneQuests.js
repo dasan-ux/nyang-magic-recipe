@@ -813,7 +813,7 @@ export function renderZoneQuestModal(state, modal = {}, ctx = {}) {
           <div class="zqm-hero">
             <div class="zqm-avatar-wrap" aria-hidden="true">
               <span class="zqm-avatar-ring"></span>
-              <img class="zqm-avatar" src="./${mascot.avatar}" alt="" draggable="false" decoding="sync" />
+              <img class="zqm-avatar" src="./${mascot.avatar}" alt="" draggable="false" decoding="async" />
               <span class="zqm-avatar-mark">${niconForEmoji(mascot.mark)}</span>
             </div>
             <div class="zqm-bubble">

@@ -365,6 +365,20 @@ function randomPointInArea(areaId, state) {
   return null;
 }
 
+// v129: 빠른 배치로 지정한 '선호 존' — 강제 배치가 아니라 산책 목적지 편향으로만 쓴다.
+// (v106 통합 자유 산책 유지: 70%는 선호 존으로, 나머지는 지금처럼 자유롭게)
+export const PREFERRED_ZONE_BIAS = 0.7;
+export function getPreferredZoneId(state, catId) {
+  const zoneId = state?.catZones?.[catId];
+  if (!zoneId || zoneId === 'village') return null;
+  return getRoamZoneIds(state).includes(zoneId) ? zoneId : null;
+}
+export function pickRoamDest(dests, preferredZoneId, rand = Math.random) {
+  if (!dests.length) return null;
+  if (preferredZoneId && dests.includes(preferredZoneId) && rand() < PREFERRED_ZONE_BIAS) return preferredZoneId;
+  return dests[Math.floor(rand() * dests.length)];
+}
+
 // 열린 구역 중 다른 곳으로 산책 여행을 떠난다 (마을 ⇄ 열린 존, 열린 존 ⇄ 다른 열린 존)
 function startRoamTravel(a, now, isNight) {
   const state = roamState;
@@ -375,7 +389,7 @@ function startRoamTravel(a, now, isNight) {
   const dests = ids.filter(id => id !== curArea);
   if (!dests.length) return false;
   // 밤에는 조금 더 가까이/늦게 움직이도록 목적지는 그대로, 확률만 조절
-  const dest = dests[Math.floor(Math.random() * dests.length)];
+  const dest = pickRoamDest(dests, getPreferredZoneId(state, a.catId));
   const target = randomPointInArea(dest, state);
   if (!target) return false;
   const path = planRoamPath(st.x, st.y, target.x, target.y, state);
@@ -546,7 +560,7 @@ function stepActor(a, dt, now, period) {
 // ─────────────────────────────────────────────────────────────
 // DOM
 // ─────────────────────────────────────────────────────────────
-function buildActorInner(catId, dispName, costume) {
+function buildActorInner(catId, dispName, costume, isRepresentative = false) {
   return `
     <div class="room-cat-shadow"></div>
     <div class="room-cat-body">
@@ -554,6 +568,7 @@ function buildActorInner(catId, dispName, costume) {
         ${render3DCatActorInner(catId, dispName, costume || 'none')}
       </div>
     </div>
+    ${isRepresentative ? `<div class="rep-cat-ribbon" aria-hidden="true"><span class="rep-cat-name">${escapeHtml(dispName)}</span></div>` : ''}
     <div class="cat-emote-pop"></div>
   `;
 }
@@ -577,7 +592,7 @@ function applyActorTransform(a) {
   }
 }
 
-function createActor(catId, cat, costume, dispName, idx, now) {
+function createActor(catId, cat, costume, dispName, idx, now, isRepresentative = false) {
   const el = document.createElement('div');
   el.className = 'room-cat-actor world-cat-actor state-idle';
   el.dataset.worldCatId = catId;
@@ -588,7 +603,8 @@ function createActor(catId, cat, costume, dispName, idx, now) {
   el.setAttribute('aria-label', `${dispName} 쓰다듬기`);
   el.title = `${dispName} 쓰다듬기`;
   el.style.width = `${BASE_CAT_W}px`;
-  el.innerHTML = buildActorInner(catId, dispName, costume);
+  el.innerHTML = buildActorInner(catId, dispName, costume, isRepresentative);
+  el.classList.toggle('is-representative', !!isRepresentative);
   decodePoseImages(el);
 
   // v106: 모든 고양이는 마을에서 출발해 열린 모든 존을 자유롭게 오간다
@@ -603,6 +619,8 @@ function createActor(catId, cat, costume, dispName, idx, now) {
 
   const a = {
     el,
+    catId,
+    isRepresentative: !!isRepresentative,
     st: {
       x: sx, y: sy, tx: sx, ty: sy,
       facing: idx % 2 === 0 ? 1 : -1,
@@ -629,11 +647,13 @@ function createActor(catId, cat, costume, dispName, idx, now) {
   return a;
 }
 
-function rebuildActor(a, cat, costume, dispName) {
+function rebuildActor(a, cat, costume, dispName, isRepresentative = false) {
   a.el.dataset.costume = costume || 'none';
   a.el.setAttribute('aria-label', `${dispName} 쓰다듬기`);
   a.el.title = `${dispName} 쓰다듬기`;
-  a.el.innerHTML = buildActorInner(a.el.dataset.worldCatId, dispName, costume);
+  a.el.innerHTML = buildActorInner(a.el.dataset.worldCatId, dispName, costume, isRepresentative);
+  a.el.classList.toggle('is-representative', !!isRepresentative);
+  a.isRepresentative = !!isRepresentative;
   a.costume = costume || 'none';
   a.name = dispName;
   a.flipEl = a.el.querySelector('.room-cat-flip');
@@ -669,13 +689,14 @@ function syncActors(app) {
     if (!cat) return;
     const costume = costumes[catId] || 'none';
     const dispName = getCatDisplayName(cat, app.state);
+    const isRep = app.state?.representativeCatId === catId;
     let a = actors.get(catId);
     if (!a) {
-      a = createActor(catId, cat, costume, dispName, idx, now);
+      a = createActor(catId, cat, costume, dispName, idx, now, isRep);
       actors.set(catId, a);
       layerEl.appendChild(a.el);
-    } else if (a.costume !== costume || a.name !== dispName) {
-      rebuildActor(a, cat, costume, dispName);
+    } else if (a.costume !== costume || a.name !== dispName || a.isRepresentative !== isRep) {
+      rebuildActor(a, cat, costume, dispName, isRep);
     } else if (!a.el.isConnected) {
       layerEl.appendChild(a.el);
     }

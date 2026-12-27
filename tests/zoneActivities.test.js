@@ -156,7 +156,12 @@ test('실험실: 조제 → 쿨타임/상한/재화 검사 → 즉시 사용(에
   assert.equal(use.ok, true);
   assert.equal(s.zoneDlc.inventory.potion_gold, POTION_INVENTORY_CAP - 1);
   assert.equal(getZoneDlcIncomeMultiplier(s, t), 2);
+  // v129: getIncomePerSec은 실제 현재 시각으로 버프 만료를 판정하므로, 고정 NOW가 과거가 되면
+  // 버프가 만료된 것으로 보여 시간폭탄이 된다 — 만료 시각을 실제 미래로 당겨 검증한다.
+  const savedEndsAt = (s.zoneDlc.buffs || []).map(b => b.endsAt);
+  for (const b of s.zoneDlc.buffs || []) b.endsAt = Date.now() + 600000;
   assert.ok(Math.abs(getIncomePerSec(s) - beforeCps * 2) <= 0.3, 'CPS ×2 반영');
+  (s.zoneDlc.buffs || []).forEach((b, i) => { b.endsAt = savedEndsAt[i]; });
   // 같은 효과가 켜져 있으면 중복 사용 불가
   const again = usePotion(s, 'potion_gold', t);
   assert.equal(again.ok, false);
@@ -192,6 +197,7 @@ test('실험실: 조제 → 쿨타임/상한/재화 검사 → 즉시 사용(에
   finishKaraoke(s, 10, t + 900000);
   // v100/v113: 노래방 S등급 첫 공연에서 도감 3종이 등록돼 +3% CPS가 함께 적용된다 → 2 × 1.8 × 1.03 = 3.708
   assert.equal(getZoneDlcIncomeMultiplier(s, t + 900000), 3.708);
+  for (const b of s.zoneDlc.buffs || []) b.endsAt = Date.now() + 600000; // 실제 시각 만료 판정과 맞춤
   assert.ok(Math.abs(getIncomePerSec(s) - beforeCps * 3.708) <= 0.5, 'CPS ×3.708 반영');
 
   // 재화 부족

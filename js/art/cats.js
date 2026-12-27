@@ -1246,7 +1246,7 @@ export function getCostumePoseAnchors(catId, poseSrc) {
 function renderPoseLayer(cls, pose, catId, costume, alt) {
   return `
     <div class="pose-layer ${cls}">
-      <img src="${pose.src}" alt="${alt}" class="pose-img" draggable="false" decoding="sync" />
+      <img src="${pose.src}" alt="${alt}" class="pose-img" draggable="false" decoding="async" />
       ${renderCostumeOverlay(costume, catId, pose.anchors)}
     </div>
   `;
@@ -1258,7 +1258,7 @@ export function render3DCatActorInner(catId, dispName, costume = 'none') {
   const set = POSE_SETS[catId];
   const sit = `
     <div class="pose-layer pose-sit">
-      <img src="${getCatImgPath(catId)}" alt="${dispName}" class="room-cat-img" draggable="false" decoding="sync" />
+      <img src="${getCatImgPath(catId)}" alt="${dispName}" class="room-cat-img" draggable="false" decoding="async" />
       ${renderCostumeOverlay(costume, catId)}
     </div>
   `;

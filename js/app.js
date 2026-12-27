@@ -125,7 +125,7 @@ import { ribbonTitle } from './viewChrome.js';
 import { nicon, niconForEmoji, iconText, hasNicon, hasEmojiIconText, iconTextHtml } from './icons.js';
 
 // ===== 앱 버전 · 패치 노트 (새 버전 배포 시 APP_VERSION과 sw.js CACHE_NAME을 함께 올려요) =====
-const APP_VERSION = 'v128';
+const APP_VERSION = 'v129';
 const APP_VERSION_STORAGE_KEY = 'nyang_seen_version';
 const NEWS_DATE_STORAGE_KEY = 'nyang_last_news_date';
 const GUESTBOOK_NICK_KEY = 'nyang_guestbook_nick_v1';
@@ -133,7 +133,9 @@ const GUESTBOOK_CAT_KEY = 'nyang_guestbook_cat_v1';
 const PHOTO_FRAME_KEY = 'nyang_photo_frame_v1';
 const PHOTO_MEMO_KEY = 'nyang_photo_memo_v1';
 const PATCH_NOTES = [
-  { icon: '✨', text: '하단 독 노래방 아이콘 대비·랭킹 메달 구분·의상실/오락실 모달 마감을 다듬었어요.' }
+  { icon: '🐾', text: '고양이 걷기·달리기 모션을 다듬어 프레임 깜빡임을 줄이고, 달리기는 갤럽처럼 통통 튀어요.' },
+  { icon: '🎀', text: '대표 고양이를 지정하면 마을에서 리본과 이름표로 표시돼요. 빠른 배치로 선호 산책 존도 정할 수 있어요.' },
+  { icon: '👗', text: '의상실에 보유만 보기 필터와 가족 그리드가 생겼어요.' }
 ];
 
 const { state: initialState, offlineReward: initialOffline } = loadState();
@@ -197,6 +199,9 @@ const app = {
   selectedDiaryCatId: null,
   diaryGeneratingCatId: null,
   selectedWardrobeCatId: null,
+  selectedStageCatId: null,   // v129: 대표 스테이지에서 보고 있는 고양이
+  quickPlaceZone: null,       // v129: 빠른 배치 모드 대상 존(null=꺼짐)
+  wardrobeOwnedOnly: false,   // v129: 의상실 보유만 보기
   showSnacks: false,
   snackTargetCatId: 'all',    // v109: 간식 모달에서 선택한 고양이('all' | catId)
   asmrMode: 'off',            // v109: 힐링 ASMR 모드(audio.asmrMode와 동기화 · localStorage 저장)
@@ -3968,6 +3973,10 @@ function mountArcadeIfNeeded() {
 function switchTab(newTab, extra = {}) {
   if (!TAB_ORDER.includes(newTab)) return;
 
+  // 빠른 배치 모드는 고양이 탭 안에서만 유지한다 — 다른 탭으로 떠나면 해제해
+  // 돌아왔을 때 그리드 탭이 배치로 오인되지 않게 한다(닫기 버튼도 switchTab 경유).
+  if (newTab !== 'cats') app.quickPlaceZone = null;
+
   if (newTab !== 'minigame' && app.activeArcadeId) {
     stopArcadeGame();
     app.activeArcadeId = null;
@@ -4053,6 +4062,7 @@ function goHomeScreen() {
   app.selectedFurnCat = null;
   app.selectedWardrobeCatId = null;
   app.selectedDiaryCatId = null;
+  app.quickPlaceZone = null; // 홈 복귀 시 빠른 배치 모드도 해제
   app.speechBubble = null;
   clearTimeout(app.speechTimer);
 
@@ -7023,6 +7033,70 @@ document.addEventListener('click', (e) => {
         app.selectedWardrobeCatId = app.selectedWardrobeCatId === btn.dataset.catId ? null : btn.dataset.catId;
         app.selectedDiaryCatId = null;
         app.previewCostumeId = null;
+        render();
+        return;
+
+      // v129: 대표 스테이지 선택 / 대표 지정 / 빠른 배치 / 의상 보유 필터
+      case 'select-stage-cat':
+        audio.pop();
+        app.selectedStageCatId = btn.dataset.catId;
+        render();
+        return;
+
+      case 'set-representative-cat': {
+        const catId = btn.dataset.catId;
+        if (!app.state.ownedCats.includes(catId)) return;
+        audio.chime();
+        app.state.representativeCatId = catId;
+        app.selectedStageCatId = catId;
+        const cat = CATS.find(c => c.id === catId);
+        saveState(app.state);
+        showToast(`${cat ? getCatDisplayName(cat, app.state) : '고양이'}가 대표 고양이가 됐어요! 마을에서 리본으로 표시돼요.`);
+        bounceCat(catId);
+        render();
+        return;
+      }
+
+      case 'toggle-quick-place': {
+        const zoneId = btn.dataset.zone;
+        if (zoneId !== 'village' && !isZoneUnlocked(app.state, zoneId)) {
+          audio.miss();
+          showToast('열린 존에만 빠른 배치할 수 있어요!');
+          return;
+        }
+        audio.pop();
+        app.quickPlaceZone = app.quickPlaceZone === zoneId ? null : zoneId;
+        render();
+        return;
+      }
+
+      case 'quick-place-cat': {
+        const catId = btn.dataset.catId;
+        const zoneId = app.quickPlaceZone;
+        if (!zoneId || !app.state.ownedCats.includes(catId)) return;
+        if (!app.state.catZones || typeof app.state.catZones !== 'object') app.state.catZones = {};
+        const cat = CATS.find(c => c.id === catId);
+        const name = cat ? getCatDisplayName(cat, app.state) : '고양이';
+        // 같은 존을 다시 누르면 선호 해제, 마을을 누르면 선호 없음으로 정리
+        if (zoneId === 'village' || app.state.catZones[catId] === zoneId) {
+          delete app.state.catZones[catId];
+          audio.pop();
+          showToast(`${name} 선호 산책 존을 해제했어요. 자유롭게 산책해요.`);
+        } else {
+          app.state.catZones[catId] = zoneId;
+          audio.chime();
+          const zone = getZoneById(zoneId);
+          showToast(`${name}는 이제 ${zone ? zone.name : zoneId}으로 더 자주 산책 가요!`);
+        }
+        app.selectedStageCatId = catId;
+        saveState(app.state);
+        render();
+        return;
+      }
+
+      case 'toggle-wardrobe-owned':
+        audio.pop();
+        app.wardrobeOwnedOnly = !app.wardrobeOwnedOnly;
         render();
         return;
 

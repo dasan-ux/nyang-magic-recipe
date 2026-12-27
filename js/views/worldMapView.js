@@ -117,7 +117,8 @@ function renderZoneBg(zone, unlocked = false, period = 'night') {
     : unlocked && ZONE_OPEN_BG[zone.id]
       ? ZONE_OPEN_BG[zone.id]
       : (!unlocked && day && ZONE_LOCKED_DAY_BG[zone.id]) || zone.bg;
-  // 배경은 주소 그대로의 RGBA WebP를 즉시(eager) 불러오고, 마운트 뒤 JS가 미리 decode()한다
+  // 배경은 decoding="sync" 게이트를 유지한다: async면 재렌더 때마다 디코드 완료 전 빈 배경이
+  // 먼저 그려졌다가 뒤늦게 나타나는 pop-in이 생긴다(포즈 이미지만 async로 가볍게 간다).
   return `<img class="zone-bg-img" data-period-kind="${day ? 'day' : 'dusk'}" src="./${src}" alt="" draggable="false" loading="eager" decoding="sync" fetchpriority="high" />`;
 }
 
@@ -136,7 +137,7 @@ function renderZoneMascotSvg(state, zone) {
   const m = zone.mascot;
   if (!m) return '';
   const poseLayer = (cls, pose) => `
-          <div class="pose-layer pose-${cls}"><img class="pose-img" src="${getZoneMascotPoseSrc(zone.id, pose)}" alt="" draggable="false" decoding="sync" /></div>`;
+          <div class="pose-layer pose-${cls}"><img class="pose-img" src="${getZoneMascotPoseSrc(zone.id, pose)}" alt="" draggable="false" decoding="async" /></div>`;
   return `
     <button type="button" class="room-cat-actor world-cat-actor zone-mascot state-idle" data-mascot-zone="${zone.id}" data-action="open-zone-quest" data-zone="${zone.id}" aria-label="${m.mark} ${m.name} 마스코트 스토리 열기">
       ${renderZoneQuestMascotBadge(state, zone.id)}
@@ -144,7 +145,7 @@ function renderZoneMascotSvg(state, zone) {
       <div class="room-cat-body">
         <div class="room-cat-flip">
           <div class="cat-3d-torso has-poses">
-            <div class="pose-layer pose-sit"><img class="room-cat-img zone-mascot-img" src="./${m.img}" alt="" draggable="false" decoding="sync" /></div>
+            <div class="pose-layer pose-sit"><img class="room-cat-img zone-mascot-img" src="./${m.img}" alt="" draggable="false" decoding="async" /></div>
             ${poseLayer('wink', 'wink')}
             ${poseLayer('walk-a', 'walk_a')}
             ${poseLayer('walk-b', 'walk_b')}
@@ -172,7 +173,7 @@ function renderZonePlacedItem(slot, opt) {
       <div class="zone-placed zone-placed-${slot.kind || 'facility'}${center ? ' is-center' : ''}"
            data-placed-slot="${slot.id}" data-placed-item="${opt.id}"
            style="left:${place.x}px; top:${place.y}px; width:${w}px; z-index:${z};">
-        <img class="zone-placed-img" src="./${art}" alt="${opt.name}" draggable="false" decoding="sync" />
+        <img class="zone-placed-img" src="./${art}" alt="${opt.name}" draggable="false" decoding="async" />
       </div>`;
 }
 
@@ -679,8 +680,8 @@ export function renderChristmasModal(state) {
       ${ribbonTitle('크리스마스 트리', { icon: nicon('tree'), cls: 'v125-ribbon-modal' })}
       <p class="xmas-head-desc">마을 크리스마스 트리 키우기</p>
       <div class="xmas-tree-wrap stage-${info.stage}">
-        <img src="${info.img}" alt="${info.name}" class="xmas-tree-img" draggable="false" decoding="sync" />
-        ${info.stage >= TREE_MAX_STAGE ? `<img src="./assets/christmas/poses/santany_wink.webp" alt="산타냥" class="xmas-tree-santa" draggable="false" decoding="sync" />` : ''}
+        <img src="${info.img}" alt="${info.name}" class="xmas-tree-img" draggable="false" decoding="async" />
+        ${info.stage >= TREE_MAX_STAGE ? `<img src="./assets/christmas/poses/santany_wink.webp" alt="산타냥" class="xmas-tree-santa" draggable="false" decoding="async" />` : ''}
       </div>
       <div class="xmas-stage-name">${info.name} <small>(${info.stage + 1}/${TREE_MAX_STAGE + 1}단계)</small></div>
       <p class="modal-desc xmas-desc">${info.desc}</p>
@@ -691,7 +692,7 @@ export function renderChristmasModal(state) {
         </button>` : ''}
       ${meet ? `
         <div class="xmas-santa">
-          <img src="./assets/christmas/santany.webp" alt="산타냥" class="xmas-santa-img" draggable="false" decoding="sync" />
+          <img src="./assets/christmas/santany.webp" alt="산타냥" class="xmas-santa-img" draggable="false" decoding="async" />
           <div class="xmas-santa-body">
             <p>선물 상자를 안은 <strong>산타냥</strong>이 찾아왔어요!</p>
             <button type="button" class="modal-primary-btn xmas-btn santa" data-action="christmas-meet-santa">${icon('gift')} 산타냥 맞이하기</button>
@@ -921,8 +922,8 @@ export function renderWorldMap(ctx) {
                 data-action="open-christmas" aria-label="크리스마스 트리 이벤트 열기">
           <span class="wm-xmas-pill ${meetNow ? 'rose' : 'amber'}">${meetNow ? `${nicon('santa-hat')} 산타냥 도착!` : `${nicon('tree')} 기간 한정`}</span>
           <div class="wm-xmas-art">
-            <img src="${ti.img}" alt="${ti.name}" class="wm-xmas-tree-img" draggable="false" decoding="sync" />
-            ${ti.stage >= TREE_MAX_STAGE ? `<img src="./assets/christmas/santany.webp" alt="산타냥" class="wm-xmas-cat-img" draggable="false" decoding="sync" />` : ''}
+            <img src="${ti.img}" alt="${ti.name}" class="wm-xmas-tree-img" draggable="false" decoding="async" />
+            ${ti.stage >= TREE_MAX_STAGE ? `<img src="./assets/christmas/santany.webp" alt="산타냥" class="wm-xmas-cat-img" draggable="false" decoding="async" />` : ''}
           </div>
           <div class="wm-spot-label">
             <strong>크리스마스 트리</strong>

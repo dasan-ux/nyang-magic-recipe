@@ -115,12 +115,12 @@ function allZonesOpen(state, override) {
 // ===== 1) 버전 · 프리캐시 · 낮 자산 등록 =====
 test('v127 버전·프리캐시: APP_VERSION·CACHE_NAME v127 · 패치노트 1줄 · 낮 자산 10종+icons.js 프리캐시 · 중복/누락 0 · mask-image 0 · iOS 불변', async () => {
   const appSrc = await (await fetch('./js/app.js?cb=v127ver')).text();
-  assert.ok(appSrc.includes("const APP_VERSION = 'v127';"), 'APP_VERSION = v127');
+  assert.ok(appSrc.includes("const APP_VERSION = 'v128';"), 'APP_VERSION = v127');
   assert.match(appSrc, /const PATCH_NOTES = \[\s*\{ icon: '[^']+', text: '[^']+' \}\s*\];/, '패치노트 1줄');
-  assert.ok(appSrc.includes('낮 시간대 4개 존 색온도 통일 및 UI 커스텀 아이콘 세트를 전면 적용했어요.'), 'v127 패치노트 문구');
+  assert.ok(appSrc.includes('하단 독 노래방 아이콘 대비·랭킹 메달 구분·의상실/오락실 모달 마감을 다듬었어요.'), 'v127 패치노트 문구');
 
   const sw = await (await fetch('./sw.js?cb=v127ver')).text();
-  assert.ok(sw.includes("const CACHE_NAME = 'nyang-magic-recipe-v127';"), 'CACHE_NAME = v127');
+  assert.ok(sw.includes("const CACHE_NAME = 'nyang-magic-recipe-v128';"), 'CACHE_NAME = v127');
   const need = [
     './js/icons.js',
     './assets/zones/zone-lab-day.webp', './assets/zones/zone-camp-day.webp',
@@ -384,7 +384,9 @@ test('v127 아이콘 세트: NYANG_ICONS 70종+ · 24×24 · 에스프레소 외
     'floppy', 'teddy', 'sign', 'acorn', 'bubble', 'guitar', 'music', 'camera', 'news', 'mail', 'pin',
     'check', 'close', 'search', 'potion', 'blossom', 'wave', 'leaf', 'mute', 'basket'
   ];
-  const palette = ['#FFF4DF', '#F4BC4D', '#EF7D68', '#8FB97A', '#88C2E6', '#C2A6DC', '#B88154'];
+  // v128: 메달 금속색(#F6C343·#C0CCD9·#B86F3E 등)과 mic 그릴 라벤더(#9F7EC8)를 팔레트에 포함
+  const palette = ['#FFF4DF', '#F4BC4D', '#EF7D68', '#8FB97A', '#88C2E6', '#C2A6DC', '#B88154',
+    '#9F7EC8', '#F6C343', '#FFF0A8', '#C0CCD9', '#E8EFF5', '#B86F3E', '#E0A073', '#6BA7D6'];
   assert.equal(NICON_STYLE.outline, '#4A2E20', '외곽선 에스프레소 갈색');
   for (const n of required) {
     assert.ok(hasNicon(n), '아이콘 ' + n);

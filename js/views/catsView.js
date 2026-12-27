@@ -18,10 +18,11 @@ function escapeHtml(str) {
     .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
 
-// v115: 옷장 카테고리 탭 아이콘 — 이모지 대신 라인 SVG(icon())로 통일
+// v128: 옷장 카테고리 탭 아이콘 — 라인 SVG(icon())에서 js/icons.js nyang-ico 세트로 통일
+//       (같은 화면의 쓰다듬기 하트·옷장 행거와 한 세트: 활·모자·리본·반짝이…)
 const WARDROBE_TAB_ICON = {
   all: 'sparkle', ribbon: 'ribbon', hat: 'hat', magic: 'wand', crown: 'crown',
-  flower: 'flower', glasses: 'glasses', neck: 'scarf', aura: 'aura', hidden: 'diamond'
+  flower: 'blossom', glasses: 'glasses', neck: 'scarf', aura: 'aura', hidden: 'diamond'
 };
 
 export function renderCatsView(ctx) {
@@ -104,17 +105,19 @@ export function renderCatsView(ctx) {
             </div>
           </div>
 
-          <div class="wardrobe-cat-tabs" role="tablist">
-            <button type="button" class="w-cat-tab ls-entry-pill" data-action="open-limited-shop">${icon('sparkle')} 오늘의 한정</button>
-            ${COSTUME_CATEGORIES.map(cc => `
-              <button type="button"
-                      class="w-cat-tab ${activeWardrobeCat === cc.id ? 'active' : ''}"
-                      data-action="select-wardrobe-cat"
-                      data-wcat="${cc.id}">
-                <span class="w-cat-tab-ico" aria-hidden="true">${icon(WARDROBE_TAB_ICON[cc.id] || 'sparkle')}</span>
-                <span>${cc.label}</span>
-              </button>
-            `).join('')}
+          <div class="wardrobe-cat-tabs-wrap">
+            <div class="wardrobe-cat-tabs" role="tablist">
+              <button type="button" class="w-cat-tab ls-entry-pill" data-action="open-limited-shop"><span class="w-cat-tab-ico" aria-hidden="true">${nicon('sparkle')}</span> 오늘의 한정</button>
+              ${COSTUME_CATEGORIES.map(cc => `
+                <button type="button"
+                        class="w-cat-tab ${activeWardrobeCat === cc.id ? 'active' : ''}"
+                        data-action="select-wardrobe-cat"
+                        data-wcat="${cc.id}">
+                  <span class="w-cat-tab-ico" aria-hidden="true">${nicon(WARDROBE_TAB_ICON[cc.id] || 'sparkle')}</span>
+                  <span>${cc.label}</span>
+                </button>
+              `).join('')}
+            </div>
           </div>
 
           <div class="wardrobe-grid">
@@ -318,7 +321,7 @@ export function renderCatsView(ctx) {
             ${nicon('hanger')} 옷장
           </button>
           <button type="button" class="mini-btn outline ${isDiaryOpen ? 'active-outline' : ''}" data-action="toggle-diary" data-cat-id="${cat.id}">
-            일기장
+            ${nicon('notebook')} 일기장
           </button>
         </div>
         ${wardrobeHtml}

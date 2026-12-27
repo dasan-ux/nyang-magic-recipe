@@ -16127,7 +16127,7 @@ button, [role="button"],
 .zone-dock-btn .zone-dock-ico .zone-dock-art { display: flex; align-items: center; justify-content: center; }
 .zone-dock-btn .zone-dock-ico .zone-dock-art .nyang-ico {
   width: 27px; height: 27px; display: block; vertical-align: middle;
-  filter: drop-shadow(0 1px 2px rgba(16, 10, 6, 0.5));
+  filter: drop-shadow(0 0 1px rgba(255, 248, 235, 0.65)) drop-shadow(0 1px 1px rgba(42, 24, 14, 0.45));
 }
 .zone-dock-btn .zone-tab-lock .nyang-ico { width: 13px; height: 13px; display: block; }
 .sw-update-banner .nyang-ico { width: 15px; height: 15px; }
@@ -16138,3 +16138,72 @@ button, [role="button"],
 @media (max-width: 380px) {
   .zone-dock-btn .zone-dock-ico .zone-dock-art .nyang-ico { width: 21px; height: 21px; }
 }
+
+/* ==========================================================================
+   v128 — 전문가 비평 반영 마이크로 폴리시
+   · 오락실 로비 '출전 고양이' 한 줄 정리 · 카드 조작 힌트 말줄임 일관
+   · 오락실 랭킹 하단 페이드(10위 행 하드 컷 제거)
+   · 의상실 카테고리 탭 우측 페이드 + nyang-ico 통일 · 일기장 아이콘 정렬
+   ========================================================================== */
+
+/* 1) 오락실 로비 — '출전 고양이 · 탭하여 / 변경' 고아 줄바꿈 제거:
+      첫 줄 '출전 고양이', 둘째 줄 [고양이 이름 + 탭하여 변경 칩] */
+.acp-text small { white-space: nowrap; }
+.acp-name-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.acp-name-row strong { min-width: 0; }
+.acp-switch-hint {
+  flex: 0 0 auto;
+  font-size: 8.5px;
+  font-weight: 800;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+  padding: 1px 5px;
+  border-radius: 7px;
+  background: var(--amber-soft, #FFF3D6);
+  color: #8C590D;
+  border: 1px solid #EED49B;
+}
+
+/* 2) 카드 조작 힌트 말줄임 규칙 — 3장 모두 동일(힌트가 남은 폭을 차지하고 줄어들며 … 표시) */
+.arcade-card .ac-ctrl {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.arcade-card .ac-best { flex: 0 0 auto; }
+
+/* 3) 오락실 랭킹 — 스티키 푸터 바로 위 10위 행 하드 컷 제거.
+      페이드 바탕을 모달 카드 하단 그라데이션 실제 색(#F4E7CE)에 맞춰 흰 띠가 남지 않게. */
+.modal-card.arcade-rank-card.is-scrollable .ar-body-wrap::after {
+  height: 28px;
+  background: linear-gradient(to top, #F4E7CE 0%, #F4E7CE 30%, rgba(244, 231, 206, 0.92) 55%, rgba(244, 231, 206, 0) 100%);
+}
+
+/* 4) 의상실 카테고리 탭 — 우측 28px 페이드 오버레이(07/08 탭과 동일한 ::after 그라데이션) */
+.wardrobe-cat-tabs-wrap { position: relative; min-width: 0; }
+.wardrobe-cat-tabs-wrap::after {
+  content: '';
+  position: absolute;
+  top: 0; right: 0; bottom: 4px;
+  width: 28px;
+  border-radius: 0 9px 9px 0;
+  pointer-events: none;
+  background: linear-gradient(to left, #FBF8F0 0%, rgba(251, 248, 240, 0.88) 45%, rgba(251, 248, 240, 0) 100%);
+}
+.wardrobe-cat-tabs-wrap .wardrobe-cat-tabs { padding-right: 28px; scroll-padding-inline: 14px; }
+.w-cat-tab-ico { flex: 0 0 auto; }
+.w-cat-tab-ico .nyang-ico { width: 14px; height: 14px; display: block; }
+.w-cat-tab.active .w-cat-tab-ico .nyang-ico {
+  filter: drop-shadow(0 0 1px rgba(255, 246, 220, 0.6));
+}
+
+/* 5) 의상실 3버튼(쓰다듬기 하트 · 옷장 행거 · 일기장 노트) 아이콘 정렬 */
+.cat-card-actions .mini-btn .nyang-ico { width: 15px; height: 15px; vertical-align: -0.24em; }

@@ -125,7 +125,7 @@ import { ribbonTitle } from './viewChrome.js';
 import { nicon, niconForEmoji, iconText, hasNicon, hasEmojiIconText, iconTextHtml } from './icons.js';
 
 // ===== 앱 버전 · 패치 노트 (새 버전 배포 시 APP_VERSION과 sw.js CACHE_NAME을 함께 올려요) =====
-const APP_VERSION = 'v127';
+const APP_VERSION = 'v128';
 const APP_VERSION_STORAGE_KEY = 'nyang_seen_version';
 const NEWS_DATE_STORAGE_KEY = 'nyang_last_news_date';
 const GUESTBOOK_NICK_KEY = 'nyang_guestbook_nick_v1';
@@ -133,7 +133,7 @@ const GUESTBOOK_CAT_KEY = 'nyang_guestbook_cat_v1';
 const PHOTO_FRAME_KEY = 'nyang_photo_frame_v1';
 const PHOTO_MEMO_KEY = 'nyang_photo_memo_v1';
 const PATCH_NOTES = [
-  { icon: '🎨', text: '낮 시간대 4개 존 색온도 통일 및 UI 커스텀 아이콘 세트를 전면 적용했어요.' }
+  { icon: '✨', text: '하단 독 노래방 아이콘 대비·랭킹 메달 구분·의상실/오락실 모달 마감을 다듬었어요.' }
 ];
 
 const { state: initialState, offlineReward: initialOffline } = loadState();

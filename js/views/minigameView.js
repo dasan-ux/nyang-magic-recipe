@@ -90,8 +90,11 @@ export function renderMinigameView(ctx) {
         <button type="button" class="arcade-cat-picker" data-action="cycle-arcade-player-cat" title="터치하여 출전 고양이 변경">
           <img src="${getCatImgPath(playerCat.id)}" alt="${playerCatName}" class="acp-img" />
           <div class="acp-text">
-            <small>출전 고양이 ${ownedIds.length > 1 ? '· 탭하여 변경' : ''}</small>
-            <strong>${playerCatName}</strong>
+            <small>출전 고양이</small>
+            <span class="acp-name-row">
+              <strong>${playerCatName}</strong>
+              ${ownedIds.length > 1 ? '<span class="acp-switch-hint">탭하여 변경</span>' : ''}
+            </span>
           </div>
         </button>
 

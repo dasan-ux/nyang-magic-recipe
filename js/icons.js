@@ -22,12 +22,21 @@ const C = {
   wood: '#B88154',
   woodLight: '#D9B48A',
   peach: '#FFD9A0',
-  silver: '#DDE5ED',
-  bronze: '#C98A5E',
+  silver: '#C0CCD9',
+  bronze: '#B86F3E',
   mint: '#9ED9C0',
   pink: '#F6A9A0',
   slate: '#5B5670',
-  white: '#FFFFFF'
+  white: '#FFFFFF',
+  // v128: 독/메달 대비·구분 폴리시 전용 색
+  lavDark: '#9F7EC8',      // mic 그릴 선 — 크림 캡슐 위에서도 보이는 따뜻한 라벤더
+  medalGold: '#F6C343',    // 1위 금 — 선명한 따뜻한 금색
+  medalGoldHi: '#FFF0A8',  // 1위 금 하이라이트(별)
+  medalSilver: '#C0CCD9',  // 2위 은 — 크림 카드 위에서도 뚜렷한 쿨 실버
+  medalSilverHi: '#E8EFF5',// 2위 은 하이라이트(별)
+  medalBronze: '#B86F3E',  // 3위 동 — 채도·명도차 뚜렷한 구리동
+  medalBronzeHi: '#E0A073',// 3위 동 하이라이트(별)
+  ribbonBlue: '#6BA7D6'    // 메달 리본 3종 공통 맑은 하늘/로열 블루
 };
 
 // ---- 공용 SVG 조각 (모두 같은 외곽선 규칙을 쓴다) ----
@@ -164,9 +173,13 @@ export const NYANG_ICONS = {
     P('M12 1.4l3 1-3 1.2V1.4z', C.coral, 1.4)
   ].join(''),
   mic: [
-    R(9.2, 2.8, 5.6, 10.4, 2.8, C.lav),
-    L('M9.6 6.2h4.8M9.6 9h4.8', 1.4),
-    L('M5.6 11.2a6.4 6.4 0 0 0 12.8 0M12 17.6v3.4M8.4 21h7.2', 2.1)
+    // v128: 캡슐을 크림으로 올려 어두운 독 배경에서도 4~5:1 대비 · 그릴 선은 따뜻한 라벤더
+    R(9.2, 2.8, 5.6, 10.4, 2.8, C.cream),
+    L('M9.6 6.2h4.8M9.6 9h4.8', 1.4, C.lavDark),
+    dot(12, 3.9, 0.9, C.lavDark),
+    // 크래들·스탠드는 크림 언더 스트로크 + 에스프레소 선 — 밝은 탭·어두운 독 양쪽에서 또렷
+    L('M5.6 11.2a6.4 6.4 0 0 0 12.8 0M12 17.6v3.4M8.4 21h7.2', 3.8, C.cream),
+    L('M5.6 11.2a6.4 6.4 0 0 0 12.8 0M12 17.6v3.4M8.4 21h7.2', 2.0)
   ].join(''),
   gamepad: [
     P('M7 8.2h10a4.5 4.5 0 0 1 4.4 5.6l-.7 2.6a2.6 2.6 0 0 1-4.6 1.2l-1.8-1.9H9.7l-1.8 1.9a2.6 2.6 0 0 1-4.6-1.2l-.7-2.6A4.5 4.5 0 0 1 7 8.2z', C.sky),
@@ -212,23 +225,25 @@ export const NYANG_ICONS = {
     R(7.6, 17.8, 8.8, 3.2, 1.2, C.wood),
     P('M12 5.6l.8 1.7 1.8.2-1.3 1.2.3 1.8-1.6-.9-1.6.9.3-1.8-1.3-1.2 1.8-.2.8-1.7z', C.cream, 1.2)
   ].join(''),
+  // v128: 1·2·3위 메달 — 리본 3종을 맑은 블루(#6BA7D6)로 통일하고,
+  //       원판 전체를 금속색으로 채워(안쪽 크림 원 제거) 26px에서도 금·은·동이 0.5초에 구분되게.
   'medal-gold': [
-    P('M7.6 2.4L12 8l4.4-5.6H7.6z', C.coral),
-    Ci(12, 14.6, 6.6, C.gold),
-    Ci(12, 14.6, 3.9, C.cream),
-    P('M12 12.4l.8 1.7 1.8.2-1.3 1.2.3 1.8-1.6-.9-1.6.9.3-1.8-1.3-1.2 1.8-.2.8-1.7z', C.gold, 1.2)
+    P('M7.6 2.4L12 8l4.4-5.6H7.6z', C.ribbonBlue),
+    L('M9.7 3.7L12 6.7l2.3-3', 1.2, C.cream),
+    Ci(12, 14.6, 6.6, C.medalGold),
+    `<path d="M12 11.5l1.15 2.45 2.6.3-1.9 1.75.5 2.6L12 17.25 9.65 18.6l.5-2.6-1.9-1.75 2.6-.3L12 11.5z" fill="${C.medalGoldHi}" stroke="${INK}" stroke-width="1.05" stroke-linejoin="round"/>`
   ].join(''),
   'medal-silver': [
-    P('M7.6 2.4L12 8l4.4-5.6H7.6z', C.sky),
-    Ci(12, 14.6, 6.6, C.silver),
-    Ci(12, 14.6, 3.9, C.cream),
-    P('M12 12.4l.8 1.7 1.8.2-1.3 1.2.3 1.8-1.6-.9-1.6.9.3-1.8-1.3-1.2 1.8-.2.8-1.7z', C.silver, 1.2)
+    P('M7.6 2.4L12 8l4.4-5.6H7.6z', C.ribbonBlue),
+    L('M9.7 3.7L12 6.7l2.3-3', 1.2, C.cream),
+    Ci(12, 14.6, 6.6, C.medalSilver),
+    `<path d="M12 11.5l1.15 2.45 2.6.3-1.9 1.75.5 2.6L12 17.25 9.65 18.6l.5-2.6-1.9-1.75 2.6-.3L12 11.5z" fill="${C.medalSilverHi}" stroke="${INK}" stroke-width="1.05" stroke-linejoin="round"/>`
   ].join(''),
   'medal-bronze': [
-    P('M7.6 2.4L12 8l4.4-5.6H7.6z', C.sage),
-    Ci(12, 14.6, 6.6, C.bronze),
-    Ci(12, 14.6, 3.9, C.cream),
-    P('M12 12.4l.8 1.7 1.8.2-1.3 1.2.3 1.8-1.6-.9-1.6.9.3-1.8-1.3-1.2 1.8-.2.8-1.7z', C.bronze, 1.2)
+    P('M7.6 2.4L12 8l4.4-5.6H7.6z', C.ribbonBlue),
+    L('M9.7 3.7L12 6.7l2.3-3', 1.2, C.cream),
+    Ci(12, 14.6, 6.6, C.medalBronze),
+    `<path d="M12 11.5l1.15 2.45 2.6.3-1.9 1.75.5 2.6L12 17.25 9.65 18.6l.5-2.6-1.9-1.75 2.6-.3L12 11.5z" fill="${C.medalBronzeHi}" stroke="${INK}" stroke-width="1.05" stroke-linejoin="round"/>`
   ].join(''),
   'medal-ribbon': [
     P('M8.2 2.4L12 8.2l3.8-5.8H8.2z', C.lav),
@@ -412,6 +427,39 @@ export const NYANG_ICONS = {
     Ci(7, 18.2, 2.4, C.coral),
     Ci(15, 16.4, 2.4, C.coral)
   ].join(''),
+  // ===== 의상실 카테고리 탭 (v128: 라인 SVG → nyang-ico 통일) =====
+  hat: [
+    El(12, 16.6, 8.8, 2.9, C.gold),
+    P('M6.8 16c0-5.2 2.2-8.4 5.2-8.4s5.2 3.2 5.2 8.4H6.8z', C.cream),
+    L('M7.2 13.4h9.6', 1.8, C.coral)
+  ].join(''),
+  wand: [
+    P('M3.4 20.6l9.2-9.2 1.8 1.8-9.2 9.2z', C.wood),
+    P('M17.4 2.8l1.25 2.55 2.55 1.25-2.55 1.25L17.4 10.4l-1.25-2.55L13.6 6.6l2.55-1.25L17.4 2.8z', C.gold, 1.3),
+    dot(19.4, 14.6, 1.1, C.coral), dot(14.6, 18.6, 0.9, C.sky)
+  ].join(''),
+  glasses: [
+    Ci(7, 13.6, 3.6, C.cream),
+    Ci(17, 13.6, 3.6, C.cream),
+    L('M10.6 13.6h2.8M3.4 12.8L5.4 8.6M20.6 12.8L18.6 8.6', 1.9),
+    L('M5.6 12.4c.4-.8 1-1.3 1.8-1.5M15.6 12.4c.4-.8 1-1.3 1.8-1.5', 1.2, C.sky)
+  ].join(''),
+  scarf: [
+    P('M5 7.6c2.6 1.6 11.4 1.6 14 0l-1.2 4.8c-2.4 1.4-9.2 1.4-11.6 0L5 7.6z', C.coral),
+    P('M14.2 12.6l.9 5.6 2.5-.6-.8-5.2z', C.coral),
+    L('M8.4 9.4h7.2', 1.5, C.cream),
+    L('M15.1 19.2l-.4 1.8M17.4 18.6l-.3 1.8', 1.5, C.cream)
+  ].join(''),
+  aura: [
+    Ci(12, 12, 3.5, C.gold),
+    L('M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.4 5.4l2.1 2.1M16.5 16.5l2.1 2.1M18.6 5.4l-2.1 2.1M7.5 16.5l-2.1 2.1', 2.1, C.lavDark),
+    dot(12, 12, 1.1, C.cream)
+  ].join(''),
+  diamond: [
+    P('M7.4 4.2h9.2l4 5.4L12 20.2 3.4 9.6l4-5.4z', C.sky),
+    L('M3.7 9.6h16.6M12 20.2L9.4 9.6 12 4.2l2.6 5.4L12 20.2z', 1.5),
+    P('M9.4 6.4l1.3-1.2', 'none', 1.4, C.cream)
+  ].join(''),
   mute: [
     P('M4 9.4h3.4L12 5.6v12.8L7.4 14.6H4V9.4z', C.cream),
     L('M15.4 9.6l4.8 4.8M20.2 9.6l-4.8 4.8', 2)
@@ -485,7 +533,8 @@ export const EMOJI_ICON = {
   '🔍': 'search', '🧚': 'sparkle', '👾': 'joystick', '💡': 'sparkle', '🎧': 'music', '🙌': 'pet',
   '🎨': 'sparkle', '😿': 'cat', '🛋': 'sofa', '🧰': 'gift', '🛍': 'gift', '💃': 'music', '🕺': 'music',
   '🎣': 'fish', '🌸': 'blossom', '🌊': 'wave', '🍁': 'leaf', '☂': 'rain', '🌂': 'rain',
-  '🔇': 'mute', '🧺': 'basket'
+  '🔇': 'mute', '🧺': 'basket',
+  '👒': 'hat', '🧙': 'wand', '👓': 'glasses', '🧣': 'scarf', '💎': 'diamond'
 };
 
 // 매핑 키를 긴 순서(변형 선택자 포함)대로 정렬한 정규식용 목록
@@ -557,5 +606,10 @@ export function listNiconNames() {
 export const NICON_STYLE = {
   outline: INK,
   strokeWidth: 1.8,
-  palette: { cream: C.cream, gold: C.gold, coral: C.coral, sage: C.sage, sky: C.sky, lavender: C.lav, wood: C.wood }
+  palette: {
+    cream: C.cream, gold: C.gold, coral: C.coral, sage: C.sage, sky: C.sky, lavender: C.lav, wood: C.wood,
+    lavenderDark: C.lavDark, medalGold: C.medalGold, medalGoldHi: C.medalGoldHi,
+    medalSilver: C.medalSilver, medalSilverHi: C.medalSilverHi,
+    medalBronze: C.medalBronze, medalBronzeHi: C.medalBronzeHi, ribbonBlue: C.ribbonBlue
+  }
 };

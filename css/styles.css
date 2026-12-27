@@ -8667,6 +8667,13 @@ body.room-split-open .decor-inline-panel .snack-drawer-header .drawer-head-right
   animation: catEmoteBounce 2.4s ease-in-out infinite;
 }
 
+/* v129: 식빵 포즈(state-loaf) — 제자리 앉기 포즈 위에 catMotion 이 납작한 식빵 숨쉬기 곡선을 입힌다 */
+.room-cat-actor.state-loaf .has-poses > .pose-sit { opacity: 1; z-index: 3; }
+.room-cat-actor.state-loaf .cat-emote-pop {
+  font-size: 14px;
+}
+.world-cat-actor.state-loaf { will-change: transform; }
+
 @keyframes catEmoteBounce {
   0%, 100% { transform: translateY(0) scale(1); }
   50% { transform: translateY(-3px) scale(1.1); }

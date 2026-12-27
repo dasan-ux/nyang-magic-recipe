@@ -1,4 +1,5 @@
 // ===== v118: PixiJS WebGL 월드 환경·파티클 레이어 (1단계) =====
+// ===== v129: 5단 GPU 레이어 아키텍처 + PixiJS v8 ParticleContainer 풀 + 배경 디테일 고도화 =====
 // - 기존 DOM 월드/카메라(#worldViewport · #worldCanvas · worldCam)와 같은 좌표계로 동기화되는
 //   투명 WebGL 캔버스를 #worldViewport 위(z-index 3, pointer-events: none)에 얹는다.
 // - 클릭·드래그·고양이 쓰담·랜드마크 상호작용은 전부 기존 DOM 이 그대로 담당한다(캔버스는 이벤트를 받지 않음).
@@ -6,16 +7,25 @@
 // - 로드 실패 · WebGL 미지원 · 컨텍스트 로스트 · prefers-reduced-motion: reduce 에서는
 //   기존 DOM/CSS 연출로 무중단 폴백한다(빈 화면·콘솔 에러 없음).
 // - 활성화된 동안에는 html.pixi-world-active 클래스로 CSS 중복 파티클(.world-weather-fx 의 입자)을 숨긴다.
-// - 상태는 window.__nyangPixi 로 읽기 전용 노출: { active, backend, weather, particleCount, fps, paused }
+// - 상태는 window.__nyangPixi 로 읽기 전용 노출: { active, backend, weather, particleCount, fps, paused, layers, particlePool, fxStats }
 //
-// 좌표계 메모(2단계 고양이 액터 작업 참고):
+// v129 5단 GPU 레이어 (앞 → 뒤 렌더 순서: bgLayer → worldLayer → fxLayer → particleLayer → weather → DOM hudLayer):
+//   1) bgLayer      — 원경 구름 그림자(far 0.12) · 햇살 빛줄기/부유 먼지(mid 0.25) · 별/반딧불(near 0.45). 필터 미적용
+//   2) worldLayer   — 연못 수면 파문·바람 꽃잎/잎사귀·발자국·가마솥 김·모닥불 연기·빗물 파문·먼지(일반 혼합)
+//   3) fxLayer      — 가마솥/모닥불/오락실 네온/랜턴 글로우 + 마법 스파클·불티·쓰담 반짝이·반딧불 (가산 혼합 발광 전용,
+//                     고정 filterArea 로 경계 고정 — 무거운 풀스크린 필터는 쓰지 않는 초경량 가짜 블룸)
+//   4) particleLayer— PixiJS v8 ParticleContainer + Particle 오브젝트 풀(GpuParticlePool) 2종(발광 add / 일반 soft).
+//                     고정 boundsArea 로 매 프레임 bounds 재계산을 막는다
+//   5) hudLayer     — 기존 HTML/CSS HUD·버튼·모달이 그대로 담당(DOM)
+//
+// 좌표계 메모:
 //   월드 캔버스 4840x3220 · .world-scale 이 WORLD_RENDER_SCALE(0.84) 로 합성
 //   화면 = (vw/2, vh/2) + (world - cam.x/y) * cam.scale  (applyWorldCamera 와 동일)
-//   world 레이어 컨테이너: scale = cam.scale, position = (vw/2 - cam.x*cam.scale, vh/2 - cam.y*cam.scale) → 1:1 일치
+//   world/fx/particle 레이어 컨테이너: scale = cam.scale, position = (vw/2 - cam.x*cam.scale, vh/2 - cam.y*cam.scale) → 1:1 일치
 //   패럴랙스 레이어: position = vw/2 - cam.x*cam.scale*k, scale = cam.scale*zoomK (k = 0.12 / 0.25 / 0.45)
 
 import { getWeatherFxState } from './weatherSky.js';
-import { ZONES } from './zones.js';
+import { ZONES, VILLAGE_X, VILLAGE_Y, TOTAL_WORLD_WIDTH, TOTAL_WORLD_HEIGHT } from './zones.js';
 
 export const PIXI_VENDOR_SRC = './js/vendor/pixi.min.js';
 export const PIXI_MOUNT_ID = 'pixiWorldMount';
@@ -49,6 +59,64 @@ export const PIXI_EMITTERS = Object.freeze({
   cauldron: Object.freeze({ x: 2420, y: 1866 }),
   campfire: Object.freeze({ x: 930, y: 1976 })
 });
+
+// ===== v129: 5단 GPU 레이어 아키텍처 상수 =====
+export const PIXI_LAYER_NAMES = Object.freeze(['bgLayer', 'worldLayer', 'fxLayer', 'particleLayer', 'hudLayer']);
+export const PIXI_LAYER_KEYS = Object.freeze(['bg', 'world', 'fx', 'particle', 'hud']);
+// particleLayer 의 ParticleContainer 가 매 프레임 계산하지 않도록 고정하는 월드 경계
+// (v8 ParticleContainer.boundsArea — 지정 시 bounds 재계산을 건너뛴다)
+export const PIXI_PARTICLE_BOUNDS = Object.freeze({ x: 0, y: 0, w: TOTAL_WORLD_WIDTH, h: TOTAL_WORLD_HEIGHT });
+// fxLayer 에 고정으로 지정하는 filterArea (월드 좌표 경계 — 필터는 걸지 않고 경계만 고정)
+export const PIXI_FX_FILTER_AREA = Object.freeze({ x: 0, y: 0, w: TOTAL_WORLD_WIDTH, h: TOTAL_WORLD_HEIGHT });
+// PixiJS v8.24 ParticleContainer 의 동적 속성 — v8.24 에서 scale·anchor 는 `vertex` 버퍼에 들어가므로
+// 위치(position)·크기(vertex)·색/알파(color)만 동적으로 올리고, 회전(rotation)은 쓰지 않는다(정적 버퍼 최소화)
+export const PIXI_DYNAMIC_PROPERTIES = Object.freeze({ position: true, vertex: true, color: true, rotation: false });
+// GPU 파티클 풀 기본 용량 — 소형 화면(≤480px)은 62%, iOS/Safari 는 72% 로 줄여 GPU 메모리 보호
+export const PIXI_GPU_POOL = Object.freeze({
+  glow: 300, soft: 160,
+  glowSmall: 190, softSmall: 100,
+  glowIOS: 216, softIOS: 116,
+  glowIOSSmall: 140, softIOSSmall: 76
+});
+// 초경량 가짜 블룸용 발광 스프라이트 정의 (전부 가산(add) 혼합 — 월드 좌표)
+//  · cauldron  : 가마솥 보라/금빛 마법 글로우 펄스
+//  · campfire  : 모닥불 주황 글로우 일렁임(캠핑장 해금 시)
+//  · arcadeNeon: 게임존 오픈 시 시안/마젠타/보라 네온 호흡
+//  · lanterns  : 밤/노을 창호·랜턴 따뜻한 빛
+const ARCADE_X = VILLAGE_X;
+const ARCADE_Y = VILLAGE_Y + 1260 - 280; // 1960
+export const PIXI_FX_GLOWS = Object.freeze({
+  cauldron: Object.freeze([
+    Object.freeze({ id: 'cauldron-aura', x: PIXI_EMITTERS.cauldron.x, y: PIXI_EMITTERS.cauldron.y - 24, size: 540, tint: 0xa77bff, alpha: 0.4, speed: 1.55, phase: 0 }),
+    Object.freeze({ id: 'cauldron-core', x: PIXI_EMITTERS.cauldron.x, y: PIXI_EMITTERS.cauldron.y - 42, size: 240, tint: 0xffe08a, alpha: 0.46, speed: 2.3, phase: 1.3 })
+  ]),
+  campfire: Object.freeze([
+    Object.freeze({ id: 'campfire-aura', x: PIXI_EMITTERS.campfire.x, y: PIXI_EMITTERS.campfire.y - 16, size: 430, tint: 0xff9440, alpha: 0.56, speed: 8.2, phase: 0 }),
+    Object.freeze({ id: 'campfire-core', x: PIXI_EMITTERS.campfire.x, y: PIXI_EMITTERS.campfire.y - 26, size: 190, tint: 0xffe28a, alpha: 0.6, speed: 11.4, phase: 0.7 })
+  ]),
+  arcadeNeon: Object.freeze([
+    // 게임존 배경 아트의 오락기 3대 위치(존 로컬 약 1150·1465·1610, 700)에 맞춘 네온 호흡
+    Object.freeze({ id: 'neon-cyan', x: ARCADE_X + 1150, y: ARCADE_Y + 700, size: 310, tint: 0x62e8ff, alpha: 0.52, speed: 2.4, phase: 0 }),
+    Object.freeze({ id: 'neon-magenta', x: ARCADE_X + 1465, y: ARCADE_Y + 695, size: 330, tint: 0xff6ad5, alpha: 0.52, speed: 2.4, phase: 2.1 }),
+    Object.freeze({ id: 'neon-violet', x: ARCADE_X + 1610, y: ARCADE_Y + 685, size: 330, tint: 0xb98cff, alpha: 0.48, speed: 2.4, phase: 4.2 })
+  ]),
+  lanterns: Object.freeze([
+    Object.freeze({ id: 'lamp-room-l', x: VILLAGE_X + 782, y: VILLAGE_Y + 494, size: 175, tint: 0xffc36a, alpha: 0.34, speed: 1.4, phase: 0.2 }),
+    Object.freeze({ id: 'lamp-room-r', x: VILLAGE_X + 1018, y: VILLAGE_Y + 494, size: 175, tint: 0xffc36a, alpha: 0.34, speed: 1.4, phase: 1.9 }),
+    Object.freeze({ id: 'lamp-cats', x: VILLAGE_X + 380, y: VILLAGE_Y + 562, size: 150, tint: 0xffcf7a, alpha: 0.28, speed: 1.7, phase: 0.9 }),
+    Object.freeze({ id: 'lamp-arcade-l', x: VILLAGE_X + 1330, y: VILLAGE_Y + 566, size: 150, tint: 0xffcf7a, alpha: 0.28, speed: 1.6, phase: 2.6 }),
+    Object.freeze({ id: 'lamp-arcade-r', x: VILLAGE_X + 1510, y: VILLAGE_Y + 566, size: 150, tint: 0xffcf7a, alpha: 0.28, speed: 1.6, phase: 3.8 }),
+    Object.freeze({ id: 'lamp-guest', x: VILLAGE_X + 1410, y: VILLAGE_Y + 325, size: 125, tint: 0xffd08a, alpha: 0.26, speed: 2.0, phase: 1.1 }),
+    Object.freeze({ id: 'lamp-path-l', x: VILLAGE_X + 560, y: VILLAGE_Y + 870, size: 130, tint: 0xffc36a, alpha: 0.24, speed: 1.9, phase: 0.4 }),
+    Object.freeze({ id: 'lamp-path-r', x: VILLAGE_X + 1240, y: VILLAGE_Y + 870, size: 130, tint: 0xffc36a, alpha: 0.24, speed: 1.9, phase: 2.9 })
+  ])
+});
+// v129: 실내 역마스크가 적용되는 새 연출까지 포함한 목록 (기존 PIXI_CLIP_LAYERS 는 v119 테스트 호환 위해 그대로 유지)
+export const PIXI_CLIP_LAYERS_V129 = Object.freeze(['weather', 'mid', 'near', 'ripples', 'windPetals', 'pondGlints', 'fireflies', 'fx', 'particle']);
+// 힐링 연못 — 마을 로컬 (300, 405) + VILLAGE_X/Y 오프셋, 타원 수면 rx·ry (월드 좌표)
+export const POND = Object.freeze({ x: VILLAGE_X + 300, y: VILLAGE_Y + 405, rx: 116, ry: 86 });
+// 탭 복귀 시 dt 스파이크 방지 상한 (초)
+export const PIXI_MAX_FRAME_DT = 0.05;
 
 // ===== 순수 헬퍼 (테스트에서 바로 검증) =====
 
@@ -200,6 +268,217 @@ export function layerPointToScreen(layer, x, y) {
   return { x: layer.c.x + x * s, y: layer.c.y + y * s };
 }
 
+// ===== v129: 순수 헬퍼 (GPU 레이어·연못·글로우·ParticleContainer 풀) =====
+// 연못 타원 안의 무작위 점(수면 파문·윤슬 위치). rand 는 0~1 난수 함수
+export function computePondPoint(rand = Math.random, pond = POND, minR = 0, maxR = 0.82) {
+  const r0 = Math.max(0, Math.min(1, Number(minR) || 0));
+  const r1 = Math.max(r0, Math.min(1, Number(maxR) || 0.82));
+  const rr = Math.sqrt(r0 * r0 + (Number(rand()) || 0) * (r1 * r1 - r0 * r0));
+  const a = (Number(rand()) || 0) * Math.PI * 2;
+  return { x: pond.x + Math.cos(a) * pond.rx * rr, y: pond.y + Math.sin(a) * pond.ry * rr };
+}
+
+// 글로우 펄스(가짜 블룸) — 사인파 호흡. alpha 는 0 이상으로 클램프
+export function computeGlowPulse(t, glow) {
+  const s = Math.sin((Number(t) || 0) * ((glow && glow.speed) || 1.5) + ((glow && glow.phase) || 0));
+  const base = (glow && Number(glow.alpha)) || 0.3;
+  return { alpha: Math.max(0, base * (0.62 + 0.38 * s)), scale: 0.94 + 0.08 * s };
+}
+
+// 연못 윤슬 반짝임 색 — 낮: 은빛/백색 · 노을: 금빛 · 밤: 달빛
+export function computePondGlintTint(mood = 'day', weather = 'clear') {
+  if (weather === 'rain' || weather === 'snow') return 0xdfe9ff;
+  if (weather === 'night' || mood === 'night') return 0xbcd4ff;
+  if (weather === 'sunset' || mood === 'sunset') return 0xffd27a;
+  if (mood === 'morning') return 0xfff2cc;
+  return 0xf2fbff;
+}
+
+// 밤/노을 창호·랜턴 발광 세기 — 밤 1, 노을 0.8, 흐림·비·눈 0.42, 아침 0.22, 맑은 낮 0
+export function computeLanternFactor(mood = 'day', weather = 'clear') {
+  const w = weather || 'clear';
+  const m = mood || 'day';
+  if (w === 'night' || m === 'night') return 1;
+  if (w === 'sunset' || m === 'sunset') return 0.8;
+  if (w === 'rain' || w === 'snow' || w === 'cloudy') return 0.42;
+  if (m === 'morning') return 0.22;
+  return 0;
+}
+
+// GPU 파티클 풀 용량 계산 — 소형 화면·iOS/Safari 에서 낮춘다
+export function computeGpuPoolCapacities({ small = false, isIOS = false, isSafari = false } = {}) {
+  const iosLike = !!(isIOS || isSafari);
+  const glow = small ? (iosLike ? PIXI_GPU_POOL.glowIOSSmall : PIXI_GPU_POOL.glowSmall) : (iosLike ? PIXI_GPU_POOL.glowIOS : PIXI_GPU_POOL.glow);
+  const soft = small ? (iosLike ? PIXI_GPU_POOL.softIOSSmall : PIXI_GPU_POOL.softSmall) : (iosLike ? PIXI_GPU_POOL.softIOS : PIXI_GPU_POOL.soft);
+  return Object.freeze({ glow, soft, small, iosLike });
+}
+
+// 부모 레이어(월드 변환) 안에서 패럴랙스 자식(near 0.45/0.96 등)이 화면상 같은 위치에 오도록 하는 로컬 변환
+// 화면 = parent.x + (local.x + p.x*local.scale) * parent.scale 이 direct 패럴랙스 변환과 같아진다
+export function computeParallaxChildTransform(cam, vw, vh, panK, zoomK, parentPanK = 1, parentZoomK = 1) {
+  const s = (cam && Number.isFinite(cam.scale) && cam.scale > 0) ? cam.scale : 1;
+  const parent = computeLayerTransform(cam, vw, vh, parentPanK, parentZoomK);
+  const child = computeLayerTransform(cam, vw, vh, panK, zoomK);
+  const ps = s * (parentZoomK || 1);
+  return { x: (child.x - parent.x) / ps, y: (child.y - parent.y) / ps, scale: (zoomK || 1) / (parentZoomK || 1) };
+}
+
+// v129: PixiJS v8 ParticleContainer + Particle 오브젝트 풀
+//  - 풀을 미리 할당(capacity 고정)하고, 수명이 끝난 Particle 슬롯을 재사용한다(GC 스파이크 최소화).
+//  - 모든 Particle 은 컨테이너에 한 번만 addParticle 되고, 죽은 슬롯은 alpha=0 으로 렌더에서 빠진다.
+//  - v8.24 파티클 속성: texture · anchorX/anchorY · x/y · scaleX/scaleY · rotation · tint · alpha
+//    (scale 은 `vertex` 버퍼에 들어가므로 dynamicProperties.vertex = true 여야 매 프레임 갱신된다)
+//  - Pixi 미지원/구버전에서는 생성 시 Error → 호출부가 기존 Sprite 폴백을 유지한다.
+export class GpuParticlePool {
+  constructor({ PIXI, texture, parent = null, capacity = 256, blendMode = 'add', bounds = PIXI_PARTICLE_BOUNDS, label = 'gpuParticlePool' } = {}) {
+    if (!PIXI || typeof PIXI.ParticleContainer !== 'function' || typeof PIXI.Particle !== 'function') {
+      throw new Error('GpuParticlePool requires PixiJS v8 ParticleContainer/Particle');
+    }
+    this.PIXI = PIXI;
+    this.label = label;
+    this.blendMode = blendMode;
+    this.texture = texture || null;
+    this.texSize = Math.max(1, (texture && texture.width) || 128);
+    this.capacity = Math.max(1, Math.round(Number(capacity) || 1));
+    const container = new PIXI.ParticleContainer({ dynamicProperties: { ...PIXI_DYNAMIC_PROPERTIES }, roundPixels: false });
+    container.label = label;
+    container.eventMode = 'none';
+    if (container.interactiveChildren !== undefined) container.interactiveChildren = false;
+    container.blendMode = blendMode;
+    this.boundsArea = null;
+    if (bounds && typeof PIXI.Rectangle === 'function') {
+      this.boundsArea = new PIXI.Rectangle(bounds.x, bounds.y, bounds.w, bounds.h);
+      container.boundsArea = this.boundsArea;
+    }
+    if (texture) container.texture = texture;
+    this.container = container;
+    this.slots = [];
+    this.particles = [];
+    for (let i = 0; i < this.capacity; i++) {
+      const p = new PIXI.Particle({
+        texture: texture || null, anchorX: 0.5, anchorY: 0.5,
+        x: 0, y: 0, scaleX: 0, scaleY: 0, rotation: 0, tint: 0xffffff, alpha: 0
+      });
+      container.addParticle(p);
+      this.particles.push(p);
+      this.slots.push({ p, alive: false, age: 0, life: 1, x: 0, y: 0, vx: 0, vy: 0, size: 10, grow: 0.6, alpha: 1, tint: 0xffffff, sway: 0, swf: 1, ph: 0, gravity: 0, drag: 0, twinkle: false, fadeIn: true });
+    }
+    this._cursor = 0;
+    this.activeCount = 0;
+    this.stats = { capacity: this.capacity, created: this.capacity, recycled: 0, totalEmitted: 0, dropped: 0, clipped: 0, updates: 0 };
+    if (parent) parent.addChild(container);
+  }
+
+  // 빈 슬롯을 원형 커서로 찾는다 — 없으면 null(새로 할당하지 않고 drop)
+  acquire() {
+    for (let k = 0; k < this.capacity; k++) {
+      const i = (this._cursor + k) % this.capacity;
+      const s = this.slots[i];
+      if (!s.alive) {
+        this._cursor = (i + 1) % this.capacity;
+        s.alive = true;
+        s.age = 0;
+        this.activeCount += 1;
+        this.stats.recycled += 1;
+        return s;
+      }
+    }
+    return null;
+  }
+
+  // 파티클 1개 방출 — 성공하면 슬롯, 가득 차면 null
+  emit(fields = {}) {
+    const s = this.acquire();
+    if (!s) { this.stats.dropped += 1; return null; }
+    Object.assign(s, { vx: 0, vy: 0, size: 10, grow: 0.6, alpha: 0.9, tint: 0xffffff, sway: 0, swf: 1, ph: 0, gravity: 0, drag: 0, twinkle: false, fadeIn: true }, fields);
+    s.age = 0;
+    s.alive = true;
+    s.life = Math.max(0.05, Number(s.life) || 1);
+    const p = s.p;
+    const sc = s.size / this.texSize;
+    p.x = s.x; p.y = s.y; p.scaleX = sc; p.scaleY = sc;
+    p.rotation = Number(s.rot) || 0;
+    p.tint = s.tint;
+    p.alpha = 0;
+    this.stats.totalEmitted += 1;
+    return s;
+  }
+
+  // 모든 활성 슬롯 갱신 · 수명 종료 시 반납(alpha=0). isClipped(sx, sy, r) 면 실내 등에서 숨김
+  update(dt, opts = {}) {
+    const d = Math.max(0, Math.min(PIXI_MAX_FRAME_DT, Number(dt) || 0));
+    const isClipped = typeof opts.isClipped === 'function' ? opts.isClipped : null;
+    const alphaScale = Number.isFinite(opts.alphaScale) ? opts.alphaScale : 1;
+    let clipped = 0;
+    for (let i = 0; i < this.capacity; i++) {
+      const s = this.slots[i];
+      if (!s.alive) continue;
+      s.age += d;
+      const k = s.age / s.life;
+      if (k >= 1) {
+        s.alive = false;
+        s.p.alpha = 0;
+        this.activeCount = Math.max(0, this.activeCount - 1);
+        continue;
+      }
+      if (s.drag) { const dd = Math.exp(-s.drag * d); s.vx *= dd; s.vy *= dd; }
+      if (s.gravity) s.vy += s.gravity * d;
+      s.x += s.vx * d;
+      s.y += s.vy * d;
+      const sx = s.x + (s.sway ? Math.sin(s.age * s.swf + s.ph) * s.sway : 0);
+      const sy = s.y;
+      const size = s.size * (0.45 + (Number.isFinite(s.grow) ? s.grow : 0.6) * k);
+      const sc = size / this.texSize;
+      const p = s.p;
+      p.x = sx; p.y = sy; p.scaleX = sc; p.scaleY = sc;
+      let fade;
+      if (s.fadeIn === false) fade = Math.pow(1 - k, 1.3);
+      else fade = k < 0.14 ? k / 0.14 : Math.pow((1 - k) / 0.86, 1.05);
+      let tw = 1;
+      if (s.twinkle) tw = 0.55 + 0.45 * Math.sin(s.age * 10 + s.ph);
+      let a = Math.max(0, Math.min(1, s.alpha * fade * tw * alphaScale));
+      if (isClipped && a > 0 && isClipped(sx, sy, size * 0.5)) { a = 0; clipped += 1; }
+      p.alpha = a;
+    }
+    this.stats.clipped = clipped;
+    this.stats.updates += 1;
+    return clipped;
+  }
+
+  clear() {
+    for (const s of this.slots) {
+      if (s.alive) { s.alive = false; s.p.alpha = 0; }
+    }
+    this.activeCount = 0;
+    this.stats.clipped = 0;
+  }
+
+  snapshot() {
+    const a = this.boundsArea;
+    return Object.freeze({
+      label: this.label,
+      capacity: this.capacity,
+      active: this.activeCount,
+      free: this.capacity - this.activeCount,
+      created: this.stats.created,
+      recycled: this.stats.recycled,
+      totalEmitted: this.stats.totalEmitted,
+      dropped: this.stats.dropped,
+      clipped: this.stats.clipped,
+      blendMode: this.blendMode,
+      isParticleContainer: true,
+      boundsArea: a ? Object.freeze({ x: a.x, y: a.y, w: a.width, h: a.height }) : null
+    });
+  }
+
+  destroy() {
+    try { this.container.destroy({ children: true, texture: false }); } catch { /* ignore */ }
+    this.slots = [];
+    this.particles = [];
+    this.activeCount = 0;
+  }
+}
+
 // ===== 상태 (읽기 전용 노출) =====
 const status = {
   active: false,
@@ -245,7 +524,10 @@ const runtime = {
   fpsTime: 0,
   countTimer: 0,
   scriptPromise: null,
-  spawn: { steam: 0, spark: 0, smoke: 0, ember: 0, ripple: 0 },
+  spawn: { steam: 0, spark: 0, smoke: 0, ember: 0, ripple: 0, magic: 0, petal: 0, pondRing: 0 },
+  // v129: GPU 파티클 풀(glow=add / soft=normal) · 잔디/연못 잔디 통계
+  gpu: { glow: null, soft: null },
+  resumeGuard: false,
   // v122: rev(레이아웃 변경 리비전) · signature(마지막 캐시 키) · reads/skippedFrames(캐시 통계)
   clip: { active: false, rects: [], hits: 0, softHits: 0, rev: 0, signature: '', reads: 0, skippedFrames: 0, domReads: 0, observers: null },
   device: null,
@@ -261,11 +543,69 @@ export function onPixiTick(fn) {
   return () => tickListeners.delete(fn);
 }
 
+function snapshotParticlePool() {
+  const g = runtime.gpu;
+  if (!g || !g.glow) return Object.freeze({ glow: null, soft: null });
+  return Object.freeze({ glow: g.glow.snapshot(), soft: g.soft ? g.soft.snapshot() : null });
+}
+
+function countAlive(pool) {
+  if (!Array.isArray(pool)) return 0;
+  let n = 0;
+  for (const p of pool) if (p && p.alive) n += 1;
+  return n;
+}
+
+function snapshotFxStats() {
+  const S = runtime.scene;
+  const L = runtime.layers;
+  const G = runtime.gpu;
+  const layerNames = L ? PIXI_LAYER_NAMES.filter((n) => !!L[n]) : [];
+  if (!S) {
+    return Object.freeze({ layerNames: Object.freeze(layerNames), glows: 0, pondRings: 0, pondGlints: 0, windPetals: 0, paws: 0, gpuGlow: 0, gpuSoft: 0 });
+  }
+  const glows = S.glows || {};
+  let glowCount = 0;
+  for (const k of ['cauldron', 'campfire', 'neon', 'lanterns']) {
+    for (const e of (glows[k] || [])) if (e.sp && e.sp.visible && e.sp.alpha > 0) glowCount += 1;
+  }
+  let glints = 0;
+  for (const g of (S.pondGlints || [])) if (g.sp && g.sp.visible && g.sp.alpha > 0) glints += 1;
+  return Object.freeze({
+    layerNames: Object.freeze(layerNames),
+    glows: glowCount,
+    cauldronGlows: (glows.cauldron || []).filter((e) => e.sp && e.sp.visible).length,
+    campfireGlows: (glows.campfire || []).filter((e) => e.sp && e.sp.visible).length,
+    neonGlows: (glows.neon || []).filter((e) => e.sp && e.sp.visible).length,
+    lanternGlows: (glows.lanterns || []).filter((e) => e.sp && e.sp.visible).length,
+    pondRings: countAlive(S.pondRings),
+    pondGlints: glints,
+    windPetals: countAlive(S.windPetals),
+    paws: countAlive(S.paws),
+    gpuGlow: G && G.glow ? G.glow.activeCount : 0,
+    gpuSoft: G && G.soft ? G.soft.activeCount : 0
+  });
+}
+
+function layerSummary() {
+  const L = runtime.layers;
+  const names = L ? PIXI_LAYER_NAMES.filter((n) => !!L[n]) : [];
+  return Object.freeze({
+    names: PIXI_LAYER_NAMES,
+    active: Object.freeze(names),
+    bg: !!(L && L.bgLayer),
+    world: !!(L && L.worldLayer),
+    fx: !!(L && L.fxLayer),
+    particle: !!(L && L.particleLayer),
+    hud: true
+  });
+}
+
 function publishStatusGetter() {
   if (typeof window === 'undefined') return;
   try {
     const desc = Object.getOwnPropertyDescriptor(window, '__nyangPixi');
-    if (desc && typeof desc.get === 'function') return;
+    if (desc && typeof desc.get === 'function' && desc.get.__v129) return;
     Object.defineProperty(window, '__nyangPixi', {
       configurable: true,
       enumerable: true,
@@ -276,7 +616,10 @@ function publishStatusGetter() {
           weather: status.weather,
           particleCount: status.particleCount,
           fps: status.fps,
-          paused: status.paused
+          paused: status.paused,
+          layers: layerSummary(),
+          particlePool: snapshotParticlePool(),
+          fxStats: snapshotFxStats()
         });
       }
     });
@@ -324,9 +667,16 @@ export function getPixiStatus() {
     weather: status.weather,
     particleCount: status.particleCount,
     fps: status.fps,
-    paused: status.paused
+    paused: status.paused,
+    layers: layerSummary(),
+    particlePool: snapshotParticlePool(),
+    fxStats: snapshotFxStats()
   });
 }
+
+// v129: GPU 파티클 풀·발광 통계 읽기 전용 스냅샷
+export function getPixiFxStats() { return snapshotFxStats(); }
+export function getPixiParticlePoolStats() { return snapshotParticlePool(); }
 
 // v122: 클립 rect 캐시 통계 (읽기 전용) — 가만히 있을 때 reads 가 늘지 않으면 프레임마다 DOM rect 를 안 읽는 것
 export function getPixiClipCacheStats() {
@@ -364,12 +714,23 @@ export function getPixiLayerSnapshot() {
   const L = runtime.layers;
   if (!L) return null;
   const pick = (l) => (l && l.c ? { x: l.c.x, y: l.c.y, scale: l.c.scale.x } : null);
+  const fa = runtime.layers && runtime.layers.fxLayer && runtime.layers.fxLayer.c ? runtime.layers.fxLayer.c.filterArea : null;
   return {
     far: pick(L.far),
     mid: pick(L.mid),
     near: pick(L.near),
     world: pick(L.world),
     weather: pick(L.weather),
+    // v129: 5단 GPU 레이어 참조 (hudLayer 는 DOM)
+    bgLayer: pick(L.bgLayer),
+    worldLayer: pick(L.worldLayer),
+    fxLayer: pick(L.fxLayer),
+    particleLayer: pick(L.particleLayer),
+    fxNear: pick(L.fxNear),
+    hudLayer: L.hudLayer ? { dom: !!L.hudLayer.dom, label: L.hudLayer.label } : null,
+    layerNames: [...PIXI_LAYER_NAMES],
+    filterArea: fa ? { x: fa.x, y: fa.y, w: fa.width, h: fa.height } : null,
+    particleBounds: L.particleLayer && L.particleLayer.c && L.particleLayer.c.children ? L.particleLayer.c.children.map((c) => (c.boundsArea ? { label: c.label, x: c.boundsArea.x, y: c.boundsArea.y, w: c.boundsArea.width, h: c.boundsArea.height } : null)).filter(Boolean) : [],
     vw: runtime.vw,
     vh: runtime.vh,
     bounds: runtime.bounds ? {
@@ -503,7 +864,19 @@ function buildTextures(PIXI) {
     g.fillRect(0, 0, w, h);
     g.restore();
   }));
-  return { soft, ray, streak, ring, sparkle, petal };
+  // v129: 고양이 발자국(질주 잔상) — 발바닥 패드 + 발가락 4개
+  const paw = PIXI.Texture.from(makeCanvas(64, 64, (g, w, h) => {
+    g.fillStyle = 'rgba(255,255,255,0.95)';
+    g.beginPath();
+    g.ellipse(32, 41, 14, 11, 0, 0, Math.PI * 2);
+    g.fill();
+    for (const [tx, ty, r] of [[15, 27, 6.4], [26, 17, 6.8], [38, 17, 6.8], [49, 27, 6.4]]) {
+      g.beginPath();
+      g.ellipse(tx, ty, r * 0.82, r, 0, 0, Math.PI * 2);
+      g.fill();
+    }
+  }));
+  return { soft, ray, streak, ring, sparkle, petal, paw };
 }
 
 function mkSprite(PIXI, tex, parent, opts = {}) {
@@ -535,20 +908,60 @@ function buildScene(PIXI, app, vw, vh) {
   stage.eventMode = 'none';
   if (stage.interactiveChildren !== undefined) stage.interactiveChildren = false;
 
-  const layers = {};
-  const mkLayer = (name, panK, zoomK, fixed = false) => {
+  // v129: 5단 GPU 레이어 — 앞(위)에서 뒤(아래) 순서: bgLayer → worldLayer → fxLayer → particleLayer → weather → DOM hudLayer
+  const mkRoot = (label) => {
     const c = new PIXI.Container();
+    c.label = label;
     c.eventMode = 'none';
     if (c.interactiveChildren !== undefined) c.interactiveChildren = false;
     stage.addChild(c);
-    layers[name] = { c, panK, zoomK, fixed };
     return c;
   };
-  const farC = mkLayer('far', PIXI_PARALLAX.far, 0.8);
-  const midC = mkLayer('mid', PIXI_PARALLAX.mid, 0.88);
-  const nearC = mkLayer('near', PIXI_PARALLAX.near, 0.96);
-  const worldC = mkLayer('world', 1, 1);
-  const weatherC = mkLayer('weather', 1, 1, true);
+  const bgRoot = mkRoot('bgLayer');
+  const worldC = mkRoot('worldLayer');
+  const fxC = mkRoot('fxLayer');
+  const particleC = mkRoot('particleLayer');
+  const weatherC = mkRoot('weatherLayer');
+  // fxLayer: 고정 filterArea(월드 경계). 무거운 필터는 걸지 않는다(초경량 가짜 블룸)
+  try {
+    if (typeof PIXI.Rectangle === 'function') {
+      fxC.filterArea = new PIXI.Rectangle(PIXI_FX_FILTER_AREA.x, PIXI_FX_FILTER_AREA.y, PIXI_FX_FILTER_AREA.w, PIXI_FX_FILTER_AREA.h);
+    }
+  } catch { /* filterArea 미지원 버전은 경계만 생략 */ }
+
+  const mkSub = (parent) => {
+    const c = new PIXI.Container();
+    c.eventMode = 'none';
+    if (c.interactiveChildren !== undefined) c.interactiveChildren = false;
+    parent.addChild(c);
+    return c;
+  };
+  const farC = mkSub(bgRoot);
+  const midC = mkSub(bgRoot);
+  const nearC = mkSub(bgRoot);
+  // fxLayer 내부 반딧불 서브컨테이너 — near 패럴랙스(0.45/0.96)를 fxLayer 월드 변환 기준 로컬 변환으로 환산해 구동
+  const fxNearC = mkSub(fxC);
+
+  const worldLayerObj = { c: worldC, panK: 1, zoomK: 1, role: 'world', label: 'worldLayer' };
+  const fxLayerObj = { c: fxC, panK: 1, zoomK: 1, role: 'fx', label: 'fxLayer' };
+  const particleLayerObj = { c: particleC, panK: 1, zoomK: 1, role: 'particle', label: 'particleLayer' };
+  const layers = {
+    // 5단 레이어
+    bgLayer: { c: bgRoot, panK: 0, zoomK: 1, fixed: true, role: 'bg', label: 'bgLayer' },
+    worldLayer: worldLayerObj,
+    fxLayer: fxLayerObj,
+    particleLayer: particleLayerObj,
+    hudLayer: { c: null, dom: true, role: 'hud', label: 'hudLayer' },
+    // 하위 호환(기존 far/mid/near/world/weather 이름) + 내부 변환용 서브
+    far: { c: farC, panK: PIXI_PARALLAX.far, zoomK: 0.8 },
+    mid: { c: midC, panK: PIXI_PARALLAX.mid, zoomK: 0.88 },
+    near: { c: nearC, panK: PIXI_PARALLAX.near, zoomK: 0.96 },
+    world: worldLayerObj,
+    fx: fxLayerObj,
+    particle: particleLayerObj,
+    fxNear: { c: fxNearC, panK: PIXI_PARALLAX.near, zoomK: 0.96, local: true },
+    weather: { c: weatherC, panK: 1, zoomK: 1, fixed: true }
+  };
   runtime.layers = layers;
 
   const small = Math.min(vw, vh) <= 480 || (typeof window !== 'undefined' && window.innerWidth <= 640);
@@ -570,11 +983,14 @@ function buildScene(PIXI, app, vw, vh) {
 
   const scene = {
     clouds: [], rays: [], motes: [], fireflies: [], stars: [], rain: [], snow: [],
-    puffs: [], smoke: [], embers: [], sparkles: [], ripples: [], dust: [], bursts: []
+    puffs: [], smoke: [], embers: [], sparkles: [], ripples: [], dust: [], bursts: [],
+    // v129: 배경 디테일 — 가짜 블룸 글로우 · 연못 파문/윤슬 · 바람 꽃잎 · 발자국
+    glows: { cauldron: [], campfire: [], neon: [], lanterns: [] },
+    pondRings: [], pondGlints: [], windPetals: [], paws: []
   };
   runtime.scene = scene;
 
-  // ---- far: 구름 그림자 (k=0.12) ----
+  // ---- bgLayer·far: 구름 그림자 (k=0.12) ----
   {
     const n = cnt(6);
     const sprites = [];
@@ -593,7 +1009,7 @@ function buildScene(PIXI, app, vw, vh) {
     runtime.groups.clouds = { sprites, active: 0, boost: 1 };
   }
 
-  // ---- mid: 햇살 빛줄기 (k=0.25) ----
+  // ---- bgLayer·mid: 햇살 빛줄기 (k=0.25) ----
   {
     const n = cnt(4);
     const sprites = [];
@@ -609,7 +1025,7 @@ function buildScene(PIXI, app, vw, vh) {
     runtime.groups.rays = { sprites, active: 0, boost: 1 };
   }
 
-  // ---- mid: 부유하는 먼지·꽃잎 보케 (k=0.25) ----
+  // ---- bgLayer·mid: 부유하는 먼지·꽃잎 보케 (k=0.25) ----
   {
     const n = cnt(40);
     const sprites = [];
@@ -630,12 +1046,12 @@ function buildScene(PIXI, app, vw, vh) {
     runtime.groups.motes = { sprites, active: 0, boost: 1 };
   }
 
-  // ---- near: 반딧불 (k=0.45) ----
+  // ---- fxLayer·fxNear: 반딧불 (k=0.45, 가산 혼합 발광) ----
   {
     const n = cnt(18);
     const sprites = [];
     for (let i = 0; i < n; i++) {
-      const sp = mkSprite(PIXI, T.soft, nearC, { tint: 0xfff59c, blend: 'add' });
+      const sp = mkSprite(PIXI, T.soft, fxNearC, { tint: 0xfff59c, blend: 'add' });
       const size = rr(12, 22);
       sp.width = size; sp.height = size;
       sprites.push(sp);
@@ -649,7 +1065,7 @@ function buildScene(PIXI, app, vw, vh) {
     runtime.groups.fireflies = { sprites, active: 0, boost: 1 };
   }
 
-  // ---- near: 밤하늘 별 반짝임 (k=0.45) ----
+  // ---- bgLayer·near: 밤하늘 별 반짝임 (k=0.45) ----
   {
     const n = cnt(26);
     const sprites = [];
@@ -715,26 +1131,71 @@ function buildScene(PIXI, app, vw, vh) {
     runtime.groups.snow = { sprites, active: 0, boost: 1 };
   }
 
-  // ---- world layer(k=1): 가마솥 김·반짝이 / 모닥불 연기·불똥 / 빗방울 물결 ----
+  // ---- worldLayer(k=1): 가마솥 김·모닥불 연기·빗방울 파문·먼지·발자국·연못 파문·바람 꽃잎 (일반 혼합) ----
   const mkPool = (tex, tint, n, opts = {}) => {
+    const parent = opts.parent || worldC;
     const pool = [];
     for (let i = 0; i < n; i++) {
-      pool.push({ sp: mkSprite(PIXI, T[tex], worldC, { tint, blend: opts.blend }), alive: false });
+      pool.push({ sp: mkSprite(PIXI, T[tex], parent, { tint, blend: opts.blend }), alive: false });
     }
     return pool;
   };
   scene.puffs = mkPool('soft', 0xfff6ea, cnt(16));
-  scene.sparkles = mkPool('sparkle', 0xffe9a8, cnt(8), { blend: 'add' });
   scene.smoke = mkPool('soft', 0xffe2c4, cnt(12));
-  scene.embers = mkPool('soft', 0xffb050, cnt(12), { blend: 'add' });
   scene.ripples = mkPool('ring', 0xcfe6ff, cnt(28));
-  // v119: 고양이 발밑 먼지 퍼프(수채화 크림톤) · 쓰다듬기 하트/반짝이 버스트
+  // v119: 고양이 발밑 먼지 퍼프(수채화 크림톤)
   scene.dust = mkPool('soft', 0xfff1de, cnt(32));
-  scene.bursts = mkPool('sparkle', 0xffdfe9, cnt(28), { blend: 'add' });
+  // v129: 질주 발자국(따뜻한 크림) · 연못 수면 파문 · 바람 꽃잎/잎사귀
+  scene.paws = mkPool('paw', 0xfff1dc, cnt(18));
+  scene.pondRings = mkPool('ring', 0xdff0ff, cnt(14));
+  scene.windPetals = mkPool('petal', 0xffc9d8, cnt(22));
+
+  // ---- fxLayer(k=1, 가산 혼합 발광 전용): 가마솥 스파클·모닥불 불티·쓰담 반짝이·연못 윤슬 ----
+  const fxo = { parent: fxC, blend: 'add' };
+  scene.sparkles = mkPool('sparkle', 0xffe9a8, cnt(10), fxo);
+  scene.embers = mkPool('soft', 0xffb050, cnt(12), fxo);
+  scene.bursts = mkPool('sparkle', 0xffdfe9, cnt(28), fxo);
+
+  // v129: 초경량 가짜 블룸 글로우 스프라이트 (가마솥·모닥불·네온·랜턴)
+  const addGlow = (group, def) => {
+    const sp = mkSprite(PIXI, T.soft, fxC, { tint: def.tint, blend: 'add' });
+    sp.width = def.size; sp.height = def.size;
+    sp.x = def.x; sp.y = def.y;
+    sp.visible = false; sp.alpha = 0;
+    scene.glows[group].push({ sp, def });
+  };
+  for (const def of PIXI_FX_GLOWS.cauldron) addGlow('cauldron', def);
+  for (const def of PIXI_FX_GLOWS.campfire) addGlow('campfire', def);
+  for (const def of PIXI_FX_GLOWS.arcadeNeon) addGlow('neon', def);
+  for (const def of PIXI_FX_GLOWS.lanterns) addGlow('lanterns', def);
+
+  // v129: 연못 윤슬 반짝임 — 연못 타원 안의 고정 위치에서 반짝(낮 은빛·노을 금빛·밤 달빛)
+  const glintN = cnt(16);
+  for (let i = 0; i < glintN; i++) {
+    const pt = computePondPoint(rand, POND, 0.12, 0.86);
+    const size = rr(9, 17);
+    const sp = mkSprite(PIXI, T.sparkle, fxC, { tint: 0xf2fbff, blend: 'add' });
+    sp.width = size; sp.height = size;
+    sp.x = pt.x + rr(-5, 5); sp.y = pt.y + rr(-4, 4);
+    sp.rotation = rr(0, 1.57);
+    scene.pondGlints.push({ sp, x: sp.x, y: sp.y, size, phase: rr(0, 6.283), speed: rr(1.8, 4.4), drift: rr(3, 9), driftPh: rr(0, 6.283) });
+  }
+
+  // ---- v129 particleLayer: PixiJS v8 ParticleContainer + Particle 오브젝트 풀 2종 ----
+  //  · gpuGlow(add 가산 혼합): 가마솥 마법 불티·모닥불 불티·쓰담/하트 반짝이·질주 스파크
+  //  · gpuSoft(normal 일반 혼합): 질주 먼지·스키드 퍼프
+  try {
+    const caps = computeGpuPoolCapacities(budget);
+    const gGlow = new GpuParticlePool({ PIXI, texture: T.soft, parent: particleC, capacity: caps.glow, blendMode: 'add', label: 'gpuGlowPool' });
+    const gSoft = new GpuParticlePool({ PIXI, texture: T.soft, parent: particleC, capacity: caps.soft, blendMode: 'normal', label: 'gpuSoftPool' });
+    runtime.gpu = { glow: gGlow, soft: gSoft };
+  } catch {
+    // Pixi v8 ParticleContainer/Particle 미지원 시 기존 Sprite 풀 폴백만 사용
+    runtime.gpu = { glow: null, soft: null };
+  }
 
   readScene();
 }
-
 function readScene() {
   let raw = null;
   try { raw = runtime.opts && runtime.opts.getScene ? runtime.opts.getScene() : null; } catch { /* ignore */ }
@@ -770,9 +1231,17 @@ const WEATHER_VIS = {
 function resetDynamic() {
   const S = runtime.scene;
   if (!S) return;
-  for (const key of ['puffs', 'smoke', 'embers', 'sparkles', 'ripples', 'dust', 'bursts']) {
+  for (const key of ['puffs', 'smoke', 'embers', 'sparkles', 'ripples', 'dust', 'bursts', 'paws', 'pondRings', 'windPetals']) {
     for (const p of S[key]) { p.alive = false; p.sp.visible = false; p.sp.alpha = 0; }
   }
+  if (runtime.gpu) {
+    try { if (runtime.gpu.glow) runtime.gpu.glow.clear(); } catch { /* ignore */ }
+    try { if (runtime.gpu.soft) runtime.gpu.soft.clear(); } catch { /* ignore */ }
+  }
+  for (const k of ['cauldron', 'campfire', 'neon', 'lanterns']) {
+    for (const e of (S.glows && S.glows[k] ? S.glows[k] : [])) { if (e.sp) { e.sp.visible = false; e.sp.alpha = 0; } }
+  }
+  for (const g of (S.pondGlints || [])) { if (g.sp) { g.sp.visible = false; g.sp.alpha = 0; } }
 }
 
 function applyWeather(w, fx) {
@@ -800,9 +1269,23 @@ function applyWeather(w, fx) {
       G.motes.sprites[i].tint = (w === 'sunset' && i % 2 === 0) ? 0xffc3d1 : S.motes[i].tint;
       G.motes.sprites[i].texture = (w === 'sunset' && i % 2 === 0) ? runtime.tex.petal : runtime.tex.soft;
     }
+    // v129: 연못 윤슬·파문 색조 — 낮 은빛/백색 · 노을 금빛 · 밤 달빛
+    const glintTint = computePondGlintTint(runtime.mood, w);
+    for (const g of (S.pondGlints || [])) { if (g.sp) g.sp.tint = glintTint; }
+    const ringTint = w === 'sunset' ? 0xffe1b0 : (w === 'night' || runtime.mood === 'night') ? 0xbcd4ff : 0xdff0ff;
+    for (const p of (S.pondRings || [])) { if (p.sp) p.sp.tint = ringTint; }
+    // 바람 꽃잎·잎사귀가 불가능한 날씨(비·눈·밤)면 즉시 숨김
+    if (!isWindPetalWeather(w)) {
+      for (const p of (S.windPetals || [])) { if (p.alive) { p.alive = false; p.sp.visible = false; p.sp.alpha = 0; } }
+    }
   }
   if (w === 'off') resetDynamic();
   status.particleCount = computeParticleCount();
+}
+
+// v129: 바람에 날리는 꽃잎/잎사귀가 어울리는 날씨(맑음·약한 흐림·노을) — 비·눈·밤에는 띄우지 않는다
+export function isWindPetalWeather(w) {
+  return w === 'clear' || w === 'cloudy' || w === 'sunset';
 }
 
 function computeParticleCount() {
@@ -811,8 +1294,17 @@ function computeParticleCount() {
   if (!G || !S) return 0;
   let n = 0;
   n += G.motes.active + G.fireflies.active + G.stars.active + G.rain.active + G.snow.active;
-  for (const key of ['puffs', 'smoke', 'embers', 'sparkles', 'ripples', 'dust', 'bursts']) {
+  for (const key of ['puffs', 'smoke', 'embers', 'sparkles', 'ripples', 'dust', 'bursts', 'paws', 'pondRings', 'windPetals']) {
     for (const p of S[key]) if (p.alive) n += 1;
+  }
+  for (const g of (S.pondGlints || [])) if (g.sp && g.sp.visible && g.sp.alpha > 0) n += 1;
+  for (const k of ['cauldron', 'campfire', 'neon', 'lanterns']) {
+    for (const e of (S.glows && S.glows[k] ? S.glows[k] : [])) if (e.sp && e.sp.visible && e.sp.alpha > 0.02) n += 1;
+  }
+  const gpu = runtime.gpu;
+  if (gpu) {
+    if (gpu.glow) n += gpu.glow.activeCount;
+    if (gpu.soft) n += gpu.soft.activeCount;
   }
   return n;
 }
@@ -1025,16 +1517,28 @@ export function probeClipExclusion() {
       if (isPointInClipRects(sp.x, sp.y, C)) out.weather.inside += 1;
     }
   }
-  for (const [key, ln] of [['motes', 'mid'], ['fireflies', 'near'], ['stars', 'near']]) {
+  // v129: 반딧불은 fxLayer.fxNear 서브컨테이너(월드 변환 기준 로컬 패럴랙스)라 화면 좌표를 따로 환산한다
+  for (const [key, ln] of [['motes', 'mid'], ['fireflies', 'fxNear'], ['stars', 'near']]) {
     const g = G[key];
     const Lc = L[ln] && L[ln].c;
     if (!g || !Lc) continue;
     const sc = Lc.scale ? (Lc.scale.x || 1) : 1;
+    const fromFx = ln === 'fxNear' && L.fxLayer && L.fxLayer.c;
+    const fsc = fromFx ? (L.fxLayer.c.scale.x || 1) : 1;
     for (const sp of g.sprites) {
       if (!sp.visible) continue;
       out.soft.visible += 1;
-      if (isPointInClipRects(Lc.x + sp.x * sc, Lc.y + sp.y * sc, C)) out.soft.inside += 1;
+      const sx = fromFx ? L.fxLayer.c.x + (Lc.x + sp.x * sc) * fsc : Lc.x + sp.x * sc;
+      const sy = fromFx ? L.fxLayer.c.y + (Lc.y + sp.y * sc) * fsc : Lc.y + sp.y * sc;
+      if (isPointInClipRects(sx, sy, C)) out.soft.inside += 1;
     }
+  }
+  // v129: 바람 꽃잎도 실내 클립 확인 대상
+  for (const p of (S.windPetals || [])) {
+    if (!p.alive || !p.sp.visible) continue;
+    const Lay = L.worldLayer && L.worldLayer.c;
+    const sc = Lay ? (Lay.scale.x || 1) : 1;
+    if (Lay && isPointInClipRects(Lay.x + p.sp.x * sc, Lay.y + p.sp.y * sc, C)) out.soft.inside += 1;
   }
   return out;
 }
@@ -1042,7 +1546,7 @@ export function probeClipExclusion() {
 // ===== v119: 고양이 액션 파티클 API (월드 좌표) =====
 // 산책 고양이 발밑에서 피어오르는 크림톤 먼지 퍼프. 성공 시 true
 export function emitDust(worldX, worldY, dir = 1) {
-  if (!status.active || runtime.contextLost || !runtime.scene || !runtime.scene.dust) return false;
+  if (!status.active || runtime.contextLost || !runtime.emittersOn || !runtime.scene || !runtime.scene.dust) return false;
   const d = (Number.isFinite(dir) && dir !== 0) ? Math.sign(dir) : 1;
   const p = spawnFrom(runtime.scene.dust, {
     x: worldX, y: worldY,
@@ -1055,7 +1559,7 @@ export function emitDust(worldX, worldY, dir = 1) {
 
 // 쓰다듬기/탭 반응: 하트·반짝이 소형 버스트. 생성된 개수 반환
 export function emitSparkleBurst(worldX, worldY, opts = {}) {
-  if (!status.active || runtime.contextLost || !runtime.scene || !runtime.scene.bursts) return 0;
+  if (!status.active || runtime.contextLost || !runtime.emittersOn || !runtime.scene || !runtime.scene.bursts) return 0;
   const count = Math.max(1, Math.min(16, Math.round(opts.count || 9)));
   const base = rand2() * 6.283;
   let n = 0;
@@ -1070,7 +1574,159 @@ export function emitSparkleBurst(worldX, worldY, opts = {}) {
     });
     if (p) n += 1;
   }
+  // v129: 같은 위치에 GPU 풀(add) 반짝이도 섞어 픽셀 버퍼 한 번에 그려지게 한다(있을 때만)
+  try {
+    const g = runtime.gpu && runtime.gpu.glow;
+    if (g) {
+      const gpuN = Math.min(8, Math.max(2, Math.round(count * 0.6)));
+      for (let i = 0; i < gpuN; i++) {
+        const ang = base + (i / gpuN) * 6.283 + rr2(-0.4, 0.4);
+        const spd = rr2(26, 70);
+        g.emit({
+          x: worldX, y: worldY, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd - 24,
+          life: rr2(0.5, 0.95), size: rr2(10, 20), grow: 0.35, alpha: rr2(0.65, 0.95),
+          tint: opts.tint != null ? opts.tint : 0xffe4f0, twinkle: true, drag: 1.6, ph: rand2() * 6.283
+        });
+      }
+    }
+  } catch { /* GPU 풀 오류는 Sprite 폴백에 영향 없음 */ }
   return n;
+}
+
+// ===== v129: GPU 파티클 풀 기반 고속 이펙트 API (월드 좌표) =====
+// 가마솥 마법 불티 · 모닥불 불티 — kind 'magic' | 'fire'. 방출 개수 반환
+export function emitMagicEmber(worldX, worldY, opts = {}) {
+  const g = runtime.gpu && runtime.gpu.glow;
+  if (!status.active || runtime.contextLost || !runtime.emittersOn || !g) return 0;
+  const kind = opts.kind === 'fire' ? 'fire' : 'magic';
+  const n = Math.max(1, Math.min(6, Math.round(opts.count || (kind === 'fire' ? 2 : 1))));
+  let made = 0;
+  for (let i = 0; i < n; i++) {
+    if (kind === 'fire') {
+      const s = g.emit({
+        x: worldX + rr2(-12, 12), y: worldY + rr2(-8, 10),
+        vx: rr2(-16, 16), vy: rr2(-112, -62), life: rr2(0.8, 1.7),
+        size: rr2(5, 11), grow: 0.35, alpha: rr2(0.7, 0.98), tint: rand2() < 0.5 ? 0xffb347 : 0xffd66b,
+        sway: rr2(4, 12), swf: rr2(1.4, 2.8), ph: rand2() * 6.283, twinkle: true, drag: 0.5
+      });
+      if (s) made += 1;
+    } else {
+      const s = g.emit({
+        x: worldX + rr2(-34, 34), y: worldY + rr2(-18, 8),
+        vx: rr2(-16, 16), vy: rr2(-78, -42), life: rr2(1.1, 2.3),
+        size: rr2(6, 14), grow: 0.4, alpha: rr2(0.62, 0.95), tint: rand2() < 0.55 ? 0xc79bff : 0xffe08a,
+        sway: rr2(6, 16), swf: rr2(1.2, 2.6), ph: rand2() * 6.283, twinkle: true, drag: 0.4
+      });
+      if (s) made += 1;
+    }
+  }
+  return made;
+}
+
+// 질주·급회전 먼지 퍼프 (일반 혼합 GPU soft 풀). 방출 개수 반환
+export function emitDashPuff(worldX, worldY, dir = 1, opts = {}) {
+  const g = runtime.gpu && runtime.gpu.soft;
+  if (!status.active || runtime.contextLost || !runtime.emittersOn || !g) return 0;
+  const d = (Number.isFinite(dir) && dir !== 0) ? Math.sign(dir) : 1;
+  const n = Math.max(1, Math.min(6, Math.round(opts.count || 2)));
+  let made = 0;
+  for (let i = 0; i < n; i++) {
+    const s = g.emit({
+      x: worldX + rr2(-8, 8), y: worldY + rr2(-4, 4),
+      vx: -d * rr2(14, 44), vy: rr2(-26, -6), life: rr2(0.45, 0.85),
+      size: rr2(12, 22), grow: 1.35, alpha: rr2(0.3, 0.5), tint: opts.tint != null ? opts.tint : 0xfff1de,
+      sway: rr2(2, 6), swf: rr2(1.2, 2.4), ph: rand2() * 6.283, drag: 1.2
+    });
+    if (s) made += 1;
+  }
+  return made;
+}
+
+// 급회전·스키드 먼지 버스트 (발밑에서 양옆으로). 방출 개수 반환
+export function emitDashSkid(worldX, worldY, dir = 1) {
+  const g = runtime.gpu && runtime.gpu.soft;
+  if (!status.active || runtime.contextLost || !runtime.emittersOn || !g) return 0;
+  const d = (Number.isFinite(dir) && dir !== 0) ? Math.sign(dir) : 1;
+  let made = 0;
+  for (let i = 0; i < 5; i++) {
+    const side = i % 2 === 0 ? 1 : -1;
+    const s = g.emit({
+      x: worldX + rr2(-6, 6), y: worldY + rr2(-3, 3),
+      vx: -d * rr2(18, 48) + side * rr2(8, 22), vy: rr2(-30, -8), life: rr2(0.4, 0.8),
+      size: rr2(10, 20), grow: 1.4, alpha: rr2(0.34, 0.55), tint: 0xfff4e4,
+      sway: rr2(2, 5), swf: rr2(1.5, 2.6), ph: rand2() * 6.283, drag: 1.6
+    });
+    if (s) made += 1;
+  }
+  return made;
+}
+
+// 하트 팝(고양이 만남·장난 마무리) — 분홍 가산 반짝이 상승. 방출 개수 반환
+export function emitHeartPop(worldX, worldY) {
+  const g = runtime.gpu && runtime.gpu.glow;
+  if (!status.active || runtime.contextLost || !runtime.emittersOn || !g) return 0;
+  let made = 0;
+  for (let i = 0; i < 6; i++) {
+    const ang = -Math.PI / 2 + rr2(-0.9, 0.9);
+    const spd = rr2(22, 58);
+    const s = g.emit({
+      x: worldX + rr2(-10, 10), y: worldY - 40 + rr2(-8, 8),
+      vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd, life: rr2(0.7, 1.25),
+      size: rr2(10, 20), grow: 0.25, alpha: rr2(0.7, 0.98),
+      tint: i % 2 === 0 ? 0xff8fc7 : 0xffc2e0, sway: rr2(3, 8), swf: rr2(1.6, 3), ph: rand2() * 6.283,
+      twinkle: true, drag: 0.9
+    });
+    if (s) made += 1;
+  }
+  return made;
+}
+
+// 질주 발자국 잔상 — 월드 레이어(paw 텍스처 스프라이트 풀)에 남긴다. 성공 시 true
+export function emitPawTrail(worldX, worldY, dir = 1) {
+  if (!status.active || runtime.contextLost || !runtime.emittersOn || !runtime.scene || !runtime.scene.paws) return false;
+  const d = (Number.isFinite(dir) && dir !== 0) ? Math.sign(dir) : 1;
+  const p = spawnFrom(runtime.scene.paws, {
+    x: worldX - d * rr2(6, 14), y: worldY + rr2(-3, 5),
+    vx: 0, vy: 0, life: rr2(1.0, 1.5), size: rr2(13, 18),
+    alpha: rr2(0.42, 0.66), sway: 0, swf: 1, ph: 0, rot: rr2(-0.35, 0.35)
+  });
+  return !!p;
+}
+
+// 고양이 감정 반짝이 — kind: 'heart' | 'sparkle' | 'magic' | 'paw'. 방출 개수 반환
+export function emitCatEmoteSpark(worldX, worldY, kind = 'heart') {
+  if (!status.active || runtime.contextLost || !runtime.emittersOn) return 0;
+  if (kind === 'heart') {
+    const h = emitHeartPop(worldX, worldY);
+    const g = runtime.gpu && runtime.gpu.glow;
+    let extra = 0;
+    if (g) {
+      for (let i = 0; i < 3; i++) {
+        const s = g.emit({
+          x: worldX + rr2(-14, 14), y: worldY - 36 + rr2(-10, 6), vx: rr2(-18, 18), vy: rr2(-36, -14),
+          life: rr2(0.6, 1.1), size: rr2(8, 16), grow: 0.3, alpha: rr2(0.6, 0.9), tint: 0xffe4f0, twinkle: true, drag: 1.1
+        });
+        if (s) extra += 1;
+      }
+    }
+    return h + extra;
+  }
+  if (kind === 'paw') return emitPawTrail(worldX, worldY, 1) ? 1 : 0;
+  const tint = kind === 'magic' ? 0xc79bff : 0xfff0b8;
+  const g = runtime.gpu && runtime.gpu.glow;
+  if (!g) return 0;
+  let made = 0;
+  for (let i = 0; i < 5; i++) {
+    const ang = (i / 5) * 6.283 + rr2(-0.3, 0.3);
+    const spd = rr2(24, 56);
+    const s = g.emit({
+      x: worldX + Math.cos(ang) * 5, y: worldY - 24 + Math.sin(ang) * 4,
+      vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd - 20, life: rr2(0.55, 1.0),
+      size: rr2(9, 18), grow: 0.3, alpha: rr2(0.65, 0.95), tint, twinkle: true, drag: 1.4, ph: rand2() * 6.283
+    });
+    if (s) made += 1;
+  }
+  return made;
 }
 
 // ===== 프레임 갱신 =====
@@ -1108,6 +1764,7 @@ function updateEffects(dt, t, cam, vw, vh) {
   const C = runtime.clip.rects;
   const hasClip = !!(runtime.clip.active && C.length);
   let clipWeather = 0, clipSoft = 0;
+  const Sp = runtime.spawn;
 
   // ---- far: 구름 그림자 ----
   for (let i = 0; i < S.clouds.length; i++) {
@@ -1161,10 +1818,14 @@ function updateEffects(dt, t, cam, vw, vh) {
     }
   }
 
-  // ---- near: 반딧불 ----
+  // ---- fxLayer·fxNear: 반딧불 (가산 혼합 발광 · near 패럴랙스) ----
   {
     const b = B.near;
-    const Ln = runtime.layers.near;
+    const Lfx = runtime.layers.fxLayer;
+    const Lfn = runtime.layers.fxNear;
+    const rootC = Lfx.c, subC = Lfn.c;
+    const rootSc = rootC.scale ? (rootC.scale.x || 1) : 1;
+    const subSc = subC.scale ? (subC.scale.x || 1) : 1;
     for (let i = 0; i < S.fireflies.length; i++) {
       const p = S.fireflies[i], sp = G.fireflies.sprites[i];
       if (i >= G.fireflies.active) { sp.visible = false; continue; }
@@ -1173,13 +1834,18 @@ function updateEffects(dt, t, cam, vw, vh) {
       p.y += (p.vy + Math.cos(t * 0.6 + p.ph) * 6) * dt;
       wrap(p, b, 40, 40);
       if (hasClip) {
-        const sc = layerPointToScreen(Ln, p.x, p.y);
-        if (isPointInClipRects(sc.x, sc.y, C, p.size * 0.5)) { sp.visible = false; clipSoft += 1; continue; }
+        const scx = rootC.x + (subC.x + p.x * subSc) * rootSc;
+        const scy = rootC.y + (subC.y + p.y * subSc) * rootSc;
+        if (isPointInClipRects(scx, scy, C, p.size * 0.5)) { sp.visible = false; clipSoft += 1; continue; }
       }
       sp.visible = true;
       sp.x = p.x;
       sp.y = p.y;
-      sp.alpha = Math.min(1, p.alpha * G.fireflies.boost * (0.3 + 0.7 * (0.5 + 0.5 * Math.sin(t * p.spd + p.ph))));
+      // v129: 밤 반딧불 발광 강화 — 코어 알파를 살짝 끌어올리고 유영에 맞춰 살짝 커진다
+      const pulse = 0.3 + 0.7 * (0.5 + 0.5 * Math.sin(t * p.spd + p.ph));
+      sp.alpha = Math.min(1, p.alpha * G.fireflies.boost * pulse * 1.08);
+      const fs = p.size * (0.9 + 0.22 * pulse);
+      sp.width = fs; sp.height = fs;
     }
   }
 
@@ -1257,9 +1923,147 @@ function updateEffects(dt, t, cam, vw, vh) {
     for (const sp of G.snow.sprites) sp.visible = false;
   }
 
+  // ---- v129: fxLayer 글로우 (가마솥·모닥불·네온·랜턴) — 초경량 가짜 블룸(add) ----
+  {
+    const mood = runtime.mood;
+    const on = runtime.emittersOn;
+    const GL = S.glows;
+    const campfireOn = runtime.campfire ? 1 : 0;
+    const neonOn = runtime.openZones.some((z) => z.id === 'arcade') ? 1 : 0;
+    const lanternF = computeLanternFactor(mood, status.weather);
+    const flick = (spd, ph) => 0.8 + 0.13 * Math.sin(t * spd + ph) + 0.07 * Math.sin(t * spd * 2.37 + ph * 1.7);
+    const apply = (e, alpha, scale) => {
+      const sp = e.sp, def = e.def;
+      if (!on || alpha <= 0.004) { sp.visible = false; sp.alpha = 0; return; }
+      sp.visible = true;
+      sp.alpha = Math.min(1, alpha);
+      const sz = def.size * (scale || 1);
+      sp.width = sz; sp.height = sz;
+    };
+    for (const e of GL.cauldron) {
+      const pulse = computeGlowPulse(t, e.def);
+      apply(e, pulse.alpha, pulse.scale);
+    }
+    for (const e of GL.campfire) {
+      if (!campfireOn) { apply(e, 0); continue; }
+      const fl = flick(e.def.speed, e.def.phase);
+      apply(e, e.def.alpha * fl, 0.96 + 0.07 * Math.sin(t * e.def.speed + e.def.phase));
+    }
+    for (const e of GL.neon) {
+      if (!neonOn) { apply(e, 0); continue; }
+      const wv = 0.5 + 0.5 * Math.sin(t * e.def.speed + e.def.phase);
+      apply(e, e.def.alpha * (0.3 + 0.7 * wv * wv) * (mood === 'night' ? 1.14 : 1), 0.95 + 0.07 * wv);
+    }
+    for (const e of GL.lanterns) {
+      if (lanternF <= 0.02) { apply(e, 0); continue; }
+      apply(e, e.def.alpha * lanternF * (0.9 + 0.1 * Math.sin(t * e.def.speed + e.def.phase)), 1);
+    }
+  }
+
+  // ---- v129: 힐링 연못 — 윤슬 반짝임(add) + 수면 파문(world) ----
+  {
+    const Lfx = runtime.layers.fxLayer;
+    const Lw = runtime.layers.worldLayer;
+    const on = runtime.emittersOn;
+    let glintF = 1;
+    if (status.weather === 'rain') glintF = 0.28;
+    else if (status.weather === 'snow') glintF = 0.45;
+    else if (status.weather === 'cloudy') glintF = 0.72;
+    for (const g of S.pondGlints) {
+      const sp = g.sp;
+      if (!on) { sp.visible = false; sp.alpha = 0; continue; }
+      const tw = Math.pow(0.5 + 0.5 * Math.sin(t * g.speed + g.phase), 2.2);
+      const a = (0.28 + 0.72 * tw) * glintF;
+      if (a < 0.03) { sp.visible = false; sp.alpha = 0; continue; }
+      const sx = g.x + Math.sin(t * 0.35 + g.driftPh) * g.drift;
+      const sy = g.y + Math.cos(t * 0.28 + g.driftPh) * g.drift * 0.45;
+      if (hasClip) {
+        const sc = layerPointToScreen(Lfx, sx, sy);
+        if (isPointInClipRects(sc.x, sc.y, C, g.size * 0.5)) { sp.visible = false; clipSoft += 1; continue; }
+      }
+      sp.visible = true;
+      sp.x = sx; sp.y = sy;
+      sp.alpha = Math.min(0.95, a);
+      sp.rotation = 0.6 + Math.sin(t * 0.5 + g.phase) * 0.4;
+      const sz = g.size * (0.75 + 0.45 * tw);
+      sp.width = sz; sp.height = sz;
+    }
+    if (on && runtime.openZones.some((z) => z.id === 'village')) {
+      Sp.pondRing -= dt;
+      if (Sp.pondRing <= 0) {
+        Sp.pondRing = status.weather === 'rain' ? rr2(0.4, 0.75) : rr2(0.7, 1.25);
+        const pt = computePondPoint(rand2, POND, 0, 0.72);
+        let blocked = false;
+        if (hasClip) {
+          const sc = layerPointToScreen(Lw, pt.x, pt.y);
+          if (isPointInClipRects(sc.x, sc.y, C)) blocked = true;
+        }
+        if (!blocked) {
+          spawnFrom(S.pondRings, {
+            x: pt.x, y: pt.y, vx: 0, vy: 0, life: rr2(2.0, 3.0),
+            size: rr2(20, 30), alpha: rr2(0.34, 0.54), sway: 0, swf: 1, ph: rand2() * 6.283, rot: 0
+          });
+        }
+      }
+    }
+  }
+
+  // ---- v129: 바람에 떠다니는 꽃잎·잎사귀 (낮·노을 맑을 때, worldLayer) ----
+  if (isWindPetalWeather(status.weather)) {
+    const Lw = runtime.layers.worldLayer;
+    Sp.petal -= dt;
+    if (Sp.petal <= 0) {
+      Sp.petal = rr2(0.26, 0.55) * (runtime.small ? 1.5 : 1);
+      for (let k = 0; k < 2; k++) {
+        let placed = null;
+        for (let attempt = 0; attempt < 4 && !placed; attempt++) {
+          const px = rr2(-0.05, 0.92) * vw;
+          const py = rr2(0.12, 0.72) * vh;
+          if (hasClip && isPointInClipRects(px, py, C, 24)) continue;
+          const wx = cam.x + (px - vw / 2) / s;
+          const wy = cam.y + (py - vh / 2) / s;
+          if (runtime.openZones.some((z) => wx >= z.x && wx <= z.x + z.w && wy >= z.y && wy <= z.y + z.h)) placed = { wx, wy };
+        }
+        if (!placed) continue;
+        const kind = rand2();
+        const tint = kind < 0.46 ? 0xffc3d6 : kind < 0.72 ? 0xfff0d4 : 0x9fd47a;
+        const pp = spawnFrom(S.windPetals, {
+          x: placed.wx, y: placed.wy, vx: rr2(26, 50), vy: rr2(5, 16), life: rr2(4.5, 7.5),
+          size: rr2(13, 23), alpha: rr2(0.6, 0.9), sway: rr2(14, 30), swf: rr2(1.1, 2.2), ph: rand2() * 6.283,
+          rot: rand2() * 6.283, vrot: rr2(-1.4, 1.4), tint
+        });
+        if (pp && pp.sp) pp.sp.tint = tint;
+      }
+    }
+    const lws = Lw.c.scale ? (Lw.c.scale.x || 1) : 1;
+    for (const p of S.windPetals) {
+      if (!p.alive) continue;
+      p.age += dt;
+      const k = p.age / p.life;
+      if (k >= 1) { p.alive = false; p.sp.visible = false; p.sp.alpha = 0; continue; }
+      p.x += p.vx * dt; p.y += p.vy * dt; p.rot = (p.rot || 0) + (p.vrot || 0) * dt;
+      const mx = p.x + Math.sin(p.age * p.swf + p.ph) * p.sway;
+      const my = p.y + Math.cos(p.age * p.swf * 0.62 + p.ph) * p.sway * 0.4;
+      const sp = p.sp;
+      if (hasClip) {
+        const sc = layerPointToScreen(Lw, mx, my);
+        if (isPointInClipRects(sc.x, sc.y, C, p.size * 0.5)) { sp.visible = false; clipSoft += 1; continue; }
+      }
+      const scx = Lw.c.x + mx * lws, scy = Lw.c.y + my * lws;
+      if (scx < -90 || scx > vw + 90 || scy < -90 || scy > vh + 90) { sp.visible = false; p.alive = false; continue; }
+      sp.visible = true;
+      sp.x = mx; sp.y = my; sp.rotation = p.rot;
+      const size = p.size * (0.86 + 0.14 * Math.sin(p.age * 2 + p.ph));
+      sp.width = size; sp.height = size;
+      const fade = k < 0.1 ? k / 0.1 : (k > 0.82 ? (1 - k) / 0.18 : 1);
+      sp.alpha = Math.max(0, Math.min(0.9, p.alpha * fade * (0.78 + 0.22 * Math.sin(p.age * 3.1 + p.ph))));
+    }
+  } else {
+    for (const p of S.windPetals) if (p.alive) { p.alive = false; p.sp.visible = false; p.sp.alpha = 0; }
+  }
+
   // ---- world: 동적 이미터 (가마솥 김·반짝이 / 모닥불 연기·불똥 / 빗물 파문) ----
   const emitters = runtime.emittersOn;
-  const Sp = runtime.spawn;
 
   // 가마솥 김
   if (emitters && B.world !== undefined) {
@@ -1284,6 +2088,13 @@ function updateEffects(dt, t, cam, vw, vh) {
         size: rr2(12, 22), alpha: rr2(0.6, 0.95), sway: 0, swf: 1, ph: rand2() * 6.283, rot: rr2(-0.3, 0.3)
       });
     }
+    // v129: 가마솥 마법 스파크 — 보라/금빛 가산 혼합 불티를 GPU ParticleContainer 풀로 상승
+    Sp.magic -= dt;
+    if (Sp.magic <= 0) {
+      Sp.magic = rr2(0.1, 0.22);
+      const e = PIXI_EMITTERS.cauldron;
+      emitMagicEmber(e.x + rr2(-30, 30), e.y + rr2(-14, 8), { kind: 'magic', count: 2 });
+    }
     // 모닥불 연기·불똥 (캠핑장 해금 시에만)
     if (runtime.campfire) {
       Sp.smoke -= dt;
@@ -1305,6 +2116,8 @@ function updateEffects(dt, t, cam, vw, vh) {
           vx: rr2(-16, 16), vy: rr2(-110, -60), life: rr2(0.9, 2.0),
           size: rr2(5, 10), alpha: rr2(0.65, 0.95), sway: rr2(4, 12), swf: rr2(1, 2.2), ph: rand2() * 6.283, rot: 0
         });
+        // v129: 모닥불 불티 — GPU ParticleContainer 풀(가산)로도 상승
+        emitMagicEmber(e.x + rr2(-10, 10), e.y + rr2(-4, 8), { kind: 'fire', count: 2 });
       }
     }
   }
@@ -1344,6 +2157,18 @@ function updateEffects(dt, t, cam, vw, vh) {
   updatePool(S.ripples, dt, { grow: 0.92, fadeIn: false });
   updatePool(S.dust, dt, { grow: 1.35 });
   updatePool(S.bursts, dt, { grow: 0.2, twinkle: true });
+  updatePool(S.pondRings, dt, { grow: 1.9 });
+  updatePool(S.paws, dt, { grow: 0.08, fadeIn: false });
+
+  // ---- v129: PixiJS v8 ParticleContainer 풀 갱신 (실내 클립 시 alpha 0) ----
+  const gpu = runtime.gpu;
+  if (gpu) {
+    const Lp = runtime.layers.particleLayer;
+    const psc = Lp.c.scale ? (Lp.c.scale.x || 1) : 1;
+    const clipFn = hasClip ? (wx, wy, r) => isPointInClipRects(Lp.c.x + wx * psc, Lp.c.y + wy * psc, C, r, r) : null;
+    try { if (gpu.glow) gpu.glow.update(dt, { isClipped: clipFn }); } catch { /* ignore */ }
+    try { if (gpu.soft) gpu.soft.update(dt, { isClipped: clipFn }); } catch { /* ignore */ }
+  }
 
   runtime.clip.hits = clipWeather;
   runtime.clip.softHits = clipSoft;
@@ -1389,7 +2214,7 @@ function updatePool(pool, dt, opt) {
 
 // ===== 레이어 배치 =====
 function layoutLayer(L, cam, vw, vh) {
-  if (!L) return;
+  if (!L || !L.c) return;
   if (L.fixed) {
     L.c.scale.set(1);
     L.c.x = 0;
@@ -1401,6 +2226,32 @@ function layoutLayer(L, cam, vw, vh) {
   L.c.y = vh / 2 - cam.y * cam.scale * L.panK;
 }
 
+// v129: 5단 레이어 배치 — bgLayer(far/mid/near) · worldLayer · fxLayer(+fxNear) · particleLayer · weather
+function layoutAllLayers(cam, vw, vh) {
+  const L = runtime.layers;
+  if (!L) return;
+  layoutLayer(L.bgLayer, cam, vw, vh);
+  layoutLayer(L.far, cam, vw, vh);
+  layoutLayer(L.mid, cam, vw, vh);
+  layoutLayer(L.near, cam, vw, vh);
+  layoutLayer(L.worldLayer, cam, vw, vh);
+  layoutLayer(L.fxLayer, cam, vw, vh);
+  layoutLayer(L.particleLayer, cam, vw, vh);
+  layoutLayer(L.weather, cam, vw, vh);
+  // fxNear: fxLayer(월드 변환) 안에서 near 패럴랙스(0.45/0.96)가 화면상 그대로 보이도록 로컬 변환 환산
+  if (L.fxNear && L.fxLayer && L.fxNear.c) {
+    const tr = computeParallaxChildTransform(cam, vw, vh, PIXI_PARALLAX.near, 0.96, 1, 1);
+    L.fxNear.c.scale.set(tr.scale);
+    L.fxNear.c.x = tr.x;
+    L.fxNear.c.y = tr.y;
+  }
+  if (runtime.bounds) {
+    runtime.bounds.far = boundsOf(L.far, vw, vh);
+    runtime.bounds.mid = boundsOf(L.mid, vw, vh);
+    runtime.bounds.near = boundsOf(L.near, vw, vh);
+  }
+}
+
 function boundsOf(L, vw, vh) {
   return layerBounds({ x: L.c.x, y: L.c.y, scale: L.c.scale.x || 1 }, vw, vh);
 }
@@ -1409,7 +2260,9 @@ function boundsOf(L, vw, vh) {
 function tick(ticker) {
   if (!runtime.app || runtime.contextLost) return;
   const dtMs = Math.min(100, Math.max(0, Number(ticker && ticker.deltaMS) || 16.7));
-  const dt = dtMs / 1000;
+  // v129: 탭 복귀·컨텍스트 복구 직후 첫 프레임은 dt 0, 이후에도 상한 0.05s 로 스파이크 클램프
+  let dt = Math.min(PIXI_MAX_FRAME_DT, dtMs / 1000);
+  if (runtime.resumeGuard) { runtime.resumeGuard = false; dt = 0; }
   const nowMs = (typeof performance !== 'undefined' ? performance.now() : Date.now());
   const t = nowMs / 1000;
 
@@ -1440,15 +2293,7 @@ function tick(ticker) {
   const vw = runtime.vw, vh = runtime.vh;
 
   const cam = runtime.opts.camera || { x: 0, y: 0, scale: 1 };
-  const L = runtime.layers;
-  layoutLayer(L.far, cam, vw, vh);
-  layoutLayer(L.mid, cam, vw, vh);
-  layoutLayer(L.near, cam, vw, vh);
-  layoutLayer(L.world, cam, vw, vh);
-  layoutLayer(L.weather, cam, vw, vh);
-  runtime.bounds.far = boundsOf(L.far, vw, vh);
-  runtime.bounds.mid = boundsOf(L.mid, vw, vh);
-  runtime.bounds.near = boundsOf(L.near, vw, vh);
+  layoutAllLayers(cam, vw, vh);
 
   let fx = null;
   try { fx = getWeatherFxState(new Date()); } catch { /* ignore */ }
@@ -1553,6 +2398,7 @@ function onContextRestored() {
   status.backend = 'webgl';
   status.paused = !!(typeof document !== 'undefined' && document.hidden);
   runtime.lastTs = performance.now();
+  runtime.resumeGuard = true;
   refreshClipRects(runtime.vw, runtime.vh, runtime.opts && runtime.opts.camera, true);
   try { if (!status.paused) runtime.app.ticker.start(); } catch { /* ignore */ }
 }
@@ -1571,6 +2417,11 @@ function setPaused(paused) {
   } catch { /* ignore */ }
   if (next) {
     status.fps = 0;
+    runtime.fpsFrames = 0;
+    runtime.fpsTime = 0;
+  } else {
+    // v129: 탭 복귀 첫 프레임 dt 스파이크 방지
+    runtime.resumeGuard = true;
     runtime.fpsFrames = 0;
     runtime.fpsTime = 0;
   }
@@ -1646,17 +2497,10 @@ async function startPixiApp(PIXI) {
     try { app.ticker.start(); } catch { /* ignore */ }
   }
   attachPixiWorld();
-  // 첫 프레임 전에 레이어 배치·날씨 반영
+  // 첫 프레임 전에 레이어 배치·날씨 반영 (v129: 5단 레이어 + fxNear 포함)
   const cam = opts.camera || { x: 0, y: 0, scale: 1 };
-  layoutLayer(runtime.layers.far, cam, vw, vh);
-  layoutLayer(runtime.layers.mid, cam, vw, vh);
-  layoutLayer(runtime.layers.near, cam, vw, vh);
-  layoutLayer(runtime.layers.world, cam, vw, vh);
-  layoutLayer(runtime.layers.weather, cam, vw, vh);
-  runtime.bounds.far = boundsOf(runtime.layers.far, vw, vh);
-  runtime.bounds.mid = boundsOf(runtime.layers.mid, vw, vh);
-  runtime.bounds.near = boundsOf(runtime.layers.near, vw, vh);
   runtime.bounds.world = {};
+  layoutAllLayers(cam, vw, vh);
   applyWeather(resolvePixiWeather(fx), fx);
   syncClipObservers();
   refreshClipRects(vw, vh, cam, true);
@@ -1739,6 +2583,19 @@ export function destroyPixiWorld() {
   if (canvas && runtime.handlers.contextLost) canvas.removeEventListener('webglcontextlost', runtime.handlers.contextLost);
   if (canvas && runtime.handlers.contextRestored) canvas.removeEventListener('webglcontextrestored', runtime.handlers.contextRestored);
   try { if (typeof document !== 'undefined' && runtime.handlers.visibility) document.removeEventListener('visibilitychange', runtime.handlers.visibility); } catch { /* ignore */ }
+  try { if (app) app.ticker.remove(tick); } catch { /* ignore */ }
+  // v129: GPU 파티클 풀과 캔버스 기반 텍스처까지 정리(누수 방지)
+  try { if (runtime.gpu) { if (runtime.gpu.glow) runtime.gpu.glow.destroy(); if (runtime.gpu.soft) runtime.gpu.soft.destroy(); } } catch { /* ignore */ }
+  runtime.gpu = { glow: null, soft: null };
+  try {
+    if (runtime.tex) {
+      for (const k of Object.keys(runtime.tex)) {
+        const t = runtime.tex[k];
+        if (t && typeof t.destroy === 'function') t.destroy(true);
+      }
+    }
+  } catch { /* ignore */ }
+  runtime.tex = null;
   try { if (app) app.destroy(true, { children: true, texture: false }); } catch { /* ignore */ }
   runtime.app = null;
   runtime.canvas = null;
@@ -1747,6 +2604,7 @@ export function destroyPixiWorld() {
   runtime.scene = null;
   runtime.started = null;
   runtime.contextLost = false;
+  runtime.resumeGuard = false;
   status.active = false;
   status.backend = 'fallback';
   status.weather = 'off';

@@ -17,6 +17,8 @@ import {
 import { getWeatherFxState, cycleWeatherPreview } from '../js/weatherSky.js';
 
 const STATUS_KEYS = ['active', 'backend', 'fps', 'particleCount', 'paused', 'weather'];
+// v129: 읽기 전용 확장 필드(layers · particlePool · fxStats)가 추가돼도 기존 6키는 그대로 유지된다
+const STATUS_EXTRA_KEYS = ['layers', 'particlePool', 'fxStats'];
 
 async function waitFor(fn, timeout = 6000) {
   const start = performance.now();
@@ -90,7 +92,10 @@ test('v118 PixiJS 로드: window.PIXI 8.x · vendor 스크립트 1개 · window.
   assert.ok((scripts[0].getAttribute('src') || '').includes('js/vendor/pixi.min.js'), '로컬 vendor 스크립트 src');
 
   const st = window.__nyangPixi;
-  assert.deepEqual(Object.keys(st).sort(), STATUS_KEYS.slice().sort(), '__nyangPixi 상태 키 6종');
+  // v129: 기존 6키를 모두 유지하면서 읽기 전용 확장 필드만 추가로 허용한다
+  for (const k of STATUS_KEYS) assert.ok(Object.prototype.hasOwnProperty.call(st, k), '__nyangPixi 기존 키 ' + k);
+  const allowedKeys = [...STATUS_KEYS, ...STATUS_EXTRA_KEYS].sort();
+  assert.deepEqual(Object.keys(st).sort(), allowedKeys, '__nyangPixi 상태 키(기존 6 + v129 확장 3)');
   assert.equal(Object.isFrozen(st), true, '읽기 전용(동결된 사본)');
   const desc = Object.getOwnPropertyDescriptor(window, '__nyangPixi');
   assert.ok(desc && typeof desc.get === 'function', 'getter 로 노출');

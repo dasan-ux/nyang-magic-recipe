@@ -1,17 +1,25 @@
 // 냥이네 마법의 레시피 - v79: 마을 전체 배경 자유 산책 고양이들
 // v106: 통합 자유 산책 — 존별 고양이 따로 배치를 없애고, 수집한 모든 고양이가
 // 중앙 마을 + 지금 열린 모든 존(실험실·캠핑장·노래방·게임존)을 하나의 산책 구역으로 자유롭게 오간다.
-// 입양(수집)한 고양이 전원이 걷고 달리고 낮잠 자며 살아 움직이는 레이어. 기존 room-cat-actor 포즈/의상 CSS를 그대로 재사용한다.
+// v129: '마법의 레시피' 감성의 활기찬 일상 AI — 줌미즈(우다다 질주) · 둘이 추격전 · 식빵 굽기(loaf) ·
+//   만남 인사(greet) · 존 횡단 활발화. 속도 상향(걷기 58 · 달리기 174 · 줌미즈 250 · 추격 240 px/s)과
+//   질주 발자국·스키드 먼지·하트 반짝이(pixiWorld v129 풀 API)를 동기화한다.
 import { CATS, getCatDisplayName } from './data.js';
 import { render3DCatActorInner } from './art/cats.js';
 import { getZoneById, getRoamZoneIds, VILLAGE_X, VILLAGE_Y, TOTAL_WORLD_WIDTH, TOTAL_WORLD_HEIGHT } from './zones.js';
 import { isChristmasEventActive, XMAS_SPOT_OBSTACLE } from './christmas.js';
+import { emitDashSkid, emitDashPuff, emitPawTrail, emitCatEmoteSpark } from './pixiWorld.js';
+import { noteCatEvent } from './catMotion.js';
 
 const WORLD_W = 1800;
 const WORLD_H = 1260;
 const BASE_CAT_W = 104;      // 마을 캔버스 기준 고양이 프레임 폭(px)
-const WALK_SPEED = 42;       // px/s (세계 좌표)
-const RUN_SPEED = 126;
+// v129: 경쾌한 템포 — 걷기 58 · 달리기 174 · 줌미즈 250 · 추격 240 px/s (장애물 회피 100% 유지)
+export const CAT_SPEEDS = Object.freeze({ walk: 58, run: 174, zoomie: 250, chase: 240 });
+const WALK_SPEED = CAT_SPEEDS.walk;
+const RUN_SPEED = CAT_SPEEDS.run;
+const ZOOMIE_SPEED = CAT_SPEEDS.zoomie;
+const CHASE_SPEED = CAT_SPEEDS.chase;
 const PET_HOLD_MS = 1700;
 
 // 산책 가능 영역: 하늘·나무숲 가장자리·건물/랜드마크/연못을 피한 열린 잔디·길
@@ -58,8 +66,17 @@ for (const p of SPAWN_POINTS) { p[0] += VILLAGE_X; p[1] += VILLAGE_Y; }
 
 const STATE_CLASSES = [
   'state-idle', 'state-walk', 'state-run', 'state-wink',
-  'state-sleep', 'state-groom', 'state-stretch'
+  'state-sleep', 'state-groom', 'state-stretch', 'state-loaf', 'state-jump'
 ];
+// v129: 내부 상태 → 기존 CSS 포즈 클래스 매핑 (줌미즈·추격은 달리기 포즈/모션, 인사는 폴짝 점프 포즈)
+const STATE_CLASS_MAP = Object.freeze({ zoomie: 'state-run', chase: 'state-run', greet: 'state-jump', loaf: 'state-loaf' });
+const MOVING_STATES = new Set(['walk', 'run', 'zoomie', 'chase']);
+export function stateClassOf(state) {
+  return STATE_CLASS_MAP[state] || `state-${state}`;
+}
+export function speedOfState(state) {
+  return state === 'zoomie' ? ZOOMIE_SPEED : state === 'chase' ? CHASE_SPEED : state === 'run' ? RUN_SPEED : WALK_SPEED;
+}
 
 let layerEl = null;
 let fxEl = null;           // 반응(말풍선·하트) 전용 레이어 — 건물·랜드마크(z12~15) 위에 떠야 가려지지 않는다
@@ -270,6 +287,8 @@ function getWalkGrid(state) {
 }
 
 function lineWalkable(x1, y1, x2, y2, state) {
+  // v129: 좌표가 비유한값이면 경로 불가(잘못된 목적지로 빈 경로가 통과하는 것 방지)
+  if (!Number.isFinite(x1) || !Number.isFinite(y1) || !Number.isFinite(x2) || !Number.isFinite(y2)) return false;
   const d = Math.hypot(x2 - x1, y2 - y1);
   const steps = Math.max(1, Math.ceil(d / 14));
   for (let i = 0; i <= steps; i++) {
@@ -365,6 +384,47 @@ function randomPointInArea(areaId, state) {
   return null;
 }
 
+// v129: 줌미즈(우다다 질주) 경로 계획 — 열린 구역(마을↔오픈 존) 2~3개 경유지를 BFS 경로로 이어 붙인다.
+// 돌려주는 배열의 모든 점은 isRoamWalkable 을 만족하고, 잠긴 존은 절대 포함하지 않는다.
+export function planZoomiePath(fromX, fromY, waypointCount, state, rand = Math.random) {
+  if (!state) return [];
+  const ids = getRoamZoneIds(state);
+  const curArea = getRoamAreaAt(fromX, fromY, state);
+  const otherAreas = ids.filter((id) => id !== curArea);
+  const path = [];
+  let cx = fromX, cy = fromY, total = 0;
+  const n = Math.max(2, Math.min(3, Math.round(Number(waypointCount) || 2)));
+  for (let i = 0; i < n; i++) {
+    const roll = rand();
+    let area;
+    if (i === 0) area = (roll < 0.45 || !otherAreas.length) ? curArea : otherAreas[Math.floor(rand() * otherAreas.length)];
+    else area = (otherAreas.length && roll < 0.55) ? otherAreas[Math.floor(rand() * otherAreas.length)] : curArea;
+    let target = null;
+    for (let attempt = 0; attempt < 8 && !target; attempt++) {
+      const b = getZoneWalkBounds(area);
+      const x = b.x1 + 16 + rand() * (b.x2 - b.x1 - 32);
+      const y = b.y1 + 16 + rand() * (b.y2 - b.y1 - 32);
+      if (!isRoamWalkable(x, y, state)) continue;
+      if (getRoamAreaAt(x, y, state) !== area) continue;
+      const d = Math.hypot(x - cx, y - cy);
+      if (d < 160) continue;
+      if (total + d > 3400) continue;
+      target = { x, y };
+    }
+    if (!target) continue;
+    if (!Number.isFinite(target.x) || !Number.isFinite(target.y)) continue;
+    const seg = planRoamPath(cx, cy, target.x, target.y, state);
+    if (!seg || !seg.length) continue;
+    if (!seg.every((p) => Number.isFinite(p.x) && Number.isFinite(p.y))) continue;
+    for (const w of seg) {
+      total += Math.hypot(w.x - cx, w.y - cy);
+      cx = w.x; cy = w.y;
+      path.push(w);
+    }
+  }
+  return path;
+}
+
 // 열린 구역 중 다른 곳으로 산책 여행을 떠난다 (마을 ⇄ 열린 존, 열린 존 ⇄ 다른 열린 존)
 function startRoamTravel(a, now, isNight) {
   const state = roamState;
@@ -418,16 +478,133 @@ function setPose(a, state, emote, until) {
   st.state = state;
   st.emote = emote || '';
   st.until = until;
-  const cls = `state-${state}`;
+  const cls = stateClassOf(state);
   if (a.poseClass !== cls) {
     a.el.classList.remove(...STATE_CLASSES);
     a.el.classList.add(cls);
     a.poseClass = cls;
   }
+  // v129: 고양이 무드 속성(data-cat-mood) — catMotion 이 식빵·기지개·질주 곡선을 고를 때 읽는다
+  if (a.lastMood !== state) {
+    a.el.dataset.catMood = state;
+    a.lastMood = state;
+  }
   const emoteEl = a.emoteEl;
   if (emoteEl && emoteEl.textContent !== st.emote) {
     emoteEl.textContent = st.emote;
   }
+}
+
+// v129: 줌미즈(우다다 질주) — 열린 구역 2~3개 경유지로 신나게 달린다
+export function startZoomies(a, now) {
+  const state = roamState;
+  if (!state) return false;
+  const st = a.st;
+  if (a.fixedLane) return startWalk(a, now, 120, 300, true);
+  const waypointCount = 2 + Math.floor(Math.random() * 2);
+  const path = planZoomiePath(st.x, st.y, waypointCount, state);
+  if (!path || !path.length) return false;
+  if (!path.every((p) => Number.isFinite(p.x) && Number.isFinite(p.y))) return false;
+  let total = 0, px = st.x, py = st.y;
+  for (const p of path) { total += Math.hypot(p.x - px, p.y - py); px = p.x; py = p.y; }
+  st.path = path;
+  st.travelTo = null;
+  st.chaseRunner = false;
+  st.chaseTargetId = null;
+  st.chaseUntil = 0;
+  st.tx = path[0].x;
+  st.ty = path[0].y;
+  if (Math.abs(path[0].x - st.x) > 0.5) st.facing = path[0].x >= st.x ? 1 : -1;
+  const dur = Math.max(2600, (total / ZOOMIE_SPEED) * 1000 + 1800);
+  setPose(a, 'zoomie', '⚡💨', now + dur);
+  emitDashSkid(st.x, st.y, st.facing);
+  noteCatEvent('zoomies');
+  return true;
+}
+
+// v129: 둘 추격전 — 한 마리(runner)가 도망치고 다른 한 마리(chaser)가 뒤쫓는다
+function startChasePair(chaser, runner, now) {
+  const state = roamState;
+  if (!state || chaser.fixedLane || runner.fixedLane) return false;
+  const stC = chaser.st, stR = runner.st;
+  const picked = pickTarget(stR.x, stR.y, 320, 680, 'village', runner.isWalkable || null);
+  // pickTarget 은 { tx, ty } 를 돌려준다 (v129 초기 버그: target.x 사용 → NaN 경로가 만들어졌음)
+  const path = picked ? planRoamPath(stR.x, stR.y, picked.tx, picked.ty, state) : null;
+  if (!path || !path.length) return false;
+  if (!path.every((p) => Number.isFinite(p.x) && Number.isFinite(p.y))) return false;
+  const chaseUntil = now + 4200 + Math.random() * 1800;
+  stR.path = path;
+  stR.travelTo = null;
+  stR.tx = path[0].x;
+  stR.ty = path[0].y;
+  if (Math.abs(path[0].x - stR.x) > 0.5) stR.facing = path[0].x >= stR.x ? 1 : -1;
+  stR.chaseRunner = true;
+  stR.chaseTargetId = null;
+  stR.chaseStartedAt = now;
+  stR.chaseUntil = chaseUntil;
+  setPose(runner, 'chase', '😹', chaseUntil);
+  stC.path = null;
+  stC.travelTo = null;
+  stC.chaseRunner = false;
+  stC.chaseTargetId = runner.catId;
+  stC.chaseStartedAt = now;
+  stC.chaseReplanAt = 0;
+  stC.chaseUntil = chaseUntil;
+  stC.tx = stR.x;
+  stC.ty = stR.y;
+  if (Math.abs(stR.x - stC.x) > 0.5) stC.facing = stR.x >= stC.x ? 1 : -1;
+  setPose(chaser, 'chase', '💨', chaseUntil);
+  emitDashSkid(stC.x, stC.y, stC.facing);
+  emitDashSkid(stR.x, stR.y, stR.facing);
+  noteCatEvent('chase');
+  return true;
+}
+
+function finishChase(a, now, caught) {
+  const st = a.st;
+  st.chaseRunner = false;
+  st.chaseTargetId = null;
+  st.chaseUntil = 0;
+  st.path = null;
+  st.chaseCooldownUntil = now + 16000 + Math.random() * 10000;
+  setPose(a, 'greet', caught ? '💕' : '😹', now + 900 + Math.random() * 400);
+  emitCatEmoteSpark(st.x, st.y, caught ? 'heart' : 'sparkle');
+  noteCatEvent('emote');
+  applyActorTransform(a);
+}
+
+// 추격 쌍 모두 마무리 — chaser/runner 어느 쪽이 끝내도 둘 다 greet 로 전환
+function endChasePair(a, now, caught) {
+  const partners = [];
+  if (a.st.chaseRunner) {
+    for (const o of actors.values()) {
+      if (o !== a && o.st.chaseTargetId && o.st.chaseTargetId === a.catId) partners.push(o);
+    }
+  } else if (a.st.chaseTargetId) {
+    const runner = actors.get(a.st.chaseTargetId);
+    if (runner && runner.st.chaseRunner) partners.push(runner);
+  }
+  finishChase(a, now, caught);
+  for (const o of partners) if (o.st.state === 'chase') finishChase(o, now, caught);
+}
+
+// v129: 만남 인사 — 가까이 스치면 잠깐 눈맞춤·폴짝 바운스 + 하트 반짝이
+function startGreet(a, b, now) {
+  const stA = a.st, stB = b.st;
+  const dur = 950 + Math.random() * 350;
+  stA.path = null; stB.path = null;
+  stA.travelTo = null; stB.travelTo = null;
+  stA.facing = stB.x >= stA.x ? 1 : -1;
+  stB.facing = stA.x >= stB.x ? 1 : -1;
+  stA.greetCooldownUntil = now + 12000;
+  stB.greetCooldownUntil = now + 12000;
+  setPose(a, 'greet', Math.random() < 0.5 ? '💕' : '👋', now + dur);
+  setPose(b, 'greet', Math.random() < 0.5 ? '💕' : '🐾', now + dur + 80);
+  const mx = (stA.x + stB.x) / 2, my = (stA.y + stB.y) / 2;
+  emitCatEmoteSpark(mx, my, 'heart');
+  noteCatEvent('emote');
+  applyActorTransform(a);
+  applyActorTransform(b);
 }
 
 function startWalk(a, now, minD, maxD, isRun) {
@@ -454,16 +631,18 @@ function decideNext(a, now, period) {
   const r = Math.random();
   const isNight = period === 'night';
   const isSunset = period === 'sunset';
-  // v106: roam = 열린 다른 구역으로 떠나는 긴 산책 여행
+  // v129: 활기찬 템포 — 줌미즈·식빵·존 횡단(roam) 비중을 높였다
   const weights = isNight
-    ? { roam: 0.05, walk: 0.30, run: 0.07, idle: 0.05, wink: 0.06, groom: 0.05, stretch: 0.04, sleep: 0.36 }
-    : { roam: 0.12, walk: 0.36, run: 0.10, idle: 0.07, wink: 0.09, groom: 0.07, stretch: 0.05, sleep: isSunset ? 0.13 : 0.09 };
+    ? { roam: 0.07, zoomie: 0.02, walk: 0.27, run: 0.06, idle: 0.05, wink: 0.06, groom: 0.05, stretch: 0.04, loaf: 0.10, sleep: 0.28 }
+    : { roam: 0.16, zoomie: 0.07, walk: 0.28, run: 0.09, idle: 0.06, wink: 0.08, groom: 0.06, stretch: 0.05, loaf: 0.07, sleep: isSunset ? 0.10 : 0.08 };
 
   let acc = 0;
   const pick = (key) => { acc += weights[key]; return r < acc; };
 
   if (pick('roam')) {
     if (a.fixedLane || !startRoamTravel(a, now, isNight)) startWalk(a, now, 110, 330, false);
+  } else if (pick('zoomie')) {
+    if (a.fixedLane || !startZoomies(a, now)) startWalk(a, now, 180, 430, true);
   } else if (pick('walk')) {
     startWalk(a, now, 110, 330, false);
   } else if (pick('run')) {
@@ -476,6 +655,9 @@ function decideNext(a, now, period) {
     setPose(a, 'groom', '🐾', now + 2300 + Math.random() * 1100);
   } else if (pick('stretch')) {
     setPose(a, 'stretch', '🥱', now + 2500 + Math.random() * 1000);
+  } else if (pick('loaf')) {
+    // v129: 식빵 포즈 — 앞발을 모으고 납작하게 누워 꾸벅꾸벅 (state-loaf + data-cat-mood="loaf")
+    setPose(a, 'loaf', '🍞', now + 3200 + Math.random() * 2800);
   } else {
     setPose(a, 'sleep', 'zZ', now + 5200 + Math.random() * 3600);
   }
@@ -483,6 +665,14 @@ function decideNext(a, now, period) {
 
 function stepActor(a, dt, now, period) {
   const st = a.st;
+  // v129: 방어적 복구 — 혹시 위치가 비유한값이 되면 가장 가까운 산책 가능 지점으로 되돌리고 idle
+  if (!Number.isFinite(st.x) || !Number.isFinite(st.y)) {
+    const sp = snapToWalkable(a.spawnX || (VILLAGE_X + 900), a.spawnY || (VILLAGE_Y + 1030), roamState);
+    st.x = sp.x; st.y = sp.y; st.tx = sp.x; st.ty = sp.y;
+    st.path = null; st.chaseRunner = false; st.chaseTargetId = null; st.chaseUntil = 0;
+    setPose(a, 'idle', '', now + 400);
+    return;
+  }
 
   // 쓰다듬기 반응 중에는 제자리에서 윙크
   if (st.petUntil) {
@@ -494,12 +684,33 @@ function stepActor(a, dt, now, period) {
     st.until = now;
   }
 
-  if (st.state === 'walk' || st.state === 'run') {
+  if (MOVING_STATES.has(st.state)) {
+    // v129: 추격전 — 뒤쫓는 쪽은 도망치는 친구를 실시간으로 쫓고, 도망치는 쪽은 경로를 달린다
+    if (st.state === 'chase') {
+      if (now >= (st.chaseUntil || 0)) { endChasePair(a, now, false); return; }
+      if (st.chaseTargetId) {
+        const runner = actors.get(st.chaseTargetId);
+        if (!runner || runner.st.state !== 'chase' || !runner.st.chaseRunner) { endChasePair(a, now, false); return; }
+        const rdx = runner.st.x - st.x, rdy = runner.st.y - st.y;
+        const rd = Math.hypot(rdx, rdy);
+        if (rd < 70) { endChasePair(a, now, true); return; }
+        if (now >= (st.chaseReplanAt || 0)) {
+          st.chaseReplanAt = now + 340;
+          if (lineWalkable(st.x, st.y, runner.st.x, runner.st.y, roamState)) {
+            st.path = null;
+            st.tx = runner.st.x; st.ty = runner.st.y;
+          } else {
+            const p = planRoamPath(st.x, st.y, runner.st.x, runner.st.y, roamState);
+            if (p && p.length) { st.path = p; st.tx = p[0].x; st.ty = p[0].y; }
+          }
+        }
+      }
+    }
     if (st.path && st.path.length) { st.tx = st.path[0].x; st.ty = st.path[0].y; }
     const dx = st.tx - st.x;
     const dy = st.ty - st.y;
     const dist = Math.hypot(dx, dy);
-    const speed = st.state === 'run' ? RUN_SPEED : WALK_SPEED;
+    const speed = speedOfState(st.state);
     const stepLen = speed * dt;
 
     if (dist <= stepLen + 0.4 || (!st.path && (dist <= 1.5 || now >= st.until))) {
@@ -508,11 +719,28 @@ function stepActor(a, dt, now, period) {
         st.path.shift();
         if (st.path.length) {
           // 여행 계속 — 다음 웨이포인트로
-          if (Math.abs(st.path[0].x - st.x) > 0.5) st.facing = st.path[0].x >= st.x ? 1 : -1;
+          const nx = st.path[0].x, ny = st.path[0].y;
+          const prevFacing = st.facing;
+          if (Math.abs(nx - st.x) > 0.5) st.facing = nx >= st.x ? 1 : -1;
+          // v129: 질주 중 급회전·방향 반전에 스키드 먼지
+          if (st.state === 'zoomie' || st.state === 'chase') {
+            const ndx = nx - st.x, ndy = ny - st.y;
+            const denom = Math.max(1, Math.hypot(dx, dy) * Math.hypot(ndx, ndy));
+            const cross = Math.abs(dx * ndy - dy * ndx) / denom;
+            if (cross > 0.55 || st.facing !== prevFacing) emitDashSkid(st.x, st.y, st.facing);
+          }
           if (st.until < now + 1500) st.until = now + 1500;
           return;
         }
         st.path = null;
+        if (st.state === 'zoomie') {
+          // 줌미즈 완주 — 반짝이 마무리 후 숨 고르기
+          emitCatEmoteSpark(st.x, st.y, 'sparkle');
+          noteCatEvent('emote');
+          setPose(a, 'idle', '', now + 260 + Math.random() * 420);
+          return;
+        }
+        if (st.state === 'chase' && st.chaseRunner) { endChasePair(a, now, false); return; }
         if (st.travelTo) { st.areaId = st.travelTo; st.travelTo = null; }
       }
       setPose(a, 'idle', '', now + 220 + Math.random() * 420);
@@ -523,14 +751,30 @@ function stepActor(a, dt, now, period) {
     const canWalk = a.isWalkable ? a.isWalkable(nx, ny) : isRoamWalkable(nx, ny, roamState);
     if (!canWalk) {
       // 장애물에 막히면: 여행 중이면 다음 웨이포인트로 넘기고, 아니면 새 목표로 방향을 튼다
-      if (st.path && st.path.length > 1) { st.path.shift(); return; }
+      if (st.path && st.path.length > 1) {
+        if (st.state === 'zoomie' || st.state === 'chase') emitDashSkid(st.x, st.y, st.facing);
+        st.path.shift();
+        return;
+      }
+      if (st.state === 'chase' || st.state === 'zoomie') { endChasePair(a, now, false); return; }
       const wasRun = st.state === 'run';
       startWalk(a, now, 90, wasRun ? 300 : 230, wasRun);
       return;
     }
+    const prevFacing = st.facing;
+    if (Math.abs(dx) > 0.4) st.facing = dx >= 0 ? 1 : -1;
+    if (st.state !== 'walk' && st.facing !== prevFacing) emitDashSkid(st.x, st.y, st.facing);
     st.x = nx;
     st.y = ny;
-    if (Math.abs(dx) > 0.4) st.facing = dx >= 0 ? 1 : -1;
+    // v129: 줌미즈·추격 중 발자국 잔상 + 가벼운 먼지 퍼프 (0.13초 간격)
+    if (st.state === 'zoomie' || st.state === 'chase') {
+      st.trailAt = st.trailAt || 0;
+      if (now >= st.trailAt) {
+        st.trailAt = now + 130;
+        emitPawTrail(st.x, st.y, st.facing);
+        if (Math.random() < 0.5) emitDashPuff(st.x - st.facing * 12, st.y, st.facing, { count: 1 });
+      }
+    }
     return;
   }
 
@@ -603,17 +847,23 @@ function createActor(catId, cat, costume, dispName, idx, now) {
 
   const a = {
     el,
+    catId,
     st: {
       x: sx, y: sy, tx: sx, ty: sy,
       facing: idx % 2 === 0 ? 1 : -1,
       state: 'idle', emote: '', until: now, petUntil: 0,
-      path: null, travelTo: null, areaId: getRoamAreaAt(sx, sy, roamState)
+      path: null, travelTo: null, areaId: getRoamAreaAt(sx, sy, roamState),
+      chaseRunner: false, chaseTargetId: null, chaseUntil: 0, chaseReplanAt: 0,
+      chaseCooldownUntil: 0, greetCooldownUntil: 0, trailAt: 0
     },
     costume: costume || 'none',
     bounds,
+    spawnX: sx,
+    spawnY: sy,
     isWalkable: (x, y) => isRoamWalkable(x, y, roamState),
     name: dispName,
     poseClass: '',
+    lastMood: '',
     zi: -1,
     faceLeft: null,
     flipEl: el.querySelector('.room-cat-flip'),
@@ -622,9 +872,14 @@ function createActor(catId, cat, costume, dispName, idx, now) {
   setPose(a, 'idle', '', now + 200 + idx * 180);
   applyActorTransform(a);
 
-  // 처음부터 살아 움직이도록 바로 산책/달리기 목표를 하나 잡아 준다
-  if (Math.random() < 0.3) startWalk(a, now, 120, 320, true);
-  else startWalk(a, now, 110, 320, false);
+  // v129: 첫 화면부터 활기가 느껴지게 — 첫 두 마리는 바로 줌미즈(우다다) 질주로 출발!
+  if (idx === 0 || idx === 1) {
+    if (!startZoomies(a, now)) startWalk(a, now, 180, 430, true);
+  } else if (Math.random() < 0.42) {
+    startWalk(a, now, 160, 420, true);
+  } else {
+    startWalk(a, now, 120, 360, false);
+  }
   applyActorTransform(a);
   return a;
 }
@@ -639,6 +894,7 @@ function rebuildActor(a, cat, costume, dispName) {
   a.flipEl = a.el.querySelector('.room-cat-flip');
   a.emoteEl = a.el.querySelector('.cat-emote-pop');
   a.poseClass = '';
+  a.lastMood = '';
   a.faceLeft = null;
   a.zi = -1;
   // 현재 포즈 상태를 새 DOM에 다시 적용
@@ -713,6 +969,72 @@ export function syncWorldCatsPaused(app) {
   if (fxEl) fxEl.classList.toggle('is-paused', layerPaused);
 }
 
+// v129: 추격/만남 인사 판정 순수 헬퍼 (테스트·튜닝용)
+const CHASE_ELIGIBLE = (s) => s && (s.state === 'walk' || s.state === 'run' || s.state === 'idle');
+export function shouldStartChase(sa, sb, now, isNight, rand = Math.random) {
+  if (!CHASE_ELIGIBLE(sa) || !CHASE_ELIGIBLE(sb)) return null;
+  if ((sa.chaseCooldownUntil || 0) > now || (sb.chaseCooldownUntil || 0) > now) return null;
+  const d = Math.hypot(sa.x - sb.x, sa.y - sb.y);
+  if (d < 100 || d > 720) return null;
+  if (rand() > (isNight ? 0.24 : 0.42)) return null;
+  return rand() < 0.5 ? 'a' : 'b';
+}
+export function shouldStartGreet(sa, sb, now, isNight, rand = Math.random) {
+  if (!CHASE_ELIGIBLE(sa) || !CHASE_ELIGIBLE(sb)) return false;
+  if ((sa.greetCooldownUntil || 0) > now || (sb.greetCooldownUntil || 0) > now) return false;
+  const d = Math.hypot(sa.x - sb.x, sa.y - sb.y);
+  if (d < 30 || d > 150) return false;
+  if (rand() > (isNight ? 0.25 : 0.6)) return false;
+  return true;
+}
+// 장애물 회피 불변식 검증용 — 두 점을 잇는 직선 전체가 산책 가능한지
+export function isRoamLineClear(x1, y1, x2, y2, state) {
+  return lineWalkable(x1, y1, x2, y2, state);
+}
+
+// v129: 추격·만남 인사 같은 둘 사이 상호작용 — 0.24초 간격으로만 검사한다
+let socialTimer = 0;
+let chaseNextAt = 0;
+function stepSocial(dt, now, period) {
+  socialTimer -= dt;
+  if (socialTimer > 0) return;
+  socialTimer = 0.24;
+  const isNight = period === 'night';
+  const list = [];
+  for (const a of actors.values()) {
+    if (a.fixedLane || !a.el.isConnected) continue;
+    const st = a.st;
+    if (st.petUntil && now < st.petUntil) continue;
+    if (st.state === 'sleep' || st.state === 'loaf' || st.state === 'wink' || st.state === 'groom' || st.state === 'greet' || st.state === 'stretch') continue;
+    list.push(a);
+  }
+  if (list.length < 2) return;
+  // 1) 추격전 시작 — 가까운(100~720px) 두 마리, 쿨다운 경과 (인사 직후면 바로 추격전으로 이어진다)
+  if (now >= chaseNextAt) {
+    for (let i = 0; i < list.length; i++) {
+      for (let j = i + 1; j < list.length; j++) {
+        const a = list[i], b = list[j];
+        const who = shouldStartChase(a.st, b.st, now, isNight);
+        if (!who) continue;
+        const chaser = who === 'a' ? a : b, runner = who === 'a' ? b : a;
+        if (startChasePair(chaser, runner, now)) {
+          chaseNextAt = now + 12000 + Math.random() * 9000;
+          return;
+        }
+      }
+    }
+  }
+  // 2) 만남 인사 — 가까이 스치는 두 마리(30~150px)
+  for (let i = 0; i < list.length; i++) {
+    for (let j = i + 1; j < list.length; j++) {
+      const a = list[i], b = list[j];
+      if (!shouldStartGreet(a.st, b.st, now, isNight)) continue;
+      startGreet(a, b, now);
+      return;
+    }
+  }
+}
+
 // runCatMotionLoop에서 매 프레임 호출
 export function stepWorldCats(dt, now, app, period) {
   if (!layerEl) return;
@@ -734,6 +1056,7 @@ export function stepWorldCats(dt, now, app, period) {
     stepActor(a, dt, now, period);
     applyActorTransform(a);
   }
+  stepSocial(dt, now, period);
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -768,6 +1091,7 @@ function createMascotActor(zoneId, el, now) {
   const a = {
     el,
     zoneId,
+    catId: `mascot:${zoneId}`,
     fixedLane: true,
     bounds: b,
     // v126: 노래방 에코는 무대 데크 위(y 840~890)를 걸으므로 placed 무대 소품(z 890)보다 앞에 서도록 보정
@@ -776,9 +1100,12 @@ function createMascotActor(zoneId, el, now) {
     st: {
       x: sx, y: sy, tx: sx, ty: sy,
       facing: Math.random() < 0.5 ? 1 : -1,
-      state: 'idle', emote: '', until: now, petUntil: 0
+      state: 'idle', emote: '', until: now, petUntil: 0,
+      path: null, travelTo: null, chaseRunner: false, chaseTargetId: null, chaseUntil: 0,
+      chaseReplanAt: 0, chaseCooldownUntil: 0, greetCooldownUntil: 0, trailAt: 0
     },
     poseClass: '',
+    lastMood: '',
     zi: -1,
     faceLeft: null,
     flipEl: el.querySelector('.room-cat-flip'),
@@ -798,6 +1125,7 @@ function rebindMascotActor(a, el) {
   a.flipEl = el.querySelector('.room-cat-flip');
   a.emoteEl = el.querySelector('.cat-emote-pop');
   a.poseClass = '';
+  a.lastMood = '';
   a.faceLeft = null;
   a.zi = -1;
   el.style.width = `${MASCOT_BASE_W}px`;
@@ -888,7 +1216,11 @@ export function getWorldCatDebug() {
     out[id] = {
       x: +a.st.x.toFixed(1), y: +a.st.y.toFixed(1),
       state: a.st.state, emote: a.st.emote,
+      mood: a.el.dataset.catMood || a.st.state,
       facing: a.st.facing,
+      chaseRunner: !!a.st.chaseRunner,
+      chaseTarget: a.st.chaseTargetId || null,
+      speed: speedOfState(a.st.state),
       area: getRoamAreaAt(a.st.x, a.st.y, roamState),
       areaStored: a.st.areaId || 'village',
       travelTo: a.st.travelTo || null,

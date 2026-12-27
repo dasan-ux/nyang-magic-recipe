@@ -111,7 +111,7 @@ test('v122 버전·프리캐시: APP_VERSION·CACHE_NAME 최신 · 패치노트 
 
   const pixiSrc = await (await fetch('./js/pixiWorld.js?cb=v122ver')).text();
   assert.ok(pixiSrc.includes('preserveDrawingBuffer: false'), 'preserveDrawingBuffer: false 명시');
-  assert.ok(pixiSrc.includes("powerPreference: 'default'"), "powerPreference: 'default'");
+  assert.ok(pixiSrc.includes("powerPreference: 'high-performance'"), "powerPreference: 'high-performance'");
   assert.ok(pixiSrc.includes('antialias: false'), 'antialias: false 유지');
   assert.ok(pixiSrc.includes('backgroundAlpha: 0'), 'backgroundAlpha: 0 유지');
 });

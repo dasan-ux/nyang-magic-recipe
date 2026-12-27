@@ -154,6 +154,11 @@ function makeMockPixi({ initDelayPromise = null } = {}) {
     Application: MockApp,
     Container: MockNode,
     Sprite: MockSprite,
+    Rectangle: class MockRect {
+      constructor(x = 0, y = 0, width = 0, height = 0) {
+        this.x = x; this.y = y; this.width = width; this.height = height;
+      }
+    },
     Texture: {
       EMPTY,
       from(src) {
@@ -300,11 +305,19 @@ test('magicStage 라이프사이클: 모의 Pixi 마운트 · 국자 z-order/무
     const appInst = getLastApp();
     assert.equal(appInst.ticker.maxFPS, MAGIC_STAGE_MAX_FPS, '30fps 상한 설정');
     assert.equal(MAGIC_STAGE_MAX_FPS, 30);
+    assert.equal(appInst.initCfg.powerPreference, 'high-performance', 'Pixi v8 powerPreference: high-performance');
+    assert.equal(appInst.initCfg.preference, 'webgl', 'Pixi v8 preference: webgl 고정');
 
     // 씬 구조 검증: 국자 2개가 가마솥(cauldronSp) 앞에 배치되고, 스프라이트 디밍 틴트 없음(0xffffff)
     const root = appInst.stage.children[0];
     const propLayer = root.children[1];
     const stageLayer = root.children[2];
+    const fxLayer = root.children[3];
+    const fgLayer = root.children[4];
+    assert.ok(fxLayer.boundsArea && fxLayer.boundsArea.width === 360 && fxLayer.boundsArea.height === 260, 'fxLayer 고정 boundsArea 설정');
+    assert.ok(fxLayer.filterArea && fxLayer.filterArea.width === 360 && fxLayer.filterArea.height === 260, 'fxLayer 고정 filterArea 설정');
+    assert.ok(fgLayer.boundsArea && fgLayer.boundsArea.width === 360 && fgLayer.boundsArea.height === 260, 'fgLayer 고정 boundsArea 설정');
+    assert.ok(fgLayer.filterArea && fgLayer.filterArea.width === 360 && fgLayer.filterArea.height === 260, 'fgLayer 고정 filterArea 설정');
     const cauldronIdx = stageLayer.children.findIndex((n) => n.texture && n.texture.src && String(n.texture.src.src || '').includes('prop-pot'));
     const ladleIndices = [];
     for (let i = 0; i < stageLayer.children.length; i++) {
@@ -344,11 +357,13 @@ test('magicStage 라이프사이클: 모의 Pixi 마운트 · 국자 z-order/무
     assert.equal(st.catCount, 2);
     assert.ok(st.particleCount > 0, `활성 파티클 > 0: ${st.particleCount}`);
 
-    // 머지 DOM 교체 시 새 마운트 엘리먼트로 기존 컨텍스트 재부착 (App 재생성 0회)
+    // 머지 DOM 교체 시 새 마운트 엘리먼트로 기존 컨텍스트 재부착 (App 재생성 0회) + fx boundsArea 리사이즈 동기화
     const el2 = makeMockElement(380, 270);
     const okReattach = await mountMagicStage(el2, { PIXI: MockPIXI, hasWebGL: true, reducedMotion: false });
     assert.equal(okReattach, true);
     assert.equal(getAppInstances(), 1, 'WebGL App 재생성 없이 캔버스 재부착');
+    assert.equal(fxLayer.boundsArea.width, 380, '리사이즈 시 fxLayer boundsArea 폭 동기화');
+    assert.equal(fxLayer.boundsArea.height, 270, '리사이즈 시 fxLayer boundsArea 높이 동기화');
     assert.equal(el1.classList.contains(MAGIC_STAGE_GPU_CLASS), false);
     assert.equal(el2.classList.contains(MAGIC_STAGE_GPU_CLASS), true);
     assert.equal(el2.children.length, 1);
@@ -578,10 +593,12 @@ test('mergeView · CSS · app.js 통합 및 정적 무결성: 가마솥 무대 �
   assert.ok(appJs.includes('setPixiWorldPaused(false)'), '마을 복귀 시 월드 Pixi 재개');
   assert.ok(appJs.includes('<span>마을</span>') && appJs.includes('data-action="close-overlay"'), '마을 버튼 유지');
 
-  // magicStage.js 정적 무결성: pixiWorld 벤더 패턴 재사용 · 외부 CDN 금지 · 비순환 의존성
+  // magicStage.js 정적 무결성: pixiWorld 벤더 패턴 재사용 · 외부 CDN 금지 · 비순환 의존성 · Pixi v8 옵션
   const stageJs = fs.readFileSync(new URL('../js/magicStage.js', import.meta.url), 'utf8');
   const codeOnly = stageJs.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
   assert.ok(stageJs.includes("from './pixiWorld.js'"), 'pixiWorld.js 벤더 패턴 재사용');
+  assert.ok(stageJs.includes("powerPreference: 'high-performance'"), "magicStage powerPreference: 'high-performance'");
+  assert.ok(/webgpu/i.test(stageJs), 'magicStage webgl 고정 vs webgpu 근거 주석 포함');
   assert.equal(/https?:\/\/|jsdelivr|unpkg|cdnjs/i.test(codeOnly), false, '외부 CDN 의존 없음');
   assert.equal(/getBoundingClientRect/i.test(codeOnly), false, '강제 레이아웃(getBoundingClientRect) 호출 없음');
 });

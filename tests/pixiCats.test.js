@@ -30,6 +30,7 @@ import {
 import {
   PIXI_ACTIVE_CLASS,
   PIXI_PARALLAX,
+  PIXI_STAGE_LAYERS,
   PIXI_WATCHDOG_TIMEOUT_MS,
   VILLAGE_POND_CENTER,
   CANOPY_SHADOW_SPOTS,
@@ -47,6 +48,7 @@ import {
   computeWaterSparkle,
   computeForegroundFoliagePose,
   getPixiStatus,
+  getPixiPerfSnapshot,
   getPixiLayerSnapshot,
   getPixiWatchdogStatus,
   evaluatePixiWatchdog,
@@ -978,31 +980,248 @@ test('v132 전문가 비판 반영 검증: 베일 감량 · 모션 상한 · 시
     updatePixiCats(16.7, 1.0, { cam: { x: 2420, y: 1850, scale: 1 }, vw: 400, vh: 800, mood: 'night', weather: 'night', fxActive: true });
     await new Promise((r) => setTimeout(r, 10));
 
-    // idle + night: repRing & repSparkles ON
+    // idle + night: repGlow · repRing · repSparkles 는 fx(glowLayer)에 격리되어 활성 (catsLayer add-blend 0건)
     updatePixiCats(16.7, 1.05, { cam: { x: 2420, y: 1850, scale: 1 }, vw: 400, vh: 800, mood: 'night', weather: 'night', fxActive: true });
-    const mochiNode = catsLayer.children[0];
-    assert.equal(mochiNode.children[1].visible, true, 'idle 중 대표 링 활성');
+    const countAddBlend = (node) => {
+      let n = node.blendMode === 'add' ? 1 : 0;
+      for (const ch of (node.children || [])) n += countAddBlend(ch);
+      return n;
+    };
+    assert.equal(countAddBlend(catsLayer), 0, 'world(catsLayer) 내 add-blend 스프라이트 0건 (배칭 보호)');
+    const landmarkCount = 3 + VILLAGE_LIGHT_POOLS.length;
+    const repGlowSp = glowLayer.children[landmarkCount];
+    const repRingSp = glowLayer.children[landmarkCount + 1];
+    const repSparkle0 = glowLayer.children[landmarkCount + 2];
+    assert.equal(repGlowSp.blendMode, 'add', '대표 글로우는 fx(glowLayer)에 add 블렌드');
+    assert.equal(repRingSp.visible, true, 'idle 중 대표 링 활성');
+    assert.equal(repGlowSp.x, 2420, 'fx(glowLayer) 대표 글로우 월드 X 동기화');
 
     // sleep 중 링·반짝임 OFF
     curState = 'sleep';
     updatePixiCats(16.7, 1.10, { cam: { x: 2420, y: 1850, scale: 1 }, vw: 400, vh: 800, mood: 'night', weather: 'night', fxActive: true });
-    assert.equal(mochiNode.children[1].visible, false, 'sleep 중 대표 링 끄기');
-    assert.equal(mochiNode.children[4].visible, false, 'sleep 중 대표 반짝임 끄기');
+    assert.equal(repRingSp.visible, false, 'sleep 중 대표 링 끄기');
+    assert.equal(repSparkle0.visible, false, 'sleep 중 대표 반짝임 끄기');
 
     // run 중 링·반짝임 OFF
     curState = 'run';
     updatePixiCats(16.7, 1.15, { cam: { x: 2420, y: 1850, scale: 1 }, vw: 400, vh: 800, mood: 'night', weather: 'night', fxActive: true });
-    assert.equal(mochiNode.children[1].visible, false, 'run 중 대표 링 끄기');
-    assert.equal(mochiNode.children[4].visible, false, 'run 중 대표 반짝임 끄기');
+    assert.equal(repRingSp.visible, false, 'run 중 대표 링 끄기');
+    assert.equal(repSparkle0.visible, false, 'run 중 대표 반짝임 끄기');
 
     // weather off 시 pools·landmark·rep 링 전부 게이트
     curState = 'idle';
     updatePixiCats(16.7, 1.20, { cam: { x: 2420, y: 1850, scale: 1 }, vw: 400, vh: 800, mood: 'night', weather: 'off', fxActive: false });
     assert.equal(getPixiCatsStatus().glows, 0, '날씨 off 시 모든 글로우·풀·대표 링 게이트');
-    assert.equal(mochiNode.children[0].visible, false);
-    assert.equal(mochiNode.children[1].visible, false);
+    assert.equal(repGlowSp.visible, false);
+    assert.equal(repRingSp.visible, false);
     destroyPixiCats();
   } finally {
+    globalThis.Image = prevImage;
+  }
+});
+
+test('PixiJS v8 원칙 갭 반영: high-performance · webgl 고정 근거 · 5단계 매핑 · add-blend 배칭 · boundsArea/filterArea · ParticleContainer', async () => {
+  // 1) 정적 검증: powerPreference high-performance 및 webgl vs webgpu 근거 주석
+  const pixiWorldSrc = fs.readFileSync(new URL('../js/pixiWorld.js', import.meta.url), 'utf8');
+  assert.ok(pixiWorldSrc.includes("powerPreference: 'high-performance'"), "pixiWorld powerPreference: 'high-performance'");
+  assert.ok(pixiWorldSrc.includes("preference: 'webgl'"), "pixiWorld preference: 'webgl' 유지");
+  assert.ok(/webgpu/i.test(pixiWorldSrc), 'pixiWorld 에 webgl 고정 vs webgpu 근거 주석 포함');
+
+  // 2) 5단계 레이어 상수 매핑 검증
+  assert.deepEqual([...PIXI_STAGE_LAYERS.bg], ['far', 'mid', 'near']);
+  assert.deepEqual([...PIXI_STAGE_LAYERS.world], ['roam', 'cats', 'world']);
+  assert.deepEqual([...PIXI_STAGE_LAYERS.fx], ['groundFx', 'catsGlow', 'fg']);
+  assert.deepEqual([...PIXI_STAGE_LAYERS.particle], ['weather']);
+  assert.equal(PIXI_STAGE_LAYERS.hud, 'DOM');
+
+  // 3) 런타임 검증: 5단계 스냅샷 · bg/world add-blend 0건 · fx/particle boundsArea/filterArea · weather ParticleContainer
+  const prevWin = globalThis.window;
+  const prevDoc = globalThis.document;
+  const prevNavDesc = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  const prevImage = globalThis.Image;
+
+  class MockRect {
+    constructor(x = 0, y = 0, width = 0, height = 0) {
+      this.x = x; this.y = y; this.width = width; this.height = height;
+    }
+  }
+  class MockNode {
+    constructor() {
+      this.children = []; this.parent = null;
+      this.x = 0; this.y = 0; this.width = 0; this.height = 0;
+      this.alpha = 1; this.visible = true; this.rotation = 0; this.zIndex = 0;
+      this.scale = { x: 1, y: 1, set: (sx, sy) => { this.scale.x = sx; this.scale.y = sy == null ? sx : sy; } };
+      this.anchor = { set: (ax, ay) => { this.ax = ax; this.ay = ay; } };
+    }
+    addChild(c) { c.parent = this; this.children.push(c); return c; }
+    removeChild(c) { const i = this.children.indexOf(c); if (i >= 0) this.children.splice(i, 1); c.parent = null; }
+    destroy() { this.children = []; }
+  }
+  class MockSprite extends MockNode {
+    constructor(tex) { super(); this.texture = tex; }
+  }
+  class MockParticle {
+    constructor(opts = {}) {
+      Object.assign(this, { x: 0, y: 0, scaleX: 1, scaleY: 1, rotation: 0, tint: 0xffffff, alpha: 1 }, opts);
+    }
+  }
+  class MockParticleContainer extends MockNode {
+    constructor(opts = {}) {
+      super();
+      this.texture = opts.texture || null;
+      this.dynamicProperties = opts.dynamicProperties || {};
+      this.particleChildren = [];
+    }
+    addParticle(p) { this.particleChildren.push(p); return p; }
+    addChild() { throw new Error('ParticleContainer.addChild() is not available'); }
+  }
+
+  let capturedInitCfg = null;
+  let capturedApp = null;
+  const glStub = {
+    getContextAttributes: () => ({ alpha: true }),
+    getExtension: () => ({ loseContext() {} })
+  };
+  const canvas = {
+    width: 400, height: 800, style: {}, dataset: {}, parentNode: null,
+    setAttribute() {}, addEventListener() {}, removeEventListener() {},
+    getBoundingClientRect: () => ({ left: 0, top: 0, width: 400, height: 800 })
+  };
+  const mountEl = {
+    id: 'pixiWorldMount', children: [],
+    appendChild(el) { el.parentNode = this; this.children.push(el); },
+    removeChild(el) { const i = this.children.indexOf(el); if (i >= 0) this.children.splice(i, 1); el.parentNode = null; }
+  };
+  const EMPTY = { width: 1, height: 1, source: { update() {} }, destroy() {} };
+
+  class MockApplication {
+    async init(cfg) {
+      capturedInitCfg = cfg;
+      capturedApp = this;
+      this.canvas = canvas;
+      this.stage = new MockNode();
+      this.ticker = { add() {}, start() {}, stop() {} };
+      this.renderer = {
+        type: 1, resolution: cfg.resolution, gl: glStub,
+        background: { alpha: 0, clearBeforeRender: true },
+        resize() {}, render() {}
+      };
+    }
+    destroy() {}
+  }
+
+  try {
+    destroyPixiWorld();
+    Object.defineProperty(globalThis, 'navigator', {
+      configurable: true,
+      value: { userAgent: 'Mozilla/5.0 (Linux; Android 14)', platform: 'Linux armv8l', maxTouchPoints: 5 }
+    });
+    globalThis.Image = class MockImage {
+      constructor() { this.naturalWidth = 128; this.complete = true; }
+      decode() { return Promise.resolve(); }
+      set src(v) { this._src = v; }
+      get src() { return this._src; }
+    };
+    globalThis.document = {
+      hidden: false,
+      head: { appendChild() {} },
+      documentElement: { classList: { add() {}, remove() {}, toggle() {} } },
+      createElement: () => ({
+        width: 0, height: 0, style: {},
+        getContext: (kind) => kind === '2d'
+          ? {
+              createRadialGradient: () => ({ addColorStop() {} }),
+              createLinearGradient: () => ({ addColorStop() {} }),
+              fillRect() {}, save() {}, restore() {}, translate() {}, rotate() {}, scale() {},
+              beginPath() {}, arc() {}, fill() {}, moveTo() {}, lineTo() {}, stroke() {}
+            }
+          : glStub
+      }),
+      getElementById: (id) => (id === 'pixiWorldMount' ? mountEl : null),
+      querySelector: (sel) => (sel === '#pixiWorldMount' ? mountEl : null),
+      querySelectorAll: () => [],
+      addEventListener() {},
+      removeEventListener() {}
+    };
+    globalThis.window = {
+      innerWidth: 400,
+      innerHeight: 800,
+      devicePixelRatio: 2,
+      PIXI: {
+        VERSION: '8.24.0',
+        Application: MockApplication,
+        Container: MockNode,
+        Sprite: MockSprite,
+        Rectangle: MockRect,
+        ParticleContainer: MockParticleContainer,
+        Particle: MockParticle,
+        Texture: {
+          EMPTY,
+          from(src) { return { width: src && src.width ? src.width : 128, height: src && src.height ? src.height : 128, src, source: { update() {} }, destroy() {} }; }
+        }
+      },
+      addEventListener() {},
+      removeEventListener() {}
+    };
+
+    const ok = await initPixiWorld({
+      camera: { x: 2420, y: 1580, scale: 0.7 },
+      getViewport: () => ({ vw: 400, vh: 800 })
+    });
+    assert.equal(ok, true);
+    assert.equal(capturedInitCfg.powerPreference, 'high-performance');
+    assert.equal(capturedInitCfg.preference, 'webgl');
+
+    // 5단계 스냅샷 검증
+    const snap = getPixiLayerSnapshot();
+    assert.ok(snap && snap.stages, 'getPixiLayerSnapshot().stages 존재');
+    assert.deepEqual(Object.keys(snap.stages.bg), ['far', 'mid', 'near']);
+    assert.deepEqual(Object.keys(snap.stages.world), ['roam', 'cats', 'world']);
+    assert.deepEqual(Object.keys(snap.stages.fx), ['groundFx', 'catsGlow', 'fg']);
+    assert.deepEqual(Object.keys(snap.stages.particle), ['weather']);
+    assert.equal(snap.stages.hud, 'DOM');
+    assert.ok(snap.roam, 'roam 레이어 스냅샷 포함');
+
+    // 배칭 검증: bg(far/mid/near) · world(roam/cats/world) 에 add-blend 0건
+    const byLabel = new Map(capturedApp.stage.children.map((c) => [c.label, c]));
+    const countAdd = (node) => {
+      let n = node.blendMode === 'add' ? 1 : 0;
+      for (const ch of (node.children || [])) n += countAdd(ch);
+      return n;
+    };
+    for (const label of ['bg:far', 'bg:mid', 'bg:near', 'world:roam', 'world:cats', 'world:world']) {
+      const container = byLabel.get(label);
+      assert.ok(container, `컨테이너 존재: ${label}`);
+      assert.equal(countAdd(container), 0, `${label} 에 add-blend 스프라이트 0건 (배칭 보호)`);
+    }
+    assert.ok(countAdd(byLabel.get('fx:catsGlow')) > 0, 'fx:catsGlow 에 add-blend 글로우/파티클 격리');
+    assert.ok(countAdd(byLabel.get('fx:groundFx')) > 0, 'fx:groundFx 에 add-blend 반짝임/온기 격리');
+
+    // 고정 boundsArea / filterArea 검증 (fx · particle 컨테이너)
+    for (const label of ['fx:groundFx', 'fx:catsGlow', 'fx:fg', 'particle:weather']) {
+      const container = byLabel.get(label);
+      assert.ok(container.boundsArea instanceof MockRect && container.boundsArea.width > 0 && container.boundsArea.height > 0, `${label} 고정 boundsArea 설정`);
+      assert.ok(container.filterArea instanceof MockRect && container.filterArea.width > 0 && container.filterArea.height > 0, `${label} 고정 filterArea 설정`);
+    }
+    const weatherC = byLabel.get('particle:weather');
+    assert.equal(weatherC.boundsArea.width, 400);
+    assert.equal(weatherC.boundsArea.height, 800);
+
+    // ParticleContainer 날씨 파티클 검증
+    assert.equal(getPixiPerfSnapshot().weatherParticleContainer, true, 'Pixi v8 ParticleContainer 활성화');
+    assert.ok(weatherC.children.length >= 2, 'rain + snow ParticleContainer 부착');
+    for (const pc of weatherC.children) {
+      assert.ok(pc instanceof MockParticleContainer, 'weather 자식이 ParticleContainer 인스턴스');
+      assert.ok(pc.boundsArea instanceof MockRect, 'ParticleContainer 고정 boundsArea 설정');
+    }
+
+    destroyPixiWorld();
+  } finally {
+    destroyPixiWorld();
+    globalThis.window = prevWin;
+    globalThis.document = prevDoc;
+    if (prevNavDesc) Object.defineProperty(globalThis, 'navigator', prevNavDesc);
+    else delete globalThis.navigator;
     globalThis.Image = prevImage;
   }
 });

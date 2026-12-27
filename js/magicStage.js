@@ -768,6 +768,34 @@ function applySpriteSize(sp, tex, targetSize) {
   sp.scale.set(s, s);
 }
 
+function setStageFixedAreas(PIXI, container, w, h) {
+  if (!container) return;
+  const rw = Math.max(1, Number(w) || MAGIC_STAGE_DEFAULT_W);
+  const rh = Math.max(1, Number(h) || MAGIC_STAGE_DEFAULT_H);
+  try {
+    const Rect = PIXI && typeof PIXI.Rectangle === 'function' ? PIXI.Rectangle : null;
+    if (container.boundsArea && typeof container.boundsArea === 'object') {
+      container.boundsArea.x = 0;
+      container.boundsArea.y = 0;
+      container.boundsArea.width = rw;
+      container.boundsArea.height = rh;
+    } else {
+      container.boundsArea = Rect ? new Rect(0, 0, rw, rh) : { x: 0, y: 0, width: rw, height: rh };
+    }
+  } catch { /* Pixi v8 boundsArea 미지원/모의 환경 무시 */ }
+  try {
+    const Rect = PIXI && typeof PIXI.Rectangle === 'function' ? PIXI.Rectangle : null;
+    if (container.filterArea && typeof container.filterArea === 'object') {
+      container.filterArea.x = 0;
+      container.filterArea.y = 0;
+      container.filterArea.width = rw;
+      container.filterArea.height = rh;
+    } else {
+      container.filterArea = Rect ? new Rect(0, 0, rw, rh) : { x: 0, y: 0, width: rw, height: rh };
+    }
+  } catch { /* Pixi v8 filterArea 미지원/모의 환경 무시 */ }
+}
+
 function buildStageScene(PIXI, app, w, h, opts) {
   const rand = makeRand(20261227);
   const tex = buildProceduralTextures(PIXI);
@@ -980,8 +1008,9 @@ function buildStageScene(PIXI, app, w, h, opts) {
 
   root.addChild(stageLayer);
 
-  // 4) 파티클 레이어 (김 · 거품 · 마법 반짝임 · 주문 완료 빛 폭발)
+  // 4) 파티클/FX 레이어 (김 · 거품 · 마법 반짝임 · 주문 완료 빛 폭발 — 고정 boundsArea/filterArea)
   const fxLayer = new PIXI.Container();
+  setStageFixedAreas(PIXI, fxLayer, w, h);
   const steamParticles = [];
   for (let i = 0; i < 12; i++) {
     const sp = new PIXI.Sprite(tex.steam);
@@ -1036,8 +1065,9 @@ function buildStageScene(PIXI, app, w, h, opts) {
 
   root.addChild(fxLayer);
 
-  // 5) 전경 가장자리 어두운 풀잎 실루엣 (깊이감 3레이어)
+  // 5) 전경 가장자리 어두운 풀잎 실루엣 (깊이감 3레이어 · fx 고정 boundsArea/filterArea)
   const fgLayer = new PIXI.Container();
+  setStageFixedAreas(PIXI, fgLayer, w, h);
   const fgLeft = new PIXI.Sprite(tex.fgTuft);
   fgLeft.anchor.set(0, 1);
   fgLeft.alpha = 0.82;
@@ -1053,6 +1083,8 @@ function buildStageScene(PIXI, app, w, h, opts) {
     rand,
     root,
     stageLayer,
+    fxLayer,
+    fgLayer,
     assetMeta: sceneMeta,
     skySp,
     stars,
@@ -1381,6 +1413,8 @@ function resizeMagicStage(el) {
     }
   } catch { /* ignore */ }
   runtime.layout = computeStageLayout(w, h);
+  setStageFixedAreas(runtime.PIXI, runtime.scene.fxLayer, w, h);
+  setStageFixedAreas(runtime.PIXI, runtime.scene.fgLayer, w, h);
   applySceneLayout(runtime.scene, runtime.layout);
 }
 
@@ -1663,6 +1697,9 @@ export function mountMagicStage(el, opts = {}) {
     let app = null;
     try {
       app = new PIXI.Application();
+      // PixiJS v8 백엔드 선택 메모 (webgl 고정 근거 vs webgpu):
+      // - 2D <canvas> 절차적 텍스처(밤하늘·달·김·거품·국자)와 SVG Image 래퍼(assets/roam/*.svg)를 사용하며,
+      //   DOM webglcontextlost 기반 즉시 파기/복구 경로와 모바일 Safari·WebView 안정성을 보장하기 위해 preference:'webgl' 을 고정한다.
       await app.init({
         width: w,
         height: h,
@@ -1672,7 +1709,7 @@ export function mountMagicStage(el, opts = {}) {
         autoDensity: false,
         resolution: dpr,
         preference: 'webgl',
-        powerPreference: 'default',
+        powerPreference: 'high-performance',
         preserveDrawingBuffer: false,
         hello: false
       });

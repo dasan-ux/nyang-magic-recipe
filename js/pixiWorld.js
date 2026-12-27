@@ -57,6 +57,22 @@ export function computeWindowGlassBox(roomRect, windowRect, inset = WINDOW_GLASS
 // 패럴랙스 계수: far(구름 그림자 0.12) · mid(빛줄기·부유 먼지 0.25) · near(가까운 보케·반딧불·별 0.45) · fg(전경 풀잎 1.24)
 export const PIXI_PARALLAX = Object.freeze({ far: 0.12, mid: 0.25, near: 0.45, world: 1, fg: 1.24 });
 
+// PixiJS v8 5단계 레이어 아키텍처 매핑 (배칭·블렌드 상태 전환 최소화)
+// - bg: far / mid / near (패럴랙스 배경·대기, normal 블렌드 전용)
+// - world: roam / cats / world (1:1 월드 액터·소품·일반 입자, normal 블렌드 전용)
+// - fx: groundFx / catsGlow / fg (국소 글로우·add 블렌드·전경 프레임)
+// - particle: weather (화면 고정 비·눈 파티클, ParticleContainer 우선 + 풀링 폴백)
+// - hud: DOM (상호작용 UI·이름표·말풍선 — Pixi 캔버스는 pointer-events: none)
+export const PIXI_STAGE_LAYERS = Object.freeze({
+  bg: Object.freeze(['far', 'mid', 'near']),
+  world: Object.freeze(['roam', 'cats', 'world']),
+  fx: Object.freeze(['groundFx', 'catsGlow', 'fg']),
+  particle: Object.freeze(['weather']),
+  hud: 'DOM'
+});
+const PIXI_WORLD_W = 4840;
+const PIXI_WORLD_H = 3220;
+
 // 월드 좌표(4840x3220) 기준 이미터·연못·나무그늘 위치
 export const PIXI_EMITTERS = Object.freeze({
   cauldron: Object.freeze({ x: 2420, y: 1866 }),
@@ -509,6 +525,7 @@ const runtime = {
   clip: { active: false, rects: [], hits: 0, softHits: 0, rev: 0, signature: '', reads: 0, skippedFrames: 0, domReads: 0, observers: null },
   device: null,
   particleScale: 1,
+  weatherParticleContainer: false,
   watchdog: {
     startedAt: 0,
     lastTickAt: 0,
@@ -639,25 +656,44 @@ export function getPixiPerfSnapshot() {
     isSafari: dev.isSafari,
     particleScale: runtime.particleScale,
     small: runtime.small,
+    weatherParticleContainer: !!runtime.weatherParticleContainer,
     clip: getPixiClipCacheStats()
   });
 }
 
-// 테스트·점검용: 레이어 컨테이너의 현재 변환과 뷰포트 크기 스냅샷 (읽기 전용 사본)
+// 테스트·점검용: 레이어 컨테이너의 현재 변환과 5단계(bg/world/fx/particle/hud) 매핑·뷰포트 크기 스냅샷 (읽기 전용 사본)
 export function getPixiLayerSnapshot() {
   const L = runtime.layers;
   if (!L) return null;
   const pick = (l) => (l && l.c ? { x: l.c.x, y: l.c.y, scale: l.c.scale.x } : null);
+  const far = pick(L.far);
+  const mid = pick(L.mid);
+  const near = pick(L.near);
+  const groundFx = pick(L.groundFx);
+  const catsGlow = pick(L.catsGlow);
+  const roam = pick(L.roam);
+  const cats = pick(L.cats);
+  const world = pick(L.world);
+  const fg = pick(L.fg);
+  const weather = pick(L.weather);
   return {
-    far: pick(L.far),
-    mid: pick(L.mid),
-    near: pick(L.near),
-    groundFx: pick(L.groundFx),
-    catsGlow: pick(L.catsGlow),
-    cats: pick(L.cats),
-    world: pick(L.world),
-    fg: pick(L.fg),
-    weather: pick(L.weather),
+    far,
+    mid,
+    near,
+    groundFx,
+    catsGlow,
+    roam,
+    cats,
+    world,
+    fg,
+    weather,
+    stages: {
+      bg: { far, mid, near },
+      world: { roam, cats, world },
+      fx: { groundFx, catsGlow, fg },
+      particle: { weather },
+      hud: 'DOM'
+    },
     vw: runtime.vw,
     vh: runtime.vh,
     bounds: runtime.bounds ? {
@@ -912,7 +948,78 @@ function layerBounds(tr, vw, vh) {
   return { x0, x1, y0, y1, w: x1 - x0, h: y1 - y0 };
 }
 
+function setFixedContainerAreas(PIXI, container, x, y, width, height) {
+  if (!container) return;
+  const w = Math.max(1, Number(width) || 1);
+  const h = Math.max(1, Number(height) || 1);
+  const rx = Number.isFinite(x) ? x : 0;
+  const ry = Number.isFinite(y) ? y : 0;
+  try {
+    const Rect = PIXI && typeof PIXI.Rectangle === 'function' ? PIXI.Rectangle : null;
+    if (container.boundsArea && typeof container.boundsArea === 'object') {
+      container.boundsArea.x = rx;
+      container.boundsArea.y = ry;
+      container.boundsArea.width = w;
+      container.boundsArea.height = h;
+    } else {
+      container.boundsArea = Rect ? new Rect(rx, ry, w, h) : { x: rx, y: ry, width: w, height: h };
+    }
+  } catch { /* Pixi v8 boundsArea 미지원/모의 환경 무시 */ }
+  try {
+    const Rect = PIXI && typeof PIXI.Rectangle === 'function' ? PIXI.Rectangle : null;
+    if (container.filterArea && typeof container.filterArea === 'object') {
+      container.filterArea.x = rx;
+      container.filterArea.y = ry;
+      container.filterArea.width = w;
+      container.filterArea.height = h;
+    } else {
+      container.filterArea = Rect ? new Rect(rx, ry, w, h) : { x: rx, y: ry, width: w, height: h };
+    }
+  } catch { /* Pixi v8 filterArea 미지원/모의 환경 무시 */ }
+}
+
+function canUsePixiParticleContainer(PIXI) {
+  return !!(PIXI && typeof PIXI.ParticleContainer === 'function' && typeof PIXI.Particle === 'function');
+}
+
+function mkParticleContainer(PIXI, parent, texture, dynamicProperties, blend) {
+  const pc = new PIXI.ParticleContainer({
+    texture,
+    dynamicProperties
+  });
+  pc.eventMode = 'none';
+  if (pc.interactiveChildren !== undefined) pc.interactiveChildren = false;
+  if (blend) pc.blendMode = blend;
+  pc.visible = false;
+  parent.addChild(pc);
+  return pc;
+}
+
+function mkWeatherParticle(PIXI, pc, tex, { w, h, tint, rot = 0 }) {
+  const tw = Math.max(1, Number(tex && tex.width) || 1);
+  const th = Math.max(1, Number(tex && tex.height) || 1);
+  const p = new PIXI.Particle({
+    texture: tex,
+    anchorX: 0.5,
+    anchorY: 0.5,
+    scaleX: w / tw,
+    scaleY: h / th,
+    rotation: rot,
+    tint: tint != null ? tint : 0xffffff,
+    alpha: 0
+  });
+  p.visible = false;
+  pc.addParticle(p);
+  return p;
+}
+
 // ===== 레이어·파티클 구축 =====
+// 5단계 레이어 매핑:
+//   bg       = far, mid, near (normal 블렌드 전용 — 배칭 끊김 방지)
+//   world    = roam, cats, world (normal 블렌드 전용 — 액터·소품·일반 입자 배치 통합)
+//   fx       = groundFx, catsGlow, fg (국소 글로우·add 블렌드·전경 프레임)
+//   particle = weather (화면 고정 비·눈 파티클 — ParticleContainer 우선 + 풀링 폴백)
+//   hud      = DOM (#worldViewport 상단 UI·이름표·말풍선)
 function buildScene(PIXI, app, vw, vh) {
   const T = buildTextures(PIXI);
   runtime.tex = T;
@@ -921,25 +1028,34 @@ function buildScene(PIXI, app, vw, vh) {
   if (stage.interactiveChildren !== undefined) stage.interactiveChildren = false;
 
   const layers = {};
-  const mkLayer = (name, panK, zoomK, fixed = false) => {
+  const mkLayer = (name, stageRole, panK, zoomK, fixed = false) => {
     const c = new PIXI.Container();
     c.eventMode = 'none';
     if (c.interactiveChildren !== undefined) c.interactiveChildren = false;
+    try { c.label = `${stageRole}:${name}`; } catch { /* ignore */ }
     stage.addChild(c);
-    layers[name] = { c, panK, zoomK, fixed };
+    layers[name] = { c, stageRole, panK, zoomK, fixed };
     return c;
   };
-  const farC = mkLayer('far', PIXI_PARALLAX.far, 0.8);
-  const midC = mkLayer('mid', PIXI_PARALLAX.mid, 0.88);
-  const nearC = mkLayer('near', PIXI_PARALLAX.near, 0.96);
-  const groundFxC = mkLayer('groundFx', 1, 1);
-  const catsGlowC = mkLayer('catsGlow', 1, 1);
-  const roamC = mkLayer('roam', 1, 1);
-  const catsC = mkLayer('cats', 1, 1);
-  const worldC = mkLayer('world', 1, 1);
-  const fgC = mkLayer('fg', PIXI_PARALLAX.fg, 1.04);
-  const weatherC = mkLayer('weather', 1, 1, true);
+  // bg 단계: far / mid / near
+  const farC = mkLayer('far', 'bg', PIXI_PARALLAX.far, 0.8);
+  const midC = mkLayer('mid', 'bg', PIXI_PARALLAX.mid, 0.88);
+  const nearC = mkLayer('near', 'bg', PIXI_PARALLAX.near, 0.96);
+  // fx 단계(지면·글로우): groundFx / catsGlow
+  const groundFxC = mkLayer('groundFx', 'fx', 1, 1);
+  const catsGlowC = mkLayer('catsGlow', 'fx', 1, 1);
+  // world 단계: roam / cats / world (normal 블렌드 전용)
+  const roamC = mkLayer('roam', 'world', 1, 1);
+  const catsC = mkLayer('cats', 'world', 1, 1);
+  const worldC = mkLayer('world', 'world', 1, 1);
+  // fx 단계(전경) · particle 단계(날씨)
+  const fgC = mkLayer('fg', 'fx', PIXI_PARALLAX.fg, 1.04);
+  const weatherC = mkLayer('weather', 'particle', 1, 1, true);
   runtime.layers = layers;
+  // Pixi v8 고정 boundsArea/filterArea: fx · particle 컨테이너의 매 프레임 자식 경계 재계산 방지
+  setFixedContainerAreas(PIXI, groundFxC, 0, 0, PIXI_WORLD_W, PIXI_WORLD_H);
+  setFixedContainerAreas(PIXI, catsGlowC, 0, 0, PIXI_WORLD_W, PIXI_WORLD_H);
+  setFixedContainerAreas(PIXI, weatherC, 0, 0, vw, vh);
   const catsOk = initPixiCats({
     PIXI,
     catsLayer: catsC,
@@ -969,6 +1085,7 @@ function buildScene(PIXI, app, vw, vh) {
   const bNear = layerBounds(computeLayerTransform(cam0, vw, vh, PIXI_PARALLAX.near, 0.96), vw, vh);
   const bFg = layerBounds(computeLayerTransform(cam0, vw, vh, PIXI_PARALLAX.fg, 1.04), vw, vh);
   runtime.bounds = { far: bFar, mid: bMid, near: bNear, fg: bFg, world: null };
+  setFixedContainerAreas(PIXI, fgC, bFg.x0, bFg.y0, bFg.w, bFg.h);
 
   const scene = {
     clouds: [], rays: [], motes: [], pollen: [], petals: [],
@@ -979,7 +1096,7 @@ function buildScene(PIXI, app, vw, vh) {
   };
   runtime.scene = scene;
 
-  // ---- far: 구름 그림자 (k=0.12) ----
+  // ---- far(bg): 구름 그림자 (k=0.12, normal 블렌드) ----
   {
     const n = cnt(6);
     const sprites = [];
@@ -998,12 +1115,12 @@ function buildScene(PIXI, app, vw, vh) {
     runtime.groups.clouds = { sprites, active: 0, boost: 1 };
   }
 
-  // ---- mid: 햇살 빛줄기 (k=0.25, 상단 헤이즈 없이 은은하게) ----
+  // ---- mid(bg): 햇살 빛줄기 (k=0.25, bg 단계 normal 블렌드로 배칭 통합) ----
   {
     const n = cnt(4);
     const sprites = [];
     for (let i = 0; i < n; i++) {
-      const sp = mkSprite(PIXI, T.ray, midC, { tint: 0xfff7dc, blend: 'add' });
+      const sp = mkSprite(PIXI, T.ray, midC, { tint: 0xfff7dc });
       sprites.push(sp);
       scene.rays.push({
         fx: [0.16, 0.38, 0.58, 0.76][i % 4] + rr(-0.03, 0.03),
@@ -1014,14 +1131,14 @@ function buildScene(PIXI, app, vw, vh) {
     runtime.groups.rays = { sprites, active: 0, boost: 1 };
   }
 
-  // ---- mid: 부유하는 먼지·꽃잎 보케 (k=0.25) ----
+  // ---- mid(bg): 부유하는 먼지·꽃잎 보케 (k=0.25, normal 블렌드) ----
   {
     const n = cnt(12);
     const sprites = [];
     const tints = [0xfff1c4, 0xffe4ae, 0xfff7de, 0xffd6c4];
     for (let i = 0; i < n; i++) {
       const tint = tints[i % tints.length];
-      const sp = mkSprite(PIXI, i % 5 === 0 ? T.petal : T.soft, midC, { tint, blend: 'add' });
+      const sp = mkSprite(PIXI, i % 5 === 0 ? T.petal : T.soft, midC, { tint });
       const size = rr(7, 15);
       sp.width = size; sp.height = size;
       sprites.push(sp);
@@ -1035,13 +1152,13 @@ function buildScene(PIXI, app, vw, vh) {
     runtime.groups.motes = { sprites, active: 0, boost: 1 };
   }
 
-  // ---- mid: 낮 꽃가루 · 민들레 씨앗 바람 흐름 (k=0.25) ----
+  // ---- mid(bg): 낮 꽃가루 · 민들레 씨앗 바람 흐름 (k=0.25, normal 블렌드) ----
   {
     const n = cnt(8);
     const sprites = [];
     for (let i = 0; i < n; i++) {
       const isDandelion = i % 3 === 0;
-      const sp = mkSprite(PIXI, isDandelion ? T.dandelion : T.soft, midC, { tint: 0xfff8d6, blend: 'add' });
+      const sp = mkSprite(PIXI, isDandelion ? T.dandelion : T.soft, midC, { tint: 0xfff8d6 });
       const size = isDandelion ? rr(9, 13) : rr(5, 9);
       sp.width = size; sp.height = size;
       sprites.push(sp);
@@ -1055,7 +1172,7 @@ function buildScene(PIXI, app, vw, vh) {
     runtime.groups.pollen = { sprites, active: 0, boost: 1 };
   }
 
-  // ---- mid: 가끔 떨어져 흔들리며 낙하하는 꽃잎 (k=0.25) ----
+  // ---- mid(bg): 가끔 떨어져 흔들리며 낙하하는 꽃잎 (k=0.25, normal 블렌드) ----
   {
     const n = cnt(5);
     const sprites = [];
@@ -1076,7 +1193,7 @@ function buildScene(PIXI, app, vw, vh) {
     runtime.groups.petals = { sprites, active: 0, boost: 1 };
   }
 
-  // ---- near: 반딧불 (k=0.45) + 외곽 헤일로 + 사인 궤적 잔상 ----
+  // ---- near(bg): 반딧불 (k=0.45, bg 단계 normal 블렌드 배칭 유지) + 외곽 헤일로 + 사인 궤적 잔상 ----
   {
     const n = cnt(14);
     const sprites = [];
@@ -1084,15 +1201,15 @@ function buildScene(PIXI, app, vw, vh) {
     const trails = [];
     for (let i = 0; i < n; i++) {
       const size = rr(11, 20);
-      const halo = mkSprite(PIXI, T.soft, nearC, { tint: 0xffdf78, blend: 'add' });
+      const halo = mkSprite(PIXI, T.soft, nearC, { tint: 0xffdf78 });
       halo.width = size * 2.1;
       halo.height = size * 2.1;
       halos.push(halo);
-      const trail = mkSprite(PIXI, T.soft, nearC, { tint: 0xffe994, blend: 'add' });
+      const trail = mkSprite(PIXI, T.soft, nearC, { tint: 0xffe994 });
       trail.width = size * 1.1;
       trail.height = size * 1.1;
       trails.push(trail);
-      const sp = mkSprite(PIXI, T.soft, nearC, { tint: 0xfff59c, blend: 'add' });
+      const sp = mkSprite(PIXI, T.soft, nearC, { tint: 0xfff59c });
       sp.width = size; sp.height = size;
       sprites.push(sp);
       scene.fireflies.push({
@@ -1195,13 +1312,13 @@ function buildScene(PIXI, app, vw, vh) {
     runtime.groups.fgFoliage = { sprites, active: 0, boost: 1 };
   }
 
-  // ---- near: 밤하늘 별 반짝임 (k=0.45) ----
+  // ---- near(bg): 밤하늘 별 반짝임 (k=0.45, normal 블렌드) ----
   {
     const n = cnt(26);
     const sprites = [];
     for (let i = 0; i < n; i++) {
       const big = i % 7 === 0;
-      const sp = mkSprite(PIXI, big ? T.sparkle : T.soft, nearC, { tint: 0xfffbe6, blend: 'add' });
+      const sp = mkSprite(PIXI, big ? T.sparkle : T.soft, nearC, { tint: 0xfffbe6 });
       const size = big ? rr(14, 20) : rr(4, 9);
       sp.width = size; sp.height = size;
       sprites.push(sp);
@@ -1213,70 +1330,166 @@ function buildScene(PIXI, app, vw, vh) {
     runtime.groups.stars = { sprites, active: 0, boost: 1 };
   }
 
-  // ---- weather(화면 고정): 비 ----
-  {
-    const n = cnt(104);
-    const sprites = [];
-    for (let i = 0; i < n; i++) {
-      const near = i % 4 === 0;
-      const w = near ? rr(2.4, 3.4) : rr(1.4, 2.2);
-      const len = near ? rr(36, 58) : rr(20, 36);
-      const sp = mkSprite(PIXI, T.streak, weatherC, { tint: 0xdcecff });
-      sp.width = w; sp.height = len;
-      sprites.push(sp);
-      const vy = near ? rr(1050, 1350) : rr(680, 1000);
-      const vx = -vy * rr(0.12, 0.2);
-      scene.rain.push({
-        x: rr(-80, vw + 80), y: rr(-vh * 0.4, vh), vx, vy, len, w,
-        rot: Math.atan2(vy, vx) - Math.PI / 2,
-        alpha: near ? rr(0.42, 0.68) : rr(0.24, 0.44)
+  // ---- weather(particle 단계, 화면 고정): 비 · 눈 ----
+  // Pixi v8 ParticleContainer + Particle 지원 시 단일 텍스처별 ParticleContainer 로 드로우콜·업로드 최적화,
+  // 미지원/모의 환경에서는 기존 고정 풀 Sprite 로 무중단 폴백한다.
+  let useParticleContainer = false;
+  if (canUsePixiParticleContainer(PIXI)) {
+    try {
+      const rainPC = mkParticleContainer(PIXI, weatherC, T.streak, {
+        position: true, rotation: false, color: true, vertex: false, uvs: false
       });
-    }
-    runtime.groups.rain = { sprites, active: 0, boost: 1 };
-  }
-
-  // ---- weather(화면 고정): 다층 눈송이 ----
-  {
-    const bands = [
-      { count: cnt(30), size: [3, 4.6], vy: [26, 46], sway: [6, 12], alpha: [0.42, 0.62], sparkle: 0 },
-      { count: cnt(22), size: [5, 8], vy: [55, 88], sway: [14, 26], alpha: [0.6, 0.8], sparkle: 0.14 },
-      { count: cnt(12), size: [9, 14], vy: [95, 140], sway: [28, 46], alpha: [0.72, 0.9], sparkle: 0.1 }
-    ];
-    const sprites = [];
-    for (const band of bands) {
-      for (let i = 0; i < band.count; i++) {
-        const useSparkle = rand() < band.sparkle;
-        const sp = mkSprite(PIXI, useSparkle ? T.sparkle : T.soft, weatherC, { tint: 0xf6fbff, blend: useSparkle ? 'add' : undefined });
-        const size = rr(band.size[0], band.size[1]);
-        sp.width = size; sp.height = size;
-        sprites.push(sp);
-        scene.snow.push({
-          x: rr(0, vw), y: rr(-40, vh), size,
-          vx: rr(-22, -8), vy: rr(band.vy[0], band.vy[1]),
-          sway: rr(band.sway[0], band.sway[1]), swf: rr(0.5, 1.5), phase: rand() * Math.PI * 2,
-          alpha: rr(band.alpha[0], band.alpha[1]), rot: rand() * Math.PI, vrot: rr(-0.6, 0.6), sparkle: useSparkle
+      setFixedContainerAreas(PIXI, rainPC, 0, 0, vw, vh);
+      const rainCount = cnt(104);
+      const rainSprites = [];
+      for (let i = 0; i < rainCount; i++) {
+        const near = i % 4 === 0;
+        const w = near ? rr(2.4, 3.4) : rr(1.4, 2.2);
+        const len = near ? rr(36, 58) : rr(20, 36);
+        const vy = near ? rr(1050, 1350) : rr(680, 1000);
+        const vx = -vy * rr(0.12, 0.2);
+        const rot = Math.atan2(vy, vx) - Math.PI / 2;
+        const sp = mkWeatherParticle(PIXI, rainPC, T.streak, { w, h: len, tint: 0xdcecff, rot });
+        rainSprites.push(sp);
+        scene.rain.push({
+          x: rr(-80, vw + 80), y: rr(-vh * 0.4, vh), vx, vy, len, w, rot,
+          alpha: near ? rr(0.42, 0.68) : rr(0.24, 0.44)
         });
       }
+      runtime.groups.rain = { sprites: rainSprites, containers: [rainPC], active: 0, boost: 1 };
+
+      const snowSoftPC = mkParticleContainer(PIXI, weatherC, T.soft, {
+        position: true, rotation: false, color: true, vertex: false, uvs: false
+      });
+      const snowSparklePC = mkParticleContainer(PIXI, weatherC, T.sparkle, {
+        position: true, rotation: true, color: true, vertex: false, uvs: false
+      }, 'add');
+      setFixedContainerAreas(PIXI, snowSoftPC, 0, 0, vw, vh);
+      setFixedContainerAreas(PIXI, snowSparklePC, 0, 0, vw, vh);
+      const bands = [
+        { count: cnt(30), size: [3, 4.6], vy: [26, 46], sway: [6, 12], alpha: [0.42, 0.62], sparkle: 0 },
+        { count: cnt(22), size: [5, 8], vy: [55, 88], sway: [14, 26], alpha: [0.6, 0.8], sparkle: 0.14 },
+        { count: cnt(12), size: [9, 14], vy: [95, 140], sway: [28, 46], alpha: [0.72, 0.9], sparkle: 0.1 }
+      ];
+      const snowSprites = [];
+      for (const band of bands) {
+        for (let i = 0; i < band.count; i++) {
+          const useSparkle = rand() < band.sparkle;
+          const size = rr(band.size[0], band.size[1]);
+          const rot = rand() * Math.PI;
+          const sp = mkWeatherParticle(
+            PIXI,
+            useSparkle ? snowSparklePC : snowSoftPC,
+            useSparkle ? T.sparkle : T.soft,
+            { w: size, h: size, tint: 0xf6fbff, rot }
+          );
+          snowSprites.push(sp);
+          scene.snow.push({
+            x: rr(0, vw), y: rr(-40, vh), size,
+            vx: rr(-22, -8), vy: rr(band.vy[0], band.vy[1]),
+            sway: rr(band.sway[0], band.sway[1]), swf: rr(0.5, 1.5), phase: rand() * Math.PI * 2,
+            alpha: rr(band.alpha[0], band.alpha[1]), rot, vrot: rr(-0.6, 0.6), sparkle: useSparkle
+          });
+        }
+      }
+      runtime.groups.snow = { sprites: snowSprites, containers: [snowSoftPC, snowSparklePC], active: 0, boost: 1 };
+      useParticleContainer = true;
+    } catch {
+      // ParticleContainer 초기화 실패 시 안전하게 풀링 Sprite 로 폴백
+      scene.rain.length = 0;
+      scene.snow.length = 0;
+      try {
+        while (weatherC.children && weatherC.children.length > 0) {
+          const ch = weatherC.children[weatherC.children.length - 1];
+          weatherC.removeChild(ch);
+          if (ch && typeof ch.destroy === 'function') ch.destroy({ children: false, texture: false });
+        }
+      } catch { /* ignore */ }
     }
-    runtime.groups.snow = { sprites, active: 0, boost: 1 };
+  }
+  runtime.weatherParticleContainer = useParticleContainer;
+
+  if (!useParticleContainer) {
+    // ---- weather(화면 고정): 비 (Sprite 풀 폴백) ----
+    {
+      const n = cnt(104);
+      const sprites = [];
+      for (let i = 0; i < n; i++) {
+        const near = i % 4 === 0;
+        const w = near ? rr(2.4, 3.4) : rr(1.4, 2.2);
+        const len = near ? rr(36, 58) : rr(20, 36);
+        const sp = mkSprite(PIXI, T.streak, weatherC, { tint: 0xdcecff });
+        sp.width = w; sp.height = len;
+        sprites.push(sp);
+        const vy = near ? rr(1050, 1350) : rr(680, 1000);
+        const vx = -vy * rr(0.12, 0.2);
+        scene.rain.push({
+          x: rr(-80, vw + 80), y: rr(-vh * 0.4, vh), vx, vy, len, w,
+          rot: Math.atan2(vy, vx) - Math.PI / 2,
+          alpha: near ? rr(0.42, 0.68) : rr(0.24, 0.44)
+        });
+      }
+      runtime.groups.rain = { sprites, active: 0, boost: 1 };
+    }
+
+    // ---- weather(화면 고정): 다층 눈송이 (Sprite 풀 폴백, add 스파클은 뒤쪽 배치로 배칭) ----
+    {
+      const bands = [
+        { count: cnt(30), size: [3, 4.6], vy: [26, 46], sway: [6, 12], alpha: [0.42, 0.62], sparkle: 0 },
+        { count: cnt(22), size: [5, 8], vy: [55, 88], sway: [14, 26], alpha: [0.6, 0.8], sparkle: 0.14 },
+        { count: cnt(12), size: [9, 14], vy: [95, 140], sway: [28, 46], alpha: [0.72, 0.9], sparkle: 0.1 }
+      ];
+      const sprites = [];
+      const pendingSparkle = [];
+      for (const band of bands) {
+        for (let i = 0; i < band.count; i++) {
+          const useSparkle = rand() < band.sparkle;
+          const size = rr(band.size[0], band.size[1]);
+          const item = {
+            x: rr(0, vw), y: rr(-40, vh), size,
+            vx: rr(-22, -8), vy: rr(band.vy[0], band.vy[1]),
+            sway: rr(band.sway[0], band.sway[1]), swf: rr(0.5, 1.5), phase: rand() * Math.PI * 2,
+            alpha: rr(band.alpha[0], band.alpha[1]), rot: rand() * Math.PI, vrot: rr(-0.6, 0.6), sparkle: useSparkle
+          };
+          if (useSparkle) {
+            pendingSparkle.push(item);
+          } else {
+            const sp = mkSprite(PIXI, T.soft, weatherC, { tint: 0xf6fbff });
+            sp.width = size; sp.height = size;
+            sprites.push(sp);
+            scene.snow.push(item);
+          }
+        }
+      }
+      for (let i = 0; i < pendingSparkle.length; i++) {
+        const item = pendingSparkle[i];
+        const sp = mkSprite(PIXI, T.sparkle, weatherC, { tint: 0xf6fbff, blend: 'add' });
+        sp.width = item.size; sp.height = item.size;
+        sprites.push(sp);
+        scene.snow.push(item);
+      }
+      runtime.groups.snow = { sprites, active: 0, boost: 1 };
+    }
   }
 
-  // ---- world layer(k=1): 가마솥 김·반짝이 / 모닥불 연기·불똥 / 빗방울 물결 ----
+  // ---- world(normal 전용) vs fx(catsGlow, add 전용) 동적 풀 분리 ----
+  // 가마솥 김·모닥불 연기·빗물 파문·먼지(normal) → worldC / 반짝이·불똥·버스트(add) → catsGlowC(fx 단계)
   const mkPool = (tex, tint, n, opts = {}) => {
+    const parent = opts.parent || (opts.blend === 'add' ? catsGlowC : worldC);
     const pool = [];
     for (let i = 0; i < n; i++) {
-      pool.push({ sp: mkSprite(PIXI, T[tex], worldC, { tint, blend: opts.blend }), alive: false });
+      pool.push({ sp: mkSprite(PIXI, T[tex], parent, { tint, blend: opts.blend }), alive: false });
     }
     return pool;
   };
-  scene.puffs = mkPool('soft', 0xfff6ea, cnt(22));
-  scene.sparkles = mkPool('sparkle', 0xffe9a8, cnt(12), { blend: 'add' });
-  scene.smoke = mkPool('soft', 0xffe2c4, cnt(12));
-  scene.embers = mkPool('soft', 0xffb050, cnt(12), { blend: 'add' });
-  scene.ripples = mkPool('ring', 0xcfe6ff, cnt(28));
+  scene.puffs = mkPool('soft', 0xfff6ea, cnt(22), { parent: worldC });
+  scene.sparkles = mkPool('sparkle', 0xffe9a8, cnt(12), { parent: catsGlowC, blend: 'add' });
+  scene.smoke = mkPool('soft', 0xffe2c4, cnt(12), { parent: worldC });
+  scene.embers = mkPool('soft', 0xffb050, cnt(12), { parent: catsGlowC, blend: 'add' });
+  scene.ripples = mkPool('ring', 0xcfe6ff, cnt(28), { parent: worldC });
   // v119: 고양이 발밑 먼지 퍼프(수채화 크림톤) · 쓰다듬기 하트/반짝이 버스트
-  scene.dust = mkPool('soft', 0xfff1de, cnt(32));
-  scene.bursts = mkPool('sparkle', 0xffdfe9, cnt(28), { blend: 'add' });
+  scene.dust = mkPool('soft', 0xfff1de, cnt(32), { parent: worldC });
+  scene.bursts = mkPool('sparkle', 0xffdfe9, cnt(28), { parent: catsGlowC, blend: 'add' });
 
   readScene();
 }
@@ -1298,6 +1511,10 @@ function setGroup(name, factor) {
   const f = Math.max(0, factor || 0);
   g.boost = f > 1 ? f : (f >= 1 ? 1 : 0.45 + 0.55 * f);
   g.active = Math.min(g.sprites.length, Math.round(g.sprites.length * Math.min(1, f)));
+  if (g.containers) {
+    const show = g.active > 0;
+    for (const c of g.containers) c.visible = show;
+  }
   if (g.active === 0) {
     for (const sp of g.sprites) { sp.visible = false; sp.alpha = 0; }
     if (g.halos) for (const h of g.halos) { h.visible = false; h.alpha = 0; }
@@ -2022,11 +2239,12 @@ function updateEffects(dt, t, cam, vw, vh) {
     }
   }
 
-  // ---- weather: 비 (실내 제외 사각형 안으로 들어오는 빗줄기는 숨김) ----
+  // ---- weather: 비 (실내 제외 사각형 안으로 들어오는 빗줄기는 숨김 — ParticleContainer 대응 alpha=0) ----
   if (G.rain.active > 0) {
+    if (G.rain.containers) for (const c of G.rain.containers) c.visible = true;
     for (let i = 0; i < S.rain.length; i++) {
       const p = S.rain[i], sp = G.rain.sprites[i];
-      if (i >= G.rain.active) { sp.visible = false; continue; }
+      if (i >= G.rain.active) { sp.visible = false; sp.alpha = 0; continue; }
       p.x += p.vx * dt;
       p.y += p.vy * dt;
       if (p.y - p.len > vh + 20) {
@@ -2035,22 +2253,24 @@ function updateEffects(dt, t, cam, vw, vh) {
       }
       if (p.x < -90) p.x += vw + 180;
       sp.x = p.x; sp.y = p.y;
-      sp.rotation = p.rot;
+      if (!runtime.weatherParticleContainer) sp.rotation = p.rot;
       if (hasClip && isPointInClipRects(p.x, p.y, C, p.w / 2 + 2, p.len * 0.42)) {
-        sp.visible = false; clipWeather += 1; continue;
+        sp.visible = false; sp.alpha = 0; clipWeather += 1; continue;
       }
       sp.visible = true;
       sp.alpha = p.alpha * G.rain.boost;
     }
   } else {
-    for (const sp of G.rain.sprites) sp.visible = false;
+    if (G.rain.containers) for (const c of G.rain.containers) c.visible = false;
+    for (const sp of G.rain.sprites) { sp.visible = false; sp.alpha = 0; }
   }
 
-  // ---- weather: 눈 (다층 · 실내 제외) ----
+  // ---- weather: 눈 (다층 · 실내 제외 — ParticleContainer 대응 alpha=0) ----
   if (G.snow.active > 0) {
+    if (G.snow.containers) for (const c of G.snow.containers) c.visible = true;
     for (let i = 0; i < S.snow.length; i++) {
       const p = S.snow[i], sp = G.snow.sprites[i];
-      if (i >= G.snow.active) { sp.visible = false; continue; }
+      if (i >= G.snow.active) { sp.visible = false; sp.alpha = 0; continue; }
       p.y += p.vy * dt;
       p.x += p.vx * dt;
       if (p.y > vh + 26) { p.y = -26 - rr2(0, 60); p.x = rr2(0, vw); }
@@ -2059,7 +2279,7 @@ function updateEffects(dt, t, cam, vw, vh) {
       const sx = p.x + Math.sin(t * p.swf + p.phase) * p.sway;
       const sy = p.y;
       if (hasClip && isPointInClipRects(sx, sy, C, p.size * 0.5 + 1, p.size * 0.5 + 1)) {
-        sp.visible = false; clipWeather += 1; continue;
+        sp.visible = false; sp.alpha = 0; clipWeather += 1; continue;
       }
       sp.visible = true;
       sp.x = sx;
@@ -2072,7 +2292,8 @@ function updateEffects(dt, t, cam, vw, vh) {
       }
     }
   } else {
-    for (const sp of G.snow.sprites) sp.visible = false;
+    if (G.snow.containers) for (const c of G.snow.containers) c.visible = false;
+    for (const sp of G.snow.sprites) { sp.visible = false; sp.alpha = 0; }
   }
 
   // ---- world: 동적 이미터 (가마솥 김·반짝이 / 모닥불 연기·불똥 / 빗물 파문) ----
@@ -2337,6 +2558,16 @@ function tick(ticker) {
         runtime.canvas.style.width = vp.vw + 'px';
         runtime.canvas.style.height = vp.vh + 'px';
       }
+      // 뷰포트 리사이즈 시 particle(weather) 컨테이너 고정 boundsArea/filterArea 동기화
+      if (runtime.layers && runtime.layers.weather && runtime.layers.weather.c) {
+        setFixedContainerAreas(runtime.PIXI, runtime.layers.weather.c, 0, 0, vp.vw, vp.vh);
+      }
+      if (runtime.groups) {
+        for (const k of ['rain', 'snow']) {
+          const cs = runtime.groups[k] && runtime.groups[k].containers;
+          if (cs) for (const c of cs) setFixedContainerAreas(runtime.PIXI, c, 0, 0, vp.vw, vp.vh);
+        }
+      }
     }
     const vw = runtime.vw, vh = runtime.vh;
 
@@ -2356,6 +2587,9 @@ function tick(ticker) {
     runtime.bounds.mid = boundsOf(L.mid, vw, vh);
     runtime.bounds.near = boundsOf(L.near, vw, vh);
     runtime.bounds.fg = boundsOf(L.fg, vw, vh);
+    if (L.fg && L.fg.c && runtime.bounds.fg) {
+      setFixedContainerAreas(runtime.PIXI, L.fg.c, runtime.bounds.fg.x0, runtime.bounds.fg.y0, runtime.bounds.fg.w, runtime.bounds.fg.h);
+    }
 
     let fx = null;
     try { fx = getWeatherFxState(new Date()); } catch { /* ignore */ }
@@ -2562,6 +2796,10 @@ async function startPixiApp(PIXI) {
   const dpr = computePixiResolution(vw, vh, window.devicePixelRatio || 1, runtime.device.resolutionCap);
 
   const app = new PIXI.Application();
+  // PixiJS v8 백엔드 선택 메모 (webgl 고정 근거 vs webgpu):
+  // - 2D <canvas> 절차적 베이킹 텍스처(PIXI.Texture.from(canvas))·SVG Image 래퍼(assets/roam/*.svg) 업로드를 대량 사용하며,
+  //   투명 캔버스 검증(renderer.gl.getContextAttributes().alpha)과 DOM webglcontextlost/restored 복구 경로에 의존한다.
+  // - iOS Safari·모바일 WebView 에서 WebGPU 알파 합성·메모리 안정성이 일관되지 않으므로 preference:'webgl' 을 의도적으로 고정한다.
   await app.init({
     width: vw,
     height: vh,
@@ -2572,7 +2810,7 @@ async function startPixiApp(PIXI) {
     autoDensity: false,
     resolution: dpr,
     preference: 'webgl',
-    powerPreference: 'default',
+    powerPreference: 'high-performance',
     preserveDrawingBuffer: false,
     hello: false
   });
@@ -2808,6 +3046,7 @@ export function destroyPixiWorld() {
   runtime.hiddenPaused = false;
   runtime.externalPaused = false;
   runtime.reason = '';
+  runtime.weatherParticleContainer = false;
   runtime.mood = 'day';
   runtime.cond = 'clear';
   runtime.fxMode = 'auto';

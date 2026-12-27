@@ -766,20 +766,33 @@ function updateLandmarkGlows(t, mood, campfireOn, viewBounds, moodBlend = null, 
 }
 
 // ===== 고양이 스프라이트 컨테이너 생성 · 제거 =====
+function hideCatRepFx(catRt) {
+  if (!catRt) return;
+  if (catRt.repGlowSp) catRt.repGlowSp.visible = false;
+  if (catRt.repRingSp) catRt.repRingSp.visible = false;
+  if (Array.isArray(catRt.repSparkles)) {
+    for (let i = 0; i < catRt.repSparkles.length; i++) {
+      catRt.repSparkles[i].visible = false;
+    }
+  }
+}
+
 function createCatRuntime(cat) {
   const PIXI = runtime.PIXI;
+  const fxParent = runtime.glowLayer || runtime.catsLayer;
   const container = new PIXI.Container();
   container.eventMode = 'none';
   if (container.interactiveChildren !== undefined) container.interactiveChildren = false;
   container.visible = false;
 
+  // 글로우·가산 블렌드(add) 스프라이트는 fx 레이어(glowLayer)에 격리해 world(catsLayer) 배칭을 유지한다
   const repGlowSp = new PIXI.Sprite(runtime.glowTex);
   repGlowSp.anchor.set(0.5);
   repGlowSp.blendMode = 'add';
   repGlowSp.tint = 0xffdc78;
   repGlowSp.visible = false;
   repGlowSp.eventMode = 'none';
-  container.addChild(repGlowSp);
+  fxParent.addChild(repGlowSp);
 
   const repRingSp = new PIXI.Sprite(runtime.repRingTex || runtime.glowTex);
   repRingSp.anchor.set(0.5);
@@ -787,7 +800,7 @@ function createCatRuntime(cat) {
   repRingSp.tint = 0xffe178;
   repRingSp.visible = false;
   repRingSp.eventMode = 'none';
-  container.addChild(repRingSp);
+  fxParent.addChild(repRingSp);
 
   const shadowSp = new PIXI.Sprite(runtime.shadowTex);
   shadowSp.anchor.set(0.5);
@@ -823,7 +836,7 @@ function createCatRuntime(cat) {
     sp.tint = 0xfff3b2;
     sp.visible = false;
     sp.eventMode = 'none';
-    container.addChild(sp);
+    fxParent.addChild(sp);
     repSparkles.push(sp);
   }
 
@@ -867,6 +880,13 @@ function createCatRuntime(cat) {
 function disposeCatRuntime(catRt, catMeta) {
   if (!catRt) return;
   setDomActorReady(catRt, catMeta || { kind: catRt.kind || 'world', catId: catRt.catId || catRt.id, zoneId: catRt.zoneId || null }, false);
+  for (const sp of [catRt.repGlowSp, catRt.repRingSp, ...(catRt.repSparkles || [])]) {
+    if (!sp) continue;
+    try {
+      if (sp.parent) sp.parent.removeChild(sp);
+      sp.destroy();
+    } catch { /* ignore */ }
+  }
   try {
     if (catRt.container.parent) catRt.container.parent.removeChild(catRt.container);
     catRt.container.destroy({ children: true, texture: false });
@@ -1070,6 +1090,7 @@ export function updatePixiCats(dtMs, t, opts = {}) {
     for (const catRt of runtime.cats.values()) {
       catRt.container.visible = false;
       catRt.catSp.visible = false;
+      hideCatRepFx(catRt);
       setDomActorReady(catRt, null, false);
     }
     clearAllDomReadyAttrs();
@@ -1111,6 +1132,7 @@ export function updatePixiCats(dtMs, t, opts = {}) {
     if (viewBounds && !isCatInViewBounds(cat.x, cat.y, viewBounds, pad)) {
       catRt.container.visible = false;
       catRt.catSp.visible = false;
+      hideCatRepFx(catRt);
       catRt.motion.lastPetUntil = cat.petUntil || 0;
       setDomActorReady(catRt, cat, false);
       culledCount += 1;
@@ -1142,6 +1164,7 @@ export function updatePixiCats(dtMs, t, opts = {}) {
       if (!isRenderableTex(tex)) {
         catRt.container.visible = false;
         catRt.catSp.visible = false;
+        hideCatRepFx(catRt);
         setDomActorReady(catRt, cat, false);
         continue;
       }
@@ -1178,15 +1201,15 @@ export function updatePixiCats(dtMs, t, opts = {}) {
 
       updateCostumeSprites(catRt, cat, poseKey);
 
-      // 대표 고양이 주변 국소 글로우 + 발밑 금빛 링 펄스 + 작은 반짝임 궤적 (가산 블렌딩)
+      // 대표 고양이 주변 국소 글로우 + 발밑 금빛 링 펄스 + 작은 반짝임 궤적 (fx 레이어 glowLayer · 가산 블렌딩)
       // - 날씨 off 시 전부 게이트 · sleep/run 중 링·반짝임 끄기
       if (cat.isRepresentative && fxActive) {
         const glowPulse = computeLightPoolStyleBlended(t, catRt.motion.phase, mood, moodBlend, 'rep');
         const gSize = Math.min(260, layout.baseW * layout.depth * 1.55 * glowPulse.scale);
         catRt.repGlowSp.visible = glowPulse.alpha > 0.005;
         catRt.repGlowSp.tint = glowPulse.tint;
-        catRt.repGlowSp.x = 0;
-        catRt.repGlowSp.y = -0.20 * layout.baseW * layout.depth;
+        catRt.repGlowSp.x = cat.x;
+        catRt.repGlowSp.y = cat.y - 0.20 * layout.baseW * layout.depth;
         catRt.repGlowSp.width = gSize;
         catRt.repGlowSp.height = gSize;
         catRt.repGlowSp.alpha = Math.max(0, Math.min(0.55, glowPulse.alpha));
@@ -1202,8 +1225,8 @@ export function updatePixiCats(dtMs, t, opts = {}) {
           const ringPulse = computeRepRingPulseBlended(t, catRt.motion.phase, mood, moodBlend);
           const ringBase = layout.baseW * layout.depth * 1.05;
           catRt.repRingSp.visible = ringPulse.alpha > 0.005;
-          catRt.repRingSp.x = 0;
-          catRt.repRingSp.y = 0.20 * layout.baseW * layout.depth;
+          catRt.repRingSp.x = cat.x;
+          catRt.repRingSp.y = cat.y + 0.20 * layout.baseW * layout.depth;
           catRt.repRingSp.width = ringBase * ringPulse.scaleX;
           catRt.repRingSp.height = ringBase * ringPulse.scaleY;
           catRt.repRingSp.rotation = ringPulse.rotation;
@@ -1213,8 +1236,8 @@ export function updatePixiCats(dtMs, t, opts = {}) {
             const sp = catRt.repSparkles[sIdx];
             const orb = computeRepSparkleOrbit(t, catRt.motion.phase, sIdx, catRt.repSparkles.length, layout.baseW, layout.depth);
             sp.visible = orb.alpha > 0.02;
-            sp.x = orb.x;
-            sp.y = orb.y;
+            sp.x = cat.x + orb.x;
+            sp.y = cat.y + orb.y;
             sp.width = orb.size;
             sp.height = orb.size;
             sp.rotation = orb.rotation;
@@ -1223,11 +1246,7 @@ export function updatePixiCats(dtMs, t, opts = {}) {
           activeGlows += (catRt.repGlowSp.visible ? 1 : 0) + (catRt.repRingSp.visible ? 1 : 0);
         }
       } else {
-        catRt.repGlowSp.visible = false;
-        catRt.repRingSp.visible = false;
-        for (let sIdx = 0; sIdx < catRt.repSparkles.length; sIdx++) {
-          catRt.repSparkles[sIdx].visible = false;
-        }
+        hideCatRepFx(catRt);
       }
 
       // 이 프레임에 실제 GPU 스프라이트가 렌더링 가능한 상태일 때만 DOM 고양이 몸통을 숨긴다
@@ -1237,10 +1256,12 @@ export function updatePixiCats(dtMs, t, opts = {}) {
       else {
         catRt.container.visible = false;
         catRt.catSp.visible = false;
+        hideCatRepFx(catRt);
       }
     } catch {
       catRt.container.visible = false;
       catRt.catSp.visible = false;
+      hideCatRepFx(catRt);
       setDomActorReady(catRt, cat, false);
     }
   }
@@ -1263,6 +1284,7 @@ export function onPixiCatsContextLost() {
   runtime.status.glows = 0;
   setHtmlCatsActive(false);
   clearAllDomReadyAttrs();
+  for (const catRt of runtime.cats.values()) hideCatRepFx(catRt);
   if (runtime.catsLayer) runtime.catsLayer.visible = false;
   if (runtime.glowLayer) runtime.glowLayer.visible = false;
 }

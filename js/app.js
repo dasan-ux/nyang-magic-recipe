@@ -127,7 +127,7 @@ import { ribbonTitle } from './viewChrome.js';
 import { nicon, niconForEmoji, iconText, hasNicon, hasEmojiIconText, iconTextHtml } from './icons.js';
 
 // ===== 앱 버전 · 패치 노트 (새 버전 배포 시 APP_VERSION과 sw.js CACHE_NAME을 함께 올려요) =====
-const APP_VERSION = 'v134';
+const APP_VERSION = 'v138';
 const APP_VERSION_STORAGE_KEY = 'nyang_seen_version';
 const NEWS_DATE_STORAGE_KEY = 'nyang_last_news_date';
 const GUESTBOOK_NICK_KEY = 'nyang_guestbook_nick_v1';
@@ -135,6 +135,7 @@ const GUESTBOOK_CAT_KEY = 'nyang_guestbook_cat_v1';
 const PHOTO_FRAME_KEY = 'nyang_photo_frame_v1';
 const PHOTO_MEMO_KEY = 'nyang_photo_memo_v1';
 const PATCH_NOTES = [
+  { icon: '🌳', text: '거대 나무 센터피스·나선 빛 아크·전경 연못 반짝임과 밤숲 반딧불이 더해지고, 고양이들이 카메라 앞으로 다가와 꼬리를 살랑이며 인사해요.' },
   { icon: '🐈', text: '마을 전역에 새 수채화 고양이 8마리와 연못·벤치·나무·가로등 소품이 살아 움직여요.' },
   { icon: '✨', text: '마을 조명·연못 물 반짝임·꽃가루·반딧불 궤적과 고양이·대표 고양이 GPU 연출이 더욱 생동감 있게 다듬어졌어요.' },
   { icon: '🐾', text: '고양이 걷기·달리기 모션을 다듬어 프레임 깜빡임을 줄이고, 달리기는 갤럽처럼 통통 튀어요.' },

@@ -125,7 +125,7 @@ import { ribbonTitle } from './viewChrome.js';
 import { nicon, niconForEmoji, iconText, hasNicon, hasEmojiIconText, iconTextHtml } from './icons.js';
 
 // ===== 앱 버전 · 패치 노트 (새 버전 배포 시 APP_VERSION과 sw.js CACHE_NAME을 함께 올려요) =====
-const APP_VERSION = 'v129';
+const APP_VERSION = 'v130';
 const APP_VERSION_STORAGE_KEY = 'nyang_seen_version';
 const NEWS_DATE_STORAGE_KEY = 'nyang_last_news_date';
 const GUESTBOOK_NICK_KEY = 'nyang_guestbook_nick_v1';
@@ -133,7 +133,7 @@ const GUESTBOOK_CAT_KEY = 'nyang_guestbook_cat_v1';
 const PHOTO_FRAME_KEY = 'nyang_photo_frame_v1';
 const PHOTO_MEMO_KEY = 'nyang_photo_memo_v1';
 const PATCH_NOTES = [
-  { icon: '✨', text: '고양이들이 줌미즈 질주·추격전·식빵 포즈로 더 활기차게 뛰어다니고, 연못 물결·꽃잎·가마솥 마법 불티·밤 글로우를 PixiJS v8 GPU 파티클로 그려요.' }
+  { icon: '✨', text: '방명록 우편함 부활·가마솥 한 화면 수납·메뉴 스크롤 위치 유지·고양이 새 액션 5종(GPU 조명 블렌딩)·투명 독립 하단 메뉴 아이콘까지 5대 개선을 담았어요.' }
 ];
 
 const { state: initialState, offlineReward: initialOffline } = loadState();
@@ -2293,12 +2293,14 @@ function syncSingleCatDOM(catId, m) {
   const zi = `${Math.round(m.y)}`;
   if (el.style.zIndex !== zi) el.style.zIndex = zi;
 
-  const states = ['state-idle', 'state-walk', 'state-run', 'state-jump', 'state-wink', 'state-nuzzle', 'state-roll', 'state-sleep', 'state-groom', 'state-stretch'];
+  const states = ['state-idle', 'state-walk', 'state-run', 'state-jump', 'state-wink', 'state-nuzzle', 'state-roll', 'state-sleep', 'state-groom', 'state-stretch', 'state-loaf', 'state-knead', 'state-spin', 'state-pounce', 'state-yawn'];
   const targetCls = `state-${m.state}`;
   if (!el.classList.contains(targetCls)) {
     el.classList.remove(...states);
     el.classList.add(targetCls);
   }
+  // v130: 실내 고양이도 data-cat-mood 로 catMotion 의 새 액션·조명 곡선을 받는다
+  if (el.dataset.catMood !== m.state) el.dataset.catMood = m.state;
 
   const flipEl = el.querySelector('.room-cat-flip');
   if (flipEl) {
@@ -2438,11 +2440,12 @@ function runCatMotionLoop(now) {
         return;
       }
 
-      // v70: 낮잠에서 막 깬 고양이는 한 번 기지개(stretch)를 켜고 일어난다
+      // v70: 낮잠에서 막 깬 고양이는 한 번 기지개(stretch)나 하품(yawn)을 켜고 일어난다 (v130: 하품 추가)
       if (m.state === 'sleep' && Math.random() < 0.55) {
         m.phase = 'free';
         m.hotspot = null;
-        m.state = 'stretch';
+        const wakeYawn = Math.random() < 0.45;
+        m.state = wakeYawn ? 'yawn' : 'stretch';
         m.emote = '🥱';
         m.until = now + 2500 + Math.random() * 1000;
         syncSingleCatDOM(cat.id, m);
@@ -2487,32 +2490,67 @@ function runCatMotionLoop(now) {
         m.state = 'run';
         m.emote = '💨';
         m.until = now + 3400;
-      } else if (r < 0.79) {
+      } else if (r < 0.755) {
         m.phase = 'free';
         m.hotspot = null;
         m.state = 'wink';
         m.emote = '😉';
         m.until = now + 1800 + Math.random() * 900;
-      } else if (r < 0.85) {
+      } else if (r < 0.795) {
         m.phase = 'free';
         m.hotspot = null;
         m.state = 'nuzzle';
         m.emote = '💕';
         m.until = now + 1700 + Math.random() * 900;
-      } else if (r < 0.91) {
+      } else if (r < 0.83) {
         // v70: 그루밍 — 몸을 살짝 웅크리고 앞발로 톡톡 세수하기
         m.phase = 'free';
         m.hotspot = null;
         m.state = 'groom';
         m.emote = '🐾';
         m.until = now + 2300 + Math.random() * 1100;
-      } else if (r < 0.96) {
+      } else if (r < 0.86) {
         // v70: 기지개·하품하기 — 앞으로 몸을 길게 늘였다가 돌아오기
         m.phase = 'free';
         m.hotspot = null;
         m.state = 'stretch';
         m.emote = '🥱';
         m.until = now + 2500 + Math.random() * 1000;
+      } else if (r < 0.90) {
+        // v130: 꾹꾹이 — 앞발로 폭신폭신 눌러 주기
+        m.phase = 'free';
+        m.hotspot = null;
+        m.state = 'knead';
+        m.emote = '💕';
+        m.until = now + 2000 + Math.random() * 900;
+      } else if (r < 0.93) {
+        // v130: 꼬리 잡기 빙글 — 제자리에서 통통 튀며 한 바퀴
+        m.phase = 'free';
+        m.hotspot = null;
+        m.state = 'spin';
+        m.emote = '🌀';
+        m.until = now + 1500 + Math.random() * 600;
+      } else if (r < 0.96) {
+        // v130: 나비 쫓기 폴짝 — 웅크렸다가 포물선 점프 후 착지
+        m.phase = 'free';
+        m.hotspot = null;
+        m.state = 'pounce';
+        m.emote = '🐾';
+        m.until = now + 1500 + Math.random() * 400;
+      } else if (r < 0.98) {
+        // v70/v130: 살랑 배 보이기·구르기
+        m.phase = 'free';
+        m.hotspot = null;
+        m.state = 'roll';
+        m.emote = '🎶';
+        m.until = now + 2000 + Math.random() * 800;
+      } else if (r < 0.995) {
+        // v130: 꾸벅하품 — 천천히 부풀었다 작아지며 Zzz
+        m.phase = 'free';
+        m.hotspot = null;
+        m.state = 'yawn';
+        m.emote = 'zZ';
+        m.until = now + 2400 + Math.random() * 900;
       } else {
         m.phase = 'free';
         m.hotspot = null;
@@ -2660,11 +2698,97 @@ function scrollCatChatBottom() {
   }, 30);
 }
 
+// ===== v130: 공용 스크롤 보존 헬퍼 =====
+// 모든 메뉴·모달은 innerHTML 재렌더 시 스크롤 컨테이너가 새로 만들어져 scrollTop 이 0 으로 돌아간다.
+// 재렌더 직전에 내부의 모든 스크롤 가능 컨테이너(세로 scrollTop · 가로 scrollLeft) 위치를 키와 함께
+// 스냅샷해 두고, 같은 탭/모달 문맥이면 재렌더 직후 즉시 복원한다. (탭 전환·새 화면 열기는 문맥이 달라져 자동으로 맨 위부터)
+const SCROLL_ROOT_IGNORE_CLASS_RE = /^(is-|just-|active$|open$|selected$|pop$|show$|delivering|spawning|has-|typing$)/;
+function scrollElKey(el, root) {
+  if (el.dataset && el.dataset.scrollKey) return 'k:' + el.dataset.scrollKey;
+  if (el.id) return '#' + el.id;
+  const parts = [];
+  let cur = el;
+  while (cur && cur !== root && cur.nodeType === 1) {
+    let part = cur.tagName.toLowerCase();
+    const cls = [...cur.classList].filter((c) => !SCROLL_ROOT_IGNORE_CLASS_RE.test(c)).sort();
+    if (cls.length) part += '.' + cls.join('.');
+    const parent = cur.parentElement;
+    if (parent && parent !== root) {
+      let idx = 0, count = 0;
+      const key = cls.join('.');
+      for (const sib of parent.children) {
+        if (sib.tagName !== cur.tagName) continue;
+        const sc = [...sib.classList].filter((c) => !SCROLL_ROOT_IGNORE_CLASS_RE.test(c)).sort().join('.');
+        if (sc !== key) continue;
+        count += 1;
+        if (sib === cur) idx = count;
+      }
+      if (count > 1) part += `:nth(${idx})`;
+    }
+    parts.unshift(part);
+    cur = cur.parentElement;
+  }
+  return parts.join('>');
+}
+function captureScrollSnapshot(root) {
+  const items = [];
+  if (!root || typeof root.querySelectorAll !== 'function') return items;
+  const els = [root, ...root.querySelectorAll('*')];
+  for (const el of els) {
+    if (!el || el.nodeType !== 1) continue;
+    const top = el.scrollTop || 0;
+    const left = el.scrollLeft || 0;
+    if (top > 0.5 || left > 0.5) items.push({ key: scrollElKey(el, root), top, left });
+  }
+  return items;
+}
+function restoreScrollSnapshot(root, snap) {
+  if (!root || !snap || !snap.length || typeof root.querySelectorAll !== 'function') return 0;
+  const map = new Map();
+  const els = [root, ...root.querySelectorAll('*')];
+  for (const el of els) {
+    if (!el || el.nodeType !== 1) continue;
+    const k = scrollElKey(el, root);
+    if (!map.has(k)) map.set(k, el);
+  }
+  let restored = 0;
+  for (const it of snap) {
+    const el = map.get(it.key);
+    if (!el) continue;
+    if (it.top > 0.5) el.scrollTop = it.top;
+    if (it.left > 0.5) el.scrollLeft = it.left;
+    restored += 1;
+  }
+  return restored;
+}
+function overlayScrollContextKey() {
+  return [app.activeTab, app.albumSubTab || '', app.activeWardrobeCat || '', app.activeArcadeId || ''].join('|');
+}
+function modalScrollContextKey() {
+  const m = app.modal;
+  if (!m) return '';
+  // 탭/화면 전환처럼 문맥 자체가 바뀌는 값만 넣는다 (ASMR 토글·고양이 선택 같은 액션 버튼은 같은 문맥으로 스크롤 유지)
+  return [
+    m.type, m.zoneId || '', m.catId || '', m.gameId || '', m.itemId || '',
+    app.zoneCodexTab || '', app.zoneQuestTab || '',
+    (app.photoAlbum && app.photoAlbum.monthFilter) || '', (app.photoAlbum && app.photoAlbum.viewerId) || '',
+    app.chatCatId || ''
+  ].join('|');
+}
+let lastOverlayScrollCtx = null;
+let lastModalScrollCtx = null;
+
 function renderModal() {
+  const prevCtx = lastModalScrollCtx;
+  const snap = captureScrollSnapshot(modalRoot);
   renderModalInner();
   // v127: 모달 안에 남은 UI 이모지(히어로·배지·보상 문구 등)를 커스텀 아이콘으로 치환
   iconifyEmojiInDom(modalRoot);
   markScrollablePanels();
+  // v130: 같은 모달 문맥이면 실행 전 스크롤 위치를 그대로 유지
+  const nextCtx = modalScrollContextKey();
+  if (prevCtx !== null && prevCtx !== '' && prevCtx === nextCtx) restoreScrollSnapshot(modalRoot, snap);
+  lastModalScrollCtx = nextCtx;
 }
 
 function renderModalInner() {
@@ -4159,10 +4283,21 @@ function hideSpeechBubble() {
 
 function renderOverlay() {
   if (!overlayRoot) return;
+  // v130: 같은 탭/하위탭 문맥이면 재렌더 전 스크롤 위치를 그대로 복원한다
+  const prevCtx = lastOverlayScrollCtx;
+  const snap = captureScrollSnapshot(overlayRoot);
+  // v130: 마법의 가마솥 패널을 열면 하단 메뉴탭을 숨기고(on) 확보된 공간만큼 시트를 확장한다
+  document.body.classList.toggle('panel-merge-open', app.activeTab === 'merge');
+  if (app.activeTab === 'merge') {
+    const dockEl = document.getElementById('bottomNavDock');
+    if (dockEl) dockEl.classList.remove('is-visible');
+    document.body.classList.remove('dock-visible');
+  }
   if (app.activeTab === 'room') {
     overlayRoot.innerHTML = '';
     overlayRoot.classList.remove('open', 'panel-is-merge');
     overlayRoot.setAttribute('aria-hidden', 'true');
+    lastOverlayScrollCtx = overlayScrollContextKey();
     return;
   }
 
@@ -4197,6 +4332,9 @@ function renderOverlay() {
   overlayRoot.setAttribute('aria-hidden', 'false');
   iconifyEmojiInDom(overlayRoot);
   markScrollablePanels();
+  const nextCtx = overlayScrollContextKey();
+  if (prevCtx !== null && prevCtx === nextCtx) restoreScrollSnapshot(overlayRoot, snap);
+  lastOverlayScrollCtx = nextCtx;
 }
 
 function render() {
@@ -7657,6 +7795,7 @@ document.addEventListener('keydown', (e) => {
 
   function revealDock(durationMs = 2400) {
     if (document.body.classList.contains('is-playing-arcade')) return; // ← 이 1줄만 추가!
+    if (document.body.classList.contains('panel-merge-open')) return; // v130: 가마솥 화면에서는 하단 메뉴탭 숨김
     dockEl.classList.add('is-visible');
     document.body.classList.add('dock-visible');
     clearTimeout(hideTimer);

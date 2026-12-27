@@ -94,11 +94,12 @@ test('v125 아트 디렉션 토큰: 잉크/원목/양피지/골든 토큰 · 리
   // 에스프레소 HUD 캡슐
   const pill = ruleBlocks(css, '.app-header.world-header .curr-pill').join('\n');
   assert.ok(/rgba\(92, 65, 48/.test(pill) && /border\s*:\s*2px solid #33231a/.test(pill), 'HUD 캡슐 에스프레소 + 잉크 아웃라인');
-  // 원목 독 + 골든 활성
+  // v130: 하단 독은 전체 테두리·원목 바를 제거하고 투명 독립 일러스트 아이콘으로 떠 있는다
   const dock = ruleBlocks(css, '.bottom-nav.world-dock.auto-hide-nav .dock-group-tabs').join('\n');
-  assert.ok(dock.includes('#76553e') && dock.includes('border: 2.5px solid #32221a'), '하단 독 진갈색 원목 바');
+  assert.ok(dock.includes('background: transparent !important') && dock.includes('border: none !important'), 'v130: 하단 독 테두리·바 배경 제거');
   const dockActive = ruleBlocks(css, '.bottom-nav.world-dock.auto-hide-nav .dock-group-tabs .nav-btn.active').join('\n');
-  assert.ok(dockActive.includes('#FFE4A0') && dockActive.includes('var(--ink-dark)'), '활성 탭 골든 하이라이트 + 잉크 테두리');
+  assert.ok(dockActive.includes('transform: translateY(-4px) scale(1.1)'), 'v130: 활성 탭 확대 하이라이트');
+  assert.ok(css.includes('.zone-dock-btn .zone-dock-img') && css.includes('drop-shadow(0 0 9px rgba(255, 206, 110, 0.95))'), 'v130: 투명 독립 아이콘 + 활성 발광');
   // 골든 선택 상태
   assert.ok(ruleBlocks(css, '.seg-btn.active').join('\n').includes('var(--gold-select)'), '세그먼트 활성 골든 테두리');
   assert.ok(ruleBlocks(css, '.ar-pill.active').join('\n').includes('#FFE4A0'), '오락실 게임 칩 활성 골든');
@@ -339,9 +340,12 @@ test('v125 라이브 월드: 연속 배경이 월드 전체 덮음 · 구름·�
   if (tabs) assert.ok(tabs.scrollWidth <= tabs.clientWidth + 1, '독 탭 그룹 넘침 0');
   assert.equal(document.documentElement.scrollWidth - window.innerWidth, 0, '문서 가로 넘침 0');
 
-  // 독 활성 탭이 골든 하이라이트
+  // v130: 독 전체 테두리/배경 제거 + 활성 탭은 살짝 커진 독립 아이콘 + 골든 점 표시
   const activeNav = dock.querySelector('.nav-btn.active');
-  if (activeNav) assert.ok(getComputedStyle(activeNav).backgroundImage.includes('linear-gradient'), '활성 독 탭 골든');
+  const dockBg = getComputedStyle(dock);
+  assert.equal(dockBg.backgroundColor === 'rgba(0, 0, 0, 0)' || dockBg.backgroundColor === 'transparent', true, 'v130: 독 바 배경 투명');
+  assert.equal(dockBg.borderTopWidth === '0px' || dockBg.borderTopStyle === 'none', true, 'v130: 독 테두리 제거');
+  if (activeNav) assert.ok(getComputedStyle(activeNav).transform !== 'none', 'v130: 활성 독 탭 확대 변환');
   // 탭 터치 영역 높이 44px 이상
   if (activeNav) assert.ok(activeNav.getBoundingClientRect().height >= 43, `독 버튼 터치 높이 (${Math.round(activeNav.getBoundingClientRect().height)})`);
 

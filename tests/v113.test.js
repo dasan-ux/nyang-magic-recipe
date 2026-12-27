@@ -385,7 +385,8 @@ test('v113 UI: 「오늘의 할 일」 카드 + 받을 것 모두 받기 1버튼
   assert.equal(world.includes('wm-cozy-bar'), false, '마을 상단 칩 3종 제거');
   assert.equal(world.includes('wm-guest-spot'), false, '손님 벤치 랜드마크 → 요리 화면으로 흡수');
   assert.equal(world.includes('wm-facility-spot'), false, '시설 강화 랜드마크 → 꾸미기·오늘의 할 일로 흡수');
-  assert.equal(world.includes('wm-guestbook-spot'), false, '방명록 랜드마크 → 기록 게시판 바로가기로 흡수');
+  // v130: 방명록 우체통 랜드마크를 마을 메인화면에 다시 복구 (기록 게시판 바로가기와 공존)
+  assert.ok(world.includes('wm-guestbook-spot') && world.includes('data-action="open-guestbook"'), 'v130: 방명록 우편함 랜드마크 복구');
   assert.equal(world.includes('heart-badge'), false, '하트 재화 배지 제거');
   assert.ok(world.includes('wm-board-spot'), '기록 게시판 랜드마크');
   assert.ok(world.includes('wm-cauldron-spot'), '요리 랜드마크');

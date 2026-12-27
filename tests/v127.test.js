@@ -115,12 +115,12 @@ function allZonesOpen(state, override) {
 // ===== 1) 버전 · 프리캐시 · 낮 자산 등록 =====
 test('v127 버전·프리캐시: APP_VERSION·CACHE_NAME v127 · 패치노트 1줄 · 낮 자산 10종+icons.js 프리캐시 · 중복/누락 0 · mask-image 0 · iOS 불변', async () => {
   const appSrc = await (await fetch('./js/app.js?cb=v127ver')).text();
-  assert.ok(appSrc.includes("const APP_VERSION = 'v129';"), 'APP_VERSION = v127');
+  assert.ok(appSrc.includes("const APP_VERSION = 'v130';"), 'APP_VERSION = v127');
   assert.match(appSrc, /const PATCH_NOTES = \[\s*\{ icon: '[^']+', text: '[^']+' \}\s*\];/, '패치노트 1줄');
-  assert.ok(appSrc.includes('고양이들이 줌미즈 질주·추격전·식빵 포즈로 더 활기차게 뛰어다니고'), 'v127 패치노트 문구');
+  assert.ok(appSrc.includes('방명록 우편함 부활·가마솥 한 화면 수납'), 'v127 패치노트 문구');
 
   const sw = await (await fetch('./sw.js?cb=v127ver')).text();
-  assert.ok(sw.includes("const CACHE_NAME = 'nyang-magic-recipe-v129';"), 'CACHE_NAME = v127');
+  assert.ok(sw.includes("const CACHE_NAME = 'nyang-magic-recipe-v130';"), 'CACHE_NAME = v127');
   const need = [
     './js/icons.js',
     './assets/zones/zone-lab-day.webp', './assets/zones/zone-camp-day.webp',
@@ -600,8 +600,9 @@ test('v127 index.html: OS 이모지 0 · data-nicon 자리(HUD 재화·오늘의
   assert.ok(html.includes('class="hud-quest-ico" data-nicon="clipboard"'), 'HUD 오늘의 할 일 클립보드');
   assert.ok(html.includes('id="dtwIcon" aria-hidden="true" data-nicon="partly-cloudy"'), '날씨 위젯 아이콘 자리');
   assert.ok(html.includes('data-nicon="target"'), '카메라 리셋 target');
-  for (const n of ['house', 'flask', 'tent', 'mic', 'gamepad']) {
-    assert.ok(html.includes(`class="zone-dock-art" data-nicon="${n}"`), `독 내비 ${n}`);
+  // v130: 하단 독 내비는 투명 독립 일러스트 아이콘 이미지로 교체
+  for (const n of ['village', 'lab', 'tent', 'karaoke', 'arcade']) {
+    assert.ok(html.includes(`class="zone-dock-img" src="./assets/ui/dock-${n}.webp"`), `독 내비 ${n}`);
   }
   assert.equal((html.match(/class="zone-tab-lock" hidden data-nicon="lock"/g) || []).length, 4, '독 잠금 배지 4개');
   assert.ok(html.includes('sw-upd-ico') && html.includes('data-nicon="sparkle"'), '새 패치 배너 스파클');
@@ -622,9 +623,10 @@ test('v127 라이브 DOM: HUD·독 내비 커스텀 아이콘 하이드레이션
   assert.ok(document.querySelector('.curr-pill.energy .curr-ico .nyang-ico--bolt'), 'HUD 마법 에너지 아이콘');
   assert.ok(document.querySelector('.hud-icon-btn .hud-quest-ico .nyang-ico--clipboard'), 'HUD 오늘의 할 일 클립보드');
   assert.ok(document.querySelector('#dtwIcon .nyang-ico'), 'HUD 날씨 커스텀 아이콘');
-  // 하단 독 내비 5종 + 잠금 배지 아이콘
-  const dockIcons = [...document.querySelectorAll('#bottomNavDock .zone-dock-art .nyang-ico')].map((el) => el.classList[1]);
-  assert.deepEqual(dockIcons, ['nyang-ico--house', 'nyang-ico--flask', 'nyang-ico--tent', 'nyang-ico--mic', 'nyang-ico--gamepad'], '독 내비 5종 커스텀 아이콘');
+  // 하단 독 내비 5종 투명 독립 일러스트 아이콘 + 잠금 배지 아이콘
+  await waitFor(() => [...document.querySelectorAll('#bottomNavDock .zone-dock-img')].every((im) => im.complete && im.naturalWidth > 0), 8000);
+  const dockImgs = [...document.querySelectorAll('#bottomNavDock .zone-dock-img')].map((im) => im.getAttribute('src'));
+  assert.deepEqual(dockImgs, ['./assets/ui/dock-village.webp', './assets/ui/dock-lab.webp', './assets/ui/dock-tent.webp', './assets/ui/dock-karaoke.webp', './assets/ui/dock-arcade.webp'], '독 내비 5종 독립 일러스트 아이콘');
   assert.equal(document.querySelectorAll('#bottomNavDock .zone-tab-lock .nyang-ico--lock').length, 4, '독 잠금 배지 아이콘 4개');
 
   // 시간대와 배경 자산 일치

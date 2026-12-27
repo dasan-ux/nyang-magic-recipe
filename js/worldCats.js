@@ -66,11 +66,15 @@ for (const p of SPAWN_POINTS) { p[0] += VILLAGE_X; p[1] += VILLAGE_Y; }
 
 const STATE_CLASSES = [
   'state-idle', 'state-walk', 'state-run', 'state-wink',
-  'state-sleep', 'state-groom', 'state-stretch', 'state-loaf', 'state-jump'
+  'state-sleep', 'state-groom', 'state-stretch', 'state-loaf', 'state-jump',
+  // v130: 새 고양이 액션 5종 — 꾹꾹이 · 빙글 · 폴짝 · 뒹굴 · 하품
+  'state-knead', 'state-spin', 'state-pounce', 'state-roll', 'state-yawn'
 ];
 // v129: 내부 상태 → 기존 CSS 포즈 클래스 매핑 (줌미즈·추격은 달리기 포즈/모션, 인사는 폴짝 점프 포즈)
 const STATE_CLASS_MAP = Object.freeze({ zoomie: 'state-run', chase: 'state-run', greet: 'state-jump', loaf: 'state-loaf' });
 const MOVING_STATES = new Set(['walk', 'run', 'zoomie', 'chase']);
+// v130: 제자리에서 하는 새 액션 5종 (비이동 상태 — st.until 이 지나면 decideNext 로 복귀)
+export const NEW_CAT_ACTIONS = Object.freeze(['knead', 'spin', 'pounce', 'roll', 'yawn']);
 export function stateClassOf(state) {
   return STATE_CLASS_MAP[state] || `state-${state}`;
 }
@@ -522,6 +526,43 @@ export function startZoomies(a, now) {
   return true;
 }
 
+// v130: 새 고양이 액션 시작 — 꾹꾹이·빙글·폴짝·뒹굴·하품.
+// 상태 클래스(state-knead 등) + data-cat-mood 를 셋팅해 catMotion 이 절차적 모션과 이펙트를 그린다.
+function startAction(a, action, now) {
+  if (!a || !NEW_CAT_ACTIONS.includes(action)) return false;
+  const st = a.st;
+  st.path = null;
+  st.travelTo = null;
+  st.chaseRunner = false;
+  st.chaseTargetId = null;
+  st.chaseUntil = 0;
+  if (action === 'knead') {
+    setPose(a, 'knead', '💕', now + 2000 + Math.random() * 900);
+    emitCatEmoteSpark(st.x, st.y, 'heart');
+  } else if (action === 'spin') {
+    setPose(a, 'spin', '🌀', now + 1500 + Math.random() * 600);
+    emitDashSkid(st.x, st.y, st.facing);
+    if (emitDashPuff(st.x, st.y, st.facing, { count: 2 })) noteCatEvent('emote');
+  } else if (action === 'pounce') {
+    setPose(a, 'pounce', '🐾', now + 1500 + Math.random() * 400);
+    emitDashPuff(st.x - st.facing * 12, st.y, st.facing, { count: 2 });
+  } else if (action === 'roll') {
+    setPose(a, 'roll', '✨', now + 2000 + Math.random() * 800);
+    emitCatEmoteSpark(st.x, st.y, 'sparkle');
+  } else if (action === 'yawn') {
+    setPose(a, 'yawn', 'zZ', now + 2400 + Math.random() * 900);
+  }
+  applyActorTransform(a);
+  return true;
+}
+
+// 테스트·디버깅용: 특정 고양이에게 새 액션을 즉시 시작시킨다.
+export function triggerCatAction(catId, action, now = performance.now()) {
+  const a = actors.get(catId);
+  if (!a) return false;
+  return startAction(a, action, now);
+}
+
 // v129: 둘 추격전 — 한 마리(runner)가 도망치고 다른 한 마리(chaser)가 뒤쫓는다
 function startChasePair(chaser, runner, now) {
   const state = roamState;
@@ -631,10 +672,10 @@ function decideNext(a, now, period) {
   const r = Math.random();
   const isNight = period === 'night';
   const isSunset = period === 'sunset';
-  // v129: 활기찬 템포 — 줌미즈·식빵·존 횡단(roam) 비중을 높였다
+  // v130: 새 액션 5종(꾹꾹이·빙글·폴짝·뒹굴·하품)을 일상에 섞는다 — 낮엔 활발하게, 밤엔 꾹꾹이·하품 위주로
   const weights = isNight
-    ? { roam: 0.07, zoomie: 0.02, walk: 0.27, run: 0.06, idle: 0.05, wink: 0.06, groom: 0.05, stretch: 0.04, loaf: 0.10, sleep: 0.28 }
-    : { roam: 0.16, zoomie: 0.07, walk: 0.28, run: 0.09, idle: 0.06, wink: 0.08, groom: 0.06, stretch: 0.05, loaf: 0.07, sleep: isSunset ? 0.10 : 0.08 };
+    ? { roam: 0.06, zoomie: 0.015, walk: 0.22, run: 0.05, idle: 0.04, wink: 0.05, groom: 0.04, stretch: 0.035, loaf: 0.08, knead: 0.05, spin: 0.02, pounce: 0.02, roll: 0.03, yawn: 0.07 }
+    : { roam: 0.11, zoomie: 0.06, walk: 0.22, run: 0.07, idle: 0.04, wink: 0.06, groom: 0.045, stretch: 0.04, loaf: 0.055, knead: 0.05, spin: 0.045, pounce: 0.05, roll: 0.035, yawn: 0.035 };
 
   let acc = 0;
   const pick = (key) => { acc += weights[key]; return r < acc; };
@@ -658,6 +699,16 @@ function decideNext(a, now, period) {
   } else if (pick('loaf')) {
     // v129: 식빵 포즈 — 앞발을 모으고 납작하게 누워 꾸벅꾸벅 (state-loaf + data-cat-mood="loaf")
     setPose(a, 'loaf', '🍞', now + 3200 + Math.random() * 2800);
+  } else if (pick('knead')) {
+    startAction(a, 'knead', now);
+  } else if (pick('spin')) {
+    startAction(a, 'spin', now);
+  } else if (pick('pounce')) {
+    startAction(a, 'pounce', now);
+  } else if (pick('roll')) {
+    startAction(a, 'roll', now);
+  } else if (pick('yawn')) {
+    startAction(a, 'yawn', now);
   } else {
     setPose(a, 'sleep', 'zZ', now + 5200 + Math.random() * 3600);
   }
@@ -780,7 +831,8 @@ function stepActor(a, dt, now, period) {
 
   if (now >= st.until) {
     if (st.state === 'sleep' && Math.random() < 0.55) {
-      setPose(a, 'stretch', '🥱', now + 2200 + Math.random() * 900);
+      const wake = Math.random() < 0.4 ? 'yawn' : 'stretch';
+      setPose(a, wake, '🥱', now + 2200 + Math.random() * 900);
     } else {
       decideNext(a, now, period);
     }

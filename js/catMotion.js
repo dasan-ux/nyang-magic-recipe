@@ -6,11 +6,11 @@
 // - prefers-reduced-motion: reduce 이면 활성화하지 않고 기존 CSS(모션 최소화)에 그대로 맡긴다.
 // - 상태는 window.__nyangCatMotion 읽기 전용 노출: { active, actorCount, fps, dustEmitted, bounces, reducedMotion }
 
-import { onPixiTick, emitDust, emitSparkleBurst, emitDashSkid } from './pixiWorld.js';
-import { VILLAGE_Y, getZoneById } from './zones.js';
+import { onPixiTick, emitDust, emitSparkleBurst, emitDashSkid, emitDashPuff, emitCatEmoteSpark } from './pixiWorld.js';
+import { VILLAGE_X, VILLAGE_Y, getZoneById } from './zones.js';
 
 export const CAT_MOTION_CLASS = 'cat-motion-active';
-export const CAT_MOTION_STATUS_KEYS = Object.freeze(['active', 'actorCount', 'fps', 'dustEmitted', 'bounces', 'reducedMotion', 'zoomiesCount', 'chaseCount', 'emotesEmitted']);
+export const CAT_MOTION_STATUS_KEYS = Object.freeze(['active', 'actorCount', 'fps', 'dustEmitted', 'bounces', 'reducedMotion', 'zoomiesCount', 'chaseCount', 'emotesEmitted', 'newActionCount', 'actionCounts', 'lightBlendCount']);
 
 export const CAT_MOTION_TUNING = Object.freeze({
   idleOmega: 1.9, sleepOmega: 1.1,
@@ -25,8 +25,21 @@ export const CAT_MOTION_TUNING = Object.freeze({
   loafOmega: 1.25, loafAmpX: 0.016, loafAmpY: 0.022,
   stretchAmpX: 0.055, stretchAmpY: 0.075,
   roomHop: 9.5, roomHopEvery: [3.6, 8.5], roomSwayDeg: 1.9,
-  popScale: 0.16, popSpringK: 240, popSpringC: 13
+  popScale: 0.16, popSpringK: 240, popSpringC: 13,
+  // v130: 새 고양이 액션 5종(꾹꾹이·빙글·폴짝·뒹굴·하품) 절차적 모션 + GPU 조명 블렌딩
+  kneadOmega: 6.2, kneadAmpY: 0.045, kneadAmpX: 0.03, kneadHop: 1.6,
+  spinDur: 1.55, spinHop: 11.0, spinSquash: 0.34,
+  pounceDur: 1.5, pounceCrouch: 0.20, pounceLand: 0.62, pounceHop: 30.0,
+  rollOmega: 2.6, rollDeg: 20, rollHop: 2.4,
+  yawnOmega: 1.55, yawnStretch: 0.095, yawnSquash: 0.035,
+  lightRefreshSec: 0.6
 });
+
+// v130: 새 고양이 액션 5종 이름
+export const NEW_CAT_ACTION_NAMES = Object.freeze(['knead', 'spin', 'pounce', 'roll', 'yawn']);
+export function isNewCatAction(name) {
+  return NEW_CAT_ACTION_NAMES.includes(name);
+}
 
 // 마을 산책 범위(세계 좌표) — 원근 스케일 기준선 (worldCats.js WALK_BOUNDS 와 동일)
 const WORLD_TOP = VILLAGE_Y + 402;
@@ -177,17 +190,170 @@ export function computePopScale(springX) {
 }
 
 // 실시간 접지 그림자 — 315° 광원(왼쪽 위) 기준: 홉으로 떠오를수록 작아지고 흐려지며 오른쪽 아래로 밀린다
-export function computeContactShadow(hopY, maxHop = 10, bodyScaleX = 1) {
+export function computeContactShadow(hopY, maxHop = 10, bodyScaleX = 1, opts = {}) {
   const lift = Math.max(0, Math.min(1, (-(Number(hopY) || 0)) / Math.max(1, Number(maxHop) || 1)));
   const sx = Number(bodyScaleX) || 1;
+  const coreBase = Number.isFinite(opts.coreOpacity) ? opts.coreOpacity : 0.58;
   return {
     lift,
     scaleX: (1 - 0.24 * lift) * (1 + (sx - 1) * 0.6),
     scaleY: 1 - 0.16 * lift,
     offsetX: 5 * lift,
     offsetY: 2.5 * lift,
-    opacity: 0.92 - 0.42 * lift
+    opacity: 0.92 - 0.42 * lift,
+    // v130: 2겹 접지 그림자 — 발밑 진한 코어(위 lift 클수록 작아지고 흐려짐) + 넓은 앰비언트
+    coreOpacity: coreBase * (1 - 0.32 * lift),
+    coreScale: 1.06 - 0.26 * lift,
+    ambientScale: 1 + 0.06 * lift
   };
+}
+
+// ===== v130: 새 고양이 액션 5종 절차적 모션 =====
+// 반환: { scaleX, scaleY, hopY, rotDeg, phase } — scaleX/scaleY 는 항상 양수(기존 transform 규격 유지)
+export function computeActionPose(mood, t = 0, phase = 0) {
+  const tt = Number(t) || 0, ph = Number(phase) || 0;
+  const T = CAT_MOTION_TUNING;
+  if (mood === 'knead') {
+    // 꾹꾹이: 앞발 번갈아 누르는 리듬(좌우 살짝 흔들 + 상하 눌림 + 작은 톡톡)
+    const w = tt * T.kneadOmega + ph;
+    const s = Math.sin(w);
+    const paw = Math.abs(Math.sin(w * 0.5));
+    return {
+      scaleX: 1 + T.kneadAmpX * s * 0.5,
+      scaleY: 1 - T.kneadAmpY * paw,
+      hopY: -T.kneadHop * Math.max(0, Math.sin(w * 2)),
+      rotDeg: 1.8 * s,
+      phase: ((w / (Math.PI * 2)) % 1 + 1) % 1
+    };
+  }
+  if (mood === 'spin') {
+    // 빙글: 제자리에서 통통 튀며 한 바퀴 — 회전(360°) + 중간 지점 가로 스쿼시(도는 느낌)
+    const cycle = (((tt / T.spinDur + ph / (Math.PI * 2)) % 1) + 1) % 1;
+    const ang = cycle * Math.PI * 2;
+    const bounce = Math.abs(Math.sin(ang));
+    const widthK = Math.abs(Math.cos(ang));
+    return {
+      scaleX: 1 - T.spinSquash * (1 - widthK),
+      scaleY: 1 - 0.05 * (1 - widthK) + 0.04 * bounce,
+      hopY: -T.spinHop * bounce,
+      rotDeg: 360 * cycle,
+      phase: cycle
+    };
+  }
+  if (mood === 'pounce') {
+    // 폴짝: 낮게 웅크렸다(anticipation) → 포물선 점프 → 쿵 착지 젤리 바운스
+    const k = (((tt / T.pounceDur + ph / (Math.PI * 2)) % 1) + 1) % 1;
+    let scaleX = 1, scaleY = 1, hopY = 0;
+    if (k < T.pounceCrouch) {
+      const a = k / T.pounceCrouch;
+      const s = Math.sin(a * Math.PI);
+      scaleY = 1 - 0.17 * s;
+      scaleX = 1 + 0.11 * s;
+      hopY = 2.5 * s;
+    } else if (k < T.pounceLand) {
+      const a = (k - T.pounceCrouch) / (T.pounceLand - T.pounceCrouch);
+      const arc = Math.sin(a * Math.PI);
+      hopY = -T.pounceHop * arc;
+      scaleY = 1 + 0.09 * arc;
+      scaleX = 1 - 0.05 * arc;
+    } else {
+      const a = (k - T.pounceLand) / (1 - T.pounceLand);
+      const s = Math.exp(-a * 4.5) * Math.cos(a * Math.PI * 3);
+      scaleY = 1 - 0.12 * s;
+      scaleX = 1 + 0.08 * s;
+      hopY = 0;
+    }
+    return { scaleX, scaleY, hopY, rotDeg: 0, phase: k };
+  }
+  if (mood === 'roll') {
+    // 뒹굴: 옆으로 기분 좋게 굴러가는 흔들림 + 작은 통통 튐
+    const w = tt * T.rollOmega + ph;
+    return {
+      scaleX: 1.04,
+      scaleY: 0.93 + 0.02 * Math.sin(w * 2),
+      hopY: -T.rollHop * Math.abs(Math.sin(w)),
+      rotDeg: Math.sin(w) * T.rollDeg,
+      phase: ((w / (Math.PI * 2)) % 1 + 1) % 1
+    };
+  }
+  if (mood === 'yawn') {
+    // 하품: 천천히 부풀고(들숨) 작아지며(날숨) 고개가 살짝 뒤로
+    const w = tt * T.yawnOmega + ph;
+    const k = 0.5 - 0.5 * Math.cos(w);
+    const kk = k * k * (3 - 2 * k);
+    return {
+      scaleX: 1 - T.yawnSquash * kk,
+      scaleY: 1 + T.yawnStretch * kk,
+      hopY: -1.8 * kk,
+      rotDeg: -2.4 * kk,
+      phase: ((w / (Math.PI * 2)) % 1 + 1) % 1
+    };
+  }
+  return { scaleX: 1, scaleY: 1, hopY: 0, rotDeg: 0, phase: 0 };
+}
+
+// ===== v130: 시간대·실내·따뜻한 광원 근접도 기반 GPU 컬러 그레이딩 / 림라이트 / 그림자 틴트 =====
+// 마을 가마솥·모닥불·집 창호·랜턴·존 대표 광원의 월드 좌표(4840×3220)
+export const CAT_WARM_SOURCES = Object.freeze([
+  Object.freeze({ x: 2420, y: 1866, r: 280, strength: 1.0 }),   // 마법의 가마솥
+  Object.freeze({ x: 930, y: 1976, r: 250, strength: 1.0 }),    // 캠핑장 모닥불
+  Object.freeze({ x: VILLAGE_X + 900, y: VILLAGE_Y + 500, r: 300, strength: 0.85 }), // 셰어하우스 창호
+  Object.freeze({ x: VILLAGE_X + 1380, y: 1960 + 700, r: 320, strength: 0.7 }),      // 게임존 오락실 네온
+  Object.freeze({ x: VILLAGE_X + 890, y: 900, r: 280, strength: 0.7 }),              // 노래방 무대
+  Object.freeze({ x: 3040 + 900, y: VILLAGE_Y + 1000, r: 280, strength: 0.65 }),    // 실험실 플라스크
+  Object.freeze({ x: VILLAGE_X + 560, y: VILLAGE_Y + 870, r: 170, strength: 0.6 }),  // 산책로 랜턴
+  Object.freeze({ x: VILLAGE_X + 380, y: VILLAGE_Y + 562, r: 160, strength: 0.55 })  // 의상실 랜턴
+]);
+
+export function computeWarmLightFactor(worldX, worldY, sources = CAT_WARM_SOURCES) {
+  let best = 0;
+  const x = Number(worldX), y = Number(worldY);
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return 0;
+  for (const s of sources) {
+    const d = Math.hypot(x - s.x, y - s.y);
+    if (d >= s.r) continue;
+    const v = s.strength * (1 - Math.pow(d / s.r, 1.6));
+    if (v > best) best = v;
+  }
+  return Math.max(0, Math.min(1, best));
+}
+
+// 컬러 그레이딩 값(순수 함수) — 낮·노을·밤(+따뜻한 광원 근접)·실내
+export function computeLightBlend(opts = {}) {
+  const indoor = !!opts.indoor;
+  const warm = Math.max(0, Math.min(1, Number(opts.warm) || 0));
+  let mode = String(opts.period || 'day');
+  if (indoor) mode = 'indoor';
+  else if (mode === 'morning' || mode === 'afternoon' || mode === 'day') mode = 'day';
+  else if (mode !== 'sunset' && mode !== 'night') mode = 'day';
+
+  const base = mode === 'indoor'
+    ? { b: 1.03, c: 1.01, s: 1.04, se: 0.055, hr: -3, ambient: 'rgba(58,36,20,0.36)', core: '36,22,12', ground: 'rgba(255,226,170,0.18)', rim: '255,234,196', rimA: 0.22 }
+    : mode === 'night'
+      ? { b: 0.80 + 0.16 * warm, c: 1.03, s: 0.84 + 0.16 * warm, se: 0.04 + 0.15 * warm, hr: -12 + 18 * warm, ambient: 'rgba(18,24,52,0.46)', core: '10,14,34', ground: warm > 0.35 ? 'rgba(255,176,96,0.18)' : 'rgba(92,120,190,0.16)', rim: warm > 0.35 ? '255,200,120' : '176,204,255', rimA: 0.42 + 0.3 * warm }
+      : mode === 'sunset'
+        ? { b: 1.03, c: 1.03, s: 1.15, se: 0.14, hr: -7, ambient: 'rgba(64,36,22,0.42)', core: '42,22,12', ground: 'rgba(255,168,92,0.22)', rim: '255,206,128', rimA: 0.55 }
+        : { b: 1.04, c: 1.02, s: 1.06, se: 0.03, hr: -2, ambient: 'rgba(40,30,16,0.34)', core: '28,20,10', ground: 'rgba(126,176,84,0.20)', rim: '255,240,205', rimA: 0.18 };
+
+  const r3 = (v) => Number(v.toFixed(3));
+  const filter = `brightness(${r3(base.b)}) contrast(${r3(base.c)}) saturate(${r3(base.s)}) sepia(${r3(base.se)}) hue-rotate(${r3(base.hr)}deg)`;
+  return {
+    mode, warm: r3(warm),
+    brightness: r3(base.b), contrast: r3(base.c), saturate: r3(base.s), sepia: r3(base.se), hueRotate: r3(base.hr),
+    filter,
+    shadowAmbient: base.ambient,
+    shadowCoreRgb: base.core,
+    groundTint: base.ground,
+    rimColor: `rgba(${base.rim},1)`,
+    rimOpacity: r3(base.rimA)
+  };
+}
+
+// 액션 전환 시점(착지 등) 판정용: 이전 위상 → 현재 위상에서 경계를 넘었는지
+export function crossedActionPhase(prevPhase, nextPhase, boundary) {
+  if (prevPhase == null || nextPhase == null) return false;
+  if (nextPhase >= prevPhase) return prevPhase < boundary && nextPhase >= boundary;
+  return boundary > prevPhase || boundary <= nextPhase; // 한 바퀴 감긴 경우
 }
 
 // ===== 상태 (읽기 전용 노출) =====
@@ -201,7 +367,11 @@ const status = {
   // v129: 줌미즈·추격·감정 반짝이 지표 (worldCats AI 가 noteCatEvent 로 누적)
   zoomiesCount: 0,
   chaseCount: 0,
-  emotesEmitted: 0
+  emotesEmitted: 0,
+  // v130: 새 액션 5종 발생 횟수 · 조명 블렌딩 갱신 횟수
+  newActionCount: 0,
+  actionCounts: { knead: 0, spin: 0, pounce: 0, roll: 0, yawn: 0 },
+  lightBlendCount: 0
 };
 
 // v129: worldCats AI 이벤트 계수기 — 읽기 전용 지표에만 쌓인다
@@ -241,7 +411,10 @@ function publishCatMotionGetter() {
           reducedMotion: status.reducedMotion,
           zoomiesCount: status.zoomiesCount,
           chaseCount: status.chaseCount,
-          emotesEmitted: status.emotesEmitted
+          emotesEmitted: status.emotesEmitted,
+          newActionCount: status.newActionCount,
+          actionCounts: Object.freeze({ ...status.actionCounts }),
+          lightBlendCount: status.lightBlendCount
         });
       }
     });
@@ -259,7 +432,10 @@ export function getCatMotionStatus() {
     reducedMotion: status.reducedMotion,
     zoomiesCount: status.zoomiesCount,
     chaseCount: status.chaseCount,
-    emotesEmitted: status.emotesEmitted
+    emotesEmitted: status.emotesEmitted,
+    newActionCount: status.newActionCount,
+    actionCounts: Object.freeze({ ...status.actionCounts }),
+    lightBlendCount: status.lightBlendCount
   });
 }
 
@@ -296,7 +472,10 @@ function ensureActor(el, kind) {
     zoneEl: null,
     // v129: 무드·급회전 스키드·실내 놀이 홉
     lastFacing: null, skid: 0, skidCd: 0, spawnGuard: 0.6,
-    playTimer: 1.5 + Math.random() * 3.5, playHopT: -1
+    playTimer: 1.5 + Math.random() * 3.5, playHopT: -1,
+    // v130: 새 액션 추적 · 조명 블렌딩 상태
+    lastActionName: '', lastActionPhase: null, actionFxAt: 0,
+    lightNextAt: 0, light: null, lightSig: ''
   };
   actors.set(el, a);
   return a;
@@ -326,6 +505,33 @@ function readFacing(a) {
 }
 
 // ===== 프레임 갱신 =====
+// v130: 시간대·실내·따뜻한 광원 근접도에 따른 GPU 컬러 그레이딩/림라이트/그림자 틴트를 액터 CSS 변수로 반영(0.6초 스로틀)
+function updateActorLight(a) {
+  const el = a.el;
+  const indoor = a.kind === 'room';
+  let period = 'day';
+  if (!indoor) {
+    const vp = el.closest && el.closest('.world-viewport');
+    if (vp && vp.classList.contains('period-night')) period = 'night';
+    else if (vp && vp.classList.contains('period-sunset')) period = 'sunset';
+  }
+  const warm = indoor ? 0 : computeWarmLightFactor(a.wx, a.wy);
+  const light = computeLightBlend({ period, indoor, warm });
+  const sig = [light.mode, light.filter, light.shadowCoreRgb, light.groundTint, light.rimColor, light.rimOpacity, a.shadow].join('~');
+  if (sig === a.lightSig) return;
+  a.lightSig = sig;
+  a.light = light;
+  el.style.setProperty('--cat-light-filter', light.filter);
+  el.style.setProperty('--cat-shadow-ambient', light.shadowAmbient);
+  el.style.setProperty('--cat-shadow-core-color', `rgba(${light.shadowCoreRgb},0.58)`);
+  el.style.setProperty('--cat-ground-tint', light.groundTint);
+  el.style.setProperty('--cat-rim-color', light.rimColor);
+  el.style.setProperty('--cat-rim-opacity', String(light.rimOpacity));
+  el.dataset.catLight = light.mode;
+  if (warm > 0.35) el.dataset.catWarm = warm.toFixed(2); else delete el.dataset.catWarm;
+  status.lightBlendCount += 1;
+}
+
 function updateActor(a, dt, t) {
   const el = a.el;
   const cl = el.classList;
@@ -340,6 +546,22 @@ function updateActor(a, dt, t) {
   // v129: 고양이 무드(data-cat-mood — worldCats AI 가 셋팅)로 줌미즈·추적·식빵·기지개 곡선을 고른다
   const mood = (el.dataset && el.dataset.catMood) || '';
   const lively = isRun && (mood === 'zoomie' || mood === 'chase');
+  // v130: 새 고양이 액션 5종 — 상태 클래스를 1순위로 판별(기존 data-cat-mood 와도 동기화)
+  let actionName = '';
+  for (const n of NEW_CAT_ACTION_NAMES) if (cl.contains('state-' + n)) { actionName = n; break; }
+  if (actionName) {
+    if (a.lastActionName !== actionName) {
+      a.lastActionName = actionName;
+      a.lastActionPhase = null;
+      a.actionFxAt = 0;
+      a.actionStartT = t;   // v130: 액션 시작 시점 기준으로 0부터 재생(폴짝=웅크림→점프→착지가 항상 순서대로)
+      status.actionCounts[actionName] = (status.actionCounts[actionName] || 0) + 1;
+      status.newActionCount += 1;
+    }
+  } else if (a.lastActionName) {
+    a.lastActionName = '';
+    a.lastActionPhase = null;
+  }
 
   // 위치·원근 스케일
   let depth = 1;
@@ -363,6 +585,13 @@ function updateActor(a, dt, t) {
       depth = computeDepthScale(a.y, WORLD_TOP, WORLD_BOTTOM, 0.90, 1.08);
     }
   }
+
+  // v130: 조명 블렌딩 갱신 (시간대/ 실내 / 따뜻한 광원 근접)
+  if (t >= a.lightNextAt) {
+    a.lightNextAt = t + CAT_MOTION_TUNING.lightRefreshSec;
+    try { updateActorLight(a); } catch { /* 개별 고양이 조명 오류는 격리 */ }
+  }
+  const light = a.light || computeLightBlend({ period: a.kind === 'room' ? 'indoor' : 'day', indoor: a.kind === 'room' });
 
   // 이동 가속/감속 이징 — 시작·정지·방향 전환 시 뚝 끊기지 않게
   const target = isRun ? (lively ? 1.9 : 1.7) : (isWalk ? 1.0 : 0);
@@ -471,19 +700,53 @@ function updateActor(a, dt, t) {
     jumpSx = 1 - (jl - 0.4) * 0.06;
   }
 
-  const sx = breath.scaleX * st.scaleX * jumpSx * depth * popSx * skidS.scaleX * playSx * moodPose.scaleX;
-  const sy = breath.scaleY * st.scaleY * jumpSy * depth * popSy * skidS.scaleY * playSy * moodPose.scaleY;
-  const hopY = st.hopY + popHop + jumpHop + playHop + moodPose.hopY;
+  // v130: 새 액션 5종 절차적 모션(꾹꾹이·빙글·폴짝·뒹굴·하품) — 기존 포즈·호흡 위에 곱해진다
+  const actionElapsed = Math.max(0, t - (a.actionStartT != null ? a.actionStartT : t));
+  const ap = actionName ? computeActionPose(actionName, actionElapsed, actionName === 'pounce' ? 0 : (a.phase % 1.5)) : null;
+  const actionRot = ap ? ap.rotDeg : 0;
+  const sx = breath.scaleX * st.scaleX * jumpSx * depth * popSx * skidS.scaleX * playSx * moodPose.scaleX * (ap ? ap.scaleX : 1);
+  const sy = breath.scaleY * st.scaleY * jumpSy * depth * popSy * skidS.scaleY * playSy * moodPose.scaleY * (ap ? ap.scaleY : 1);
+  const hopY = st.hopY + popHop + jumpHop + playHop + moodPose.hopY + (ap ? ap.hopY : 0);
 
-  a.body.style.transform = `translate3d(0,${hopY.toFixed(2)}px,0) rotate(${(a.tilt + wobble + swayDeg).toFixed(2)}deg) scale(${sx.toFixed(4)},${sy.toFixed(4)})`;
+  a.body.style.transform = `translate3d(0,${hopY.toFixed(2)}px,0) rotate(${(a.tilt + wobble + swayDeg + actionRot).toFixed(2)}deg) scale(${sx.toFixed(4)},${sy.toFixed(4)})`;
 
-  // 실시간 접지 그림자
+  // 실시간 다중 접지 그림자 (v130: 광원·시간대별 2겹 그림자 — 넓은 앰비언트 + 발밑 진한 코어)
   if (a.shadow) {
     const hopMax = lively ? CAT_MOTION_TUNING.zoomieHop : (isRun ? CAT_MOTION_TUNING.runHop : (isWalk ? CAT_MOTION_TUNING.walkHop : 0));
-    const maxHop = hopMax + (isJump ? 13 : 0) + 15;
-    const sh = computeContactShadow(hopY, maxHop, sx / depth);
+    const maxHop = hopMax + (isJump ? 13 : 0) + (actionName === 'pounce' ? CAT_MOTION_TUNING.pounceHop : 0) + 15;
+    const sh = computeContactShadow(hopY, maxHop, sx / depth, { coreOpacity: actionName === 'pounce' ? 0.66 : 0.58 });
     a.shadow.style.transform = `translate(${sh.offsetX.toFixed(2)}px, ${sh.offsetY.toFixed(2)}px) scale(${sh.scaleX.toFixed(3)},${sh.scaleY.toFixed(3)})`;
     a.shadow.style.opacity = sh.opacity.toFixed(3);
+    a.shadow.style.setProperty('--cat-shadow-core-color', `rgba(${light.shadowCoreRgb},${sh.coreOpacity.toFixed(3)})`);
+    a.shadow.style.setProperty('--cat-shadow-core-scale', sh.coreScale.toFixed(3));
+  }
+
+  // v130: 새 액션 이펙트 동기화 — 착지 먼지·젤리 바운스 · 꾹꾹이 하트 · 빙글 먼지 · 뒹굴 반짝이
+  if (actionName && ap) {
+    const isOutdoor = a.kind === 'world' || a.kind === 'mascot';
+    if (actionName === 'pounce') {
+      if (crossedActionPhase(a.lastActionPhase, ap.phase, CAT_MOTION_TUNING.pounceLand)) {
+        if (isOutdoor && emitDust(a.wx, a.wy, facing)) status.dustEmitted += 1;
+        a.pop.x = Math.max(a.pop.x || 0, 0.55);
+        a.pop.v = 0;
+      }
+    } else if (actionName === 'knead') {
+      if (t >= a.actionFxAt) {
+        a.actionFxAt = t + 0.85;
+        if (isOutdoor && emitCatEmoteSpark(a.wx, a.wy, 'heart')) status.emotesEmitted += 1;
+      }
+    } else if (actionName === 'spin') {
+      if (t >= a.actionFxAt) {
+        a.actionFxAt = t + 1.1;
+        if (isOutdoor) emitDashPuff(a.wx, a.wy, facing, { count: 1 });
+      }
+    } else if (actionName === 'roll') {
+      if (t >= a.actionFxAt) {
+        a.actionFxAt = t + 0.9;
+        if (isOutdoor && emitCatEmoteSpark(a.wx, a.wy, 'sparkle')) status.emotesEmitted += 1;
+      }
+    }
+    a.lastActionPhase = ap.phase;
   }
 
   // PixiJS 발밑 먼지 퍼프 — 월드 좌표계 산책 고양이·마스코트만

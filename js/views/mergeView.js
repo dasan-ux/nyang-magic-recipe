@@ -202,16 +202,22 @@ export function renderMergeView(ctx) {
         ${inspectorHtml}
       </div>
 
-      <div class="generators-bar">
-        ${Object.values(MERGE_CHAINS).map(ch => `
-          <button type="button" class="gen-btn" data-gen-chain="${ch.id}" style="--gen-tint:${ch.tint};--gen-accent:${ch.accent}" data-action="spawn-item" data-chain="${ch.id}">
-            <img src="./assets/items/gen_${ch.id}.png" alt="${ch.generatorName}" class="gen-item-img" draggable="false" />
-            <div class="gen-meta">
-              <span class="gen-name">${ch.generatorName}</span>
-              <span class="gen-cost">${icon('bolt')} 1</span>
-            </div>
-          </button>
-        `).join('')}
+      <div class="merge-manual-block">
+        <div class="merge-manual-head">
+          <span class="merge-manual-label"><strong>수동 머지</strong> 재료 넣기</span>
+          <span class="merge-manual-hint">재료를 탭해 생성 · 같은 재료 2개를 합치세요</span>
+        </div>
+        <div class="generators-bar">
+          ${Object.values(MERGE_CHAINS).map(ch => `
+            <button type="button" class="gen-btn" data-gen-chain="${ch.id}" style="--gen-tint:${ch.tint};--gen-accent:${ch.accent}" data-action="spawn-item" data-chain="${ch.id}">
+              <img src="./assets/items/gen_${ch.id}.png" alt="${ch.generatorName}" class="gen-item-img" draggable="false" />
+              <div class="gen-meta">
+                <span class="gen-name">${ch.generatorName}</span>
+                <span class="gen-cost">${icon('bolt')} 1</span>
+              </div>
+            </button>
+          `).join('')}
+        </div>
       </div>
     </section>
   `;

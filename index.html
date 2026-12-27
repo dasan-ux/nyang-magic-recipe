@@ -99,17 +99,18 @@
 
     <!-- 하단 자동 숨김 탭바 (v88): 마을·실험실·캠핑장·노래방·게임존 하나의 탭 그룹.
          가마솥·의상실·오락실·게시판은 마을 랜드마크를 눌러 들어간다. -->
+    <!-- v130: 전체 테두리·원목 바 제거 · 메뉴별 투명 독립 일러스트 아이콘(assets/ui/dock-*.webp) -->
     <nav class="bottom-nav world-dock auto-hide-nav zone-dock" id="bottomNavDock" aria-label="마을과 존 바로가기">
       <div class="dock-group dock-group-tabs">
-        <button type="button" class="nav-btn zone-dock-btn active" data-action="focus-zone" data-zone="village" aria-label="마을로 이동"><span class="nav-ico zone-dock-ico"><span class="zone-dock-art" data-nicon="house"></span></span><span class="nav-lbl">마을</span>
+        <button type="button" class="nav-btn zone-dock-btn active" data-action="focus-zone" data-zone="village" aria-label="마을로 이동"><span class="nav-ico zone-dock-ico"><img class="zone-dock-img" src="./assets/ui/dock-village.webp" alt="" width="64" height="64" draggable="false" decoding="async" /></span><span class="nav-lbl">마을</span>
         </button>
-        <button type="button" class="nav-btn zone-dock-btn" data-action="focus-zone" data-zone="lab" aria-label="반짝 실험실로 이동"><span class="nav-ico zone-dock-ico"><span class="zone-dock-art" data-nicon="flask"></span><span class="zone-tab-lock" hidden data-nicon="lock"></span></span><span class="nav-lbl">→ 실험실</span>
+        <button type="button" class="nav-btn zone-dock-btn" data-action="focus-zone" data-zone="lab" aria-label="반짝 실험실로 이동"><span class="nav-ico zone-dock-ico"><img class="zone-dock-img" src="./assets/ui/dock-lab.webp" alt="" width="64" height="64" draggable="false" decoding="async" /><span class="zone-tab-lock" hidden data-nicon="lock"></span></span><span class="nav-lbl">실험실</span>
         </button>
-        <button type="button" class="nav-btn zone-dock-btn" data-action="focus-zone" data-zone="tent" aria-label="모닥불 캠핑장으로 이동"><span class="nav-ico zone-dock-ico"><span class="zone-dock-art" data-nicon="tent"></span><span class="zone-tab-lock" hidden data-nicon="lock"></span></span><span class="nav-lbl">← 캠핑장</span>
+        <button type="button" class="nav-btn zone-dock-btn" data-action="focus-zone" data-zone="tent" aria-label="모닥불 캠핑장으로 이동"><span class="nav-ico zone-dock-ico"><img class="zone-dock-img" src="./assets/ui/dock-tent.webp" alt="" width="64" height="64" draggable="false" decoding="async" /><span class="zone-tab-lock" hidden data-nicon="lock"></span></span><span class="nav-lbl">캠핑장</span>
         </button>
-        <button type="button" class="nav-btn zone-dock-btn" data-action="focus-zone" data-zone="karaoke" aria-label="냥냥 노래방으로 이동"><span class="nav-ico zone-dock-ico"><span class="zone-dock-art" data-nicon="mic"></span><span class="zone-tab-lock" hidden data-nicon="lock"></span></span><span class="nav-lbl">↑ 노래방</span>
+        <button type="button" class="nav-btn zone-dock-btn" data-action="focus-zone" data-zone="karaoke" aria-label="냥냥 노래방으로 이동"><span class="nav-ico zone-dock-ico"><img class="zone-dock-img" src="./assets/ui/dock-karaoke.webp" alt="" width="64" height="64" draggable="false" decoding="async" /><span class="zone-tab-lock" hidden data-nicon="lock"></span></span><span class="nav-lbl">노래방</span>
         </button>
-        <button type="button" class="nav-btn zone-dock-btn" data-action="focus-zone" data-zone="arcade" aria-label="레트로 게임존으로 이동"><span class="nav-ico zone-dock-ico"><span class="zone-dock-art" data-nicon="gamepad"></span><span class="zone-tab-lock" hidden data-nicon="lock"></span></span><span class="nav-lbl">↓ 게임존</span>
+        <button type="button" class="nav-btn zone-dock-btn" data-action="focus-zone" data-zone="arcade" aria-label="레트로 게임존으로 이동"><span class="nav-ico zone-dock-ico"><img class="zone-dock-img" src="./assets/ui/dock-arcade.webp" alt="" width="64" height="64" draggable="false" decoding="async" /><span class="zone-tab-lock" hidden data-nicon="lock"></span></span><span class="nav-lbl">게임존</span>
         </button>
       </div>
     </nav>

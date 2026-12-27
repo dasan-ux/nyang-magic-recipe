@@ -16214,3 +16214,361 @@ button, [role="button"],
 
 /* 5) 의상실 3버튼(쓰다듬기 하트 · 옷장 행거 · 일기장 노트) 아이콘 정렬 */
 .cat-card-actions .mini-btn .nyang-ico { width: 15px; height: 15px; vertical-align: -0.24em; }
+
+/* ==========================================================================
+   v130: 5대 개선 — 방명록 우편함 복구 · 가마솥 한 화면 수납 · 투명 독립 하단 아이콘
+              · 고양이 GPU 조명 블렌딩/2겹 그림자/새 액션 5종
+   ========================================================================== */
+
+/* ---------- 1) 마을 메인화면 방명록 우편함 랜드마크 ---------- */
+.wm-landmark.wm-guestbook-spot {
+  --wm-lift: 20px;
+}
+.wm-guestbook-spot .wm-spot-building.guestbook-bldg {
+  filter: drop-shadow(3px 6px 7px rgba(50, 30, 16, 0.32));
+}
+.wm-guestbook-pill {
+  position: absolute;
+  top: -22px;
+  z-index: 20;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 11px 5px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #FFE9B8 0%, #F6C878 100%);
+  border: 2px solid #7A4A28;
+  box-shadow: 0 3px 0 rgba(90, 54, 28, 0.55), 0 6px 12px rgba(40, 24, 12, 0.28);
+  color: #5E3518;
+  font-family: 'Jua', 'Noto Sans KR', sans-serif;
+  font-size: 12.5px;
+  line-height: 1;
+  white-space: nowrap;
+  animation: wmBounce 2.2s ease-in-out infinite;
+}
+.wm-guestbook-pill .nyang-ico {
+  width: 14px;
+  height: 14px;
+  vertical-align: middle;
+}
+.wm-guestbook-spot .wm-spot-label {
+  margin-top: -18px;
+  padding: 5px 14px 6px;
+}
+.wm-guestbook-spot .wm-spot-label strong { font-size: 14.5px; }
+
+/* ---------- 2) 마법의 가마솥 한 화면 수납 + 하단 메뉴탭 숨김 ---------- */
+body.panel-merge-open #bottomNavDock { display: none !important; }
+.overlay-sheet-layer#overlayRoot.panel-is-merge {
+  padding-top: calc(68px + env(safe-area-inset-top, 0px));
+  padding-bottom: max(8px, env(safe-area-inset-bottom, 0px));
+  padding-left: 8px;
+  padding-right: 8px;
+}
+@media (min-width: 700px) {
+  .overlay-sheet-layer#overlayRoot.panel-is-merge {
+    padding-top: calc(64px + env(safe-area-inset-top, 0px));
+    padding-bottom: max(10px, env(safe-area-inset-bottom, 0px));
+  }
+}
+.overlay-sheet.panel-merge {
+  width: min(560px, 100%);
+  height: 100%;
+  max-height: 100%;
+}
+#overlayRoot.panel-is-merge .overlay-sheet-head {
+  padding: 6px 52px 6px;
+  min-height: 0;
+}
+#overlayRoot.panel-is-merge .overlay-sheet-head .osh-sub {
+  font-size: 10px;
+  margin-top: 1px;
+}
+#overlayRoot.panel-is-merge .overlay-sheet-body {
+  padding: 6px 10px 8px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+#overlayRoot.panel-is-merge .view-merge {
+  gap: 4px;
+  min-height: 0;
+}
+#overlayRoot.panel-is-merge .orders-strip { gap: 5px; }
+#overlayRoot.panel-is-merge .order-card { padding: 4px 6px; gap: 3px; }
+#overlayRoot.panel-is-merge .order-cat-mini { width: 24px; height: 24px; }
+#overlayRoot.panel-is-merge .order-reqs { gap: 3px; }
+#overlayRoot.panel-is-merge .order-req-img { width: 16px; height: 16px; }
+#overlayRoot.panel-is-merge .order-deliver-btn,
+#overlayRoot.panel-is-merge .order-status-slot { height: 21px; }
+#overlayRoot.panel-is-merge .merge-guest-banner { padding: 4px 8px; gap: 6px; }
+#overlayRoot.panel-is-merge .mgb-avatar { width: 24px; height: 24px; }
+#overlayRoot.panel-is-merge .mgb-deliver-btn { height: 25px; padding: 0 10px; }
+#overlayRoot.panel-is-merge .mgb-status { height: 24px; }
+#overlayRoot.panel-is-merge .merge-board-card { padding: 5px 6px 6px; }
+#overlayRoot.panel-is-merge .merge-board-head { min-height: 26px; margin-bottom: 3px; }
+#overlayRoot.panel-is-merge .energy-pill { height: 25px; }
+#overlayRoot.panel-is-merge .auto-merge-btn { height: 25px; padding: 0 10px; }
+#overlayRoot.panel-is-merge .merge-grid {
+  width: 100%;
+  max-width: min(100%, calc(100dvh - 472px));
+  min-width: 0;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 13px;
+}
+#overlayRoot.panel-is-merge .merge-cell { border-radius: 9px; }
+#overlayRoot.panel-is-merge .merge-inspector { margin-top: 4px; min-height: 32px; padding: 3px 8px; }
+#overlayRoot.panel-is-merge .insp-idle-hint { font-size: 10.2px; }
+#overlayRoot.panel-is-merge .insp-item-img { width: 22px; height: 22px; }
+#overlayRoot.panel-is-merge .merge-manual-block { display: flex; flex-direction: column; gap: 3px; }
+#overlayRoot.panel-is-merge .merge-manual-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 0 3px;
+  line-height: 1.15;
+}
+.merge-manual-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 10.5px;
+  font-weight: 800;
+  color: #7A5232;
+  white-space: nowrap;
+}
+.merge-manual-label strong {
+  padding: 1px 6px 2px;
+  border-radius: 7px;
+  background: linear-gradient(180deg, #FFE9B8 0%, #F6C878 100%);
+  border: 1.5px solid #8A5A32;
+  color: #5E3518;
+  font-size: 10px;
+}
+.merge-manual-hint {
+  font-size: 9.5px;
+  font-weight: 700;
+  color: #9A7A5E;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#overlayRoot.panel-is-merge .generators-bar { gap: 5px; }
+#overlayRoot.panel-is-merge .gen-btn { height: 42px; padding: 3px 6px; gap: 4px; border-radius: 12px; }
+#overlayRoot.panel-is-merge .gen-item-img { width: 27px; height: 27px; }
+#overlayRoot.panel-is-merge .gen-name { font-size: 10.5px; }
+#overlayRoot.panel-is-merge .gen-cost { font-size: 9.5px; }
+/* 가마솥에서만 하단 메뉴가 숨으므로 오버레이 하단 여백을 회수한 만큼 넉넉히 노출 */
+
+/* ---------- 3) 하단 메뉴탭: 전체 테두리·원목 바 제거 + 투명 독립 일러스트 아이콘 ---------- */
+.bottom-nav.world-dock.auto-hide-nav {
+  width: min(500px, calc(100% - 10px)) !important;
+  background: transparent !important;
+  background-color: transparent !important;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  padding: 2px 4px calc(4px + env(safe-area-inset-bottom, 0px)) !important;
+  pointer-events: none;
+}
+.bottom-nav.world-dock.auto-hide-nav .dock-group-tabs {
+  padding: 0 !important;
+  background: transparent !important;
+  background-image: none !important;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  gap: 2px !important;
+  align-items: flex-end;
+  pointer-events: none;
+}
+.bottom-nav.world-dock.auto-hide-nav .dock-group-tabs .nav-btn {
+  position: relative;
+  flex: 1 1 0;
+  width: auto;
+  height: 66px !important;
+  min-height: 56px;
+  padding: 0 2px 2px !important;
+  border: none !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: #FFF6E2 !important;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0;
+  pointer-events: auto;
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+.bottom-nav.world-dock.auto-hide-nav .dock-group-tabs .nav-btn .nav-ico,
+.bottom-nav.world-dock.auto-hide-nav .zone-dock-btn .nav-ico {
+  width: 54px;
+  height: 48px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  color: inherit;
+  filter: none !important;
+  position: relative;
+}
+.bottom-nav.world-dock.auto-hide-nav .zone-dock-btn .zone-dock-img {
+  display: block;
+  width: 46px;
+  height: 46px;
+  object-fit: contain;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-drag: none;
+  filter: drop-shadow(0 2px 2px rgba(24, 14, 8, 0.55)) drop-shadow(0 0 1px rgba(255, 248, 232, 0.6));
+  transition: filter 0.22s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.bottom-nav.world-dock.auto-hide-nav .dock-group-tabs .nav-btn.active {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  color: #FFFDF8 !important;
+  transform: translateY(-4px) scale(1.1);
+  transform-origin: 50% 100%;
+}
+.bottom-nav.world-dock.auto-hide-nav .dock-group-tabs .nav-btn.active .zone-dock-img {
+  filter: drop-shadow(0 0 9px rgba(255, 206, 110, 0.95)) drop-shadow(0 0 4px rgba(255, 178, 78, 0.8)) drop-shadow(0 3px 3px rgba(24, 14, 8, 0.5));
+}
+.bottom-nav.world-dock.auto-hide-nav .dock-group-tabs .nav-btn.active::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -3px;
+  width: 20px;
+  height: 4px;
+  margin-left: -10px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #FFE9A8 0%, #FFB84D 100%);
+  box-shadow: 0 0 9px rgba(255, 206, 110, 0.95), 0 1px 2px rgba(24, 14, 8, 0.55);
+  pointer-events: none;
+}
+.bottom-nav.world-dock.auto-hide-nav .nav-btn .nav-lbl {
+  font-size: 11px !important;
+  font-weight: 800 !important;
+  line-height: 1.15 !important;
+  letter-spacing: -0.02em;
+  color: #FFFDF8 !important;
+  text-shadow: 0 1px 0 rgba(40, 22, 10, 0.95), 0 0 3px rgba(24, 12, 6, 0.95), 0 0 7px rgba(24, 12, 6, 0.7) !important;
+}
+.bottom-nav.world-dock.auto-hide-nav .nav-btn.is-far-locked .zone-dock-img {
+  filter: grayscale(0.55) brightness(0.8) drop-shadow(0 1px 2px rgba(24, 14, 8, 0.5));
+  opacity: 0.75;
+}
+.bottom-nav.world-dock.auto-hide-nav .zone-tab-lock {
+  position: absolute;
+  right: 2px;
+  bottom: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 17px;
+  height: 17px;
+  padding: 2px;
+  border-radius: 50%;
+  background: #FFF4DD;
+  border: 1.5px solid #4A2E20;
+  box-shadow: 0 1px 2px rgba(24, 14, 8, 0.5);
+  opacity: 1;
+}
+.bottom-nav.world-dock.auto-hide-nav .zone-tab-lock[hidden] { display: none !important; }
+.bottom-nav.world-dock.auto-hide-nav .zone-tab-lock .nyang-ico {
+  width: 11px;
+  height: 11px;
+  display: block;
+}
+@media (max-width: 380px) {
+  .bottom-nav.world-dock.auto-hide-nav .dock-group-tabs .nav-btn { height: 62px !important; }
+  .bottom-nav.world-dock.auto-hide-nav .zone-dock-btn .zone-dock-img { width: 40px; height: 40px; }
+  .bottom-nav.world-dock.auto-hide-nav .nav-btn .nav-lbl { font-size: 10px !important; }
+}
+
+/* ---------- 4) 고양이 GPU 조명 블렌딩 · 2겹 접지 그림자 · 새 액션 포즈 ---------- */
+/* 시간대·실내·따뜻한 광원에 맞춘 GPU 컬러 그레이딩 (가벼운 CSS filter 체인 — SVG 필터/backdrop-filter 금지 불변식 유지) */
+.room-cat-actor .cat-3d-torso {
+  filter: var(--cat-light-filter, none);
+  transition: filter 0.7s ease;
+}
+/* 림라이트 — 낮은 은은, 노을은 금빛, 밤은 달빛, 실내는 크림 온기 */
+.room-cat-actor::before {
+  content: '';
+  position: absolute;
+  left: 10%;
+  top: 0;
+  width: 80%;
+  height: 62%;
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 2;
+  background: radial-gradient(ellipse 56% 46% at 38% 20%, var(--cat-rim-color, rgba(255, 236, 196, 0.9)) 0%, rgba(255, 255, 255, 0) 70%);
+  opacity: var(--cat-rim-opacity, 0);
+  mix-blend-mode: normal;
+  transition: opacity 0.7s ease;
+}
+/* 발밑 바닥색 반사 — 잔디·흙길·실내 바닥에 스며드는 소프트 틴트 */
+.room-cat-actor::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: 104%;
+  height: 36%;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 0;
+  background: radial-gradient(ellipse 58% 52% at 50% 62%, var(--cat-ground-tint, rgba(126, 176, 84, 0.18)) 0%, rgba(255, 255, 255, 0) 72%);
+}
+/* 2겹 접지 그림자 — 기존 넓은 앰비언트(.room-cat-shadow) + 발밑 진한 코어(::after) */
+.room-cat-shadow::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 52%;
+  height: 50%;
+  margin-left: -26%;
+  margin-top: -25%;
+  border-radius: 50%;
+  pointer-events: none;
+  background: radial-gradient(ellipse 56% 52% at 52% 50%, var(--cat-shadow-core-color, rgba(30, 20, 12, 0.58)) 0%, rgba(30, 20, 12, 0) 74%);
+  transform: scale(var(--cat-shadow-core-scale, 1));
+}
+/* 야외 고양이 그림자도 자연스럽게 — 기존 v126 접지 그림자 위에 코어 레이어만 얹는다 */
+.world-cat-actor .room-cat-shadow { filter: blur(0.6px); }
+/* 스티커 느낌을 줄이는 부드러운 외곽 그림자 */
+.world-cat-actor .pose-layer .room-cat-img,
+.zone-mascot .pose-layer .room-cat-img {
+  filter: drop-shadow(0 2px 3px rgba(40, 26, 14, 0.18));
+}
+
+/* 새 액션 5종 포즈 레이어 선택 (catMotion 비활성·reduced-motion 폴백에서도 동작) */
+.state-knead .has-poses > .pose-sit,
+.state-spin .has-poses > .pose-sit,
+.state-yawn .has-poses > .pose-sit { opacity: 1; }
+.state-roll .has-poses > .pose-sit { opacity: 0; }
+.state-roll .has-poses > .pose-wink { opacity: 0; }
+.state-roll .has-poses > .pose-sleep { opacity: 1; z-index: 3; }
+.state-pounce .has-poses > .pose-sit { opacity: 0; }
+.state-pounce .has-poses > .pose-run { opacity: 1; z-index: 3; }
+html.cat-motion-active .state-knead .has-poses > .pose-sit,
+html.cat-motion-active .state-spin .has-poses > .pose-sit,
+html.cat-motion-active .state-yawn .has-poses > .pose-sit { opacity: 1; z-index: 3; }
+html.cat-motion-active .state-roll .has-poses > .pose-sit { opacity: 0; }
+html.cat-motion-active .state-roll .has-poses > .pose-wink { opacity: 0; }
+html.cat-motion-active .state-roll .has-poses > .pose-sleep { opacity: 1; z-index: 3; }
+html.cat-motion-active .state-pounce .has-poses > .pose-sit { opacity: 0; }
+html.cat-motion-active .state-pounce .has-poses > .pose-run { opacity: 1; z-index: 3; }
+@media (prefers-reduced-motion: reduce) {
+  .room-cat-actor .cat-3d-torso { transition: none; }
+  .room-cat-actor::before { transition: none; }
+}

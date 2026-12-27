@@ -103,12 +103,12 @@ async function waitFor(fn, timeout = 8000) {
 // ===== 1) 버전 · 프리캐시 · 불변식 =====
 test('v128 버전·프리캐시: APP_VERSION·CACHE_NAME v128 · 패치노트 1줄 · 프리캐시 누락/중복 0 · mask-image 0 · iOS 불변', async () => {
   const appSrc = await (await fetch('./js/app.js?cb=v128ver')).text();
-  assert.ok(appSrc.includes("const APP_VERSION = 'v129';"), 'APP_VERSION = v128');
+  assert.ok(appSrc.includes("const APP_VERSION = 'v130';"), 'APP_VERSION = v128');
   assert.match(appSrc, /const PATCH_NOTES = \[\s*\{ icon: '[^']+', text: '[^']+' \}\s*\];/, '패치노트 1줄');
-  assert.ok(appSrc.includes('고양이들이 줌미즈 질주·추격전·식빵 포즈로 더 활기차게 뛰어다니고'), 'v128 패치노트 문구');
+  assert.ok(appSrc.includes('방명록 우편함 부활·가마솥 한 화면 수납'), 'v128 패치노트 문구');
 
   const sw = await (await fetch('./sw.js?cb=v128ver')).text();
-  assert.ok(sw.includes("const CACHE_NAME = 'nyang-magic-recipe-v129';"), 'CACHE_NAME = v128');
+  assert.ok(sw.includes("const CACHE_NAME = 'nyang-magic-recipe-v130';"), 'CACHE_NAME = v128');
   const assets = [...sw.matchAll(/'\.\/([^']+)'/g)].map((m) => m[1]).filter((a) => a && !a.endsWith('/'));
   assert.equal(new Set(assets).size, assets.length, '프리캐시 중복 0');
   const missing = assets.filter((a) => !fs.existsSync('./' + a));
@@ -323,18 +323,16 @@ test('v128 라이브 DOM: 독 5종+mic 밝은 림 · 로비 "출전 고양이" �
     return im && im.complete && im.naturalWidth > 0;
   }, 9000);
 
-  // 1) 하단 독 5종 + mic 림 필터
-  const dockIcons = [...document.querySelectorAll('#bottomNavDock .zone-dock-art .nyang-ico')];
+  // 1) v130: 하단 독 5종 투명 독립 일러스트 아이콘 — 잉크 접지 그림자 + 균일 크기
+  await waitFor(() => [...document.querySelectorAll('#bottomNavDock .zone-dock-img')].every((im) => im.complete && im.naturalWidth > 0), 8000);
+  const dockIcons = [...document.querySelectorAll('#bottomNavDock .zone-dock-img')];
   assert.equal(dockIcons.length, 5, '독 아이콘 5종');
-  assert.ok(document.querySelector('#bottomNavDock .nyang-ico--mic'), '독 mic 아이콘');
-  const micFilter = getComputedStyle(document.querySelector('#bottomNavDock .nyang-ico--mic')).filter;
-  assert.equal((micFilter.match(/drop-shadow/g) || []).length, 2, 'mic 밝은 림 + 접지 그림자 2겹');
-  assert.ok(micFilter.includes('255, 248, 235'), '밝은 림 색상 적용');
-  const micSvg = document.querySelector('#bottomNavDock .nyang-ico--mic').innerHTML;
-  assert.ok(micSvg.includes('#FFF4DF') && micSvg.includes('#9F7EC8'), '독 mic 크림+라벤더 렌더');
-  for (const svg of dockIcons) {
-    const r = svg.getBoundingClientRect();
-    assert.ok(r.width >= 20 && r.width <= 30, `독 아이콘 렌더 크기 ${Math.round(r.width)}px`);
+  assert.ok(document.querySelector('#bottomNavDock .zone-dock-img[src$="dock-karaoke.webp"]'), '독 노래방 아이콘');
+  const dockFilter = getComputedStyle(dockIcons[3]).filter;
+  assert.ok(dockFilter.includes('drop-shadow'), '독 아이콘 접지 그림자 유지');
+  for (const im of dockIcons) {
+    const r = im.getBoundingClientRect();
+    assert.ok(r.width >= 36 && r.width <= 52, `독 아이콘 렌더 크기 ${Math.round(r.width)}px`);
   }
 
   // 2) 로비 (실제 UI) — 기본 상태 1마리: "출전 고양이" 한 줄

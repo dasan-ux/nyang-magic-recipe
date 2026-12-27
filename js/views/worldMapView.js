@@ -913,7 +913,16 @@ export function renderWorldMap(ctx) {
 
         <!-- v113: 손님 벤치는 마법의 가마솥(요리) 화면의 오늘의 손님 배너로 통합 -->
 
-        <!-- v113: 방명록 입구는 기록 게시판의 바로가기(방명록)로 흡수 -->
+        <!-- v130: 마을 메인화면 방명록 우편함 복구 (v80 위치 = 구 손님 벤치 자리, 방명록 모달 오픈) -->
+        <button type="button" class="wm-landmark wm-guestbook-spot"
+                style="left:1330px; top:970px;"
+                data-action="open-guestbook" aria-label="마을 방명록 우편함 열기 — 마을 이웃에게 한 줄 남기기">
+          <span class="wm-guestbook-pill">${nicon('mail')} 방명록</span>
+          <div class="wm-spot-building guestbook-bldg"></div>
+          <div class="wm-spot-label">
+            <strong>방명록 우편함</strong>
+          </div>
+        </button>
 
         ${isChristmasEventActive() ? (() => { const ti = getTreeStageInfo(state); const meetNow = canMeetSanta(state); return `
         <button type="button" class="wm-landmark wm-xmas-spot stage-${ti.stage}"

@@ -17,6 +17,7 @@
 import { getWeatherFxState } from './weatherSky.js';
 import { ZONES } from './zones.js';
 import {
+  PIXI_CATS_ACTIVE_CLASS,
   initPixiCats, updatePixiCats, destroyPixiCats,
   onPixiCatsContextLost, onPixiCatsContextRestored, getPixiCatsStatus
 } from './pixiCats.js';
@@ -25,6 +26,8 @@ import { getWorldCatsSnapshot } from './worldCats.js';
 export const PIXI_VENDOR_SRC = './js/vendor/pixi.min.js';
 export const PIXI_MOUNT_ID = 'pixiWorldMount';
 export const PIXI_ACTIVE_CLASS = 'pixi-world-active';
+export const PIXI_WATCHDOG_TIMEOUT_MS = 3500;
+export const PIXI_WATCHDOG_CHECK_MS = 500;
 // v119: 비·눈·부유 입자를 가리는 셰어하우스 실내 영역 선택자 (일반 모드·꾸미기 분할 모드 모두 포함)
 export const PIXI_CLIP_ROOM_SELECTOR = '.wm-room-wrap';
 export const PIXI_CLIP_LAYERS = Object.freeze(['weather', 'mid', 'near', 'ripples']);
@@ -205,6 +208,47 @@ export function layerPointToScreen(layer, x, y) {
   return { x: layer.c.x + x * s, y: layer.c.y + y * s };
 }
 
+// v131-gpu: 폴백 워치독 순수 판정 — DOM 고양이가 존재·활성 상태인데 GPU 고양이가 일정 시간 0마리이거나 틱이 멈추면 DOM 폴백으로 전환
+export function evaluatePixiWatchdog({
+  active = false,
+  paused = false,
+  contextLost = false,
+  nowMs = 0,
+  startedAt = 0,
+  lastTickAt = 0,
+  noCatsSince = null,
+  domCatsCount = 0,
+  snapshotCount = 0,
+  allPaused = false,
+  gpuVisibleCats = 0,
+  gpuCulledCats = 0,
+  timeoutMs = PIXI_WATCHDOG_TIMEOUT_MS
+} = {}) {
+  if (!active || paused || contextLost) {
+    return { fallbackReason: null, nextNoCatsSince: null };
+  }
+  const t = Number(timeoutMs) > 0 ? Number(timeoutMs) : PIXI_WATCHDOG_TIMEOUT_MS;
+  const refTick = lastTickAt > 0 ? lastTickAt : startedAt;
+  if (refTick > 0 && (nowMs - refTick) >= t) {
+    return { fallbackReason: 'tick-stalled', nextNoCatsSince: noCatsSince };
+  }
+  const hasDomCats = domCatsCount > 0 || (snapshotCount > 0 && !allPaused);
+  if (allPaused || !hasDomCats) {
+    return { fallbackReason: null, nextNoCatsSince: null };
+  }
+  if (gpuVisibleCats > 0) {
+    return { fallbackReason: null, nextNoCatsSince: null };
+  }
+  if (snapshotCount > 0 && gpuCulledCats >= snapshotCount) {
+    return { fallbackReason: null, nextNoCatsSince: null };
+  }
+  const since = noCatsSince != null ? noCatsSince : nowMs;
+  if ((nowMs - since) >= t) {
+    return { fallbackReason: 'no-gpu-cats', nextNoCatsSince: since };
+  }
+  return { fallbackReason: null, nextNoCatsSince: since };
+}
+
 // ===== 상태 (읽기 전용 노출) =====
 const status = {
   active: false,
@@ -255,6 +299,14 @@ const runtime = {
   clip: { active: false, rects: [], hits: 0, softHits: 0, rev: 0, signature: '', reads: 0, skippedFrames: 0, domReads: 0, observers: null },
   device: null,
   particleScale: 1,
+  watchdog: {
+    startedAt: 0,
+    lastTickAt: 0,
+    noCatsSince: null,
+    tickCount: 0,
+    timerId: null,
+    timeoutMs: PIXI_WATCHDOG_TIMEOUT_MS
+  },
   handlers: {}
 };
 
@@ -332,6 +384,19 @@ export function getPixiStatus() {
     fps: status.fps,
     paused: status.paused,
     cats: getPixiCatsStatus()
+  });
+}
+
+export function getPixiWatchdogStatus() {
+  const w = runtime.watchdog;
+  return Object.freeze({
+    running: w.timerId != null,
+    startedAt: w.startedAt,
+    lastTickAt: w.lastTickAt,
+    noCatsSince: w.noCatsSince,
+    tickCount: w.tickCount,
+    timeoutMs: w.timeoutMs,
+    reason: runtime.reason || ''
   });
 }
 
@@ -561,13 +626,14 @@ function buildScene(PIXI, app, vw, vh) {
   const worldC = mkLayer('world', 1, 1);
   const weatherC = mkLayer('weather', 1, 1, true);
   runtime.layers = layers;
-  initPixiCats({
+  const catsOk = initPixiCats({
     PIXI,
     catsLayer: catsC,
     glowLayer: catsGlowC,
     emitters: PIXI_EMITTERS,
     getCatsSnapshot: getWorldCatsSnapshot
   });
+  if (!catsOk) throw new Error('cats-init-failed');
 
   const small = Math.min(vw, vh) <= 480 || (typeof window !== 'undefined' && window.innerWidth <= 640);
   runtime.small = small;
@@ -1438,114 +1504,200 @@ function layoutLayer(L, cam, vw, vh) {
     L.c.y = 0;
     return;
   }
-  L.c.scale.set(cam.scale * L.zoomK);
-  L.c.x = vw / 2 - cam.x * cam.scale * L.panK;
-  L.c.y = vh / 2 - cam.y * cam.scale * L.panK;
+  const s = (cam && Number.isFinite(cam.scale) && cam.scale > 0) ? cam.scale : 1;
+  const cx = (cam && Number.isFinite(cam.x)) ? cam.x : 0;
+  const cy = (cam && Number.isFinite(cam.y)) ? cam.y : 0;
+  L.c.scale.set(s * L.zoomK);
+  L.c.x = vw / 2 - cx * s * L.panK;
+  L.c.y = vh / 2 - cy * s * L.panK;
 }
 
 function boundsOf(L, vw, vh) {
   return layerBounds({ x: L.c.x, y: L.c.y, scale: L.c.scale.x || 1 }, vw, vh);
 }
 
+function countDomCatsPresent() {
+  if (typeof document === 'undefined') return 0;
+  try {
+    return document.querySelectorAll('#worldCatsLayer .world-cat-actor, .zone-mascot').length;
+  } catch { return 0; }
+}
+
+function clearDomFallbackState() {
+  if (typeof document === 'undefined') return;
+  try {
+    document.documentElement.classList.remove(PIXI_ACTIVE_CLASS, PIXI_CATS_ACTIVE_CLASS);
+  } catch { /* ignore */ }
+  try {
+    document.querySelectorAll('[data-pixi-ready]').forEach((el) => {
+      delete el.dataset.pixiReady;
+    });
+  } catch { /* ignore */ }
+}
+
+function stopWatchdog() {
+  const w = runtime.watchdog;
+  if (w.timerId != null) {
+    try { clearInterval(w.timerId); } catch { /* ignore */ }
+    w.timerId = null;
+  }
+  w.noCatsSince = null;
+}
+
+function startWatchdog() {
+  stopWatchdog();
+  if (typeof setInterval !== 'function') return;
+  const id = setInterval(() => {
+    try { checkPixiWatchdog(); } catch { /* ignore */ }
+  }, PIXI_WATCHDOG_CHECK_MS);
+  if (id && typeof id.unref === 'function') id.unref();
+  runtime.watchdog.timerId = id;
+}
+
+export function checkPixiWatchdog(nowMs = (typeof performance !== 'undefined' ? performance.now() : Date.now())) {
+  if (!status.active || runtime.contextLost || status.paused) {
+    runtime.watchdog.noCatsSince = null;
+    return null;
+  }
+  let snap = [];
+  try { snap = getWorldCatsSnapshot() || []; } catch { snap = []; }
+  const allPaused = snap.length > 0 && snap.every((c) => c.paused);
+  const catsSt = getPixiCatsStatus();
+  const res = evaluatePixiWatchdog({
+    active: status.active,
+    paused: status.paused,
+    contextLost: runtime.contextLost,
+    nowMs,
+    startedAt: runtime.watchdog.startedAt,
+    lastTickAt: runtime.watchdog.lastTickAt,
+    noCatsSince: runtime.watchdog.noCatsSince,
+    domCatsCount: countDomCatsPresent(),
+    snapshotCount: snap.length,
+    allPaused,
+    gpuVisibleCats: catsSt.visible,
+    gpuCulledCats: catsSt.culled,
+    timeoutMs: runtime.watchdog.timeoutMs
+  });
+  runtime.watchdog.noCatsSince = res.nextNoCatsSince;
+  if (res.fallbackReason) {
+    applyFallback(res.fallbackReason);
+    return res.fallbackReason;
+  }
+  return null;
+}
+
 // ===== 메인 틱 =====
 function tick(ticker) {
-  if (!runtime.app || runtime.contextLost) return;
-  const dtMs = Math.min(100, Math.max(0, Number(ticker && ticker.deltaMS) || 16.7));
-  const dt = dtMs / 1000;
-  const nowMs = (typeof performance !== 'undefined' ? performance.now() : Date.now());
-  const t = nowMs / 1000;
+  if (!runtime.app || runtime.contextLost || !status.active) return;
+  try {
+    const dtMs = Math.min(100, Math.max(0, Number(ticker && ticker.deltaMS) || 16.7));
+    const dt = dtMs / 1000;
+    const nowMs = (typeof performance !== 'undefined' ? performance.now() : Date.now());
+    const t = nowMs / 1000;
 
-  runtime.fpsFrames += 1;
-  runtime.fpsTime += dtMs;
-  if (runtime.fpsTime >= 500) {
-    status.fps = Math.round((runtime.fpsFrames * 1000) / runtime.fpsTime);
-    runtime.fpsFrames = 0;
-    runtime.fpsTime = 0;
-  }
-
-  const vp = normalizeViewport(runtime.opts.getViewport());
-  const resCap = (runtime.device && runtime.device.resolutionCap) || PIXI_RESOLUTION_CAP_DEFAULT;
-  const dpr = computePixiResolution(vp.vw, vp.vh, window.devicePixelRatio || 1, resCap);
-  if (vp.vw !== runtime.vw || vp.vh !== runtime.vh || dpr !== runtime.dpr) {
-    runtime.vw = vp.vw;
-    runtime.vh = vp.vh;
-    runtime.dpr = dpr;
-    try {
-      runtime.app.renderer.resolution = dpr;
-      runtime.app.renderer.resize(vp.vw, vp.vh);
-    } catch { /* resize 실패는 다음 틱에 재시도 */ }
-    if (runtime.canvas) {
-      runtime.canvas.style.width = vp.vw + 'px';
-      runtime.canvas.style.height = vp.vh + 'px';
+    runtime.fpsFrames += 1;
+    runtime.fpsTime += dtMs;
+    if (runtime.fpsTime >= 500) {
+      status.fps = Math.round((runtime.fpsFrames * 1000) / runtime.fpsTime);
+      runtime.fpsFrames = 0;
+      runtime.fpsTime = 0;
     }
-  }
-  const vw = runtime.vw, vh = runtime.vh;
 
-  const cam = runtime.opts.camera || { x: 0, y: 0, scale: 1 };
-  const L = runtime.layers;
-  layoutLayer(L.far, cam, vw, vh);
-  layoutLayer(L.mid, cam, vw, vh);
-  layoutLayer(L.near, cam, vw, vh);
-  layoutLayer(L.catsGlow, cam, vw, vh);
-  layoutLayer(L.cats, cam, vw, vh);
-  layoutLayer(L.world, cam, vw, vh);
-  layoutLayer(L.weather, cam, vw, vh);
-  runtime.bounds.far = boundsOf(L.far, vw, vh);
-  runtime.bounds.mid = boundsOf(L.mid, vw, vh);
-  runtime.bounds.near = boundsOf(L.near, vw, vh);
-
-  let fx = null;
-  try { fx = getWeatherFxState(new Date()); } catch { /* ignore */ }
-  const w = resolvePixiWeather(fx);
-  const mood = (fx && fx.mood) || 'day';
-  if (w !== status.weather) {
-    readScene();
-    applyWeather(w, fx);
-  } else if (mood !== runtime.mood) {
-    applyWeather(w, fx);
-  }
-
-  refreshClipRects(vw, vh, cam);
-  updateEffects(dt, t, cam, vw, vh);
-  updatePixiCats(dtMs, t, {
-    cam,
-    vw,
-    vh,
-    mood: runtime.mood,
-    campfire: runtime.campfire,
-    openZones: runtime.openZones
-  });
-  clipStatus.clippedWeather = runtime.clip.hits;
-  clipStatus.clippedSoft = runtime.clip.softHits;
-
-  runtime.countTimer -= dtMs;
-  if (runtime.countTimer <= 0) {
-    runtime.countTimer = 180;
-    status.particleCount = computeParticleCount();
-  }
-
-  // v119: 같은 ticker 의 dt 로 외부 모듈(고양이 절차적 모션 등)을 60fps 구동
-  if (tickListeners.size) {
-    for (const fn of tickListeners) {
-      try { fn(dtMs, t); } catch { /* 개별 콜백 오류는 격리 */ }
+    const vp = normalizeViewport(runtime.opts.getViewport());
+    const resCap = (runtime.device && runtime.device.resolutionCap) || PIXI_RESOLUTION_CAP_DEFAULT;
+    const dpr = computePixiResolution(vp.vw, vp.vh, window.devicePixelRatio || 1, resCap);
+    if (vp.vw !== runtime.vw || vp.vh !== runtime.vh || dpr !== runtime.dpr) {
+      runtime.vw = vp.vw;
+      runtime.vh = vp.vh;
+      runtime.dpr = dpr;
+      try {
+        runtime.app.renderer.resolution = dpr;
+        runtime.app.renderer.resize(vp.vw, vp.vh);
+      } catch { /* resize 실패는 다음 틱에 재시도 */ }
+      if (runtime.canvas) {
+        runtime.canvas.style.width = vp.vw + 'px';
+        runtime.canvas.style.height = vp.vh + 'px';
+      }
     }
+    const vw = runtime.vw, vh = runtime.vh;
+
+    const cam = runtime.opts.camera || { x: 0, y: 0, scale: 1 };
+    const L = runtime.layers;
+    layoutLayer(L.far, cam, vw, vh);
+    layoutLayer(L.mid, cam, vw, vh);
+    layoutLayer(L.near, cam, vw, vh);
+    layoutLayer(L.catsGlow, cam, vw, vh);
+    layoutLayer(L.cats, cam, vw, vh);
+    layoutLayer(L.world, cam, vw, vh);
+    layoutLayer(L.weather, cam, vw, vh);
+    runtime.bounds.far = boundsOf(L.far, vw, vh);
+    runtime.bounds.mid = boundsOf(L.mid, vw, vh);
+    runtime.bounds.near = boundsOf(L.near, vw, vh);
+
+    let fx = null;
+    try { fx = getWeatherFxState(new Date()); } catch { /* ignore */ }
+    const w = resolvePixiWeather(fx);
+    const mood = (fx && fx.mood) || 'day';
+    if (w !== status.weather) {
+      readScene();
+      applyWeather(w, fx);
+    } else if (mood !== runtime.mood) {
+      applyWeather(w, fx);
+    }
+
+    refreshClipRects(vw, vh, cam);
+    updateEffects(dt, t, cam, vw, vh);
+    updatePixiCats(dtMs, t, {
+      cam,
+      vw,
+      vh,
+      mood: runtime.mood,
+      campfire: runtime.campfire,
+      openZones: runtime.openZones
+    });
+    clipStatus.clippedWeather = runtime.clip.hits;
+    clipStatus.clippedSoft = runtime.clip.softHits;
+
+    runtime.countTimer -= dtMs;
+    if (runtime.countTimer <= 0) {
+      runtime.countTimer = 180;
+      status.particleCount = computeParticleCount();
+    }
+
+    runtime.watchdog.lastTickAt = nowMs;
+    runtime.watchdog.tickCount += 1;
+    checkPixiWatchdog(nowMs);
+
+    // v119: 같은 ticker 의 dt 로 외부 모듈(고양이 절차적 모션 등)을 60fps 구동
+    if (tickListeners.size && status.active) {
+      for (const fn of tickListeners) {
+        try { fn(dtMs, t); } catch { /* 개별 콜백 오류는 격리 */ }
+      }
+    }
+  } catch {
+    applyFallback('tick-error');
   }
 }
 
 // ===== 초기화 · 폴백 =====
 function applyFallback(reason) {
+  stopWatchdog();
   status.active = false;
   status.backend = 'fallback';
   status.weather = 'off';
   status.particleCount = 0;
   status.fps = 0;
   runtime.reason = reason;
-  onPixiCatsContextLost();
+  try { onPixiCatsContextLost(); } catch { /* ignore */ }
   clearClipStatus();
-  try { if (typeof document !== 'undefined') document.documentElement.classList.remove(PIXI_ACTIVE_CLASS); } catch { /* ignore */ }
+  clearDomFallbackState();
   if (runtime.canvas) runtime.canvas.style.display = 'none';
   try { if (runtime.app && runtime.app.ticker) runtime.app.ticker.stop(); } catch { /* ignore */ }
   try { if (typeof console !== 'undefined') console.info('[nyangPixi] DOM fallback:', reason); } catch { /* ignore */ }
+}
+
+export function triggerPixiFallback(reason = 'manual-fallback') {
+  applyFallback(reason);
 }
 
 function isWebGLAvailable() {
@@ -1585,14 +1737,16 @@ function loadPixiScript() {
 function enterContextLost() {
   if (runtime.contextLost) return;
   runtime.contextLost = true;
+  stopWatchdog();
   status.active = false;
   status.backend = 'fallback';
   status.paused = true;
   status.fps = 0;
   status.particleCount = 0;
-  onPixiCatsContextLost();
+  runtime.reason = 'context-lost';
+  try { onPixiCatsContextLost(); } catch { /* ignore */ }
   clearClipStatus();
-  try { document.documentElement.classList.remove(PIXI_ACTIVE_CLASS); } catch { /* ignore */ }
+  clearDomFallbackState();
   try { if (runtime.app && runtime.app.ticker) runtime.app.ticker.stop(); } catch { /* ignore */ }
   if (runtime.canvas) runtime.canvas.style.display = 'none';
   try { if (typeof console !== 'undefined') console.info('[nyangPixi] WebGL context lost — DOM weather fallback'); } catch { /* ignore */ }
@@ -1601,13 +1755,18 @@ function enterContextLost() {
 function onContextRestored() {
   if (!runtime.contextLost || !runtime.app) return;
   runtime.contextLost = false;
+  runtime.reason = '';
   if (runtime.canvas) runtime.canvas.style.display = 'block';
   try { document.documentElement.classList.add(PIXI_ACTIVE_CLASS); } catch { /* ignore */ }
   status.active = true;
   status.backend = 'webgl';
   status.paused = !!(typeof document !== 'undefined' && document.hidden);
   onPixiCatsContextRestored();
-  runtime.lastTs = performance.now();
+  const now = (typeof performance !== 'undefined' ? performance.now() : Date.now());
+  runtime.lastTs = now;
+  runtime.watchdog.lastTickAt = now;
+  runtime.watchdog.noCatsSince = null;
+  startWatchdog();
   refreshClipRects(runtime.vw, runtime.vh, runtime.opts && runtime.opts.camera, true);
   try { if (!status.paused) runtime.app.ticker.start(); } catch { /* ignore */ }
 }
@@ -1628,6 +1787,10 @@ function setPaused(paused) {
     status.fps = 0;
     runtime.fpsFrames = 0;
     runtime.fpsTime = 0;
+    runtime.watchdog.noCatsSince = null;
+  } else {
+    runtime.watchdog.lastTickAt = (typeof performance !== 'undefined' ? performance.now() : Date.now());
+    runtime.watchdog.noCatsSince = null;
   }
 }
 
@@ -1643,6 +1806,8 @@ async function startPixiApp(PIXI) {
     width: vw,
     height: vh,
     backgroundAlpha: 0,
+    backgroundColor: 0x000000,
+    clearBeforeRender: true,
     antialias: false,
     autoDensity: false,
     resolution: dpr,
@@ -1652,6 +1817,33 @@ async function startPixiApp(PIXI) {
     hello: false
   });
 
+  if (app.renderer && typeof app.renderer.type === 'number' && app.renderer.type === 4) {
+    try { app.destroy(true, { children: true, texture: false }); } catch { /* ignore */ }
+    throw new Error('non-webgl-renderer');
+  }
+  if (app.renderer && app.renderer.gl && typeof app.renderer.gl.getContextAttributes === 'function') {
+    const attrs = app.renderer.gl.getContextAttributes();
+    if (attrs && attrs.alpha === false) {
+      try { app.destroy(true, { children: true, texture: false }); } catch { /* ignore */ }
+      throw new Error('opaque-webgl');
+    }
+  }
+  if (app.renderer && app.renderer.background) {
+    app.renderer.background.alpha = 0;
+    app.renderer.background.clearBeforeRender = true;
+  }
+  if (app.renderer && typeof app.renderer.render === 'function') {
+    const origRender = app.renderer.render.bind(app.renderer);
+    app.renderer.render = (...args) => {
+      try {
+        return origRender(...args);
+      } catch {
+        applyFallback('render-error');
+        return undefined;
+      }
+    };
+  }
+
   runtime.PIXI = PIXI;
   runtime.app = app;
   runtime.vw = vw;
@@ -1659,10 +1851,13 @@ async function startPixiApp(PIXI) {
   runtime.dpr = dpr;
 
   const canvas = app.canvas;
+  if (!canvas) throw new Error('missing-canvas');
   runtime.canvas = canvas;
   canvas.setAttribute('aria-hidden', 'true');
   canvas.dataset.pixiEngine = 'webgl';
   canvas.style.display = 'block';
+  canvas.style.background = 'transparent';
+  canvas.style.backgroundColor = 'transparent';
   canvas.style.pointerEvents = 'none';
   canvas.style.touchAction = 'none';
   canvas.style.width = vw + 'px';
@@ -1688,6 +1883,7 @@ async function startPixiApp(PIXI) {
 
   status.active = true;
   status.backend = 'webgl';
+  runtime.reason = '';
   try { document.documentElement.classList.add(PIXI_ACTIVE_CLASS); } catch { /* ignore */ }
   // v122: 방 DOM·크기/위치 변경을 감지하는 클립 rect 캐시 옵저버
   setupClipObservers();
@@ -1696,6 +1892,11 @@ async function startPixiApp(PIXI) {
   let fx = null;
   try { fx = getWeatherFxState(new Date()); } catch { /* ignore */ }
   runtime.countTimer = 0;
+  const startNow = (typeof performance !== 'undefined' ? performance.now() : Date.now());
+  runtime.watchdog.startedAt = startNow;
+  runtime.watchdog.lastTickAt = startNow;
+  runtime.watchdog.noCatsSince = null;
+  runtime.watchdog.tickCount = 0;
   app.ticker.add(tick);
   if (!status.paused) {
     try { app.ticker.start(); } catch { /* ignore */ }
@@ -1717,7 +1918,7 @@ async function startPixiApp(PIXI) {
   applyWeather(resolvePixiWeather(fx), fx);
   syncClipObservers();
   refreshClipRects(vw, vh, cam, true);
-  updatePixiCats(16.7, (typeof performance !== 'undefined' ? performance.now() : Date.now()) / 1000, {
+  updatePixiCats(16.7, startNow / 1000, {
     cam,
     vw,
     vh,
@@ -1725,6 +1926,8 @@ async function startPixiApp(PIXI) {
     campfire: runtime.campfire,
     openZones: runtime.openZones
   });
+  startWatchdog();
+  checkPixiWatchdog(startNow);
 }
 
 export function initPixiWorld(options = {}) {
@@ -1735,6 +1938,9 @@ export function initPixiWorld(options = {}) {
     getViewport: typeof options.getViewport === 'function' ? options.getViewport : defaultViewport,
     getScene: typeof options.getScene === 'function' ? options.getScene : (() => null)
   };
+  runtime.watchdog.timeoutMs = (options && Number(options.watchdogTimeoutMs) > 0)
+    ? Number(options.watchdogTimeoutMs)
+    : PIXI_WATCHDOG_TIMEOUT_MS;
   runtime.started = (async () => {
     if (typeof window === 'undefined' || typeof document === 'undefined') {
       applyFallback('no-dom');
@@ -1774,7 +1980,7 @@ export function initPixiWorld(options = {}) {
 
 // renderWorld() 로 #worldViewport 가 다시 그려질 때마다 캔버스를 새 마운트로 옮긴다 (WebGL 컨텍스트 유지)
 export function attachPixiWorld(root) {
-  if (!runtime.canvas) return false;
+  if (!runtime.canvas || (!status.active && !runtime.contextLost)) return false;
   const scope = root && typeof root.querySelector === 'function' ? root : (typeof document !== 'undefined' ? document : null);
   const mount = (scope && scope.querySelector('#' + PIXI_MOUNT_ID)) || (typeof document !== 'undefined' ? document.getElementById(PIXI_MOUNT_ID) : null);
   if (!mount) return false;
@@ -1797,6 +2003,7 @@ export function refreshPixiScene() {
 
 export function destroyPixiWorld() {
   const app = runtime.app;
+  stopWatchdog();
   teardownClipObservers();
   destroyPixiCats();
   try { if (app && app.ticker) app.ticker.stop(); } catch { /* ignore */ }
@@ -1813,6 +2020,11 @@ export function destroyPixiWorld() {
   runtime.scene = null;
   runtime.started = null;
   runtime.contextLost = false;
+  runtime.reason = '';
+  runtime.watchdog.startedAt = 0;
+  runtime.watchdog.lastTickAt = 0;
+  runtime.watchdog.noCatsSince = null;
+  runtime.watchdog.tickCount = 0;
   status.active = false;
   status.backend = 'fallback';
   status.weather = 'off';
@@ -1820,5 +2032,5 @@ export function destroyPixiWorld() {
   status.fps = 0;
   status.paused = false;
   clearClipStatus();
-  try { if (typeof document !== 'undefined') document.documentElement.classList.remove(PIXI_ACTIVE_CLASS); } catch { /* ignore */ }
+  clearDomFallbackState();
 }

@@ -20,7 +20,7 @@ import {
   hashPhase, computeBreathing, computeSquashStretch,
   computeTilt, createSpring, stepSpring, computePopScale,
   computeContactShadow
-} from './catMotion.js';
+} from './catMotionMath.js';
 
 export const PIXI_CATS_ACTIVE_CLASS = 'pixi-cats-active';
 export const PIXI_CATS_READY_ATTR = 'pixiReady';
@@ -264,11 +264,11 @@ export function getPixiCatsStatus() {
 
 // ===== 텍스처 생성 · 공유 캐시 =====
 function makeCanvas(w, h, draw) {
-  if (typeof document === 'undefined') return null;
+  if (typeof document === 'undefined' || typeof document.createElement !== 'function') return null;
   const c = document.createElement('canvas');
   c.width = w;
   c.height = h;
-  const g = c.getContext('2d');
+  const g = c.getContext ? c.getContext('2d') : null;
   if (g) draw(g, w, h);
   return c;
 }
@@ -319,7 +319,10 @@ function getOrLoadTexture(url) {
   if (!url || !runtime.PIXI || typeof Image === 'undefined') return null;
   let entry = runtime.textures.get(url);
   if (entry) {
-    return entry.status === 'ready' ? entry.texture : null;
+    if (entry.status === 'ready' && entry.texture && !entry.texture.destroyed && entry.texture.width > 1 && entry.texture.height > 1) {
+      return entry.texture;
+    }
+    return null;
   }
   const PIXI = runtime.PIXI;
   entry = { status: 'loading', texture: null, img: null, promise: null };
@@ -330,16 +333,30 @@ function getOrLoadTexture(url) {
   entry.img = img;
   entry.promise = new Promise((resolve) => {
     let settled = false;
+    let decodeTimer = null;
+    const clearTimer = () => {
+      if (decodeTimer != null) {
+        clearTimeout(decodeTimer);
+        decodeTimer = null;
+      }
+    };
     const finishOk = () => {
       if (settled) return;
       settled = true;
+      clearTimer();
       if (!runtime.PIXI || img.naturalWidth <= 0) {
         entry.status = 'error';
         resolve(null);
         return;
       }
       try {
-        entry.texture = PIXI.Texture.from(img);
+        const tex = PIXI.Texture.from(img);
+        if (!tex || tex === PIXI.Texture.EMPTY || tex.destroyed || tex.width <= 1 || tex.height <= 1) {
+          entry.status = 'error';
+          resolve(null);
+          return;
+        }
+        entry.texture = tex;
         entry.status = 'ready';
         runtime.status.textures = countReadyTextures();
         resolve(entry.texture);
@@ -351,24 +368,29 @@ function getOrLoadTexture(url) {
     const finishErr = () => {
       if (settled) return;
       settled = true;
+      clearTimer();
       entry.status = 'error';
       resolve(null);
     };
-    img.onload = () => {
+    const tryDecode = () => {
       if (typeof img.decode === 'function') {
-        img.decode().then(finishOk, finishOk);
-      } else {
-        finishOk();
+        try {
+          decodeTimer = setTimeout(finishOk, 350);
+          if (decodeTimer && typeof decodeTimer.unref === 'function') decodeTimer.unref();
+          img.decode().then(finishOk, finishOk);
+          return;
+        } catch {
+          finishOk();
+          return;
+        }
       }
+      finishOk();
     };
+    img.onload = tryDecode;
     img.onerror = finishErr;
     img.src = url;
     if (img.complete && img.naturalWidth > 0) {
-      if (typeof img.decode === 'function') {
-        img.decode().then(finishOk, finishOk);
-      } else {
-        finishOk();
-      }
+      tryDecode();
     }
   });
   return null;
@@ -413,7 +435,7 @@ function setDomActorReady(catRt, cat, ready) {
 function clearAllDomReadyAttrs() {
   if (typeof document === 'undefined') return;
   try {
-    document.querySelectorAll('.world-cat-actor[data-pixi-ready]').forEach((el) => {
+    document.querySelectorAll('[data-pixi-ready]').forEach((el) => {
       delete el.dataset[PIXI_CATS_READY_ATTR];
     });
   } catch { /* ignore */ }
@@ -466,13 +488,13 @@ function updateLandmarkGlows(t, mood, campfireOn, viewBounds) {
     const p1 = computeLocalGlowPulse(t, 0.4, mood, 'cauldron');
     const p2 = computeLocalGlowPulse(t * 1.4, 1.9, mood, 'cauldron');
     lg.cauldronOuter.visible = true;
-    lg.cauldronOuter.alpha = p1.alpha;
-    lg.cauldronOuter.width = 260 * p1.scale;
-    lg.cauldronOuter.height = 220 * p1.scale;
+    lg.cauldronOuter.alpha = Math.max(0, Math.min(0.65, p1.alpha));
+    lg.cauldronOuter.width = Math.min(320, 260 * p1.scale);
+    lg.cauldronOuter.height = Math.min(320, 220 * p1.scale);
     lg.cauldronInner.visible = true;
-    lg.cauldronInner.alpha = p2.alpha * 0.85;
-    lg.cauldronInner.width = 140 * p2.scale;
-    lg.cauldronInner.height = 120 * p2.scale;
+    lg.cauldronInner.alpha = Math.max(0, Math.min(0.65, p2.alpha * 0.85));
+    lg.cauldronInner.width = Math.min(200, 140 * p2.scale);
+    lg.cauldronInner.height = Math.min(200, 120 * p2.scale);
     activeGlows += 2;
   } else {
     lg.cauldronOuter.visible = false;
@@ -482,9 +504,9 @@ function updateLandmarkGlows(t, mood, campfireOn, viewBounds) {
   if (campfireOn && isCatInViewBounds(lg.f.x, lg.f.y, viewBounds, 160)) {
     const pf = computeLocalGlowPulse(t, 2.3, mood, 'campfire');
     lg.campfireOuter.visible = true;
-    lg.campfireOuter.alpha = pf.alpha;
-    lg.campfireOuter.width = 230 * pf.scale;
-    lg.campfireOuter.height = 195 * pf.scale;
+    lg.campfireOuter.alpha = Math.max(0, Math.min(0.65, pf.alpha));
+    lg.campfireOuter.width = Math.min(300, 230 * pf.scale);
+    lg.campfireOuter.height = Math.min(300, 195 * pf.scale);
     activeGlows += 1;
   } else {
     lg.campfireOuter.visible = false;
@@ -525,6 +547,7 @@ function createCatRuntime(cat) {
 
   const catSp = new PIXI.Sprite(PIXI.Texture.EMPTY);
   catSp.anchor.set(0.5, 0.90);
+  catSp.visible = false;
   catSp.eventMode = 'none';
   body.addChild(catSp);
 
@@ -537,6 +560,9 @@ function createCatRuntime(cat) {
 
   return {
     id: cat.id,
+    catId: cat.catId,
+    kind: cat.kind,
+    zoneId: cat.zoneId,
     container,
     repGlowSp,
     shadowSp,
@@ -562,7 +588,7 @@ function createCatRuntime(cat) {
 
 function disposeCatRuntime(catRt, catMeta) {
   if (!catRt) return;
-  setDomActorReady(catRt, catMeta || { kind: 'world', catId: catRt.id }, false);
+  setDomActorReady(catRt, catMeta || { kind: catRt.kind || 'world', catId: catRt.catId || catRt.id, zoneId: catRt.zoneId || null }, false);
   try {
     if (catRt.container.parent) catRt.container.parent.removeChild(catRt.container);
     catRt.container.destroy({ children: true, texture: false });
@@ -709,7 +735,10 @@ export function initPixiCats({ PIXI, catsLayer, glowLayer = null, emitters = nul
 }
 
 export function updatePixiCats(dtMs, t, opts = {}) {
-  if (!runtime.active || runtime.contextLost || !runtime.catsLayer || !runtime.getCatsSnapshot) return;
+  if (!runtime.active || runtime.contextLost || !runtime.catsLayer || !runtime.getCatsSnapshot) {
+    clearAllDomReadyAttrs();
+    return;
+  }
 
   const dt = Math.min(0.05, Math.max(0.0005, (Number(dtMs) || 16.7) / 1000));
   const list = runtime.getCatsSnapshot() || [];
@@ -720,11 +749,17 @@ export function updatePixiCats(dtMs, t, opts = {}) {
   const campfireOn = !!opts.campfire;
   const viewBounds = (vw > 0 && vh > 0) ? computeWorldViewBounds(cam, vw, vh, 180) : null;
 
-  // 오버레이/분할 패널로 월드 고양이가 일시정지되면 GPU 스프라이트도 숨김
+  // 오버레이/분할 패널로 월드 고양이가 일시정지되면 GPU 스프라이트도 숨기고 DOM ready 상태도 해제한다
   const allPaused = list.length > 0 && list.every((c) => c.paused);
   if (allPaused) {
     runtime.catsLayer.visible = false;
     if (runtime.glowLayer) runtime.glowLayer.visible = false;
+    for (const catRt of runtime.cats.values()) {
+      catRt.container.visible = false;
+      catRt.catSp.visible = false;
+      setDomActorReady(catRt, null, false);
+    }
+    clearAllDomReadyAttrs();
     runtime.status.count = list.length;
     runtime.status.visible = 0;
     runtime.status.culled = list.length;
@@ -748,6 +783,8 @@ export function updatePixiCats(dtMs, t, opts = {}) {
 
   let visibleCount = 0;
   let culledCount = 0;
+  const EMPTY = runtime.PIXI.Texture.EMPTY;
+  const isRenderableTex = (tx) => !!(tx && tx !== EMPTY && !tx.destroyed && tx.width > 1 && tx.height > 1);
 
   for (let i = 0; i < list.length; i++) {
     const cat = list[i];
@@ -760,85 +797,105 @@ export function updatePixiCats(dtMs, t, opts = {}) {
     const pad = (cat.baseW || 104) * (cat.depthScale || 1) * 1.15;
     if (viewBounds && !isCatInViewBounds(cat.x, cat.y, viewBounds, pad)) {
       catRt.container.visible = false;
+      catRt.catSp.visible = false;
       catRt.motion.lastPetUntil = cat.petUntil || 0;
+      setDomActorReady(catRt, cat, false);
       culledCount += 1;
       continue;
     }
 
-    const motion = stepCatProceduralMotion(catRt, cat, dt, t);
-    const hasWalk4 = cat.kind !== 'mascot' && WALK4_SET.has(cat.catId);
-    const walkFrames = hasWalk4 ? 4 : 2;
-    const walkFrame = cat.state === 'walk' ? computeWalkFrame(motion.stride, walkFrames) : 0;
-    const poseKey = resolveCatPoseKey(cat.state, walkFrame, true, hasWalk4);
-    const poseSrc = resolveCatPoseSrc(cat.catId, poseKey, cat.kind, cat.zoneId);
+    try {
+      const motion = stepCatProceduralMotion(catRt, cat, dt, t);
+      const hasWalk4 = cat.kind !== 'mascot' && WALK4_SET.has(cat.catId);
+      const walkFrames = hasWalk4 ? 4 : 2;
+      const walkFrame = cat.state === 'walk' ? computeWalkFrame(motion.stride, walkFrames) : 0;
+      const poseKey = resolveCatPoseKey(cat.state, walkFrame, true, hasWalk4);
+      const poseSrc = resolveCatPoseSrc(cat.catId, poseKey, cat.kind, cat.zoneId);
 
-    let tex = getOrLoadTexture(poseSrc);
-    if (!tex) {
-      // 새 포즈가 디코드되는 동안 이전/기본 앉기 텍스처를 유지해 깜빡임 방지
-      const sitSrc = resolveCatPoseSrc(cat.catId, 'sit', cat.kind, cat.zoneId);
-      const sitTex = getOrLoadTexture(sitSrc);
-      if (catRt.hasReadyTexture) {
-        tex = catRt.catSp.texture;
-      } else if (sitTex) {
-        tex = sitTex;
+      let tex = getOrLoadTexture(poseSrc);
+      if (!isRenderableTex(tex)) {
+        // 새 포즈가 디코드되는 동안 이전/기본 앉기 텍스처를 유지해 깜빡임 방지
+        const sitSrc = resolveCatPoseSrc(cat.catId, 'sit', cat.kind, cat.zoneId);
+        const sitTex = getOrLoadTexture(sitSrc);
+        if (catRt.hasReadyTexture && isRenderableTex(catRt.catSp.texture)) {
+          tex = catRt.catSp.texture;
+        } else if (isRenderableTex(sitTex)) {
+          tex = sitTex;
+        } else {
+          tex = null;
+        }
       }
-    }
 
-    if (!tex || tex === runtime.PIXI.Texture.EMPTY) {
+      if (!isRenderableTex(tex)) {
+        catRt.container.visible = false;
+        catRt.catSp.visible = false;
+        setDomActorReady(catRt, cat, false);
+        continue;
+      }
+
+      catRt.hasReadyTexture = true;
+      prewarmCatPoses(cat);
+
+      const layout = computeCatContainerLayout(cat, motion);
+      catRt.container.visible = true;
+      catRt.container.x = cat.x;
+      catRt.container.y = cat.y;
+      catRt.container.zIndex = cat.zi;
+
+      // 그림자 배치
+      catRt.shadowSp.x = layout.shadow.x;
+      catRt.shadowSp.y = layout.shadow.y;
+      catRt.shadowSp.width = layout.shadow.w;
+      catRt.shadowSp.height = layout.shadow.h;
+      catRt.shadowSp.alpha = layout.shadow.alpha;
+
+      // 몸통 피벗(50%, 90%) 배치
+      catRt.body.x = layout.bodyX;
+      catRt.body.y = layout.bodyY;
+      catRt.body.scale.set(layout.bodyScaleX, layout.bodyScaleY);
+      catRt.body.rotation = layout.bodyRotation;
+
+      const frameSize = layout.baseW * layout.walkBoost;
+      if (catRt.lastPoseSrc !== poseSrc || catRt.catSp.texture !== tex || catRt.lastFrameSize !== frameSize) {
+        fitContainSprite(catRt.catSp, tex, frameSize, frameSize, 0.5, 0.90);
+        catRt.lastPoseSrc = poseSrc;
+        catRt.lastFrameSize = frameSize;
+      }
+      catRt.catSp.visible = true;
+
+      updateCostumeSprites(catRt, cat, poseKey);
+
+      // 대표 고양이 주변 국소 글로우 (가산 블렌딩)
+      if (cat.isRepresentative) {
+        const glowPulse = computeLocalGlowPulse(t, catRt.motion.phase, mood, 'rep');
+        const gSize = Math.min(260, layout.baseW * layout.depth * 1.55 * glowPulse.scale);
+        catRt.repGlowSp.visible = true;
+        catRt.repGlowSp.x = 0;
+        catRt.repGlowSp.y = -0.20 * layout.baseW * layout.depth;
+        catRt.repGlowSp.width = gSize;
+        catRt.repGlowSp.height = gSize;
+        catRt.repGlowSp.alpha = Math.max(0, Math.min(0.55, glowPulse.alpha));
+        activeGlows += 1;
+      } else {
+        catRt.repGlowSp.visible = false;
+      }
+
+      // 이 프레임에 실제 GPU 스프라이트가 렌더링 가능한 상태일 때만 DOM 고양이 몸통을 숨긴다
+      const renderedOk = !!(catRt.container.visible && catRt.catSp.visible && catRt.catSp.width > 0 && catRt.catSp.height > 0);
+      setDomActorReady(catRt, cat, renderedOk);
+      if (renderedOk) visibleCount += 1;
+      else {
+        catRt.container.visible = false;
+        catRt.catSp.visible = false;
+      }
+    } catch {
       catRt.container.visible = false;
+      catRt.catSp.visible = false;
       setDomActorReady(catRt, cat, false);
-      continue;
     }
-
-    catRt.hasReadyTexture = true;
-    prewarmCatPoses(cat);
-
-    const layout = computeCatContainerLayout(cat, motion);
-    catRt.container.visible = true;
-    catRt.container.x = cat.x;
-    catRt.container.y = cat.y;
-    catRt.container.zIndex = cat.zi;
-
-    // 그림자 배치
-    catRt.shadowSp.x = layout.shadow.x;
-    catRt.shadowSp.y = layout.shadow.y;
-    catRt.shadowSp.width = layout.shadow.w;
-    catRt.shadowSp.height = layout.shadow.h;
-    catRt.shadowSp.alpha = layout.shadow.alpha;
-
-    // 몸통 피벗(50%, 90%) 배치
-    catRt.body.x = layout.bodyX;
-    catRt.body.y = layout.bodyY;
-    catRt.body.scale.set(layout.bodyScaleX, layout.bodyScaleY);
-    catRt.body.rotation = layout.bodyRotation;
-
-    const frameSize = layout.baseW * layout.walkBoost;
-    if (catRt.lastPoseSrc !== poseSrc || catRt.catSp.texture !== tex || catRt.lastFrameSize !== frameSize) {
-      fitContainSprite(catRt.catSp, tex, frameSize, frameSize, 0.5, 0.90);
-      catRt.lastPoseSrc = poseSrc;
-      catRt.lastFrameSize = frameSize;
-    }
-
-    updateCostumeSprites(catRt, cat, poseKey);
-
-    // 대표 고양이 주변 국소 글로우 (가산 블렌딩)
-    if (cat.isRepresentative) {
-      const glowPulse = computeLocalGlowPulse(t, catRt.motion.phase, mood, 'rep');
-      const gSize = layout.baseW * layout.depth * 1.55 * glowPulse.scale;
-      catRt.repGlowSp.visible = true;
-      catRt.repGlowSp.x = 0;
-      catRt.repGlowSp.y = -0.20 * layout.baseW * layout.depth;
-      catRt.repGlowSp.width = gSize;
-      catRt.repGlowSp.height = gSize;
-      catRt.repGlowSp.alpha = glowPulse.alpha;
-      activeGlows += 1;
-    } else {
-      catRt.repGlowSp.visible = false;
-    }
-
-    setDomActorReady(catRt, cat, true);
-    visibleCount += 1;
   }
+
+  if (visibleCount === 0) clearAllDomReadyAttrs();
 
   runtime.status.active = true;
   runtime.status.count = list.length;

@@ -8,19 +8,22 @@
 
 import { onPixiTick, emitDust, emitSparkleBurst } from './pixiWorld.js';
 import { VILLAGE_Y, getZoneById } from './zones.js';
+import {
+  CAT_MOTION_TUNING, WALK4_FRAMES,
+  computeWalkFrame, computeWalk4Frame, computeGallop, computeWalk4Phase,
+  hashPhase, computeBreathing, computeSquashStretch, computeTilt,
+  computeDepthScale, createSpring, stepSpring, computePopScale, computeContactShadow
+} from './catMotionMath.js';
+
+export {
+  CAT_MOTION_TUNING, WALK4_FRAMES,
+  computeWalkFrame, computeWalk4Frame, computeGallop, computeWalk4Phase,
+  hashPhase, computeBreathing, computeSquashStretch, computeTilt,
+  computeDepthScale, createSpring, stepSpring, computePopScale, computeContactShadow
+};
 
 export const CAT_MOTION_CLASS = 'cat-motion-active';
 export const CAT_MOTION_STATUS_KEYS = Object.freeze(['active', 'actorCount', 'fps', 'dustEmitted', 'bounces', 'reducedMotion']);
-
-export const CAT_MOTION_TUNING = Object.freeze({
-  idleOmega: 1.9, sleepOmega: 1.1,
-  idleAmpX: 0.010, idleAmpY: 0.014, sleepAmpX: 0.020, sleepAmpY: 0.030,
-  walkStrideHz: 1.7, runStrideHz: 2.6,
-  walkHop: 3.6, runHop: 9.5,
-  walkSquash: 0.055, runSquash: 0.085,
-  walkTilt: 3.2, runTilt: 5.5,
-  popScale: 0.16, popSpringK: 240, popSpringC: 13
-});
 
 // 마을 산책 범위(세계 좌표) — 원근 스케일 기준선 (worldCats.js WALK_BOUNDS 와 동일)
 const WORLD_TOP = VILLAGE_Y + 402;
@@ -30,112 +33,6 @@ const WORLD_BOTTOM = VILLAGE_Y + 1105;
 
 export function shouldEnableCatMotion({ reducedMotion = false, hasDom = true } = {}) {
   return !reducedMotion && !!hasDom;
-}
-
-// ===== v120: 4프레임 걷기 사이클(모찌 시범) 순수 헬퍼 =====
-// stride 위상 2π = 두 발걸음 = 4프레임 한 바퀴 (walk_a → walk_mid_a → walk_b → walk_mid_b)
-export const WALK4_FRAMES = 4;
-export function computeWalk4Frame(stridePhase) {
-  const cycles = (Number(stridePhase) || 0) / (Math.PI * 2);
-  const frac = ((cycles % 1) + 1) % 1;
-  return Math.min(WALK4_FRAMES - 1, Math.floor(frac * WALK4_FRAMES));
-}
-// 현재 stride 위상에서 4프레임 사이클이 어디쯤인지(0..1) — 검증·디버그용
-export function computeWalk4Phase(stridePhase) {
-  const cycles = (Number(stridePhase) || 0) / (Math.PI * 2);
-  return ((cycles % 1) + 1) % 1;
-}
-
-// 개체별 위상차(0 ~ 2π) — 같은 박자로 군무처럼 보이지 않게 문자열 키를 해시한다
-export function hashPhase(key) {
-  const s = String(key == null ? '' : key);
-  let h = 2166136261 >>> 0;
-  for (let i = 0; i < s.length; i++) {
-    h ^= s.charCodeAt(i);
-    h = Math.imul(h, 16777619) >>> 0;
-  }
-  return ((h % 6283) / 1000);
-}
-
-// 부드러운 숨쉬기 — idle·앉음·낮잠 상태의 미세 사인파 scaleX/scaleY
-export function computeBreathing(t, phase = 0, mode = 'idle') {
-  const sleep = mode === 'sleep';
-  const omega = sleep ? CAT_MOTION_TUNING.sleepOmega : CAT_MOTION_TUNING.idleOmega;
-  const ampX = sleep ? CAT_MOTION_TUNING.sleepAmpX : CAT_MOTION_TUNING.idleAmpX;
-  const ampY = sleep ? CAT_MOTION_TUNING.sleepAmpY : CAT_MOTION_TUNING.idleAmpY;
-  const b = Math.sin((Number(t) || 0) * omega + (Number(phase) || 0));
-  return { scaleX: 1 - ampX * b, scaleY: 1 + ampY * b };
-}
-
-// 걷기·달리기 스쿼시 & 스트레치 + 발구름 홉(bounce y)
-export function computeSquashStretch(stridePhase, move = 1, mode = 'walk') {
-  const run = mode === 'run';
-  const m = Math.max(0, Math.min(1, Number(move) || 0));
-  const lift = Math.abs(Math.sin(Number(stridePhase) || 0)); // 0 = 발 닿음 · 1 = 도약 정점
-  const hopAmp = run ? CAT_MOTION_TUNING.runHop : CAT_MOTION_TUNING.walkHop;
-  const squashAmp = run ? CAT_MOTION_TUNING.runSquash : CAT_MOTION_TUNING.walkSquash;
-  const hopY = -hopAmp * lift * m;
-  const d = (lift - 0.35) * m; // 정점(+) 은 늘어나고 · 착지(−) 는 눌린다
-  return {
-    hopY,
-    scaleX: 1 - squashAmp * 0.85 * d,
-    scaleY: 1 + squashAmp * d,
-    lift
-  };
-}
-
-// 진행 방향 미세 전경사(tilt) — 가속/감속 이징은 호출부에서 move 를 부드럽게 따라가게 한다
-export function computeTilt(move = 0, facing = 1, mode = 'walk') {
-  const max = mode === 'run' ? CAT_MOTION_TUNING.runTilt : CAT_MOTION_TUNING.walkTilt;
-  const m = Math.max(0, Math.min(1, Number(move) || 0));
-  return (facing < 0 ? -1 : 1) * max * m;
-}
-
-// y좌표 원근 스케일(depth scale) — 먼 쪽(위 y1) min · 가까운 쪽(아래 y2) max
-export function computeDepthScale(y, y1, y2, min = 0.90, max = 1.08) {
-  const lo = Number(y1) || 0, hi = Number(y2) || 0;
-  const span = hi - lo;
-  const t = span > 0 ? Math.max(0, Math.min(1, ((Number(y) || 0) - lo) / span)) : 0.5;
-  return min + (max - min) * t;
-}
-
-// 감쇠 스프링(젤리 바운스) — { x, v } 를 제자리에서 갱신
-export function createSpring(x = 0, v = 0) { return { x, v }; }
-
-export function stepSpring(spring, dt, k = CAT_MOTION_TUNING.popSpringK, c = CAT_MOTION_TUNING.popSpringC) {
-  if (!spring) return spring;
-  const d = Math.max(0, Math.min(0.05, Number(dt) || 0));
-  if (d <= 0) return spring;
-  const steps = Math.max(1, Math.ceil(d / 0.008));
-  const h = d / steps;
-  for (let i = 0; i < steps; i++) {
-    const a = -k * spring.x - c * spring.v;
-    spring.v += a * h;
-    spring.x += spring.v * h;
-  }
-  if (Math.abs(spring.x) < 0.0006 && Math.abs(spring.v) < 0.02) { spring.x = 0; spring.v = 0; }
-  return spring;
-}
-
-// 스프링 변위 → 젤리 스쿼시 (탭 순간 scale 1.16, 0.84 → 스프링으로 튕겨 복귀)
-export function computePopScale(springX) {
-  const x = Math.max(-1.5, Math.min(1.5, Number(springX) || 0));
-  const a = CAT_MOTION_TUNING.popScale;
-  return { scaleX: 1 + a * x, scaleY: 1 - a * x };
-}
-
-// 실시간 접지 그림자 — 315° 광원(왼쪽 위) 기준: 홉으로 떠오를수록 작아지고 흐려지며 오른쪽 아래로 밀린다
-export function computeContactShadow(hopY, maxHop = 10, bodyScaleX = 1) {
-  const lift = Math.max(0, Math.min(1, (-(Number(hopY) || 0)) / Math.max(1, Number(maxHop) || 1)));
-  const sx = Number(bodyScaleX) || 1;
-  return {
-    lift,
-    scaleX: (1 - 0.24 * lift) * (1 + (sx - 1) * 0.6),
-    scaleY: 1 - 0.16 * lift,
-    offsetX: 5 * lift,
-    offsetY: 2.5 * lift,
-    opacity: 0.92 - 0.42 * lift
-  };
 }
 
 // ===== 상태 (읽기 전용 노출) =====
@@ -154,8 +51,13 @@ const state = {
   lastRaf: 0,
   frames: 0,
   time: 0,
-  unregisterTick: null
+  unregisterTick: null,
+  lastScanAt: 0,
+  observer: null
 };
+// v129: 액터 스캔(querySelectorAll)을 매 프레임(60fps) 돌리던 것을 400ms 간격으로 줄이고,
+// 화면 밖 액터는 IntersectionObserver로 표시해 transform 쓰기를 건너뛴다(월드 5400px라 대부분 화면 밖).
+export const ACTOR_SCAN_INTERVAL_MS = 400;
 
 const actors = new Map(); // el -> actor runtime
 
@@ -207,9 +109,60 @@ function actorKey(el, kind) {
   return `world:${el.dataset.worldCatId || el.dataset.worldCat || 'cat'}`;
 }
 
+// P0-1: worldCats rebuildActor(의상 변경·대표 지정)가 el.innerHTML을 갈아끼우면
+// 캐시한 body/shadow/flip/torso 노드는 문서에서 떨어져 나간다(isConnected=false).
+// 그대로 쓰면 transform이 떨어진 노드에만 기록돼 고양이 모션이 동결되므로,
+// 떨어진 캐시는 현재 el 안에서 다시 조회해 교체한다. stride/move 등 런타임 상태는 유지한다.
+export function refreshActorNodes(a) {
+  if (!a || !a.el) return a;
+  const bodyStale = !a.body || !a.body.isConnected;
+  const shadowStale = !!(a.shadow && !a.shadow.isConnected);
+  if (!bodyStale && !shadowStale) return a;
+  if (bodyStale) {
+    a.body = a.el.querySelector(':scope > .room-cat-body');
+    a.flip = a.el.querySelector('.room-cat-flip');
+    // torso도 새 노드다 — hasPoses/walk4Frame 캐시를 버려야 data-walk-frame이 다시 붙는다
+    a.torso4 = null;
+    a.hasPoses = undefined;
+    a.walk4Frame = -1;
+  }
+  if (bodyStale || shadowStale) {
+    a.shadow = a.el.querySelector(':scope > .room-cat-shadow');
+  }
+  return a;
+}
+
+// P0-3: 걷기 프레임을 stride 위상으로 즉시 골라 data-walk-frame을 붙인다.
+// 스캔(400ms 스로틀)을 기다리는 동안 속성 없는 액터가 구 CSS 타이머 애니메이션
+// (catPoseWalkCrossA/B)으로 깜빡이거나(has-walk4는 전 프레임 opacity 0) 사라지지 않게,
+// 액터 등록·스캔 시점에 바로 속성을 부여한다.
+export function primeActorWalkFrame(a) {
+  if (!a || !a.el) return a;
+  if (!a.torso4 || !a.torso4.isConnected) {
+    a.torso4 = a.el.querySelector('.cat-3d-torso.has-poses');
+    a.hasPoses = !!a.torso4;
+    a.walkFrames = a.torso4 && a.torso4.classList.contains('has-walk4') ? 4 : 2;
+    a.walk4Frame = -1; // 새 torso 노드에는 속성이 없으므로 같은 프레임이어도 다시 붙인다
+  }
+  if (!a.torso4) return a;
+  const isWalk = !!(a.el.classList && a.el.classList.contains('state-walk'));
+  const frame = isWalk ? computeWalkFrame(a.stride, a.walkFrames) : -1;
+  if (frame !== a.walk4Frame || (frame >= 0 && a.torso4.dataset.walkFrame !== String(frame))) {
+    a.walk4Frame = frame;
+    if (frame >= 0) a.torso4.dataset.walkFrame = String(frame);
+    else delete a.torso4.dataset.walkFrame;
+  }
+  return a;
+}
+
 function ensureActor(el, kind) {
   let a = actors.get(el);
-  if (a) return a;
+  if (a) {
+    refreshActorNodes(a);
+    if (!a.body) return null;
+    primeActorWalkFrame(a);
+    return a;
+  }
   const body = el.querySelector(':scope > .room-cat-body');
   if (!body) return null;
   const key = actorKey(el, kind);
@@ -223,24 +176,47 @@ function ensureActor(el, kind) {
     move: 0, stride: 0, tilt: 0, pop: createSpring(0, 0), hopT: -1,
     dust: 0, x: 0, y: 0, wx: 0, wy: 0,
     laneTop: lane ? lane.y1 : 890, laneBottom: lane ? lane.y2 : 1020,
-    zoneEl: null
+    zoneEl: null, visible: true, observed: false
   };
   actors.set(el, a);
+  primeActorWalkFrame(a);
   return a;
 }
 
-function scanActors() {
+function ensureObserver() {
+  if (state.observer || typeof IntersectionObserver === 'undefined') return state.observer;
+  try {
+    state.observer = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        const a = actors.get(entry.target);
+        if (a) a.visible = entry.isIntersecting;
+      }
+    }, { rootMargin: '240px' });
+  } catch { state.observer = null; }
+  return state.observer;
+}
+
+function scanActors(force = false) {
   if (typeof document === 'undefined') return;
+  const nowMs = (typeof performance !== 'undefined' ? performance.now() : Date.now());
+  if (!force && nowMs - state.lastScanAt < ACTOR_SCAN_INTERVAL_MS) return;
+  state.lastScanAt = nowMs;
   const els = document.querySelectorAll('.room-cat-actor');
   const live = new Set();
+  const observer = ensureObserver();
   for (const el of els) {
     const kind = detectKind(el);
     if (kind === 'other') continue;
     live.add(el);
-    ensureActor(el, kind);
+    // ensureActor가 등록 즉시 data-walk-frame을 부여한다(P0-3: 구 CSS 타이머 깜빡임 차단)
+    const a = ensureActor(el, kind);
+    if (a && observer && !a.observed) { a.observed = true; observer.observe(el); }
   }
   for (const el of actors.keys()) {
-    if (!live.has(el)) actors.delete(el);
+    if (!live.has(el)) {
+      if (observer) observer.unobserve(el);
+      actors.delete(el);
+    }
   }
   status.actorCount = actors.size;
 }
@@ -254,6 +230,9 @@ function readFacing(a) {
 
 // ===== 프레임 갱신 =====
 function updateActor(a, dt, t) {
+  // P0-1: 스캔(400ms) 사이 innerHTML이 교체돼도 다음 프레임에 바로 새 노드로 이어 간다
+  refreshActorNodes(a);
+  if (!a.body) return;
   const el = a.el;
   const cl = el.classList;
   const isRun = cl.contains('state-run');
@@ -298,23 +277,10 @@ function updateActor(a, dt, t) {
     a.stride += dt * hz * Math.PI * 2 * (0.3 + 0.7 * mNorm);
   }
 
-  // v120: 모찌 등 4프레임 걷기 액터(.cat-3d-torso.has-walk4)는 stride 위상으로 현재 프레임을 직접 고른다
-  // (data-walk-frame="0..3" → CSS 가 walk_a / walk_mid_a / walk_b / walk_mid_b 레이어 opacity 전환).
-  if (a.hasWalk4 !== false) {
-    if (!a.torso4 || !a.torso4.isConnected) {
-      a.torso4 = el.querySelector('.cat-3d-torso.has-walk4');
-      a.hasWalk4 = !!a.torso4;
-      a.walk4Frame = -1;
-    }
-    if (a.torso4) {
-      const frame = isWalk ? computeWalk4Frame(a.stride) : -1;
-      if (frame !== a.walk4Frame) {
-        a.walk4Frame = frame;
-        if (frame >= 0) a.torso4.dataset.walkFrame = String(frame);
-        else delete a.torso4.dataset.walkFrame;
-      }
-    }
-  }
+  // v120/v129: 포즈 액터 전체가 stride 위상으로 현재 프레임을 직접 고른다
+  // (4프레임: data-walk-frame="0..3", 2프레임: "0..1" → CSS가 해당 레이어만 opacity 1).
+  // 이동 속도와 프레임이 항상 동기화되고, 상태 진입 시 위상이 리셋되지 않는다.
+  if (a.hasPoses !== false) primeActorWalkFrame(a);
 
   const breath = computeBreathing(t, a.phase, isSleep ? 'sleep' : 'idle');
   const st = computeSquashStretch(a.stride, mNorm, isRun ? 'run' : 'walk');
@@ -348,11 +314,14 @@ function updateActor(a, dt, t) {
     jumpSx = 1 - (jl - 0.4) * 0.06;
   }
 
-  const sx = breath.scaleX * st.scaleX * jumpSx * depth * popSx;
-  const sy = breath.scaleY * st.scaleY * jumpSy * depth * popSy;
-  const hopY = st.hopY + popHop + jumpHop;
+  // v129: 달리기 갤럽(신축·도약·기울기 진동)을 걷기 스쿼시 위에 얹어 run/walk를 확실히 가른다
+  const gallop = isRun ? computeGallop(a.stride, a.move) : null;
+  const sx = breath.scaleX * st.scaleX * jumpSx * depth * popSx * (gallop ? gallop.scaleX : 1);
+  const sy = breath.scaleY * st.scaleY * jumpSy * depth * popSy * (gallop ? gallop.scaleY : 1);
+  const hopY = st.hopY + popHop + jumpHop + (gallop ? gallop.arcY : 0);
+  const tiltTotal = a.tilt + wobble + (gallop ? gallop.tiltOsc * facing : 0);
 
-  a.body.style.transform = `translate3d(0,${hopY.toFixed(2)}px,0) rotate(${(a.tilt + wobble).toFixed(2)}deg) scale(${sx.toFixed(4)},${sy.toFixed(4)})`;
+  a.body.style.transform = `translate3d(0,${hopY.toFixed(2)}px,0) rotate(${tiltTotal.toFixed(2)}deg) scale(${sx.toFixed(4)},${sy.toFixed(4)})`;
 
   // 실시간 접지 그림자
   if (a.shadow) {
@@ -393,6 +362,7 @@ export function stepCatMotion(dtMs) {
 
   scanActors();
   for (const a of actors.values()) {
+    if (a.visible === false) continue; // 화면 밖 액터는 쓰기 생략 (다시 보이면 move가 부드럽게 따라잡는다)
     try { updateActor(a, dt, t); } catch { /* 개별 고양이 오류는 격리 */ }
   }
 }
@@ -483,6 +453,8 @@ export function destroyCatMotion() {
   if (state.rafId && typeof cancelAnimationFrame === 'function') { try { cancelAnimationFrame(state.rafId); } catch { /* ignore */ } }
   state.rafId = 0;
   state.started = false;
+  if (state.observer) { try { state.observer.disconnect(); } catch { /* ignore */ } state.observer = null; }
+  state.lastScanAt = 0;
   actors.clear();
   status.actorCount = 0;
   status.fps = 0;

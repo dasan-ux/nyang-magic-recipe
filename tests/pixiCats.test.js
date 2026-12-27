@@ -22,7 +22,20 @@ import {
   destroyPixiCats,
   getPixiCatsStatus
 } from '../js/pixiCats.js';
-import { getPixiStatus, getPixiLayerSnapshot, PIXI_EMITTERS } from '../js/pixiWorld.js';
+import {
+  PIXI_ACTIVE_CLASS,
+  PIXI_WATCHDOG_TIMEOUT_MS,
+  getPixiStatus,
+  getPixiLayerSnapshot,
+  getPixiWatchdogStatus,
+  evaluatePixiWatchdog,
+  checkPixiWatchdog,
+  initPixiWorld,
+  destroyPixiWorld,
+  PIXI_EMITTERS
+} from '../js/pixiWorld.js';
+import * as catMotionApi from '../js/catMotion.js';
+import * as catMotionMathApi from '../js/catMotionMath.js';
 import { getWorldCatsSnapshot } from '../js/worldCats.js';
 
 test('parseActorTransform: DOM translate3d + scale 문자열 파싱', () => {
@@ -174,11 +187,12 @@ test('폴백/미초기화 상태: pixiWorld · pixiCats · worldCats 스냅샷 �
   assert.deepEqual(getWorldCatsSnapshot(), []);
 });
 
-test('정적 무결성: sw.js(v130-gpu·프리캐시) · styles.css(GPU 모드 visibility) · CDN·강제레이아웃 금지', () => {
+test('정적 무결성: sw.js(v131-gpu·프리캐시) · styles.css(GPU 모드 visibility) · CDN·강제레이아웃 금지', () => {
   const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.ok(sw.includes("const CACHE_NAME = 'nyang-magic-recipe-v130-gpu';"));
+  assert.ok(sw.includes("const CACHE_NAME = 'nyang-magic-recipe-v131-gpu';"));
   const assets = [...sw.matchAll(/'\.\/([^']+)'/g)].map((m) => m[1]).filter((a) => a && !a.endsWith('/'));
   assert.ok(assets.includes('js/pixiCats.js'), 'sw.js 프리캐시에 js/pixiCats.js 포함');
+  assert.ok(assets.includes('js/catMotionMath.js'), 'sw.js 프리캐시에 js/catMotionMath.js 포함');
   const missing = assets.filter((a) => !fs.existsSync(new URL(`../${a}`, import.meta.url)));
   assert.deepEqual(missing, [], '프리캐시 누락 파일 0건');
   assert.equal(new Set(assets).size, assets.length, '프리캐시 중복 0건');
@@ -276,6 +290,434 @@ test('모의 Pixi 라이프사이클: 텍스처 공유·화면 밖 컬링·국�
     assert.equal(getPixiCatsStatus().active, false);
     assert.equal(getPixiCatsStatus().count, 0);
   } finally {
+    globalThis.Image = prevImage;
+  }
+});
+
+test('순환 참조 제거 및 API 호환: pixiWorld ↔ pixiCats ↔ catMotionMath 비순환 그래프 유지', () => {
+  const graph = new Map();
+  const readDeps = (rel) => {
+    const src = fs.readFileSync(new URL(`../js/${rel}`, import.meta.url), 'utf8');
+    return [...src.matchAll(/from\s+['"]\.\/([^'"]+)['"]/g)].map((m) => m[1]);
+  };
+  for (const file of ['pixiWorld.js', 'pixiCats.js', 'catMotion.js', 'catMotionMath.js', 'worldCats.js']) {
+    graph.set(file, readDeps(file));
+  }
+  assert.equal(graph.get('catMotionMath.js').length, 0, 'catMotionMath.js 는 외부 의존 0');
+  assert.ok(graph.get('pixiCats.js').includes('catMotionMath.js'), 'pixiCats 가 catMotionMath 사용');
+  assert.equal(graph.get('pixiCats.js').includes('catMotion.js'), false, 'pixiCats 가 catMotion 직접 import 금지');
+
+  // DFS 로 순환 참조 0건 검증
+  const visiting = new Set();
+  const visited = new Set();
+  const hasCycle = (node) => {
+    if (visiting.has(node)) return true;
+    if (visited.has(node) || !graph.has(node)) return false;
+    visiting.add(node);
+    for (const dep of graph.get(node)) {
+      if (hasCycle(dep)) return true;
+    }
+    visiting.delete(node);
+    visited.add(node);
+    return false;
+  };
+  for (const node of graph.keys()) {
+    assert.equal(hasCycle(node), false, `모듈 순환 참조 없음: ${node}`);
+  }
+
+  // 기존 catMotion.js 재수출 API 호환 검증
+  for (const key of Object.keys(catMotionMathApi)) {
+    assert.equal(catMotionApi[key], catMotionMathApi[key], `catMotion.js 가 ${key} 재수출 유지`);
+  }
+});
+
+test('DOM 고양이 보호: 해당 프레임에 GPU 스프라이트가 렌더되지 않으면 data-pixi-ready 를 절대 유지하지 않음', async () => {
+  class MockNode {
+    constructor() {
+      this.children = []; this.parent = null;
+      this.x = 0; this.y = 0; this.width = 0; this.height = 0;
+      this.alpha = 1; this.visible = true; this.rotation = 0; this.zIndex = 0;
+      this.scale = { set: (sx, sy) => { this.sx = sx; this.sy = sy == null ? sx : sy; } };
+      this.anchor = { set: (ax, ay) => { this.ax = ax; this.ay = ay; } };
+    }
+    addChild(c) { c.parent = this; this.children.push(c); return c; }
+    removeChild(c) { const i = this.children.indexOf(c); if (i >= 0) this.children.splice(i, 1); c.parent = null; }
+    destroy() { this.children = []; }
+  }
+  class MockSprite extends MockNode {
+    constructor(tex) { super(); this.texture = tex; }
+  }
+  const EMPTY = { width: 1, height: 1, source: { update() {} }, destroy() {} };
+  const MockPIXI = {
+    Container: MockNode,
+    Sprite: MockSprite,
+    Texture: {
+      EMPTY,
+      from(src) {
+        return { width: 320, height: 320, src, source: { update() {} }, destroy() {} };
+      }
+    }
+  };
+
+  const makeDomActor = (sel) => ({
+    selector: sel,
+    isConnected: true,
+    dataset: {}
+  });
+  const mochiEl = makeDomActor('#worldCatsLayer .world-cat-actor[data-world-cat-id="mochi"]');
+  const mascotEl = makeDomActor('.zone-mascot[data-mascot-zone="lab"]');
+  const domElements = [mochiEl, mascotEl];
+  const htmlClasses = new Set();
+
+  const prevDoc = globalThis.document;
+  const prevImage = globalThis.Image;
+  globalThis.document = {
+    documentElement: {
+      classList: {
+        toggle: (cls, force) => { if (force) htmlClasses.add(cls); else htmlClasses.delete(cls); },
+        remove: (...cls) => cls.forEach((c) => htmlClasses.delete(c)),
+        contains: (c) => htmlClasses.has(c)
+      }
+    },
+    querySelector: (sel) => domElements.find((e) => e.selector === sel) || null,
+    querySelectorAll: (sel) => {
+      if (sel === '[data-pixi-ready]') return domElements.filter((e) => e.dataset.pixiReady != null);
+      return [];
+    },
+    createElement: () => ({
+      width: 0,
+      height: 0,
+      getContext: () => ({
+        createRadialGradient: () => ({ addColorStop() {} }),
+        fillRect() {}, save() {}, restore() {}, translate() {}, scale() {},
+        beginPath() {}, arc() {}, fill() {}
+      })
+    })
+  };
+  globalThis.Image = class MockImage {
+    constructor() { this.naturalWidth = 320; this.complete = true; }
+    decode() { return Promise.resolve(); }
+    set src(v) { this._src = v; }
+    get src() { return this._src; }
+  };
+
+  try {
+    const catsLayer = new MockNode();
+    const glowLayer = new MockNode();
+    let cats = [
+      { id: 'mochi', catId: 'mochi', kind: 'world', zoneId: null, x: 2420, y: 1850, facing: 1, state: 'idle', costume: 'none', isRepresentative: true, baseW: 104, depthScale: 1, zi: 1850, petUntil: 0, paused: false },
+      { id: 'mascot:lab', catId: 'lab', kind: 'mascot', zoneId: 'lab', x: 2460, y: 1850, facing: 1, state: 'idle', costume: 'none', isRepresentative: false, baseW: 104, depthScale: 1, zi: 1850, petUntil: 0, paused: false }
+    ];
+
+    initPixiCats({ PIXI: MockPIXI, catsLayer, glowLayer, emitters: PIXI_EMITTERS, getCatsSnapshot: () => cats });
+
+    // 1) 텍스처 로딩 전: DOM 고양이를 숨기면 안 된다
+    updatePixiCats(16.7, 1.0, { cam: { x: 2420, y: 1850, scale: 1 }, vw: 400, vh: 800 });
+    assert.equal(mochiEl.dataset.pixiReady, undefined, '텍스처 미준비 시 DOM 모찌 유지');
+    assert.equal(mascotEl.dataset.pixiReady, undefined, '텍스처 미준비 시 DOM 마스코트 유지');
+
+    await new Promise((r) => setTimeout(r, 10));
+
+    // 2) 텍스처 준비 후: GPU 스프라이트 렌더된 프레임에만 data-pixi-ready="1"
+    updatePixiCats(16.7, 1.02, { cam: { x: 2420, y: 1850, scale: 1 }, vw: 400, vh: 800 });
+    assert.equal(mochiEl.dataset.pixiReady, '1');
+    assert.equal(mascotEl.dataset.pixiReady, '1');
+
+    // 3) 화면 밖 컬링 시 즉시 data-pixi-ready 해제
+    cats = [
+      { ...cats[0], x: 9999, y: 9999 },
+      cats[1]
+    ];
+    updatePixiCats(16.7, 1.04, { cam: { x: 2420, y: 1850, scale: 1 }, vw: 400, vh: 800 });
+    assert.equal(mochiEl.dataset.pixiReady, undefined, '컬링된 고양이는 data-pixi-ready 해제');
+    assert.equal(mascotEl.dataset.pixiReady, '1', '화면 안 마스코트는 유지');
+
+    // 4) 일시정지 시 모든 DOM 고양이 data-pixi-ready 해제
+    cats = cats.map((c) => ({ ...c, x: 2420, y: 1850, paused: true }));
+    updatePixiCats(16.7, 1.06, { cam: { x: 2420, y: 1850, scale: 1 }, vw: 400, vh: 800 });
+    assert.equal(mochiEl.dataset.pixiReady, undefined);
+    assert.equal(mascotEl.dataset.pixiReady, undefined);
+
+    // 5) 컨텍스트 로스트 시 클래스·속성 전부 해제
+    cats = cats.map((c) => ({ ...c, paused: false }));
+    updatePixiCats(16.7, 1.08, { cam: { x: 2420, y: 1850, scale: 1 }, vw: 400, vh: 800 });
+    assert.equal(mochiEl.dataset.pixiReady, '1');
+    onPixiCatsContextLost();
+    assert.equal(htmlClasses.has(PIXI_CATS_ACTIVE_CLASS), false);
+    assert.equal(mochiEl.dataset.pixiReady, undefined);
+    assert.equal(mascotEl.dataset.pixiReady, undefined);
+
+    destroyPixiCats();
+  } finally {
+    globalThis.document = prevDoc;
+    globalThis.Image = prevImage;
+  }
+});
+
+test('evaluatePixiWatchdog: 순수 워치독 판정 규칙 검증', () => {
+  // 정상 동작 (GPU 고양이 보임)
+  assert.deepEqual(
+    evaluatePixiWatchdog({ active: true, nowMs: 5000, startedAt: 1000, lastTickAt: 4980, noCatsSince: 2000, domCatsCount: 2, snapshotCount: 2, gpuVisibleCats: 2 }),
+    { fallbackReason: null, nextNoCatsSince: null }
+  );
+  // 일시정지/백그라운드/컨텍스트 로스트 시 타이머 정지
+  assert.deepEqual(
+    evaluatePixiWatchdog({ active: true, paused: true, nowMs: 9000, startedAt: 1000, lastTickAt: 1000, noCatsSince: 2000, domCatsCount: 2, gpuVisibleCats: 0 }),
+    { fallbackReason: null, nextNoCatsSince: null }
+  );
+  assert.deepEqual(
+    evaluatePixiWatchdog({ active: true, allPaused: true, nowMs: 9000, startedAt: 1000, lastTickAt: 8900, noCatsSince: 2000, domCatsCount: 2, snapshotCount: 2, gpuVisibleCats: 0 }),
+    { fallbackReason: null, nextNoCatsSince: null }
+  );
+  // 화면 밖 컬링만 된 경우 폴백 금지
+  assert.deepEqual(
+    evaluatePixiWatchdog({ active: true, nowMs: 9000, startedAt: 1000, lastTickAt: 8950, noCatsSince: 2000, domCatsCount: 2, snapshotCount: 2, gpuVisibleCats: 0, gpuCulledCats: 2 }),
+    { fallbackReason: null, nextNoCatsSince: null }
+  );
+  // DOM 고양이 존재 + GPU 고양이 0마리 지속 → 타임아웃 전 대기 후 초과 시 no-gpu-cats 폴백
+  const waitRes = evaluatePixiWatchdog({ active: true, nowMs: 2000, startedAt: 1000, lastTickAt: 1990, noCatsSince: null, domCatsCount: 1, snapshotCount: 1, gpuVisibleCats: 0 });
+  assert.deepEqual(waitRes, { fallbackReason: null, nextNoCatsSince: 2000 });
+  const tripRes = evaluatePixiWatchdog({ active: true, nowMs: 2000 + PIXI_WATCHDOG_TIMEOUT_MS, startedAt: 1000, lastTickAt: 5490, noCatsSince: 2000, domCatsCount: 1, snapshotCount: 1, gpuVisibleCats: 0 });
+  assert.deepEqual(tripRes, { fallbackReason: 'no-gpu-cats', nextNoCatsSince: 2000 });
+  // 틱 정지 감지
+  const stallRes = evaluatePixiWatchdog({ active: true, nowMs: 6000, startedAt: 1000, lastTickAt: 1000, domCatsCount: 1, gpuVisibleCats: 1 });
+  assert.equal(stallRes.fallbackReason, 'tick-stalled');
+});
+
+test('런타임 워치독 폴백: 불투명 캔버스 · 틱 예외 · 컨텍스트 로스트 · GPU 고양이 미표시 시 DOM 완전 복원', async () => {
+  const prevWin = globalThis.window;
+  const prevDoc = globalThis.document;
+  const prevNavDesc = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  const prevImage = globalThis.Image;
+
+  const setupMockEnv = ({ contextAlpha = true, rendererType = 1, domCats = 1, brokenImage = false } = {}) => {
+    const htmlClasses = new Set();
+    const mountChildren = [];
+    const domActor = { isConnected: true, dataset: { pixiReady: '1' } };
+    const canvasListeners = {};
+    const canvas = {
+      width: 390,
+      height: 844,
+      style: { display: 'block' },
+      dataset: {},
+      parentNode: null,
+      setAttribute() {},
+      addEventListener(ev, fn) { canvasListeners[ev] = fn; },
+      removeEventListener(ev, fn) { if (canvasListeners[ev] === fn) delete canvasListeners[ev]; },
+      getBoundingClientRect() { return { left: 0, top: 0, width: 390, height: 844 }; }
+    };
+    const mountEl = {
+      id: 'pixiWorldMount',
+      children: mountChildren,
+      appendChild(el) { el.parentNode = this; mountChildren.push(el); },
+      removeChild(el) { const i = mountChildren.indexOf(el); if (i >= 0) mountChildren.splice(i, 1); el.parentNode = null; }
+    };
+    const glStub = {
+      getContextAttributes: () => ({ alpha: contextAlpha }),
+      getExtension: () => ({ loseContext() {} })
+    };
+    const makeDomCanvas = () => ({
+      width: 0, height: 0, style: {},
+      getContext(kind) {
+        if (kind === '2d') {
+          return {
+            createRadialGradient: () => ({ addColorStop() {} }),
+            createLinearGradient: () => ({ addColorStop() {} }),
+            fillRect() {}, save() {}, restore() {}, translate() {}, rotate() {}, scale() {},
+            beginPath() {}, arc() {}, fill() {}, moveTo() {}, lineTo() {}, stroke() {}
+          };
+        }
+        return glStub;
+      }
+    });
+
+    class MockNode {
+      constructor() {
+        this.children = []; this.parent = null;
+        this.x = 0; this.y = 0; this.width = 0; this.height = 0;
+        this.alpha = 1; this.visible = true; this.rotation = 0; this.zIndex = 0;
+        this.scale = { set: (sx, sy) => { this.sx = sx; this.sy = sy == null ? sx : sy; } };
+        this.anchor = { set: (ax, ay) => { this.ax = ax; this.ay = ay; } };
+      }
+      addChild(c) { c.parent = this; this.children.push(c); return c; }
+      removeChild(c) { const i = this.children.indexOf(c); if (i >= 0) this.children.splice(i, 1); c.parent = null; }
+      destroy() { this.children = []; }
+    }
+    class MockSprite extends MockNode {
+      constructor(tex) { super(); this.texture = tex; }
+    }
+    const EMPTY = { width: 1, height: 1, source: { update() {} }, destroy() {} };
+    const tickerHandlers = [];
+    const ticker = {
+      started: false,
+      add(fn) { tickerHandlers.push(fn); },
+      start() { this.started = true; },
+      stop() { this.started = false; }
+    };
+    let lastApp = null;
+    class MockApplication {
+      async init() {
+        lastApp = this;
+        this.canvas = canvas;
+        this.stage = new MockNode();
+        this.ticker = ticker;
+        this.renderer = {
+          type: rendererType,
+          resolution: 1,
+          gl: glStub,
+          background: { alpha: 0, clearBeforeRender: true },
+          resize() {},
+          render() {}
+        };
+      }
+      destroy() {}
+    }
+
+    Object.defineProperty(globalThis, 'navigator', {
+      configurable: true,
+      value: { userAgent: 'Mozilla/5.0 (Linux; Android 14)', platform: 'Linux armv8l', maxTouchPoints: 5 }
+    });
+    globalThis.Image = class MockImage {
+      constructor() { this.naturalWidth = brokenImage ? 0 : 320; this.complete = true; }
+      decode() { return brokenImage ? Promise.reject(new Error('decode fail')) : Promise.resolve(); }
+      set src(v) { this._src = v; if (brokenImage && this.onerror) this.onerror(); }
+      get src() { return this._src; }
+    };
+    globalThis.document = {
+      hidden: false,
+      head: { appendChild() {} },
+      documentElement: {
+        classList: {
+          add: (...c) => c.forEach((x) => htmlClasses.add(x)),
+          remove: (...c) => c.forEach((x) => htmlClasses.delete(x)),
+          toggle: (c, f) => { if (f) htmlClasses.add(c); else htmlClasses.delete(c); },
+          contains: (c) => htmlClasses.has(c)
+        }
+      },
+      createElement: () => makeDomCanvas(),
+      getElementById: (id) => (id === 'pixiWorldMount' ? mountEl : null),
+      querySelector: (sel) => (sel === '#pixiWorldMount' ? mountEl : null),
+      querySelectorAll: (sel) => {
+        if (sel === '[data-pixi-ready]') return domActor.dataset.pixiReady != null ? [domActor] : [];
+        if (sel === '#worldCatsLayer .world-cat-actor, .zone-mascot') {
+          return Array.from({ length: domCats }, () => domActor);
+        }
+        return [];
+      },
+      addEventListener() {},
+      removeEventListener() {}
+    };
+    globalThis.window = {
+      innerWidth: 390,
+      innerHeight: 844,
+      devicePixelRatio: 2,
+      PIXI: {
+        VERSION: '8.24.0',
+        Application: MockApplication,
+        Container: MockNode,
+        Sprite: MockSprite,
+        Texture: {
+          EMPTY,
+          from(src) { return { width: 128, height: 128, src, source: { update() {} }, destroy() {} }; }
+        }
+      },
+      addEventListener() {},
+      removeEventListener() {}
+    };
+    return { htmlClasses, domActor, canvas, canvasListeners, tickerHandlers, getApp: () => lastApp };
+  };
+
+  try {
+    // 1) 불투명 WebGL 컨텍스트(alpha: false) → 초기화 즉시 DOM 폴백
+    destroyPixiWorld();
+    const envOpaque = setupMockEnv({ contextAlpha: false });
+    const okOpaque = await initPixiWorld({ camera: { x: 2420, y: 1580, scale: 0.7 }, getViewport: () => ({ vw: 390, vh: 844 }) });
+    assert.equal(okOpaque, false, '불투명 WebGL 은 즉시 폴백');
+    assert.equal(getPixiStatus().backend, 'fallback');
+    assert.equal(envOpaque.htmlClasses.has(PIXI_ACTIVE_CLASS), false);
+    assert.equal(envOpaque.htmlClasses.has(PIXI_CATS_ACTIVE_CLASS), false);
+    assert.equal(envOpaque.domActor.dataset.pixiReady, undefined);
+    destroyPixiWorld();
+
+    // 2) 틱 예외 발생 → 즉시 DOM 폴백(클래스 제거 · 캔버스 숨김 · data-pixi-ready 초기화)
+    let failTick = false;
+    const envTickErr = setupMockEnv({ contextAlpha: true, domCats: 1 });
+    const okTick = await initPixiWorld({
+      camera: { x: 2420, y: 1580, scale: 0.7 },
+      getViewport: () => {
+        if (failTick) throw new Error('boom');
+        return { vw: 390, vh: 844 };
+      }
+    });
+    assert.equal(okTick, true);
+    assert.equal(envTickErr.htmlClasses.has(PIXI_ACTIVE_CLASS), true);
+    assert.equal(envTickErr.htmlClasses.has(PIXI_CATS_ACTIVE_CLASS), true);
+    failTick = true;
+    envTickErr.tickerHandlers[0]({ deltaMS: 16.7 });
+    assert.equal(getPixiStatus().active, false);
+    assert.equal(getPixiStatus().backend, 'fallback');
+    assert.equal(getPixiWatchdogStatus().reason, 'tick-error');
+    assert.equal(envTickErr.htmlClasses.has(PIXI_ACTIVE_CLASS), false);
+    assert.equal(envTickErr.htmlClasses.has(PIXI_CATS_ACTIVE_CLASS), false);
+    assert.equal(envTickErr.canvas.style.display, 'none');
+    assert.equal(envTickErr.domActor.dataset.pixiReady, undefined);
+    destroyPixiWorld();
+
+    // 3) WebGL 컨텍스트 로스트 이벤트 → 즉시 DOM 폴백
+    const envLost = setupMockEnv({ contextAlpha: true, domCats: 1 });
+    assert.equal(await initPixiWorld({ camera: { x: 2420, y: 1580, scale: 0.7 }, getViewport: () => ({ vw: 390, vh: 844 }) }), true);
+    envLost.canvasListeners.webglcontextlost({ preventDefault() {} });
+    assert.equal(getPixiStatus().active, false);
+    assert.equal(getPixiWatchdogStatus().reason, 'context-lost');
+    assert.equal(envLost.htmlClasses.has(PIXI_ACTIVE_CLASS), false);
+    assert.equal(envLost.htmlClasses.has(PIXI_CATS_ACTIVE_CLASS), false);
+    assert.equal(envLost.canvas.style.display, 'none');
+    assert.equal(envLost.domActor.dataset.pixiReady, undefined);
+    destroyPixiWorld();
+
+    // 4) DOM 고양이가 존재하는데 틱은 도는데 워치독 시간 내 GPU 고양이가 0마리 → no-gpu-cats 폴백
+    const envNoCats = setupMockEnv({ contextAlpha: true, domCats: 2, brokenImage: true });
+    assert.equal(await initPixiWorld({
+      camera: { x: 2420, y: 1580, scale: 0.7 },
+      getViewport: () => ({ vw: 390, vh: 844 }),
+      watchdogTimeoutMs: 60
+    }), true);
+    await new Promise((r) => setTimeout(r, 25));
+    envNoCats.tickerHandlers[0]({ deltaMS: 25 });
+    assert.equal(getPixiStatus().active, true, '타임아웃 전에는 아직 활성');
+    await new Promise((r) => setTimeout(r, 45));
+    envNoCats.tickerHandlers[0]({ deltaMS: 45 });
+    assert.equal(getPixiStatus().active, false);
+    assert.equal(getPixiStatus().backend, 'fallback');
+    assert.equal(getPixiWatchdogStatus().reason, 'no-gpu-cats');
+    assert.equal(envNoCats.htmlClasses.has(PIXI_ACTIVE_CLASS), false);
+    assert.equal(envNoCats.htmlClasses.has(PIXI_CATS_ACTIVE_CLASS), false);
+    assert.equal(envNoCats.canvas.style.display, 'none');
+    assert.equal(envNoCats.domActor.dataset.pixiReady, undefined);
+    destroyPixiWorld();
+
+    // 5) 틱 자체가 멈춤(tick-stalled) → 워치독 폴백
+    const envStall = setupMockEnv({ contextAlpha: true, domCats: 0 });
+    assert.equal(await initPixiWorld({
+      camera: { x: 2420, y: 1580, scale: 0.7 },
+      getViewport: () => ({ vw: 390, vh: 844 }),
+      watchdogTimeoutMs: 30
+    }), true);
+    await new Promise((r) => setTimeout(r, 50));
+    const stallReason = checkPixiWatchdog();
+    assert.equal(stallReason, 'tick-stalled');
+    assert.equal(getPixiStatus().active, false);
+    assert.equal(getPixiStatus().backend, 'fallback');
+    assert.equal(envStall.htmlClasses.has(PIXI_ACTIVE_CLASS), false);
+    assert.equal(envStall.htmlClasses.has(PIXI_CATS_ACTIVE_CLASS), false);
+    assert.equal(envStall.canvas.style.display, 'none');
+    destroyPixiWorld();
+  } finally {
+    destroyPixiWorld();
+    globalThis.window = prevWin;
+    globalThis.document = prevDoc;
+    if (prevNavDesc) Object.defineProperty(globalThis, 'navigator', prevNavDesc);
+    else delete globalThis.navigator;
     globalThis.Image = prevImage;
   }
 });

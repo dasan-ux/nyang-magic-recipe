@@ -1,4 +1,4 @@
-const CACHE_NAME = 'nyang-magic-recipe-v130-gpu';
+const CACHE_NAME = 'nyang-magic-recipe-v131-gpu';
 // v115: UI 리스킨 1차 — 192px WebP 썸네일(assets/thumbs/ 수백 장)은 프리캐시에 넣지 않고 런타임 캐시(cache-first)로만 받아 초기 설치 용량을 유지한다. 구버전 캐시는 activate에서 삭제된다.
 const ASSETS = [
   './',
@@ -22,6 +22,7 @@ const ASSETS = [
   './js/pixiWorld.js',
   './js/pixiCats.js',
   './js/vendor/pixi.min.js',
+  './js/catMotionMath.js',
   './js/catMotion.js',
   './js/worldCats.js',
   './js/zones.js',
@@ -280,11 +281,22 @@ const ASSETS = [
   './assets/zones/items/tent_wall_pro.webp',
 ];
 
+const isCoreAsset = (a) => a === './' || a.endsWith('index.html') || a.endsWith('styles.css') || a.indexOf('js/') === 2;
+
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => Promise.allSettled(ASSETS.map((a) => cache.add(a))))
+    caches.open(CACHE_NAME).then(async (cache) => {
+      const addReload = async (url) => {
+        const res = await fetch(new Request(url, { cache: 'reload' }));
+        if (!res || !res.ok) throw new Error(`precache failed: ${url}`);
+        await cache.put(url, res);
+      };
+      const coreAssets = ASSETS.filter(isCoreAsset);
+      const mediaAssets = ASSETS.filter((a) => !isCoreAsset(a));
+      await Promise.all(coreAssets.map(addReload));
+      await Promise.allSettled(mediaAssets.map(addReload));
+    }).then(() => self.skipWaiting())
   );
-  self.skipWaiting();
 });
 
 self.addEventListener('activate', (event) => {
@@ -319,16 +331,17 @@ self.addEventListener('fetch', (event) => {
   const isStatic = /\.(png|jpg|jpeg|svg|webp|css|js|woff2?)$/i.test(url.pathname);
   if (isStatic) {
     event.respondWith(
-      caches.match(event.request).then((cached) => {
-        if (cached) return cached;
-        return fetch(event.request).then((res) => {
-          if (isCacheable(res)) {
-            const copy = res.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
-          }
-          return res;
-        });
-      })
+      caches.open(CACHE_NAME).then((cache) =>
+        cache.match(event.request).then((cached) => {
+          if (cached) return cached;
+          return fetch(event.request).then((res) => {
+            if (isCacheable(res)) {
+              cache.put(event.request, res.clone());
+            }
+            return res;
+          });
+        })
+      )
     );
     return;
   }

@@ -16792,3 +16792,93 @@ html.pixi-world-active.pixi-cats-active .world-cat-actor[data-pixi-ready="1"] .p
     animation: none !important;
   }
 }
+
+/* ==========================================================================
+   v137: 메뉴 레이아웃 통일 (Gemini Neon 구현, 실기기 피드백)
+   - 오버레이/모달/드로어 열리면 하단 독 일괄 숨김 (메뉴마다 겹침/잘림 제각각 해소)
+   - 모든 오버레이 시트 상·하 여백/높이/스크롤 동일 규칙
+   - 의상실 '보유만 보기' 칩 세로 깨짐 수정, 전 메뉴 가독성
+   ========================================================================== */
+body:has(#overlayRoot.open, #modalRoot.open, #worldDrawerRoot.open) #bottomNavDock {
+  opacity: 0 !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+body:has(#overlayRoot.open, #modalRoot.open) { overflow: hidden; }
+
+/* 모든 패널(머지/의상실/오락실/게시판) 동일 여백: 독 숨기므로 하단은 안전영역+12px */
+#overlayRoot.overlay-sheet-layer,
+#overlayRoot.overlay-sheet-layer.panel-is-merge {
+  padding: calc(74px + env(safe-area-inset-top)) max(10px, env(safe-area-inset-right))
+           calc(12px + env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+}
+@media (min-width: 700px) {
+  #overlayRoot.overlay-sheet-layer,
+  #overlayRoot.overlay-sheet-layer.panel-is-merge {
+    padding-top: calc(66px + env(safe-area-inset-top));
+    padding-bottom: calc(12px + env(safe-area-inset-bottom));
+  }
+}
+#overlayRoot .overlay-sheet { height: 100%; max-height: 100%; min-height: 0; }
+#overlayRoot .overlay-sheet-body {
+  flex: 1 1 auto; min-height: 0;
+  overflow-y: auto; overflow-x: hidden;
+  overscroll-behavior: contain;
+  padding: 12px 14px 20px;
+  font-size: 13px; line-height: 1.45;
+  word-break: keep-all; overflow-wrap: break-word;
+}
+#overlayRoot.panel-is-merge .overlay-sheet-body { padding: 8px 12px 12px; }
+/* 하단 여백 82->12px로 확보된 70px만큼 머지 보드 상한 완화(한 화면 유지) */
+#overlayRoot.panel-is-merge .merge-grid {
+  max-width: min(100%, calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - var(--magic-stage-h, 24dvh) - 266px));
+}
+@media (max-height: 760px) {
+  #overlayRoot.panel-is-merge .merge-grid {
+    max-width: min(100%, calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - var(--magic-stage-h, 21dvh) - 220px));
+  }
+}
+/* 드로어(꾸미기·간식)도 같은 하단 기준 */
+.world-drawer-layer { bottom: calc(12px + env(safe-area-inset-bottom)); }
+.world-drawer-sheet { word-break: keep-all; overflow-wrap: break-word; line-height: 1.45; }
+
+/* 칩/탭 가로 스크롤 행 공통: 절대 찌그러지지 않게 */
+.overlay-sheet-body .wardrobe-cat-tabs,
+.overlay-sheet-body .qpb-row,
+.modal-card .ar-game-pills,
+.modal-card .zc-tabs {
+  display: flex; flex-wrap: nowrap; align-items: center; gap: 6px;
+  overflow-x: auto; overflow-y: hidden;
+  scrollbar-width: none; -webkit-overflow-scrolling: touch;
+  padding: 2px 2px 6px;
+}
+.overlay-sheet-body .wardrobe-cat-tabs::-webkit-scrollbar { display: none; }
+.overlay-sheet-body .wardrobe-cat-tabs > *,
+.overlay-sheet-body .qpb-chip,
+.overlay-sheet-body .w-cat-tab {
+  flex: none !important;
+  white-space: nowrap !important;
+  word-break: keep-all;
+  min-height: 36px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+  font-size: 12.5px; line-height: 1.25;
+}
+.qpb-chip { white-space: nowrap; word-break: keep-all; }
+
+/* 의상실: 중첩 스크롤 제거(시트 본문 단일 스크롤), 타일 이름 잘림 방지 */
+.overlay-sheet-body .wardrobe-grid { max-height: none; overflow: visible; gap: 9px; }
+.overlay-sheet-body .co-name {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2;
+  overflow: hidden; white-space: normal; word-break: keep-all;
+  font-size: 12.5px; line-height: 1.35; min-height: 2.7em;
+}
+.overlay-sheet-body .co-state, .overlay-sheet-body .co-bonus { white-space: nowrap; font-size: 11.5px; }
+
+/* 전 메뉴 가독성: 본문 최소 크기/행간, 흐린 글자 대비, 제목 간격 */
+.modal-card { font-size: 13px; line-height: 1.45; word-break: keep-all; overflow-wrap: break-word;
+  max-height: calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
+.overlay-sheet-body :is(p, li), .modal-card :is(p, li) { font-size: max(12px, 0.78rem); line-height: 1.5; }
+.overlay-sheet-body :is(.quick-place-hint, .wp-stock-note, .wardrobe-empty, .ac-ctrl),
+.modal-card :is(.modal-desc) { color: #6B5240; opacity: 1; }
+#overlayRoot:not(.panel-is-merge) .overlay-sheet-body :is(h2, h3, h4) { line-height: 1.35; margin-bottom: 8px; }
+.overlay-sheet-body button, .modal-card button { word-break: keep-all; }

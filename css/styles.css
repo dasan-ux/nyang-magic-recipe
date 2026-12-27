@@ -7025,8 +7025,8 @@ body.is-playing-arcade .acd-step-btn {
 }
 
 .merge-grid {
-  max-width: min(100%, calc(100dvh - var(--magic-stage-h, 40dvh) - 278px));
-  min-width: 165px;
+  max-width: min(100%, calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - var(--magic-stage-h, 32dvh) - 342px));
+  min-width: 156px;
   gap: 4px;
   padding: 4px;
 }
@@ -10350,8 +10350,8 @@ body.room-split-open .decor-split-top .wm-house-landmark.is-split .wm-house-fram
   transform: translate(-50%, -50%);
   width: 350px;
   max-width: 88%;
-  padding: 26px 24px 22px;
-  border-radius: 26px;
+  padding: 18px 20px 18px;
+  border-radius: 24px;
   background: rgba(255, 249, 240, 0.96);
   border: 3px solid rgba(90, 62, 48, 0.5);
   box-shadow: 0 18px 36px rgba(30, 34, 54, 0.35), 0 5px 0 rgba(90, 62, 48, 0.45);
@@ -10359,12 +10359,12 @@ body.room-split-open .decor-split-top .wm-house-landmark.is-split .wm-house-fram
   color: #4A3524;
   pointer-events: auto;
 }
-.zone-lock-ico { font-size: 40px; line-height: 1; color: #8A6A4C; }
-.zone-lock-ico .ui-svg { width: 44px; height: 44px; }
-.zone-lock-card h3 { margin: 8px 0 6px; font-size: 30px; }
-.zone-lock-card p { margin: 0 0 8px; font-size: 18px; line-height: 1.45; color: #6B4F36; }
-.zone-lock-cost { font-size: 21px !important; font-weight: 800; color: #4A3524 !important; }
-.zone-unlock-btn { width: 100%; font-size: 19px; padding: 13px 16px; }
+.zone-lock-ico { font-size: 32px; line-height: 1; color: #8A6A4C; }
+.zone-lock-ico .ui-svg { width: 34px; height: 34px; }
+.zone-lock-card h3 { margin: 6px 0 4px; font-size: 26px; }
+.zone-lock-card p { margin: 0 0 6px; font-size: 17px; line-height: 1.4; color: #6B4F36; }
+.zone-lock-cost { font-size: 20px !important; font-weight: 800; color: #4A3524 !important; }
+.zone-unlock-btn { width: 100%; min-height: 68px; font-size: 21px; padding: 15px 14px; }
 .zone-unlock-btn.disabled { opacity: 0.55; }
 
 /* 존 바로가기: 하단 독(.bottom-nav.world-dock)과 같은 어두운 반투명 스타일의
@@ -16444,10 +16444,10 @@ html.pixi-world-active.pixi-cats-active .world-cat-actor[data-pixi-ready="1"] .p
 /* ==========================================================================
    마법의 가마솥 GPU 스테이지 (밤하늘·달·큰 가마솥·젓는 고양이 2마리 + 컴팩트 주문 행)
    - 뿌연 전체 베일(backdrop-filter/흐린 화이트 워시) 금지, 국소 글로우만 사용
-   - dvh 연동 고정 높이(~40dvh)로 주문 준비(ready) 시 높이 흔들림 0, 주문 행은 무대 상단(달·별·김) 비가림
+   - dvh 연동 고정 높이(~32dvh)로 주문 준비(ready) 시 높이 흔들림 0, 주문 행은 무대 상단(달·별·김) 비가림
    ========================================================================== */
 #overlayRoot.panel-is-merge {
-  --magic-stage-h: clamp(216px, 40dvh, 344px);
+  --magic-stage-h: clamp(168px, 32dvh, 280px);
   padding: calc(54px + env(safe-area-inset-top)) 8px calc(10px + env(safe-area-inset-bottom));
 }
 
@@ -16473,7 +16473,7 @@ html.pixi-world-active.pixi-cats-active .world-cat-actor[data-pixi-ready="1"] .p
   flex-direction: column;
   justify-content: flex-end;
   flex: 0 0 auto;
-  height: var(--magic-stage-h, clamp(216px, 40dvh, 344px));
+  height: var(--magic-stage-h, clamp(168px, 32dvh, 280px));
   padding: 0;
   border-radius: 18px;
   border: 2px solid #594032;
@@ -16719,8 +16719,8 @@ html.pixi-world-active.pixi-cats-active .world-cat-actor[data-pixi-ready="1"] .p
 }
 
 #overlayRoot.panel-is-merge .merge-grid {
-  max-width: min(100%, calc(100dvh - var(--magic-stage-h, 40dvh) - 278px));
-  min-width: 165px;
+  max-width: min(100%, calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - var(--magic-stage-h, 32dvh) - 342px));
+  min-width: 156px;
   gap: 4px;
   padding: 4px;
 }
@@ -16749,7 +16749,7 @@ html.pixi-world-active.pixi-cats-active .world-cat-actor[data-pixi-ready="1"] .p
 
 @media (max-height: 740px) {
   #overlayRoot.panel-is-merge {
-    --magic-stage-h: clamp(180px, 35dvh, 240px);
+    --magic-stage-h: clamp(150px, 28dvh, 210px);
     padding: calc(50px + env(safe-area-inset-top)) 6px calc(8px + env(safe-area-inset-bottom));
   }
   #overlayRoot.panel-is-merge .overlay-sheet-head {
@@ -16762,8 +16762,8 @@ html.pixi-world-active.pixi-cats-active .world-cat-actor[data-pixi-ready="1"] .p
     padding: 4px 6px 6px;
   }
   #overlayRoot.panel-is-merge .merge-grid {
-    max-width: min(100%, calc(100dvh - var(--magic-stage-h, 35dvh) - 242px));
-    min-width: 158px;
+    max-width: min(100%, calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - var(--magic-stage-h, 28dvh) - 298px));
+    min-width: 144px;
     gap: 3px;
     padding: 3px;
   }

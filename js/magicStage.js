@@ -24,11 +24,11 @@ export const MAGIC_STAGE_COATS = Object.freeze(['orange', 'cream', 'grey', 'tux'
 export const MAGIC_STAGE_POSES = Object.freeze(['sit', 'walk', 'run', 'sleep']);
 
 export const MAGIC_STAGE_ASSETS = Object.freeze({
-  pot: './assets/roam/prop-pot.webp',
-  lantern: './assets/roam/prop-lantern.webp',
-  tree: './assets/roam/prop-tree.webp',
-  catLeft: './assets/roam/cat-orange-sit.webp',
-  catRight: './assets/roam/cat-cream-sit.webp'
+  pot: './assets/roam/prop-pot.svg',
+  lantern: './assets/roam/prop-lantern.svg',
+  tree: './assets/roam/prop-tree.svg',
+  catLeft: './assets/roam/cat-orange-sit.svg',
+  catRight: './assets/roam/cat-cream-sit.svg'
 });
 
 // 2마리 가마솥 젓기 고양이 정의 — 위상·속도를 달리해 기계적 동기화를 피한다
@@ -55,17 +55,17 @@ export const MAGIC_STAGE_CAT_SPECS = Object.freeze([
 
 // ===== 순수 헬퍼 (단위 테스트 대상) =====
 
-/** assets/roam 고양이 WebP 경로를 해석한다. */
+/** assets/roam 고양이 SVG 경로를 해석한다. */
 export function resolveMagicStageCatSrc(coat = 'orange', pose = 'sit') {
   const c = MAGIC_STAGE_COATS.includes(coat) ? coat : 'orange';
   const p = MAGIC_STAGE_POSES.includes(pose) ? pose : 'sit';
-  return `./assets/roam/cat-${c}-${p}.webp`;
+  return `./assets/roam/cat-${c}-${p}.svg`;
 }
 
-/** assets/roam 소품 WebP 경로를 해석한다. */
+/** assets/roam 소품 SVG 경로를 해석한다. */
 export function resolveMagicStagePropSrc(kind = 'pot') {
   const safe = String(kind || 'pot').replace(/[^a-z0-9-]/gi, '') || 'pot';
-  return `./assets/roam/prop-${safe}.webp`;
+  return `./assets/roam/prop-${safe}.svg`;
 }
 
 /** 시작 가능 여부 판정 — reduced-motion · PIXI 미로드 · WebGL 미지원 시 false */

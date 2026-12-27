@@ -169,7 +169,7 @@ function makeMockPixi({ initDelayPromise = null } = {}) {
   };
 }
 
-test('magicStage 자산 검증: assets/roam webp 고양이 2종 + prop-pot/lantern/tree 실파일 존재', () => {
+test('magicStage 자산 검증: assets/roam svg 고양이 2종 + prop-pot/lantern/tree 실파일 존재', () => {
   assert.equal(MAGIC_STAGE_CAT_SPECS.length, 2);
   assert.notEqual(MAGIC_STAGE_CAT_SPECS[0].phase, MAGIC_STAGE_CAT_SPECS[1].phase, '2마리 위상 분리');
   assert.notEqual(MAGIC_STAGE_CAT_SPECS[0].speedMult, MAGIC_STAGE_CAT_SPECS[1].speedMult, '2마리 속도 분리');
@@ -187,7 +187,7 @@ test('magicStage 자산 검증: assets/roam webp 고양이 2종 + prop-pot/lante
     resolveMagicStagePropSrc('tree')
   ];
   for (const url of urls) {
-    assert.ok(url.endsWith('.webp'), `WebP 자산 사용: ${url}`);
+    assert.ok(url.endsWith('.svg'), `SVG 자산 사용: ${url}`);
     const rel = url.replace(/^\.\//, '');
     assert.ok(fs.existsSync(new URL(`../${rel}`, import.meta.url)), `실파일 존재: ${rel}`);
   }
@@ -542,15 +542,25 @@ test('mergeView · CSS · app.js 통합 및 정적 무결성: 가마솥 무대 �
   assert.ok(bubbleIdx > -1, 'mergeView 에 주문 말풍선 영역 존재');
   assert.ok(html.includes('stage-order-bubble'), '주문 카드에 말풍선 클래스 적용');
   assert.ok(stageIdx < boardIdx && bubbleIdx < boardIdx, '가마솥 무대와 주문 말풍선이 머지 보드 위에 배치');
+  assert.equal(/assets\/roam\/[^"']+\.webp/i.test(html), false, 'mergeView 폴백 이미지에 assets/roam/*.webp 미사용');
+  assert.ok(html.includes('./assets/roam/prop-pot.svg'), 'mergeView 폴백 이미지에 .svg 경로 사용');
+  const fallbackImgs = html.match(/<img[^>]*class="msf-[^"]*"[^>]*>/g) || [];
+  assert.equal(fallbackImgs.length, 7, '폴백 이미지 7종 존재');
+  for (const imgTag of fallbackImgs) {
+    assert.ok(imgTag.includes('.svg"'), `폴백 이미지 SVG 사용: ${imgTag}`);
+    assert.ok(imgTag.includes("onerror=\"this.style.display='none'\""), `폴백 이미지 깨진 아이콘 숨김 onerror 적용: ${imgTag}`);
+  }
 
-  // CSS: dvh 연동 고정 스테이지 높이(~40dvh) · 컴팩트 하단 주문 행(상단 비가림·ready 높이 고정) · 소형 폰 보드 수납 · 베일/디밍 금지
+  // CSS: dvh 연동 고정 스테이지 높이(~32dvh, 소형 ~28dvh) · 컴팩트 하단 주문 행(상단 비가림·ready 높이 고정) · 소형 폰 보드 수납 · 베일/디밍 금지
   const css = fs.readFileSync(new URL('../css/styles.css', import.meta.url), 'utf8');
-  const stageCssIdx = css.indexOf('.magic-stage-section');
-  assert.ok(stageCssIdx > -1, 'styles.css 에 .magic-stage-section 정의');
+  const stageCssIdx = css.indexOf('#overlayRoot.panel-is-merge {\n  --magic-stage-h:');
+  assert.ok(stageCssIdx > -1, 'styles.css 에 마법의 가마솥 #overlayRoot.panel-is-merge 블록 정의');
   const stageCss = css.slice(stageCssIdx);
+  assert.ok(stageCss.includes('.magic-stage-section'), 'styles.css 에 .magic-stage-section 정의');
   assert.ok(stageCss.includes('.magic-stage-mount'), '.magic-stage-mount 규칙');
   assert.ok(stageCss.includes('.magic-stage-order-bubbles'), '.magic-stage-order-bubbles 규칙');
-  assert.ok(stageCss.includes('40dvh'), '스테이지 높이 40dvh 연동');
+  assert.ok(stageCss.includes('clamp(168px, 32dvh, 280px)'), '스테이지 높이 clamp(168px, 32dvh, 280px) 연동');
+  assert.ok(stageCss.includes('clamp(150px, 28dvh, 210px)'), '소형 높이 스테이지 clamp(150px, 28dvh, 210px) 연동');
   assert.ok(stageCss.includes('height: var(--magic-stage-h'), '주문 ready 전환 시 높이 흔들림 없는 고정 height 사용');
   assert.ok(stageCss.includes('height: 60px'), '주문 말풍선 카드 고정 높이');
   assert.ok(stageCss.includes('max-height: 740px'), '소형 폰 한 화면 수납 미디어 쿼리');

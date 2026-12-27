@@ -176,13 +176,13 @@ export function renderMergeView(ctx) {
         <div id="magicStageMount" class="magic-stage-mount" aria-hidden="true">
           <div class="magic-stage-fallback">
             <div class="msf-moon" aria-hidden="true"></div>
-            <img src="./assets/roam/prop-tree.webp" alt="" class="msf-tree msf-tree-l" draggable="false" />
-            <img src="./assets/roam/prop-tree.webp" alt="" class="msf-tree msf-tree-r" draggable="false" />
-            <img src="./assets/roam/prop-lantern.webp" alt="" class="msf-lantern msf-lantern-l" draggable="false" />
-            <img src="./assets/roam/prop-lantern.webp" alt="" class="msf-lantern msf-lantern-r" draggable="false" />
-            <img src="./assets/roam/cat-orange-sit.webp" alt="" class="msf-cat msf-cat-l" draggable="false" />
-            <img src="./assets/roam/cat-cream-sit.webp" alt="" class="msf-cat msf-cat-r" draggable="false" />
-            <img src="./assets/roam/prop-pot.webp" alt="" class="msf-pot" draggable="false" />
+            <img src="./assets/roam/prop-tree.svg" alt="" class="msf-tree msf-tree-l" draggable="false" onerror="this.style.display='none'" />
+            <img src="./assets/roam/prop-tree.svg" alt="" class="msf-tree msf-tree-r" draggable="false" onerror="this.style.display='none'" />
+            <img src="./assets/roam/prop-lantern.svg" alt="" class="msf-lantern msf-lantern-l" draggable="false" onerror="this.style.display='none'" />
+            <img src="./assets/roam/prop-lantern.svg" alt="" class="msf-lantern msf-lantern-r" draggable="false" onerror="this.style.display='none'" />
+            <img src="./assets/roam/cat-orange-sit.svg" alt="" class="msf-cat msf-cat-l" draggable="false" onerror="this.style.display='none'" />
+            <img src="./assets/roam/cat-cream-sit.svg" alt="" class="msf-cat msf-cat-r" draggable="false" onerror="this.style.display='none'" />
+            <img src="./assets/roam/prop-pot.svg" alt="" class="msf-pot" draggable="false" onerror="this.style.display='none'" />
           </div>
         </div>
         <div class="magic-stage-order-bubbles orders-strip" role="region" aria-label="주문 말풍선">

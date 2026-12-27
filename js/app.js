@@ -127,7 +127,7 @@ import { ribbonTitle } from './viewChrome.js';
 import { nicon, niconForEmoji, iconText, hasNicon, hasEmojiIconText, iconTextHtml } from './icons.js';
 
 // ===== 앱 버전 · 패치 노트 (새 버전 배포 시 APP_VERSION과 sw.js CACHE_NAME을 함께 올려요) =====
-const APP_VERSION = 'v133';
+const APP_VERSION = 'v134';
 const APP_VERSION_STORAGE_KEY = 'nyang_seen_version';
 const NEWS_DATE_STORAGE_KEY = 'nyang_last_news_date';
 const GUESTBOOK_NICK_KEY = 'nyang_guestbook_nick_v1';
@@ -444,10 +444,14 @@ function applyWorldCamera() {
   const inv = 1 / WORLD_RENDER_SCALE;
   canvasEl.style.transformOrigin = '0 0';
   canvasEl.style.transform = `translate(${(tx * inv).toFixed(2)}px, ${(ty * inv).toFixed(2)}px) scale(${(worldCam.scale * inv).toFixed(5)})`;
-  // v126: 잠긴 존 카드 역스케일 — 최소 배율에서도 본문 글자가 11 CSS px 이상 읽히도록
-  // (월드 좌표 0.62배 기준 → 카드가 화면에서 가로 217px 안팎으로 유지, 과확대 상한 4.5배)
-  // + 카드가 화면 밖으로 잘리지 않게 화면 안으로 밀어 넣는다(--lock-shift-x / --lock-shift-y).
-  const lockScale = Math.max(1, Math.min(4.5, 0.62 / Math.max(0.05, worldCam.scale)));
+  // 잠긴 존 카드 역스케일 — 저배율(줌아웃)에서는 컴팩트하게(가로 ~168px, 버튼 탭 가능),
+  // 줌인/기본 배율에서도 화면 가로 최대 240px 이하로 제한하고 화면 밖으로 잘리지 않게 밀어 넣는다(--lock-shift-x / --lock-shift-y).
+  const LOCK_CARD_BASE_W = 350;
+  const camScale = Math.max(0.05, worldCam.scale);
+  const maxCardScreenW = Math.min(240, Math.round(vw * 0.56));
+  const minCardScreenW = Math.min(maxCardScreenW, 168);
+  const targetCardScreenW = Math.max(minCardScreenW, Math.min(maxCardScreenW, LOCK_CARD_BASE_W * camScale));
+  const lockScale = Math.max(0.35, Math.min(4.2, targetCardScreenW / (LOCK_CARD_BASE_W * camScale)));
   let lockShiftX = 0;
   let lockShiftY = 0;
   const nextLocked = getNextLockedZone(app.state);
@@ -461,8 +465,8 @@ function applyWorldCamera() {
       : nextLocked.y + nextLocked.height / 2;
     const sx = vw / 2 + (cx - worldCam.x) * worldCam.scale;
     const sy = vh / 2 + (cy - worldCam.y) * worldCam.scale;
-    const halfW = 175 * lockScale * worldCam.scale;
-    const halfH = 150 * lockScale * worldCam.scale;
+    const halfW = (LOCK_CARD_BASE_W * 0.5) * lockScale * worldCam.scale;
+    const halfH = 128 * lockScale * worldCam.scale;
     const mx = 10;
     const topSafe = 78;
     const bottomSafe = 84;

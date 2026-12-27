@@ -8,6 +8,8 @@ import {
   CATS, SNACKS, getCatDisplayName, formatNum
 } from '../data.js';
 import { icon } from '../art/icons.js';
+// v127: '고양이와 스프' 감성 커스텀 일러스트 아이콘 세트 (OS 이모지 대체)
+import { nicon, niconForEmoji, iconText } from '../icons.js';
 import { getKstDateKey, getMsUntilKstMidnight, formatHms } from '../limitedShop.js';
 import {
   ASMR_MODES, sanitizeAsmrMode, getAsmrModeMeta, getCurrentAsmrRecommendation,
@@ -23,10 +25,10 @@ function escapeHtml(v) {
     .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
 
-// 고양이 하트 호감도 배지 (♥ Lv.n)
+// 고양이 하트 호감도 배지 (♥ Lv.n) — v127: 커스텀 하트 아이콘
 export function renderAffectionChip(catId, state) {
   const info = getAffectionInfo(state?.catAffection?.[catId] || 0);
-  return `<span class="affection-chip lv-${info.lv}" title="하트 호감도 Lv.${info.lv} · ${info.current}/${info.needed} — 쓰다듬기·간식·오늘의 부탁으로 올려요" aria-label="하트 호감도 Lv.${info.lv}">♥ Lv.${info.lv}</span>`;
+  return `<span class="affection-chip lv-${info.lv}" title="하트 호감도 Lv.${info.lv} · ${info.current}/${info.needed} — 쓰다듬기·간식·오늘의 부탁으로 올려요" aria-label="하트 호감도 Lv.${info.lv}">${nicon('heart')} Lv.${info.lv}</span>`;
 }
 
 // ===== 힐링 ASMR 컨트롤 (설정 탭 · 날씨 안내 팝업 공용) =====
@@ -36,15 +38,15 @@ export function renderAsmrControls(asmrMode = 'off', opts = {}) {
   return `
     <div class="asmr-block ${opts.compact ? 'compact' : ''}" data-asmr-block>
       <div class="asmr-head">
-        <strong>🎧 힐링 ASMR</strong>
-        <span class="asmr-rec-note">${escapeHtml(rec.message)}</span>
+        <strong>${nicon('music')} 힐링 ASMR</strong>
+        <span class="asmr-rec-note">${iconText(escapeHtml(rec.message))}</span>
       </div>
       <div class="asmr-chips" role="group" aria-label="힐링 ASMR 선택">
         ${ASMR_MODES.map(m => {
           const active = cur === m.id;
           const isRec = rec.mode === m.id;
           return `<button type="button" class="asmr-chip ${active ? 'active' : ''} ${isRec ? 'is-rec' : ''}" data-action="set-asmr" data-mode="${m.id}" aria-pressed="${active ? 'true' : 'false'}" title="${escapeHtml(m.desc)}">
-            <span class="asmr-ico" aria-hidden="true">${m.icon}</span>
+            <span class="asmr-ico" aria-hidden="true">${niconForEmoji(m.icon)}</span>
             <span class="asmr-lbl">${m.label}</span>
             ${isRec ? '<span class="asmr-rec-badge">추천</span>' : ''}
           </button>`;
@@ -69,14 +71,14 @@ export function renderSnackPicker(state, targetCatId = 'all') {
         const aff = getAffectionInfo(state.catAffection?.[c.id] || 0);
         return `<button type="button" class="snack-cat-chip ${target === c.id ? 'active' : ''}" data-action="select-snack-cat" data-cat-id="${c.id}" aria-selected="${target === c.id}">
           <span class="scc-name">${escapeHtml(getCatDisplayName(c, state))}</span>
-          <span class="scc-aff">♥${aff.lv}</span>
+          <span class="scc-aff">${nicon('heart')}${aff.lv}</span>
         </button>`;
       }).join('')}
     </div>`;
 
   const note = targetCat
-    ? `<strong>${escapeHtml(targetName)}</strong>의 취향 간식은 <strong class="snt-fav">♥ ${escapeHtml(targetCat.favSnack)}</strong> — EXP ×1.5 · 호감도 ×2!`
-    : '보유 고양이가 좋아하는 간식에는 <strong class="snt-fav">♥ 취향</strong> 표시가 붙어요 (EXP ×1.5 · 호감도 ×2 · 하트 재화는 호감도로 흡수돼요).';
+    ? `<strong>${escapeHtml(targetName)}</strong>의 취향 간식은 <strong class="snt-fav">${nicon('heart')} ${escapeHtml(targetCat.favSnack)}</strong> — EXP ×1.5 · 호감도 ×2!`
+    : `보유 고양이가 좋아하는 간식에는 <strong class="snt-fav">${nicon('heart')} 취향</strong> 표시가 붙어요 (EXP ×1.5 · 호감도 ×2 · 하트 재화는 호감도로 흡수돼요).`;
 
   const grid = `
     <div class="snack-grid">
@@ -86,10 +88,10 @@ export function renderSnackPicker(state, targetCatId = 'all') {
         const isTargetFav = targetCat && isFavSnack(targetCat, sn);
         const rw = targetCat ? getSnackRewardForCat(targetCat, sn) : null;
         let badge = '';
-        if (isTargetFav) badge = `<span class="snack-fav-badge hot">♥ ${escapeHtml(targetName)} 취향!</span>`;
+        if (isTargetFav) badge = `<span class="snack-fav-badge hot">${nicon('heart')} ${escapeHtml(targetName)} 취향!</span>`;
         else if (favCats.length) {
           const names = favCats.slice(0, 2).map(c => escapeHtml(getCatDisplayName(c, state))).join('·');
-          badge = `<span class="snack-fav-badge">♥ ${names}${favCats.length > 2 ? `+${favCats.length - 2}` : ''}</span>`;
+          badge = `<span class="snack-fav-badge">${nicon('heart')} ${names}${favCats.length > 2 ? `+${favCats.length - 2}` : ''}</span>`;
         }
         const desc = isTargetFav
           ? `EXP +${rw.exp} (×1.5) · 호감도 +${rw.affection}`
@@ -97,10 +99,10 @@ export function renderSnackPicker(state, targetCatId = 'all') {
         return `
           <button type="button" class="snack-card ${canAfford ? '' : 'disabled'} ${isTargetFav ? 'is-fav' : ''}" data-action="give-snack" data-snack-id="${sn.id}">
             ${badge}
-            <div class="snack-emoji">${sn.icon}</div>
+            <div class="snack-emoji">${niconForEmoji(sn.icon)}</div>
             <div class="snack-name">${escapeHtml(sn.name)}</div>
             <div class="snack-desc">${desc}</div>
-            <div class="snack-cost">${icon('paw')} ${formatNum(sn.cost)}</div>
+            <div class="snack-cost">${nicon('paw')} ${formatNum(sn.cost)}</div>
           </button>`;
       }).join('')}
     </div>`;
@@ -126,18 +128,18 @@ export function renderDailyFavCard(state, opts = {}) {
   const leftMs = getMsUntilKstMidnight();
   return `
     <div class="cozy-fav-card ${req.completed ? 'is-done' : ''}" data-daily-fav-card>
-      <div class="cfc-ico" aria-hidden="true">${req.completed ? '💌' : '🐾'}</div>
+      <div class="cfc-ico" aria-hidden="true">${req.completed ? nicon('mail') : nicon('paw')}</div>
       <div class="cfc-body">
         <div class="cfc-top">
           <strong>오늘의 부탁</strong>
-          <span class="cfc-cat">${escapeHtml(name)} · ♥ Lv.${aff.lv}</span>
+          <span class="cfc-cat">${escapeHtml(name)} · ${nicon('heart')} Lv.${aff.lv}</span>
         </div>
         <p class="cfc-ask">${req.completed
           ? `<strong>${escapeHtml(name)}</strong>: “${escapeHtml(lines.thanks)}”`
           : `<strong>${escapeHtml(name)}</strong>: “${escapeHtml(lines.ask)}”`}</p>
         <div class="cfc-reward">${req.completed
-          ? `오늘의 부탁 완료 ✓ · <span class="cfc-left">새 부탁까지 ${formatHms(leftMs)}</span>`
-          : `부탁 간식 <strong class="snt-fav">♥ ${escapeHtml(req.snackName)}</strong> · ★${DAILY_FAV_REWARD.stars} · 🐾${formatNum(DAILY_FAV_REWARD.jelly)} · 호감도 +${DAILY_FAV_REWARD.affection}`}</div>
+          ? `오늘의 부탁 완료 ${nicon('check')} · <span class="cfc-left">새 부탁까지 ${formatHms(leftMs)}</span>`
+          : `부탁 간식 <strong class="snt-fav">${nicon('heart')} ${escapeHtml(req.snackName)}</strong> · ${nicon('star')}${DAILY_FAV_REWARD.stars} · ${nicon('paw')}${formatNum(DAILY_FAV_REWARD.jelly)} · 호감도 +${DAILY_FAV_REWARD.affection}`}</div>
       </div>
       ${req.completed ? '' : `<button type="button" class="mini-btn warm cfc-btn" data-action="open-fav-request" data-cat-id="${cat.id}">간식 주기</button>`}
     </div>
@@ -163,7 +165,7 @@ export function renderWeatherGuideModal(state, opts = {}) {
     <div class="modal-backdrop" data-modal-backdrop="true">
       <div class="modal-card modal-pop cozy-weather-modal">
         <div class="modal-top-badge">오늘의 날씨 보너스</div>
-        <div class="modal-hero">${bonus.icon}</div>
+        <div class="modal-hero">${niconForEmoji(bonus.icon)}</div>
         <h3>${escapeHtml(bonus.label)}</h3>
         <p class="modal-desc cozy-weather-desc">${escapeHtml(bonus.tip)}</p>
         <div class="cozy-weather-now">지금 하늘 <strong>${escapeHtml(liveLabel)}</strong> · 실제 날씨 기준으로 적용돼요</div>
@@ -171,19 +173,19 @@ export function renderWeatherGuideModal(state, opts = {}) {
         ${renderAsmrControls(asmrMode, { rec, compact: true })}
 
         <div class="weather-guest-card ${guestClaimed ? 'is-done' : ''}">
-          <div class="wgc-ico" aria-hidden="true">${guest.icon}</div>
+          <div class="wgc-ico" aria-hidden="true">${niconForEmoji(guest.icon)}</div>
           <div class="wgc-body">
             <div class="wgc-title"><strong>오늘의 날씨 손님 · ${escapeHtml(guest.title)}</strong>${guestCat ? `<small>${escapeHtml(guestCatName)}</small>` : ''}</div>
             <p class="wgc-msg">${escapeHtml(guestClaimed ? guest.thanks : guest.greet)}</p>
             <div class="wgc-reward">${guestClaimed
-              ? '오늘의 날씨 손님은 이미 만났어요 ✓ 내일 자정에 새 손님이 와요'
-              : `선물 ★${guest.rewards.stars} · 🐾${formatNum(guest.rewards.jelly)} · 호감도 +${guest.rewards.hearts}${guestCat && (state.ownedCats || []).includes(guest.catId) ? ` · ${escapeHtml(guestCatName)} 호감도 +${guest.affection}` : ''}`}</div>
+              ? `오늘의 날씨 손님은 이미 만났어요 ${nicon('check')} 내일 자정에 새 손님이 와요`
+              : `선물 ${nicon('star')}${guest.rewards.stars} · ${nicon('paw')}${formatNum(guest.rewards.jelly)} · 호감도 +${guest.rewards.hearts}${guestCat && (state.ownedCats || []).includes(guest.catId) ? ` · ${escapeHtml(guestCatName)} 호감도 +${guest.affection}` : ''}`}</div>
           </div>
           ${guestClaimed ? '' : `<button type="button" class="modal-primary-btn wgc-btn" data-action="claim-weather-guest">선물 받기</button>`}
         </div>
 
         <div class="cozy-bonus-grid" aria-label="날씨별 보너스">
-          ${allBonuses.map(b => `<span class="cozy-bonus-item ${b.key === bonus.key ? 'active' : ''}">${b.icon} ${escapeHtml(b.short)}</span>`).join('')}
+          ${allBonuses.map(b => `<span class="cozy-bonus-item ${b.key === bonus.key ? 'active' : ''}">${niconForEmoji(b.icon)} ${escapeHtml(b.short)}</span>`).join('')}
         </div>
 
         ${renderDailyFavMiniRow(state)}
@@ -203,8 +205,8 @@ function renderDailyFavMiniRow(state) {
   const { req, cat } = info;
   const name = getCatDisplayName(cat, state);
   return `<button type="button" class="cozy-fav-mini ${req.completed ? 'is-done' : ''}" data-action="${req.completed ? 'close-modal' : 'open-fav-request'}" data-cat-id="${cat.id}">
-    <span class="cfm-ico" aria-hidden="true">${req.completed ? '💌' : '🐾'}</span>
-    <span class="cfm-txt"><strong>오늘의 부탁</strong> · ${escapeHtml(name)} → ${req.completed ? '완료 ✓' : `♥ ${escapeHtml(req.snackName)}`}</span>
+    <span class="cfm-ico" aria-hidden="true">${req.completed ? nicon('mail') : nicon('paw')}</span>
+    <span class="cfm-txt"><strong>오늘의 부탁</strong> · ${escapeHtml(name)} → ${req.completed ? `완료 ${nicon('check')}` : `${nicon('heart')} ${escapeHtml(req.snackName)}`}</span>
     <span class="cfm-arrow" aria-hidden="true">${req.completed ? '' : '›'}</span>
   </button>`;
 }
@@ -213,7 +215,7 @@ function renderDailyFavMiniRow(state) {
 export function renderAffectionMeter(catId, state) {
   const info = getAffectionInfo(state?.catAffection?.[catId] || 0);
   return `<span class="affection-meter" title="하트 호감도 Lv.${info.lv}${info.max ? ' (최고 단계)' : ` · ${info.current}/${info.needed}`}">
-    <span class="affection-chip lv-${info.lv}">♥ Lv.${info.lv}</span>
+    <span class="affection-chip lv-${info.lv}">${nicon('heart')} Lv.${info.lv}</span>
     <span class="aff-bar"><span style="width:${info.pct}%"></span></span>
   </span>`;
 }

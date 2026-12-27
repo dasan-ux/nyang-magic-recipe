@@ -9,6 +9,8 @@
 // 월드 전체 innerHTML은 다시 그리지 않는다. CSS mask / will-change 없음.
 
 import { isZoneUnlocked } from './zones.js';
+// v127: '고양이와 스프' 감성 커스텀 일러스트 아이콘 세트 (OS 이모지 대체)
+import { nicon, niconForEmoji, iconText } from './icons.js';
 // v109: 깜짝 이벤트 참여 보상 → 보유 고양이 하트 호감도 +3
 import { addAffectionToOwned, absorbHearts } from './cozyLife.js';
 import { getCodexItem, getCodexItems, recordCodexItem } from './zoneCodex.js';
@@ -599,10 +601,10 @@ export function renderZoneEventChip(state, zoneId, now = Date.now()) {
   const tpl = ev.template;
   const meta = EVENT_ZONE_META[zoneId] || { icon: '🎪', label: zoneId };
   return `<button type="button" class="zone-event-chip zeum-theme-${zoneId}" data-action="open-zone-event" data-zone="${zoneId}" data-event-id="${escapeHtml(ev.id)}" aria-label="${escapeHtml(meta.label)} 깜짝 이벤트 참여 열기">
-      <span class="zec-spark" aria-hidden="true">✨</span>
+      <span class="zec-spark" aria-hidden="true">${nicon('sparkle')}</span>
       <span class="zec-text">
         <strong>이벤트 참여</strong>
-        <small>${escapeHtml(tpl.icon)} ${escapeHtml(tpl.short)}</small>
+        <small>${niconForEmoji(tpl.icon)} ${escapeHtml(tpl.short)}</small>
       </span>
       <span class="zec-time" data-event-ends="${ev.endsAt}">${formatEventRemaining(ev.endsAt - now)}</span>
     </button>`;
@@ -615,8 +617,8 @@ export function renderVillageEventBanner(state, now = Date.now()) {
   const tpl = ev.template;
   const meta = EVENT_ZONE_META[ev.zoneId] || { icon: '🎪', label: ev.zoneId };
   return `<button type="button" class="wm-event-banner zeum-theme-${ev.zoneId}" data-action="zone-event-banner" data-zone="${ev.zoneId}" aria-label="${escapeHtml(meta.label)} 깜짝 이벤트로 이동">
-      <span class="wm-eb-ico" aria-hidden="true">${tpl.icon}</span>
-      <strong class="wm-eb-main">${meta.icon} ${meta.label} 깜짝 이벤트</strong>
+      <span class="wm-eb-ico" aria-hidden="true">${niconForEmoji(tpl.icon)}</span>
+      <strong class="wm-eb-main">${niconForEmoji(meta.icon)} ${meta.label} 깜짝 이벤트</strong>
       <span class="wm-eb-sub">${escapeHtml(tpl.title)}</span>
       <span class="wm-eb-time" data-event-ends="${ev.endsAt}">${formatEventRemaining(ev.endsAt - now)}</span>
       <span class="wm-eb-go" aria-hidden="true">›</span>
@@ -632,14 +634,14 @@ function renderEventResultView(state, result, now) {
   return `
     <div class="zeum-body is-result">
       <div class="zeum-burst" aria-hidden="true"><span>✦</span><span>✨</span><span>★</span><span>✨</span><span>✦</span></div>
-      <div class="zeum-result-hero" aria-hidden="true">${tpl.icon}</div>
-      <span class="zeum-result-badge">✨ 이벤트 참여 완료!</span>
+      <div class="zeum-result-hero" aria-hidden="true">${niconForEmoji(tpl.icon)}</div>
+      <span class="zeum-result-badge">${nicon('sparkle')} 이벤트 참여 완료!</span>
       <h4 class="zeum-result-title">${escapeHtml(tpl.title)}</h4>
       <div class="zeum-result-pills">
-        ${rewards.map(r => `<span class="zeum-pill type-${r.type}">${escapeHtml(r.text)}</span>`).join('')}
+        ${rewards.map(r => `<span class="zeum-pill type-${r.type}">${iconText(escapeHtml(r.text))}</span>`).join('')}
       </div>
-      ${newCodex.length ? `<div class="zeum-codex-new">📖 도감 신규 등록! ${newCodex.map(i => `${i.icon} ${escapeHtml(i.name)}`).join(' · ')}</div>` : ''}
-      <p class="zeum-result-note">${meta.icon} ${escapeHtml(meta.label)} 돌발 이벤트 누적 참여 <strong>${result.historyCount}회</strong>${nextText ? ` · 다음 이벤트까지 약 ${nextText}` : ''}</p>
+      ${newCodex.length ? `<div class="zeum-codex-new">${nicon('book')} 도감 신규 등록! ${newCodex.map(i => `${niconForEmoji(i.icon)} ${escapeHtml(i.name)}`).join(' · ')}</div>` : ''}
+      <p class="zeum-result-note">${niconForEmoji(meta.icon)} ${escapeHtml(meta.label)} 돌발 이벤트 누적 참여 <strong>${result.historyCount}회</strong>${nextText ? ` · 다음 이벤트까지 약 ${nextText}` : ''}</p>
       <button type="button" class="zeum-cta" data-action="close-modal">마을로 돌아가기</button>
     </div>`;
 }
@@ -658,13 +660,13 @@ export function renderZoneEventModal(state, modal = {}, ctx = {}) {
       <div class="modal-card modal-pop zone-event-modal is-result zeum-theme-${zoneId}" role="dialog" aria-label="${escapeHtml(tpl.title)} 참여 완료">
         <div class="zeum-head">
           <div class="zeum-head-title">
-            <span class="zeum-head-ico" aria-hidden="true">${tpl.icon}</span>
+            <span class="zeum-head-ico" aria-hidden="true">${niconForEmoji(tpl.icon)}</span>
             <div>
-              <span class="zeum-badge">${meta.icon} ${escapeHtml(meta.label)} · 돌발 깜짝 이벤트</span>
+              <span class="zeum-badge">${niconForEmoji(meta.icon)} ${escapeHtml(meta.label)} · 돌발 깜짝 이벤트</span>
               <h3>${escapeHtml(tpl.title)}</h3>
             </div>
           </div>
-          <button type="button" class="icon-close-btn" data-action="close-modal" aria-label="닫기">✕</button>
+          <button type="button" class="icon-close-btn" data-action="close-modal" aria-label="닫기">${nicon('close')}</button>
         </div>
         ${renderEventResultView(state, result, now)}
       </div>
@@ -678,16 +680,16 @@ export function renderZoneEventModal(state, modal = {}, ctx = {}) {
       <div class="modal-card modal-pop zone-event-modal is-ended zeum-theme-${zoneId}" role="dialog" aria-label="깜짝 이벤트 종료">
         <div class="zeum-head">
           <div class="zeum-head-title">
-            <span class="zeum-head-ico" aria-hidden="true">🎐</span>
+            <span class="zeum-head-ico" aria-hidden="true">${nicon('cloud')}</span>
             <div>
               <span class="zeum-badge">돌발 깜짝 이벤트</span>
               <h3>이벤트가 막을 내렸어요</h3>
             </div>
           </div>
-          <button type="button" class="icon-close-btn" data-action="close-modal" aria-label="닫기">✕</button>
+          <button type="button" class="icon-close-btn" data-action="close-modal" aria-label="닫기">${nicon('close')}</button>
         </div>
         <div class="zeum-body is-ended">
-          <div class="zeum-result-hero" aria-hidden="true">🎐</div>
+          <div class="zeum-result-hero" aria-hidden="true">${nicon('cloud')}</div>
           <p class="zeum-desc">아쉽지만 이번 깜짝 이벤트는 끝났어요. 3~5분 뒤 새로운 깜짝 이벤트가 다시 찾아올 거예요!</p>
           <button type="button" class="zeum-cta" data-action="close-modal">확인</button>
         </div>
@@ -703,26 +705,26 @@ export function renderZoneEventModal(state, modal = {}, ctx = {}) {
       <div class="modal-card modal-pop zone-event-modal zeum-theme-${ev.zoneId}" role="dialog" aria-label="${escapeHtml(eTpl.title)}">
         <div class="zeum-head">
           <div class="zeum-head-title">
-            <span class="zeum-head-ico" aria-hidden="true">${eTpl.icon}</span>
+            <span class="zeum-head-ico" aria-hidden="true">${niconForEmoji(eTpl.icon)}</span>
             <div>
-              <span class="zeum-badge">${eMeta.icon} ${escapeHtml(eMeta.label)} · 돌발 깜짝 이벤트</span>
+              <span class="zeum-badge">${niconForEmoji(eMeta.icon)} ${escapeHtml(eMeta.label)} · 돌발 깜짝 이벤트</span>
               <h3>${escapeHtml(eTpl.title)}</h3>
             </div>
           </div>
-          <button type="button" class="icon-close-btn" data-action="close-modal" aria-label="닫기">✕</button>
+          <button type="button" class="icon-close-btn" data-action="close-modal" aria-label="닫기">${nicon('close')}</button>
         </div>
         <div class="zeum-body">
           <div class="zeum-hero-wrap" aria-hidden="true">
             <span class="zeum-hero-ring"></span>
-            <span class="zeum-hero-ico">${eTpl.icon}</span>
+            <span class="zeum-hero-ico">${niconForEmoji(eTpl.icon)}</span>
           </div>
-          <div class="zeum-timer"><span>⏳ 남은 시간</span><strong data-event-ends="${ev.endsAt}">${formatEventRemaining(ev.endsAt - now)}</strong></div>
+          <div class="zeum-timer"><span>${nicon('hourglass')} 남은 시간</span><strong data-event-ends="${ev.endsAt}">${formatEventRemaining(ev.endsAt - now)}</strong></div>
           <p class="zeum-desc">${escapeHtml(eTpl.desc)}</p>
           <div class="zeum-rewards">
-            <div class="zeum-rewards-title">🎁 참여 보상</div>
-            <ul>${items.map(it => `<li><span class="zeum-rw-ico" aria-hidden="true">${it.icon}</span><span>${escapeHtml(it.label)}</span></li>`).join('')}</ul>
+            <div class="zeum-rewards-title">${nicon('gift')} 참여 보상</div>
+            <ul>${items.map(it => `<li><span class="zeum-rw-ico" aria-hidden="true">${niconForEmoji(it.icon)}</span><span>${iconText(escapeHtml(it.label))}</span></li>`).join('')}</ul>
           </div>
-          <button type="button" class="zeum-cta" data-action="claim-zone-event" data-event-id="${escapeHtml(ev.id)}">✨ ${escapeHtml(eTpl.cta)}</button>
+          <button type="button" class="zeum-cta" data-action="claim-zone-event" data-event-id="${escapeHtml(ev.id)}">${nicon('sparkle')} ${escapeHtml(eTpl.cta)}</button>
           <button type="button" class="zeum-later" data-action="close-modal">나중에 참여할게요</button>
         </div>
       </div>

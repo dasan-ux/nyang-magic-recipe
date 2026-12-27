@@ -16060,3 +16060,81 @@ button, [role="button"],
 /* 12) HUD 온도 폴백 — 온도 미수신 시 도 기호만 남기지 않고 숨김 */
 .world-dt-widget .dtw-wtemp[hidden],
 .world-dt-widget .dtw-wtemp.is-empty { display: none; }
+
+/* ==========================================================================
+   v127: '고양이와 스프' 감성 — 낮 존 배경 색온도 통일 + 커스텀 일러스트 아이콘 세트
+   ========================================================================== */
+
+/* 1) 낮 시간대 배경 전환 — 아침·오후(.period-morning/.period-afternoon)는 낮 전용 자산
+      (data-period-kind="day"), 노을·밤(.period-sunset/.period-night)은 기존 황혼 자산
+      (data-period-kind="dusk")을 JS가 고르고, 시간대를 바꾸면 opacity로 부드럽게 전환한다. */
+.world-backdrop-img,
+.village-bg-img,
+.zone-bg-img {
+  transition: opacity 0.45s ease;
+}
+.world-viewport.period-morning .zone-bg-img[data-period-kind="dusk"],
+.world-viewport.period-afternoon .zone-bg-img[data-period-kind="dusk"],
+.world-viewport.period-sunset .zone-bg-img[data-period-kind="day"],
+.world-viewport.period-night .zone-bg-img[data-period-kind="day"],
+.world-viewport.period-morning .world-backdrop-img[data-period-kind="dusk"],
+.world-viewport.period-afternoon .world-backdrop-img[data-period-kind="dusk"],
+.world-viewport.period-sunset .world-backdrop-img[data-period-kind="day"],
+.world-viewport.period-night .world-backdrop-img[data-period-kind="day"],
+.world-viewport.period-morning .village-bg-img[data-period-kind="dusk"],
+.world-viewport.period-afternoon .village-bg-img[data-period-kind="dusk"],
+.world-viewport.period-sunset .village-bg-img[data-period-kind="day"],
+.world-viewport.period-night .village-bg-img[data-period-kind="day"] {
+  opacity: 0;
+  visibility: hidden;
+}
+.is-period-fade {
+  animation: periodBgFadeIn 0.55s ease both;
+}
+@keyframes periodBgFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .world-backdrop-img,
+  .village-bg-img,
+  .zone-bg-img { transition: none; }
+  .is-period-fade { animation: none; }
+}
+
+/* 2) 커스텀 일러스트 아이콘 세트 기본 규격 (js/icons.js — 에스프레소 외곽선 + 따뜻한 채움) */
+.nyang-ico {
+  display: inline-block;
+  width: 1.18em;
+  height: 1.18em;
+  vertical-align: -0.22em;
+  flex-shrink: 0;
+  pointer-events: none;
+  overflow: visible;
+}
+.nyang-ico--hero {
+  width: 64px;
+  height: 64px;
+  vertical-align: middle;
+}
+
+/* 3) 컨텍스트별 커스텀 아이콘 크기 — 기존 이모지/라인 아이콘 자리에 맞춘 기본 크기 */
+.curr-pill .curr-ico .nyang-ico { width: 15px; height: 15px; vertical-align: middle; }
+.hud-icon-btn .hud-quest-ico { display: inline-flex; align-items: center; justify-content: center; }
+.hud-icon-btn .nyang-ico { width: 21px; height: 21px; vertical-align: middle; }
+.world-dt-widget .dtw-wicon .nyang-ico { width: 15px; height: 15px; vertical-align: -0.25em; }
+.cam-ctrl-btn .nyang-ico { width: 20px; height: 20px; }
+.zone-dock-btn .zone-dock-ico .zone-dock-art { display: flex; align-items: center; justify-content: center; }
+.zone-dock-btn .zone-dock-ico .zone-dock-art .nyang-ico {
+  width: 27px; height: 27px; display: block; vertical-align: middle;
+  filter: drop-shadow(0 1px 2px rgba(16, 10, 6, 0.5));
+}
+.zone-dock-btn .zone-tab-lock .nyang-ico { width: 13px; height: 13px; display: block; }
+.sw-update-banner .nyang-ico { width: 15px; height: 15px; }
+@media (max-width: 520px) {
+  .curr-pill .curr-ico .nyang-ico { width: 13px; height: 13px; }
+  .zone-dock-btn .zone-dock-ico .zone-dock-art .nyang-ico { width: 24px; height: 24px; }
+}
+@media (max-width: 380px) {
+  .zone-dock-btn .zone-dock-ico .zone-dock-art .nyang-ico { width: 21px; height: 21px; }
+}

@@ -11,6 +11,8 @@
 
 import { getKstDateKey } from './limitedShop.js';
 import { icon } from './art/icons.js';
+// v127: '고양이와 스프' 감성 커스텀 일러스트 아이콘 세트 (OS 이모지 대체)
+import { nicon, niconForEmoji, iconText } from './icons.js';
 // v109: 날씨 보너스(눈→별 +15% · 비→젤리 +15%)와 하트 호감도 상승
 import { getWeatherStarMultiplier, getWeatherJellyMultiplier, addAffectionToOwned } from './cozyLife.js';
 // v110: 존 대표 시설 강화 보너스(실험실 물약 버프 · 캠핑장 간식 · 노래방 응원 · 게임존 뽑기 보상 +4%/Lv)
@@ -1047,7 +1049,7 @@ export function renderActiveBuffChipsInner(state, now = Date.now()) {
       ? `수익 +${Math.round(((Number(b.mult) || 1) - 1) * 100)}%`
       : buffValueLabel(b);
     return `<span class="wm-buff-chip za-buff-${b.kind}" data-buff-id="${b.id}" data-buff-ends="${b.endsAt}" title="${b.name}">
-      <span class="wm-buff-ico" aria-hidden="true">${b.icon || def.icon || '✨'}</span>
+      <span class="wm-buff-ico" aria-hidden="true">${niconForEmoji(b.icon || def.icon || '✨')}</span>
       <span class="wm-buff-name">${b.name}</span>
       <span class="wm-buff-val">${val}</span>
       <span class="wm-buff-time" data-buff-time>${formatBuffRemaining(b.endsAt - now)}</span>
@@ -1065,9 +1067,9 @@ function renderActiveBuffsMini(state, now) {
   const buffs = getActiveBuffs(state, now);
   if (!buffs.length) return '';
   return `<div class="za-active-buffs">
-    <span class="za-active-label">⏳ 적용 중</span>
+    <span class="za-active-label">${nicon('hourglass')} 적용 중</span>
     ${buffs.map(b => `<span class="za-buff-pill za-buff-${b.kind}" data-buff-ends="${b.endsAt}">
-      <span>${b.icon}</span><strong>${b.name}</strong>
+      <span>${niconForEmoji(b.icon)}</span><strong>${b.name}</strong>
       <em>${b.id === 'karaoke_support' ? `수익 +${Math.round(((Number(b.mult) || 1) - 1) * 100)}%` : buffValueLabel(b)}</em>
       <span class="za-buff-time" data-buff-time>${formatBuffRemaining(b.endsAt - now)}</span>
     </span>`).join('')}
@@ -1076,14 +1078,14 @@ function renderActiveBuffsMini(state, now) {
 
 function renderCost(costJelly, costStars) {
   const parts = [];
-  if (costJelly > 0) parts.push(`<span class="za-cost-jelly">🐾 ${fmtNum(costJelly)}</span>`);
-  if (costStars > 0) parts.push(`<span class="za-cost-star">★ ${fmtNum(costStars)}</span>`);
+  if (costJelly > 0) parts.push(`<span class="za-cost-jelly">${nicon('paw')} ${fmtNum(costJelly)}</span>`);
+  if (costStars > 0) parts.push(`<span class="za-cost-star">${nicon('star')} ${fmtNum(costStars)}</span>`);
   return parts.join(' <i>·</i> ');
 }
 
 function renderCodexRegisterLine(newCodex) {
   if (!Array.isArray(newCodex) || !newCodex.length) return '';
-  return `<span class="za-flash-codex">📖 도감 신규 등록! ${newCodex.map(i => `${i.icon} ${i.name}`).join(' · ')}</span>`;
+  return `<span class="za-flash-codex">${nicon('book')} 도감 신규 등록! ${newCodex.map(i => `${niconForEmoji(i.icon)} ${i.name}`).join(' · ')}</span>`;
 }
 
 function renderResultFlash(res) {
@@ -1091,10 +1093,10 @@ function renderResultFlash(res) {
     ? `<button type="button" class="za-flash-btn" data-action="za-use-potion" data-potion-id="${res.potionId}">지금 사용</button>`
     : '';
   return `<div class="za-flash ${res.tone || 'good'}${Array.isArray(res.codexNew) && res.codexNew.length ? ' has-codex' : ''}">
-    <span class="za-flash-ico" aria-hidden="true">${res.icon || '✨'}</span>
+    <span class="za-flash-ico" aria-hidden="true">${niconForEmoji(res.icon || '✨')}</span>
     <div class="za-flash-text"><strong>${res.title}</strong><small>${res.sub || ''}</small>${renderCodexRegisterLine(res.codexNew)}</div>
     ${useBtn}
-    <button type="button" class="za-flash-close" data-action="za-dismiss-result" aria-label="결과 닫기">✕</button>
+    <button type="button" class="za-flash-close" data-action="za-dismiss-result" aria-label="결과 닫기">${nicon('close')}</button>
   </div>`;
 }
 
@@ -1111,22 +1113,22 @@ function renderLabBody(state, ui, ctx) {
     const active = !!p.buffId && activeIds.has(p.buffId);
     const capReached = owned >= POTION_INVENTORY_CAP;
     const canAfford = (state.jelly || 0) >= p.costJelly && (state.stars || 0) >= p.costStars;
-    let craftLabel = '🧪 제조';
+    let craftLabel = `${nicon('flask')} 제조`;
     let craftDisabled = false;
     if (capReached) { craftLabel = '보관 가득'; craftDisabled = true; }
-    else if (cdRemain > 0) { craftLabel = `🧪 조제 중 ${Math.ceil(cdRemain / 1000)}s`; craftDisabled = true; }
+    else if (cdRemain > 0) { craftLabel = `${nicon('flask')} 조제 중 ${Math.ceil(cdRemain / 1000)}s`; craftDisabled = true; }
     else if (!canAfford) { craftLabel = '재료 부족'; craftDisabled = true; }
     const useDisabled = owned <= 0 || active;
     const useLabel = active ? '적용 중' : '사용';
     const cdAttrs = (!capReached && cdRemain > 0)
-      ? ` data-za-cd-until="${z.cooldowns.labCraftUntil}" data-za-cd-prefix="🧪 조제 중" data-za-cd-suffix="s"`
+      ? ` data-za-cd-until="${z.cooldowns.labCraftUntil}" data-za-cd-prefix="조제 중" data-za-cd-suffix="s"`
       : '';
     return `<div class="za-card za-potion-card ${owned > 0 ? 'has-item' : ''}">
-      <div class="za-card-ico">${p.icon}</div>
+      <div class="za-card-ico">${niconForEmoji(p.icon)}</div>
       <div class="za-card-main">
         <div class="za-card-title"><strong>${p.name}</strong><span class="za-count">보유 ×${owned}/${POTION_INVENTORY_CAP}</span></div>
         <p class="za-card-desc">${p.desc}</p>
-        <div class="za-card-meta"><span class="za-effect">${p.short}</span><span class="za-cost">${renderCost(p.costJelly, p.costStars)}</span></div>
+        <div class="za-card-meta"><span class="za-effect">${iconText(p.short)}</span><span class="za-cost">${renderCost(p.costJelly, p.costStars)}</span></div>
       </div>
       <div class="za-card-actions">
         <button type="button" class="za-btn primary ${craftDisabled ? 'disabled' : ''}" data-action="za-craft-potion" data-potion-id="${p.id}" ${craftDisabled ? 'disabled' : ''}${cdAttrs}>${craftLabel}</button>
@@ -1140,7 +1142,7 @@ function renderLabBody(state, ui, ctx) {
     ${renderActiveBuffsMini(state, now)}
     ${flash}
     <div class="za-section-head">
-      <h4>🧪 버프 포션 3종</h4>
+      <h4>${nicon('flask')} 버프 포션 3종</h4>
       <span class="za-hint">조제 쿨타임 ${Math.ceil(LAB_CRAFT_COOLDOWN_MS / 1000)}초 · 보관 최대 ${POTION_INVENTORY_CAP}개</span>
     </div>
     <div class="za-card-list">${cards}</div>
@@ -1164,13 +1166,13 @@ function renderCampBody(state, ui, ctx) {
 
   let fishBtn;
   if (fishing) {
-    fishBtn = `<button type="button" class="za-btn primary big za-fish-btn" data-action="za-fish-tap">✨ 지금 당기기!</button>`;
+    fishBtn = `<button type="button" class="za-btn primary big za-fish-btn" data-action="za-fish-tap">${nicon('sparkle')} 지금 당기기!</button>`;
   } else if (cdRemain > 0) {
-    fishBtn = `<button type="button" class="za-btn primary big disabled" disabled data-za-cd-until="${z.cooldowns.tentFishUntil}" data-za-cd-prefix="🌊 물결 잠잠…" data-za-cd-suffix="초">🌊 물결 잠잠… ${Math.ceil(cdRemain / 1000)}초</button>`;
+    fishBtn = `<button type="button" class="za-btn primary big disabled" disabled data-za-cd-until="${z.cooldowns.tentFishUntil}" data-za-cd-prefix="물결 잠잠…" data-za-cd-suffix="초">${nicon('bubble')} 물결 잠잠… ${Math.ceil(cdRemain / 1000)}초</button>`;
   } else if (energy < FISHING_ENERGY_COST) {
-    fishBtn = `<button type="button" class="za-btn primary big disabled" disabled>⚡ 에너지 부족 (${energy}/${FISHING_ENERGY_COST} 필요)</button>`;
+    fishBtn = `<button type="button" class="za-btn primary big disabled" disabled>${nicon('bolt')} 에너지 부족 (${energy}/${FISHING_ENERGY_COST} 필요)</button>`;
   } else {
-    fishBtn = `<button type="button" class="za-btn primary big" data-action="za-fish-start">🎣 낚싯대 던지기 <small>⚡${FISHING_ENERGY_COST}</small></button>`;
+    fishBtn = `<button type="button" class="za-btn primary big" data-action="za-fish-start">${nicon('fish')} 낚싯대 던지기 <small>${nicon('bolt')}${FISHING_ENERGY_COST}</small></button>`;
   }
 
   const pondHtml = `
@@ -1183,11 +1185,11 @@ function renderCampBody(state, ui, ctx) {
           <span class="za-pond-marker" id="zaFishMarker"></span>
         </div>
         <div class="za-pond-guide">가운데 <strong>반짝 구역</strong>에서 당기면 희귀 물고기 확률 UP!</div>
-      ` : `<div class="za-pond-idle">${cdRemain > 0 ? '🌊 잔잔한 호수… 물고기가 쉬고 있어요' : '🎣 호수에 낚싯대를 던져 보세요!'}</div>`}
+      ` : `<div class="za-pond-idle">${cdRemain > 0 ? `${nicon('bubble')} 잔잔한 호수… 물고기가 쉬고 있어요` : `${nicon('fish')} 호수에 낚싯대를 던져 보세요!`}</div>`}
     </div>`;
 
   const fishInv = `<div class="za-inv-row">
-    ${FISH.map(f => `<span class="za-inv-pill za-fish-${f.rarity}" title="${f.desc}"><span>${f.icon}</span>${f.name} <strong>×${z.ingredients[f.id] || 0}</strong></span>`).join('')}
+    ${FISH.map(f => `<span class="za-inv-pill za-fish-${f.rarity}" title="${f.desc}"><span>${niconForEmoji(f.icon)}</span>${f.name} <strong>×${z.ingredients[f.id] || 0}</strong></span>`).join('')}
   </div>`;
 
   const snackCards = CAMP_SNACKS.map(s => {
@@ -1198,21 +1200,21 @@ function renderCampBody(state, ui, ctx) {
       const f = FISH.find(x => x.id === fishId);
       const have = z.ingredients[fishId] || 0;
       if (have < need) fishOk = false;
-      recipeParts.push(`${f ? f.icon : '🐟'} ${f ? f.name : fishId} ×${need}${have < need ? `(보유 ${have})` : ''}`);
+      recipeParts.push(`${niconForEmoji(f ? f.icon : '🐟')} ${f ? f.name : fishId} ×${need}${have < need ? `(보유 ${have})` : ''}`);
     }
-    if (s.costJelly > 0) recipeParts.push(`🐾 ${fmtNum(s.costJelly)}`);
-    if (s.costStars > 0) recipeParts.push(`★ ${s.costStars}`);
+    if (s.costJelly > 0) recipeParts.push(`${nicon('paw')} ${fmtNum(s.costJelly)}`);
+    if (s.costStars > 0) recipeParts.push(`${nicon('star')} ${s.costStars}`);
     const canCook = fishOk && (state.jelly || 0) >= s.costJelly && (state.stars || 0) >= s.costStars;
     return `<div class="za-card za-snack-card ${owned > 0 ? 'has-item' : ''}">
-      <div class="za-card-ico">${s.icon}</div>
+      <div class="za-card-ico">${niconForEmoji(s.icon)}</div>
       <div class="za-card-main">
         <div class="za-card-title"><strong>${s.name}</strong><span class="za-count">보유 ×${owned}</span></div>
         <p class="za-card-desc">${s.desc}</p>
-        <div class="za-card-meta"><span class="za-effect">${s.short}</span></div>
+        <div class="za-card-meta"><span class="za-effect">${iconText(s.short)}</span></div>
         <div class="za-card-meta"><span class="za-recipe">재료: ${recipeParts.join(' · ')}</span></div>
       </div>
       <div class="za-card-actions">
-        <button type="button" class="za-btn primary ${canCook ? '' : 'disabled'}" data-action="za-cook-snack" data-snack-id="${s.id}" ${canCook ? '' : 'disabled'}>🍳 조리</button>
+        <button type="button" class="za-btn primary ${canCook ? '' : 'disabled'}" data-action="za-cook-snack" data-snack-id="${s.id}" ${canCook ? '' : 'disabled'}>${nicon('stew')} 조리</button>
         <button type="button" class="za-btn outline ${owned > 0 ? '' : 'disabled'}" data-action="za-feed-snack" data-snack-id="${s.id}" ${owned > 0 ? '' : 'disabled'}>냠냠 주기</button>
       </div>
     </div>`;
@@ -1223,14 +1225,14 @@ function renderCampBody(state, ui, ctx) {
     ${renderActiveBuffsMini(state, now)}
     ${flash}
     <div class="za-section-head">
-      <h4>🎣 호수 낚시</h4>
-      <span class="za-hint">⚡${FISHING_ENERGY_COST} 소모 · 쿨타임 ${Math.round(FISHING_COOLDOWN_MS / 1000)}초</span>
+      <h4>${nicon('fish')} 호수 낚시</h4>
+      <span class="za-hint">${nicon('bolt')}${FISHING_ENERGY_COST} 소모 · 쿨타임 ${Math.round(FISHING_COOLDOWN_MS / 1000)}초</span>
     </div>
     ${pondHtml}
     ${fishInv}
     ${fishBtn}
     <div class="za-section-head">
-      <h4>🔥 모닥불 요리 · 냠냠 주기</h4>
+      <h4>${nicon('fire')} 모닥불 요리 · 냠냠 주기</h4>
       <span class="za-hint">일반 간식보다 큰 하트·별·기분 버프!</span>
     </div>
     <div class="za-card-list">${snackCards}</div>
@@ -1249,7 +1251,7 @@ function renderKaraokeGradeTable() {
     ${KARAOKE_GRADES.map(g => `<div class="za-grade-row grade-${g.grade}">
       <span class="za-grade-letter">${g.grade}</span>
       <span class="za-grade-range">${g.minScore}${g.grade === 'S' ? '~' + KARAOKE_NOTE_TIMES.length * 2 : '~' + (KARAOKE_GRADES[KARAOKE_GRADES.indexOf(g) - 1].minScore - 1)}점</span>
-      <span class="za-grade-reward">★ ${g.stars} · 🐾 ${fmtNum(g.jelly)}</span>
+      <span class="za-grade-reward">${nicon('star')} ${g.stars} · ${nicon('paw')} ${fmtNum(g.jelly)}</span>
       <span class="za-grade-buff">수익 +${Math.round((g.buffMult - 1) * 100)}%</span>
     </div>`).join('')}
   </div>`;
@@ -1260,7 +1262,7 @@ function renderKaraokeResult(state, res, now) {
   const g = res.grade;
   const cdRemain = Math.max(0, (z.cooldowns.karaokeUntil || 0) - now);
   const retryAttrs = cdRemain > 0
-    ? ` disabled data-za-cd-until="${z.cooldowns.karaokeUntil}" data-za-cd-prefix="🎤 목 쉬는 시간" data-za-cd-suffix="초"`
+    ? ` disabled data-za-cd-until="${z.cooldowns.karaokeUntil}" data-za-cd-prefix="목 쉬는 시간" data-za-cd-suffix="초"`
     : '';
   return `
     <div class="za-karaoke-result">
@@ -1268,15 +1270,15 @@ function renderKaraokeResult(state, res, now) {
       <div class="za-result-score">${res.score} / ${KARAOKE_NOTE_TIMES.length * 2}점${res.maxCombo >= 3 ? ` · 최대 ${res.maxCombo}콤보` : ''}</div>
       <h4>${g.label}</h4>
       <div class="za-reward-pills">
-        <span class="za-pill star">★ +${fmtNum(res.starsGained)}</span>
-        <span class="za-pill jelly">🐾 +${fmtNum(res.jelly)}</span>
-        <span class="za-pill buff">🎤 응원 버프 · 수익 +${Math.round((g.buffMult - 1) * 100)}% · 10분</span>
+        <span class="za-pill star">${nicon('star')} +${fmtNum(res.starsGained)}</span>
+        <span class="za-pill jelly">${nicon('paw')} +${fmtNum(res.jelly)}</span>
+        <span class="za-pill buff">${nicon('mic')} 응원 버프 · 수익 +${Math.round((g.buffMult - 1) * 100)}% · 10분</span>
       </div>
-      ${res.starMult > 1 ? `<p class="za-note">✨ 별 획득 배율 ×${res.starMult}이 적용됐어요!</p>` : ''}
-      ${Array.isArray(res.newCodex) && res.newCodex.length ? `<div class="za-codex-register">📖 도감 신규 등록! ${res.newCodex.map(i => `${i.icon} ${i.name}`).join(' · ')}</div>` : ''}
+      ${res.starMult > 1 ? `<p class="za-note">${nicon('sparkle')} 별 획득 배율 ×${res.starMult}이 적용됐어요!</p>` : ''}
+      ${Array.isArray(res.newCodex) && res.newCodex.length ? `<div class="za-codex-register">${nicon('book')} 도감 신규 등록! ${res.newCodex.map(i => `${niconForEmoji(i.icon)} ${i.name}`).join(' · ')}</div>` : ''}
       <div class="za-btn-row">
         <button type="button" class="za-btn outline" data-action="close-modal">마을로 돌아가기</button>
-        <button type="button" class="za-btn primary ${cdRemain > 0 ? 'disabled' : ''}" data-action="za-karaoke-start" ${cdRemain > 0 ? 'disabled' : ''}${retryAttrs}>${cdRemain > 0 ? `🎤 목 쉬는 시간 ${Math.ceil(cdRemain / 1000)}초` : '🎵 한 곡 더!'}</button>
+        <button type="button" class="za-btn primary ${cdRemain > 0 ? 'disabled' : ''}" data-action="za-karaoke-start" ${cdRemain > 0 ? 'disabled' : ''}${retryAttrs}>${cdRemain > 0 ? `${nicon('mic')} 목 쉬는 시간 ${Math.ceil(cdRemain / 1000)}초` : `${nicon('music')} 한 곡 더!`}</button>
       </div>
     </div>`;
 }
@@ -1295,12 +1297,12 @@ function renderKaraokeBody(state, ui, ctx) {
     const notesHtml = KARAOKE_NOTE_TIMES.map((t, i) => {
       const ns = perf.notes[i] || {};
       const cls = ns.hit ? `is-hit ${ns.judge || ''}` : (ns.miss ? 'is-miss' : '');
-      return `<span class="za-k-note ${cls}" data-note-idx="${i}" style="left:${(t * 100).toFixed(1)}%">${ns.hit ? '★' : '♪'}</span>`;
+      return `<span class="za-k-note ${cls}" data-note-idx="${i}" style="left:${(t * 100).toFixed(1)}%">${ns.hit ? nicon('star') : nicon('music')}</span>`;
     }).join('');
     return `
       <div class="za-karaoke-stage is-performing">
         <div class="za-karaoke-lights"><span></span><span></span><span></span></div>
-        <div class="za-karaoke-singer" aria-hidden="true">🎤</div>
+        <div class="za-karaoke-singer" aria-hidden="true">${nicon('mic')}</div>
         <div class="za-karaoke-track">
           <div class="za-karaoke-rail"></div>
           ${notesHtml}
@@ -1312,14 +1314,14 @@ function renderKaraokeBody(state, ui, ctx) {
         <div class="za-k-hud-item">콤보 <strong id="zaKCombo">${perf.combo}</strong></div>
         <div class="za-k-judge" id="zaKJudge">박자에 맞춰 탭!</div>
       </div>
-      <button type="button" class="za-btn primary big za-tap-btn" data-action="za-karaoke-tap">🎵 TAP!</button>
+      <button type="button" class="za-btn primary big za-tap-btn" data-action="za-karaoke-tap">${nicon('music')} TAP!</button>
       <p class="za-foot-note">노래가 <strong>반짝이는 박자(♪)</strong> 위를 지날 때 탭하세요! PERFECT 2점 · GOOD 1점 (총 ${KARAOKE_NOTE_TIMES.length * 2}점 만점)</p>
     `;
   }
 
   const cdRemain = Math.max(0, (z.cooldowns.karaokeUntil || 0) - now);
   const startAttrs = cdRemain > 0
-    ? ` disabled data-za-cd-until="${z.cooldowns.karaokeUntil}" data-za-cd-prefix="🎤 목 쉬는 시간" data-za-cd-suffix="초"`
+    ? ` disabled data-za-cd-until="${z.cooldowns.karaokeUntil}" data-za-cd-prefix="목 쉬는 시간" data-za-cd-suffix="초"`
     : '';
   const startDisabled = cdRemain > 0;
 
@@ -1327,12 +1329,12 @@ function renderKaraokeBody(state, ui, ctx) {
     ${renderActiveBuffsMini(state, now)}
     <div class="za-karaoke-stage">
       <div class="za-karaoke-lights"><span></span><span></span><span></span></div>
-      <div class="za-karaoke-singer" aria-hidden="true">🎤</div>
-      <div class="za-karaoke-disc" aria-hidden="true">💿</div>
-      <div class="za-karaoke-ribbon">🎵 오늘의 한 곡 · 7초 리듬 탭 🎵</div>
+      <div class="za-karaoke-singer" aria-hidden="true">${nicon('mic')}</div>
+      <div class="za-karaoke-disc" aria-hidden="true">${nicon('vinyl')}</div>
+      <div class="za-karaoke-ribbon">${nicon('music')} 오늘의 한 곡 · 7초 리듬 탭 ${nicon('music')}</div>
     </div>
     ${renderKaraokeGradeTable()}
-    <button type="button" class="za-btn primary big ${startDisabled ? 'disabled' : ''}" data-action="za-karaoke-start" ${startDisabled ? 'disabled' : ''}${startAttrs}>${startDisabled ? `🎤 목 쉬는 시간 ${Math.ceil(cdRemain / 1000)}초` : '🎵 공연 시작!'}</button>
+    <button type="button" class="za-btn primary big ${startDisabled ? 'disabled' : ''}" data-action="za-karaoke-start" ${startDisabled ? 'disabled' : ''}${startAttrs}>${startDisabled ? `${nicon('mic')} 목 쉬는 시간 ${Math.ceil(cdRemain / 1000)}초` : `${nicon('music')} 공연 시작!`}</button>
     <div class="za-stats-row">
       <span>공연 <strong>${st.performances}</strong>회</span>
       <span>최고 점수 <strong>${st.bestScore}/${KARAOKE_NOTE_TIMES.length * 2}</strong></span>
@@ -1348,18 +1350,18 @@ function renderGachaResults(gacha) {
     <div class="za-gacha-card rarity-${r.rarityKey || r.rarity} ${gacha.results.length === 1 ? 'is-single' : ''} ${r.isNewTrophy ? 'is-new-trophy' : ''}"
          style="animation-delay:${i * 90}ms; --za-rarity:${r.rarityColor}; --za-rarity-bg:${r.rarityBg};">
       <span class="za-gacha-rarity">${r.rarityLabel}</span>
-      <div class="za-gacha-ico" aria-hidden="true">${r.icon}</div>
+      <div class="za-gacha-ico" aria-hidden="true">${niconForEmoji(r.icon)}</div>
       <div class="za-gacha-name">${r.name}</div>
       <div class="za-gacha-desc">${r.desc}</div>
     </div>`).join('');
   return `
     <div class="za-gacha-results-wrap">
       <div class="za-gacha-results-title">
-        ${gacha.free ? '🎁 무료 캡슐 오픈!' : `🕹️ 캡슐 ${gacha.results.length}개 오픈!`}
-        ${gacha.hasLegend ? '<span class="za-legend-flash">✨ 전설 등장! ✨</span>' : ''}
+        ${gacha.free ? `${nicon('gift')} 무료 캡슐 오픈!` : `${nicon('joystick')} 캡슐 ${gacha.results.length}개 오픈!`}
+        ${gacha.hasLegend ? `<span class="za-legend-flash">${nicon('sparkle')} 전설 등장! ${nicon('sparkle')}</span>` : ''}
       </div>
       <div class="za-gacha-results ${gacha.results.length === 1 ? 'is-single' : ''}">${cards}</div>
-      ${Array.isArray(gacha.newCodex) && gacha.newCodex.length ? `<div class="za-codex-register">📖 도감 신규 등록! ${gacha.newCodex.map(i => `${i.icon} ${i.name}`).join(' · ')}</div>` : ''}
+      ${Array.isArray(gacha.newCodex) && gacha.newCodex.length ? `<div class="za-codex-register">${nicon('book')} 도감 신규 등록! ${gacha.newCodex.map(i => `${niconForEmoji(i.icon)} ${i.name}`).join(' · ')}</div>` : ''}
     </div>`;
 }
 
@@ -1385,14 +1387,14 @@ function renderArcadeBody(state, ui, ctx) {
       <div class="za-gacha-base"><span class="za-gacha-knob"></span><span class="za-gacha-slot"></span></div>
     </div>
     <div class="za-gacha-actions">
-      <button type="button" class="za-btn free big ${freeAvailable ? '' : 'disabled'}" data-action="za-gacha-pull" data-count="1" data-free="1" ${freeAvailable ? '' : 'disabled'}>${freeAvailable ? '🎁 오늘의 무료 뽑기 1회' : '🎁 오늘 무료 뽑기 사용 완료'}</button>
+      <button type="button" class="za-btn free big ${freeAvailable ? '' : 'disabled'}" data-action="za-gacha-pull" data-count="1" data-free="1" ${freeAvailable ? '' : 'disabled'}>${freeAvailable ? `${nicon('gift')} 오늘의 무료 뽑기 1회` : `${nicon('gift')} 오늘 무료 뽑기 사용 완료`}</button>
       <div class="za-gacha-two">
-        <button type="button" class="za-btn primary ${canSingle ? '' : 'disabled'}" data-action="za-gacha-pull" data-count="1" ${canSingle ? '' : 'disabled'}>🕹️ 1회 뽑기<small>🐾 ${fmtNum(GACHA_SINGLE_COST)}</small></button>
-        <button type="button" class="za-btn primary gold ${canFive ? '' : 'disabled'}" data-action="za-gacha-pull" data-count="5" ${canFive ? '' : 'disabled'}>🎰 5회 연속<small>🐾 ${fmtNum(GACHA_FIVE_COST)} · 10% 할인</small></button>
+        <button type="button" class="za-btn primary ${canSingle ? '' : 'disabled'}" data-action="za-gacha-pull" data-count="1" ${canSingle ? '' : 'disabled'}>${nicon('joystick')} 1회 뽑기<small>${nicon('paw')} ${fmtNum(GACHA_SINGLE_COST)}</small></button>
+        <button type="button" class="za-btn primary gold ${canFive ? '' : 'disabled'}" data-action="za-gacha-pull" data-count="5" ${canFive ? '' : 'disabled'}>${nicon('dice')} 5회 연속<small>${nicon('paw')} ${fmtNum(GACHA_FIVE_COST)} · 10% 할인</small></button>
       </div>
     </div>
     ${resultsHtml}
-    <div class="za-section-head"><h4>🎲 확률표</h4><span class="za-hint">5회 연속은 레어 이상 1개 보장!</span></div>
+    <div class="za-section-head"><h4>${nicon('dice')} 확률표</h4><span class="za-hint">5회 연속은 레어 이상 1개 보장!</span></div>
     <div class="za-rarity-table">
       ${RARITY_ORDER.map(k => {
         const r = GACHA_RARITIES[k];
@@ -1400,12 +1402,12 @@ function renderArcadeBody(state, ui, ctx) {
       }).join('')}
     </div>
     <div class="za-trophy-shelf">
-      <div class="za-trophy-head"><strong>🏆 스페셜 기념품 도감</strong><span>${ownedTrophies.length} / ${TROPHIES.length}</span></div>
+      <div class="za-trophy-head"><strong>${nicon('trophy')} 스페셜 기념품 도감</strong><span>${ownedTrophies.length} / ${TROPHIES.length}</span></div>
       <div class="za-trophy-row">
         ${TROPHIES.map(t => {
           const owned = z.trophies[t.id];
           return `<div class="za-trophy ${owned ? 'is-owned' : ''}" title="${owned ? t.name : '아직 발견하지 못했어요'}">
-            <span class="za-trophy-ico">${owned ? t.icon : '❔'}</span>
+            <span class="za-trophy-ico">${owned ? niconForEmoji(t.icon) : nicon('search')}</span>
             <small>${owned ? t.name : '???'}</small>
             ${owned && owned.count > 1 ? `<em>×${owned.count}</em>` : ''}
           </div>`;
@@ -1440,7 +1442,7 @@ export function renderZoneActivityModal(state, modal, ui = {}, ctx = {}) {
       <div class="modal-card modal-pop zone-activity-modal za-${zoneId}">
         <div class="za-head">
           <div class="za-head-title">
-            <span class="za-head-ico" aria-hidden="true">${info.icon}</span>
+            <span class="za-head-ico" aria-hidden="true">${niconForEmoji(info.icon)}</span>
             <div>
               <span class="za-head-badge">${info.badge}</span>
               <h3>${info.title}</h3>

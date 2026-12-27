@@ -536,7 +536,8 @@ test('렌더: ! 배지 · 1줄 안내 칩 · 존 참여 칩 · 카드 모달(참
 
   const banner = renderVillageEventBanner(s, NOW);
   assert.match(banner, /data-action="zone-event-banner"/);
-  assert.match(banner, /🎤 노래방 깜짝 이벤트/);
+  assert.match(banner, /nyang-ico--mic/);
+  assert.match(banner, /노래방 깜짝 이벤트/);
   assert.match(banner, /달빛 앙코르 타임/);
   assert.match(banner, /9:42/);
   assert.equal(renderVillageEventBanner(freshState(['village']), NOW), '');
@@ -553,7 +554,8 @@ test('렌더: ! 배지 · 1줄 안내 칩 · 존 참여 칩 · 카드 모달(참
   assert.match(done, /이벤트 참여 완료/);
   assert.match(done, /도감 신규 등록/);
   assert.match(done, /누적 참여/);
-  assert.match(done, /★ \+3/);
+  assert.match(done, /nyang-ico--star/);
+  assert.match(done, /\+3/);
 
   const ended = renderZoneEventModal(s, { zoneId: 'karaoke' }, { now: NOW + 2000 });
   assert.match(ended, /이벤트가 막을 내렸어요/);

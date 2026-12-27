@@ -55,12 +55,12 @@ function loadImage(src) {
 // ===== 1) 버전 · 프리캐시 · 프리로드 =====
 test('v124→v126 버전·프리캐시: APP_VERSION·CACHE_NAME v126 · 패치노트 1줄 · world-backdrop·viewport-day·viewport-dusk 프리캐시/프리로드 · corner 타일 참조 0건', async () => {
   const appSrc = await (await fetch('./js/app.js?cb=v126ver')).text();
-  assert.ok(appSrc.includes("const APP_VERSION = 'v126';"), 'APP_VERSION = v126');
+  assert.ok(appSrc.includes("const APP_VERSION = 'v127';"), 'APP_VERSION = v127');
   assert.match(appSrc, /const PATCH_NOTES = \[\s*\{ icon: '[^']+', text: '[^']+' \}\s*\];/, '패치노트 1줄');
-  assert.ok(appSrc.includes('낮/밤 하늘 분리'), 'v126 패치노트 문구');
+  assert.ok(appSrc.includes('낮 시간대 4개 존 색온도 통일'), 'v127 패치노트 문구');
 
   const sw = await (await fetch('./sw.js?cb=v126ver')).text();
-  assert.ok(sw.includes("const CACHE_NAME = 'nyang-magic-recipe-v126';"), 'CACHE_NAME = v126');
+  assert.ok(sw.includes("const CACHE_NAME = 'nyang-magic-recipe-v127';"), 'CACHE_NAME = v127');
   for (const a of ['./assets/world/world-backdrop.webp', './assets/world/viewport-day.webp', './assets/world/viewport-dusk.webp']) {
     assert.ok(sw.includes(`'${a}'`), `${a} 프리캐시`);
   }
@@ -196,7 +196,13 @@ test('v124→v125 라이브 DOM: .world-backdrop-img 로드 완료 · corner-sce
   assert.ok(/period-(morning|afternoon|sunset|night)/.test(veil.className), '시간대 클래스');
 
   const vp = document.getElementById('worldViewport');
-  assert.ok(getComputedStyle(vp).backgroundImage.includes('viewport-dusk.webp'), '뷰포트 배경 = viewport-dusk.webp');
+  // v127: 아침·오후엔 viewport-day, 노을·밤엔 viewport-dusk (실행 시각에 따라 달라짐)
+  const vpPeriod = vp.dataset.period || '';
+  if (vpPeriod === 'morning' || vpPeriod === 'afternoon') {
+    assert.ok(getComputedStyle(vp).backgroundImage.includes('viewport-day.webp'), '뷰포트 배경 = viewport-day.webp (낮)');
+  } else {
+    assert.ok(getComputedStyle(vp).backgroundImage.includes('viewport-dusk.webp'), '뷰포트 배경 = viewport-dusk.webp (노을/밤)');
+  }
   const cs = getComputedStyle(canvas);
   assert.ok(cs.backgroundColor === 'rgba(0, 0, 0, 0)' || cs.backgroundColor === 'transparent', `월드 캔버스 바탕 투명 (${cs.backgroundColor})`);
 

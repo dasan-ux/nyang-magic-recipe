@@ -9,8 +9,8 @@ import { isZoneUnlocked } from './zones.js';
 export const FACILITY_STATE_VERSION = 1;
 export const FACILITY_MAX_LEVEL = 10;
 export const FACILITY_GROUP_LABELS = {
-  village: '🏡 중앙 마을 핵심 시설',
-  zone: '🗺️ 존 대표 시설'
+  village: '중앙 마을 핵심 시설',
+  zone: '존 대표 시설'
 };
 
 // 효과 수치 (Lv.1 = 0%, 레벨 1 오를 때마다 누적)

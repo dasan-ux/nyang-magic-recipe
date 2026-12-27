@@ -4,6 +4,8 @@
 
 import { formatNum } from '../data.js';
 import { icon } from '../art/icons.js';
+// v127: '고양이와 스프' 감성 커스텀 일러스트 아이콘 세트 (OS 이모지 대체)
+import { nicon, niconForEmoji } from '../icons.js';
 import {
   FACILITY_DEFS, FACILITY_MAX_LEVEL, FACILITY_GROUP_LABELS,
   getFacilityDef, getFacilityLevel, getFacilityUpgradeCost, canUpgradeFacility, isFacilityLocked,
@@ -41,33 +43,33 @@ export function renderFacilityCard(state, def, opts = {}) {
 
   let footHtml;
   if (isMax) {
-    footHtml = `<div class="fu-card-foot"><button type="button" class="fu-btn is-max" disabled>최대 레벨 ✓</button></div>`;
+    footHtml = `<div class="fu-card-foot"><button type="button" class="fu-btn is-max" disabled>최대 레벨 ${nicon('check')}</button></div>`;
   } else if (locked) {
     footHtml = `<div class="fu-card-foot"><button type="button" class="fu-btn is-locked" disabled>${icon('lock')} 잠긴 존</button></div>`;
   } else {
     const poor = check.reason === 'cost';
     footHtml = `<div class="fu-card-foot">
-      ${poor ? `<span class="fu-missing">🐾 ${formatNum(check.missing || 0)} 더 필요</span>` : ''}
-      <button type="button" class="fu-btn ${poor ? 'is-poor' : ''}" data-action="upgrade-facility" data-facility-id="${def.id}">${icon('hammer')} 강화 · ${icon('paw')} ${formatNum(cost)}</button>
+      ${poor ? `<span class="fu-missing">${nicon('paw')} ${formatNum(check.missing || 0)} 더 필요</span>` : ''}
+      <button type="button" class="fu-btn ${poor ? 'is-poor' : ''}" data-action="upgrade-facility" data-facility-id="${def.id}">${icon('hammer')} 강화 · ${nicon('paw')} ${formatNum(cost)}</button>
     </div>`;
   }
 
   return `
     <article class="fu-card ${isMax ? 'is-max' : ''} ${locked ? 'is-locked' : ''} ${just ? 'just-upgraded' : ''}" data-facility-card="${def.id}">
       <div class="fu-card-top">
-        <span class="fu-card-ico" aria-hidden="true">${def.icon}</span>
+        <span class="fu-card-ico" aria-hidden="true">${niconForEmoji(def.icon)}</span>
         <div class="fu-card-title">
           <strong>${escapeHtml(def.name)}</strong>
           <small>${escapeHtml(def.desc)}</small>
         </div>
         <span class="fu-level-chip tier-${tier}" title="${escapeHtml(def.name)} Lv.${level}/${FACILITY_MAX_LEVEL}">
-          <span class="fu-lv-star" aria-hidden="true">★</span>Lv.${level}<small>/${FACILITY_MAX_LEVEL}</small>
+          <span class="fu-lv-star" aria-hidden="true">${nicon('star')}</span>Lv.${level}<small>/${FACILITY_MAX_LEVEL}</small>
         </span>
       </div>
       <div class="fu-level-bar" role="progressbar" aria-valuemin="1" aria-valuemax="${FACILITY_MAX_LEVEL}" aria-valuenow="${level}" aria-label="${escapeHtml(def.name)} 레벨">${pips}</div>
       <ul class="fu-effects">${curLines.map(l => `<li>${escapeHtml(l)}</li>`).join('')}</ul>
       ${isMax
-        ? `<div class="fu-next is-max">✓ 최대 레벨 달성 — 시설이 반짝반짝 빛나요!</div>`
+        ? `<div class="fu-next is-max">${nicon('check')} 최대 레벨 달성 — 시설이 반짝반짝 빛나요!</div>`
         : (locked
             ? `<div class="fu-locked-note">${icon('lock')} ${escapeHtml(def.zoneName)}을(를) 먼저 열면 강화할 수 있어요</div>`
             : `<div class="fu-next">다음 Lv.${level + 1}: ${escapeHtml(nextLines.join(' · '))}</div>`)}
@@ -100,10 +102,10 @@ export function renderFacilityUpgradeModal(state, opts = {}) {
         <p class="fu-desc">남는 젤리로 가마솥·셰어하우스·오락실과 열린 존 시설을 <strong>Lv.1~${FACILITY_MAX_LEVEL}</strong>까지 키워요. 강화한 만큼 수익·최대 에너지·보상이 바로 좋아져요!</p>
 
         <div class="fu-summary">
-          <div class="fu-sum-item"><span>보유 젤리</span><strong class="is-jelly">🐾 ${formatNum(jelly)}</strong></div>
+          <div class="fu-sum-item"><span>보유 젤리</span><strong class="is-jelly">${nicon('paw')} ${formatNum(jelly)}</strong></div>
           <div class="fu-sum-item"><span>총 강화 Lv.</span><strong>${totalLv}</strong></div>
           <div class="fu-sum-item"><span>투자 횟수</span><strong>${totalUp}회</strong></div>
-          <div class="fu-sum-item"><span>누적 투자</span><strong>🐾 ${formatNum(spent)}</strong></div>
+          <div class="fu-sum-item"><span>누적 투자</span><strong>${nicon('paw')} ${formatNum(spent)}</strong></div>
         </div>
         <div class="fu-total-bonus">
           <span>지금 시설 보너스</span>
@@ -153,7 +155,7 @@ export function renderZoneFacilityTile(state, zoneId) {
   return `
     <button type="button" class="zp-tile zp-tile-facility" data-action="open-facility-upgrade" data-facility-id="${def.id}">
       <span class="zp-tile-ico" aria-hidden="true">${icon('hammer')}</span>
-      <span class="zp-tile-text"><strong>시설 강화</strong><small>${escapeHtml(def.shortName)} Lv.${level}/${FACILITY_MAX_LEVEL} · 수익 +${cpsPct}%${isMax ? '' : ` · ${icon('paw')} ${formatNum(cost)}`}</small></span>
+      <span class="zp-tile-text"><strong>시설 강화</strong><small>${escapeHtml(def.shortName)} Lv.${level}/${FACILITY_MAX_LEVEL} · 수익 +${cpsPct}%${isMax ? '' : ` · ${nicon('paw')} ${formatNum(cost)}`}</small></span>
       ${isMax ? '<span class="zp-tile-badge done">MAX</span>' : '<span class="zp-tile-badge ready">강화</span>'}
     </button>`;
 }

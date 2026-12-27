@@ -297,16 +297,16 @@ test('v109 UI 렌더: ASMR 추천 칩 · 간식 ♥ 취향 · 오늘의 부탁 �
   const picker = renderSnackPicker(s, 'mochi');
   assert.ok(picker.includes('snack-cat-chips'));
   assert.ok(picker.includes('data-action="select-snack-cat"'));
-  assert.ok(picker.includes('♥ 모찌 취향!'), '선택 고양이 취향 간식 강조');
+  assert.ok(picker.includes('nyang-ico--heart') && picker.includes('모찌 취향!'), '선택 고양이 취향 간식 강조 (v127 커스텀 하트 아이콘)');
   assert.ok(picker.includes('is-fav'));
-  assert.ok(picker.includes('♥3'), '호감도 단계 칩');
+  assert.ok(picker.includes('scc-aff') && picker.includes('</svg>3</span>'), '호감도 단계 칩 (하트 아이콘 + 단계)');
 
   const favCard = renderDailyFavCard(s, { dateKey: getKstDateKey() });
   assert.ok(favCard.includes('오늘의 부탁'));
   assert.ok(favCard.includes('data-action="open-fav-request"'));
 
   const drawer = renderWorldDrawer({ state: s, activeFloor: 'kitchen', showSnacks: true, showDecorPanel: false, previewFurnId: null, snackTargetCatId: 'mochi' });
-  assert.ok(drawer.includes('snack-picker') && drawer.includes('♥ 모찌 취향!'));
+  assert.ok(drawer.includes('snack-picker') && drawer.includes('nyang-ico--heart') && drawer.includes('모찌 취향!'));
 
   // v113: 마을 상단 칩 제거 → 날씨 안내 모달 안에 날씨 보너스·날씨 손님·오늘의 부탁이 함께 들어간다
   const modal = renderWeatherGuideModal(s, { asmrMode: 'pot' });
@@ -319,7 +319,8 @@ test('v109 UI 렌더: ASMR 추천 칩 · 간식 ♥ 취향 · 오늘의 부탁 �
   assert.ok(modal.includes('data-action="set-asmr"'));
   assert.ok(modal.includes('cozy-bonus-grid'));
 
-  assert.ok(renderAffectionChip('mochi', s).includes('♥ Lv.3'));
+  const affChip = renderAffectionChip('mochi', s);
+  assert.ok(affChip.includes('nyang-ico--heart') && affChip.includes('Lv.3'), '하트 호감도 배지 (커스텀 하트 + Lv.3)');
   const favLines = getFavLines(CATS.find(c => c.id === 'mochi'));
   assert.ok(favLines.ask.includes('바삭 멸치 붕어빵'));
   assert.ok(favLines.thanks.length > 4);

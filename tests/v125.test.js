@@ -132,7 +132,8 @@ test('v125 리본 타이틀: ribbonTitle() 출력 · 오버레이/랭킹/시즌�
   const rkSrc = await (await fetch('./js/views/arcadeRankingView.js?cb=v125src')).text();
   assert.ok(rkSrc.includes("ribbonTitle('오락실 TOP 10'"), '랭킹 모달 리본');
   const spSrc = await (await fetch('./js/views/seasonPassView.js?cb=v125src')).text();
-  assert.ok(spSrc.includes('ribbonTitle(esc(s.name)'), '시즌 패스 모달 리본');
+  // v127: 시즌 이름 앞 이모지는 리본 커스텀 아이콘으로 분리 → 이름 텍스트만 리본에 (cleanSeasonName)
+  assert.ok(spSrc.includes('ribbonTitle(esc(cleanSeasonName)'), '시즌 패스 모달 리본');
   const zcSrc = await (await fetch('./js/zoneCodex.js?cb=v125src')).text();
   assert.ok(zcSrc.includes('v125-ribbon') && zcSrc.includes('>존 수집 도감<'), '도감 모달 리본');
   const wmSrc = await (await fetch('./js/views/worldMapView.js?cb=v125src')).text();
@@ -156,7 +157,7 @@ test('v125 renderWorldMap: 연속 배경·구름·반딧불·시간대 베일 �
     decorSplitEnter: false, houseRestoreAnim: false, selectedFurnCat: null
   });
   assert.ok(world.includes('class="world-backdrop"') && world.includes('class="world-backdrop-img"'), '연속 월드 배경');
-  assert.ok(world.includes('assets/world/world-backdrop.webp'), 'world-backdrop.webp 경로');
+  assert.ok(world.includes('assets/world/world-backdrop.webp') || world.includes('assets/world/world-backdrop-day.webp'), 'world-backdrop 경로 (시간대별 낮/황혼)');
   assert.equal((world.match(/class="wa-cloud /g) || []).length, 3, '흐르는 구름 3겹');
   assert.ok((world.match(/class="wa-firefly"/g) || []).length >= 12, '반딧불 12개 이상');
   assert.ok(/class="world-period-veil period-(morning|afternoon|sunset|night)"/.test(world), '시간대 빛 베일');
@@ -166,7 +167,7 @@ test('v125 renderWorldMap: 연속 배경·구름·반딧불·시간대 베일 �
   assert.ok(world.includes('class="zone-fog"'), '잠긴 존 안개(.zone-fog) 유지');
   assert.ok(world.includes('class="village-bg-img"'), '마을 배경 유지');
   assert.ok(world.includes('class="zone-bg-img"'), '잠긴 다음 존 미리보기 배경 유지');
-  assert.ok(world.includes('assets/zones/zone-lab.webp'), '잠긴 존은 기본 배경(zone-lab.webp)');
+  assert.ok(/assets\/zones\/zone-lab(-locked-day)?\.webp/.test(world), '잠긴 존은 기본 배경(zone-lab.webp / 낮 변형)');
 });
 
 // ===== 4) 라이브: 오버레이 시트 리본 + 코랄 원형 닫기 =====
@@ -296,7 +297,13 @@ test('v125 라이브 월드: 연속 배경이 월드 전체 덮음 · 구름·�
 
   // 뷰포트 배경 = 황혼 풍경 · 월드 캔버스 투명
   const vp = document.getElementById('worldViewport');
-  assert.ok(getComputedStyle(vp).backgroundImage.includes('viewport-dusk.webp'), '뷰포트 황혼 풍경');
+  // v127: 실행 시각이 아침·오후면 낮 풍경(viewport-day), 노을·밤이면 황혼 풍경(viewport-dusk)
+  const vpPeriod = vp.dataset.period || '';
+  if (vpPeriod === 'morning' || vpPeriod === 'afternoon') {
+    assert.ok(getComputedStyle(vp).backgroundImage.includes('viewport-day.webp'), '뷰포트 낮 풍경');
+  } else {
+    assert.ok(getComputedStyle(vp).backgroundImage.includes('viewport-dusk.webp'), '뷰포트 황혼 풍경');
+  }
   assert.ok(getComputedStyle(vp).backgroundSize.includes('cover'), '뷰포트 배경 cover');
   const canvasBg = getComputedStyle(canvas).backgroundColor;
   assert.ok(canvasBg === 'rgba(0, 0, 0, 0)' || canvasBg === 'transparent', `월드 캔버스 투명 (${canvasBg})`);
@@ -307,7 +314,13 @@ test('v125 라이브 월드: 연속 배경이 월드 전체 덮음 · 구름·�
   assert.equal(getComputedStyle(cloud).animationName, 'waCloudDrift', '구름 흐르기 애니메이션');
   const fly = document.querySelector('.wa-firefly');
   assert.ok(fly, '.wa-firefly 존재');
-  assert.equal(getComputedStyle(fly).animationName, 'waFireflyFloat', '반딧불 반짝임 애니메이션');
+  // v126: 아침·오후(낮)에는 반딧불 숨김(opacity 0 · animation none), 노을·밤에만 반짝임
+  if (vpPeriod === 'morning' || vpPeriod === 'afternoon') {
+    assert.equal(getComputedStyle(fly).animationName, 'none', '낮에는 반딧불 정지');
+    assert.equal(getComputedStyle(fly).opacity, '0', '낮에는 반딧불 숨김');
+  } else {
+    assert.equal(getComputedStyle(fly).animationName, 'waFireflyFloat', '반딧불 반짝임 애니메이션');
+  }
   assert.equal(getComputedStyle(document.querySelector('.world-ambient')).pointerEvents, 'none', '장식 레이어는 터치 통과');
 
   // 시간대 베일: 화면 고정 · 포인터 통과 · 오버레이 z-index(칩 z40·Pixi z3 아래)

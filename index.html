@@ -45,28 +45,22 @@
       <div class="hud-right">
         <div class="currency-bar">
           <div class="curr-pill jelly" title="발바닥 젤리">
-            <span class="curr-ico">
-              <svg viewBox="0 0 24 24" class="ui-svg" fill="currentColor"><ellipse cx="12" cy="15.5" rx="5" ry="4"/><circle cx="6.5" cy="10" r="2.1"/><circle cx="10" cy="6.8" r="2.1"/><circle cx="14" cy="6.8" r="2.1"/><circle cx="17.5" cy="10" r="2.1"/></svg>
-            </span>
+            <span class="curr-ico" data-nicon="paw"></span>
             <span id="headerJelly">40</span>
           </div>
           <div class="curr-pill star" title="소망 별">
-            <span class="curr-ico">
-              <svg viewBox="0 0 24 24" class="ui-svg" fill="currentColor"><path d="M12 2.5l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.3l-5.8 3.1 1.1-6.5-4.7-4.6 6.5-.9L12 2.5z"/></svg>
-            </span>
+            <span class="curr-ico" data-nicon="star"></span>
             <span id="headerStars">8</span>
           </div>
           <div class="curr-pill energy" title="마법 에너지">
-            <span class="curr-ico">
-              <svg viewBox="0 0 24 24" class="ui-svg" fill="currentColor"><path d="M13.5 2L5 13.5h6L9.5 22 19 10.5h-6L13.5 2z"/></svg>
-            </span>
+            <span class="curr-ico" data-nicon="bolt"></span>
             <span id="headerEnergy">50</span>
           </div>
         </div>
 
         <!-- v113: 소리 토글·신문 버튼은 설정(기록 탭)·오늘의 할 일 바로가기로 이동 — 헤더는 3개(로고·오늘의 할 일·날짜/날씨)만 -->
         <button type="button" class="hud-icon-btn" data-action="open-daily-quests" title="오늘의 할 일" aria-label="오늘의 할 일 열기">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="ui-svg"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M9 3h6v3H9z"/><path d="M8 11l2 2 5-4"/><path d="M8 16h8"/></svg>
+          <span class="hud-quest-ico" data-nicon="clipboard"></span>
           <span class="hud-quest-badge" id="headerQuestBadge" style="display:none">0</span>
         </button>
         <!-- 날짜·시간 + 지역·날씨 위젯: 상단 마을 게시판(일일 미션) 버튼 옆 (v88) -->
@@ -76,7 +70,7 @@
           </div>
           <div class="dtw-weather" id="dtwWeather">
             <span class="dtw-loc" id="dtwLoc"></span>
-            <span class="dtw-wicon" id="dtwIcon" aria-hidden="true">⛅</span>
+            <span class="dtw-wicon" id="dtwIcon" aria-hidden="true" data-nicon="partly-cloudy"></span>
             <span class="dtw-wtemp" id="dtwTemp" hidden></span>
           </div>
         </div>
@@ -93,7 +87,7 @@
 
       <!-- 중앙복귀 퀵 컨트롤 (확대·축소 버튼은 v56에서 제거) -->
       <div class="world-cam-controls" aria-label="맵 카메라 조작">
-        <button type="button" class="cam-ctrl-btn accent" data-action="world-reset-cam" title="하우스 중앙으로" aria-label="하우스 중앙으로 이동"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="ui-svg"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg></button>
+        <button type="button" class="cam-ctrl-btn accent" data-action="world-reset-cam" title="하우스 중앙으로" aria-label="하우스 중앙으로 이동"><span data-nicon="target"></span></button>
       </div>
 
       <!-- 하우스 꾸미기 · 간식 반투명 하프 드로어 -->
@@ -107,33 +101,21 @@
          가마솥·의상실·오락실·게시판은 마을 랜드마크를 눌러 들어간다. -->
     <nav class="bottom-nav world-dock auto-hide-nav zone-dock" id="bottomNavDock" aria-label="마을과 존 바로가기">
       <div class="dock-group dock-group-tabs">
-        <button type="button" class="nav-btn zone-dock-btn active" data-action="focus-zone" data-zone="village" aria-label="마을로 이동">
-          <span class="nav-ico zone-dock-ico">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="ui-svg"><path d="M3 10.5L12 3l9 7.5"/><path d="M5 9.5V19a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9.5"/><path d="M9.5 21v-6a2.5 2.5 0 0 1 5 0v6"/></svg>
-          </span>
-          <span class="nav-lbl">마을</span>
+        <button type="button" class="nav-btn zone-dock-btn active" data-action="focus-zone" data-zone="village" aria-label="마을로 이동"><span class="nav-ico zone-dock-ico"><span class="zone-dock-art" data-nicon="house"></span></span><span class="nav-lbl">마을</span>
         </button>
-        <button type="button" class="nav-btn zone-dock-btn" data-action="focus-zone" data-zone="lab" aria-label="반짝 실험실로 이동">
-          <span class="nav-ico zone-dock-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="ui-svg"><path d="M10 3h4"/><path d="M10.5 3v5.2L5.6 17a2.4 2.4 0 0 0 2.1 3.5h8.6A2.4 2.4 0 0 0 18.4 17L13.5 8.2V3"/><path d="M7.5 14h9"/></svg><span class="zone-tab-lock" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="ui-svg"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span></span>
-          <span class="nav-lbl">→ 실험실</span>
+        <button type="button" class="nav-btn zone-dock-btn" data-action="focus-zone" data-zone="lab" aria-label="반짝 실험실로 이동"><span class="nav-ico zone-dock-ico"><span class="zone-dock-art" data-nicon="flask"></span><span class="zone-tab-lock" hidden data-nicon="lock"></span></span><span class="nav-lbl">→ 실험실</span>
         </button>
-        <button type="button" class="nav-btn zone-dock-btn" data-action="focus-zone" data-zone="tent" aria-label="모닥불 캠핑장으로 이동">
-          <span class="nav-ico zone-dock-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="ui-svg"><path d="M12 4L3.5 20h17L12 4z"/><path d="M12 12l-3.2 8h6.4L12 12z"/></svg><span class="zone-tab-lock" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="ui-svg"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span></span>
-          <span class="nav-lbl">← 캠핑장</span>
+        <button type="button" class="nav-btn zone-dock-btn" data-action="focus-zone" data-zone="tent" aria-label="모닥불 캠핑장으로 이동"><span class="nav-ico zone-dock-ico"><span class="zone-dock-art" data-nicon="tent"></span><span class="zone-tab-lock" hidden data-nicon="lock"></span></span><span class="nav-lbl">← 캠핑장</span>
         </button>
-        <button type="button" class="nav-btn zone-dock-btn" data-action="focus-zone" data-zone="karaoke" aria-label="냥냥 노래방으로 이동">
-          <span class="nav-ico zone-dock-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="ui-svg"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0"/><path d="M12 17.5V21"/><path d="M8.5 21h7"/></svg><span class="zone-tab-lock" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="ui-svg"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span></span>
-          <span class="nav-lbl">↑ 노래방</span>
+        <button type="button" class="nav-btn zone-dock-btn" data-action="focus-zone" data-zone="karaoke" aria-label="냥냥 노래방으로 이동"><span class="nav-ico zone-dock-ico"><span class="zone-dock-art" data-nicon="mic"></span><span class="zone-tab-lock" hidden data-nicon="lock"></span></span><span class="nav-lbl">↑ 노래방</span>
         </button>
-        <button type="button" class="nav-btn zone-dock-btn" data-action="focus-zone" data-zone="arcade" aria-label="레트로 게임존으로 이동">
-          <span class="nav-ico zone-dock-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="ui-svg"><path d="M6.5 8.5h11a4.5 4.5 0 0 1 4.4 5.6l-.7 2.6a2.6 2.6 0 0 1-4.6 1.2L14.8 16H9.2l-1.8 1.9a2.6 2.6 0 0 1-4.6-1.2l-.7-2.6A4.5 4.5 0 0 1 6.5 8.5z"/><path d="M7.5 11.5v3M6 13h3"/><circle cx="15.8" cy="12" r="0.6" fill="currentColor"/><circle cx="18" cy="14" r="0.6" fill="currentColor"/></svg><span class="zone-tab-lock" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="ui-svg"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span></span>
-          <span class="nav-lbl">↓ 게임존</span>
+        <button type="button" class="nav-btn zone-dock-btn" data-action="focus-zone" data-zone="arcade" aria-label="레트로 게임존으로 이동"><span class="nav-ico zone-dock-ico"><span class="zone-dock-art" data-nicon="gamepad"></span><span class="zone-tab-lock" hidden data-nicon="lock"></span></span><span class="nav-lbl">↓ 게임존</span>
         </button>
       </div>
     </nav>
 
   <!-- 새 패치 배포 시 탭을 열어둔 사용자에게 바로 새로고침 배너 표시 -->
-  <button type="button" class="sw-update-banner" id="swUpdateBanner" data-action="reload-for-update" hidden>✨ 새 패치가 있어요! 눌러서 새로고침</button>
+  <button type="button" class="sw-update-banner" id="swUpdateBanner" data-action="reload-for-update" hidden><span class="sw-upd-ico" data-nicon="sparkle"></span> 새 패치가 있어요! 눌러서 새로고침</button>
 
   <!-- 모달 & 토스트 -->
   <div class="modal-root" id="modalRoot"></div>

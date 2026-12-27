@@ -9,6 +9,8 @@
 // CSS mask / will-change 없음. 애니메이션은 transform/opacity만 사용한다.
 
 import { isZoneUnlocked } from './zones.js';
+// v127: '고양이와 스프' 감성 커스텀 일러스트 아이콘 세트 (OS 이모지 대체)
+import { nicon, niconForEmoji, iconText } from './icons.js';
 import { getZoneCodexSummary, recordCodexItem } from './zoneCodex.js';
 import { getZoneEventsSummary } from './zoneEvents.js';
 import {
@@ -646,9 +648,9 @@ export function renderZoneQuestButton(state, zoneId) {
   const hasReady = zs.readyCount > 0;
   const badge = hasReady ? '<span class="za-quest-badge" data-zone-quest-badge>!</span>' : '';
   return `<button type="button" class="za-quest-btn${hasReady ? ' has-ready' : ''}" data-action="open-zone-quest" data-zone="${zoneId}" aria-label="${escapeHtml(meta.name)} 마스코트 스토리 퀘스트 열기">
-    <span class="za-quest-btn-ico" aria-hidden="true">📜</span>
+    <span class="za-quest-btn-ico" aria-hidden="true">${nicon('scroll')}</span>
     <span class="za-quest-btn-lbl">퀘스트</span>
-    <span class="za-quest-btn-prog">${zs.cleared ? '✓' : `${zs.claimedCount}/${zs.total}`}</span>
+    <span class="za-quest-btn-prog">${zs.cleared ? nicon('check') : `${zs.claimedCount}/${zs.total}`}</span>
     ${badge}
   </button>`;
 }
@@ -670,7 +672,7 @@ export function renderZoneQuestBanner(state) {
     ? `<span class="za-codex-new" data-zone-quest-ready>!${s.ready > 1 ? ` ${s.ready}` : ''}</span>`
     : '';
   return `<button type="button" class="zq-banner${s.ready > 0 ? ' has-ready' : ''}" data-action="open-zone-quest" aria-label="마스코트 스토리 퀘스트 열기">
-    <span class="zq-banner-ico" aria-hidden="true">📜</span>
+    <span class="zq-banner-ico" aria-hidden="true">${nicon('scroll')}</span>
     <span class="zq-banner-main">
       <strong>마스코트 스토리 <em>${s.claimed} / ${s.total}</em> · 칭호 <em>${s.titleCount} / ${s.titleTotal}</em> ${badge}</strong>
       <small>${sub}</small>
@@ -687,15 +689,15 @@ function renderQuestResult(result) {
   const title = result.title || null;
   return `<div class="zqm-result" data-quest-result="${quest.id}">
     <div class="zqm-result-burst" aria-hidden="true"><span>✦</span><span>✨</span><span>★</span><span>✨</span><span>✦</span></div>
-    <span class="zqm-result-badge">📜 ${quest.episode}화 완료!</span>
+    <span class="zqm-result-badge">${nicon('scroll')} ${quest.episode}화 완료!</span>
     <h4 class="zqm-result-title">${escapeHtml(quest.title)}</h4>
-    <div class="zqm-result-pills">${rewards.map(r => `<span class="zeum-pill type-${r.type}">${escapeHtml(r.text)}</span>`).join('')}</div>
+    <div class="zqm-result-pills">${rewards.map(r => `<span class="zeum-pill type-${r.type}">${iconText(escapeHtml(r.text))}</span>`).join('')}</div>
     ${title ? `<div class="zqm-title-earned" data-title-earned="${title.id}">
-      <span class="zqm-title-medal" aria-hidden="true">${title.icon}</span>
+      <span class="zqm-title-medal" aria-hidden="true">${niconForEmoji(title.icon)}</span>
       <div><small>영구 칭호 획득!</small><strong>「${escapeHtml(title.name)}」</strong><em>전체 수익 +${title.cpsPct}% 영구 적용</em></div>
     </div>` : ''}
-    ${newCodex.length ? `<div class="zeum-codex-new">📖 도감 신규 등록! ${newCodex.map(i => `${i.icon} ${escapeHtml(i.name)}`).join(' · ')}</div>` : ''}
-    <p class="zqm-result-note">${escapeHtml(mascot.mark)} ${escapeHtml(mascot.name)}: “${escapeHtml(quest.doneLine)}”</p>
+    ${newCodex.length ? `<div class="zeum-codex-new">${nicon('book')} 도감 신규 등록! ${newCodex.map(i => `${niconForEmoji(i.icon)} ${escapeHtml(i.name)}`).join(' · ')}</div>` : ''}
+    <p class="zqm-result-note">${niconForEmoji(mascot.mark)} ${escapeHtml(mascot.name)}: “${escapeHtml(quest.doneLine)}”</p>
     <button type="button" class="zqm-result-ok" data-action="zone-quest-dismiss-result">계속 이야기하기</button>
   </div>`;
 }
@@ -705,13 +707,13 @@ function renderTitleStrip(summary) {
     const t = ZONE_QUEST_TITLES[getZoneTitleId(zid)];
     const got = summary.titles.includes(t.id);
     return `<span class="zqm-title ${got ? 'is-earned' : 'is-locked'}" data-quest-title="${t.id}">
-      <span class="zqm-title-ico" aria-hidden="true">${got ? t.icon : '🔒'}</span>
+      <span class="zqm-title-ico" aria-hidden="true">${got ? niconForEmoji(t.icon) : nicon('lock')}</span>
       <span class="zqm-title-name">${got ? escapeHtml(t.name) : '???'}</span>
       <small>${got ? `+${t.cpsPct}% CPS` : escapeHtml(t.zoneLabel)}</small>
     </span>`;
   }).join('');
   return `<div class="zqm-titles">
-    <div class="zqm-titles-head"><span>🏅 획득 칭호</span><strong>${summary.titleCount} / ${summary.titleTotal}</strong></div>
+    <div class="zqm-titles-head"><span>${nicon('medal-ribbon')} 획득 칭호</span><strong>${summary.titleCount} / ${summary.titleTotal}</strong></div>
     <div class="zqm-title-row">${cells}</div>
     <div class="zqm-titles-note">${summary.cpsPct > 0
       ? `영구 보너스 적용 중 · 전체 수익 +${summary.cpsPct}%`
@@ -720,27 +722,27 @@ function renderTitleStrip(summary) {
 }
 
 function renderQuestStep(st, zoneUnlocked = true) {
-  const rewardChips = describeQuestRewards(st).map(t => `<span class="zqm-reward-chip">${escapeHtml(t)}</span>`).join('');
+  const rewardChips = describeQuestRewards(st).map(t => `<span class="zqm-reward-chip">${iconText(escapeHtml(t))}</span>`).join('');
   const line = st.status === 'claimed' ? st.doneLine : (st.status === 'ready' ? st.readyLine : st.line);
   const partsHtml = st.parts.map(p => `<div class="zqm-part${p.done ? ' is-done' : ''}">
       <div class="zqm-part-top">
-        <span class="zqm-part-lbl">${p.icon} ${escapeHtml(p.label)}</span>
-        <span class="zqm-part-num">${p.count}/${p.target}${p.done ? ' ✓' : ''}</span>
+        <span class="zqm-part-lbl">${niconForEmoji(p.icon)} ${escapeHtml(p.label)}</span>
+        <span class="zqm-part-num">${p.count}/${p.target}${p.done ? ` ${nicon('check')}` : ''}</span>
       </div>
       <div class="zqm-part-bar" role="progressbar" aria-label="${escapeHtml(p.label)}" aria-valuemin="0" aria-valuemax="${p.target}" aria-valuenow="${p.count}"><span style="width:${p.pct}%"></span></div>
     </div>`).join('');
-  const stateLabel = !zoneUnlocked ? '🔒 잠긴 존' : st.status === 'claimed' ? '완료 ✓'
-    : st.status === 'ready' ? '🎁 보상 준비!'
-      : st.status === 'locked' ? '🔒 잠김' : `${st.progress}/${st.total}`;
+  const stateLabel = !zoneUnlocked ? `${nicon('lock')} 잠긴 존` : st.status === 'claimed' ? `완료 ${nicon('check')}`
+    : st.status === 'ready' ? `${nicon('gift')} 보상 준비!`
+      : st.status === 'locked' ? `${nicon('lock')} 잠김` : `${st.progress}/${st.total}`;
   let actionHtml;
   if (!zoneUnlocked) {
-    actionHtml = '<button type="button" class="zqm-claim is-disabled" disabled>🔒 먼저 이 존을 열어 주세요</button>';
+    actionHtml = `<button type="button" class="zqm-claim is-disabled" disabled>${nicon('lock')} 먼저 이 존을 열어 주세요</button>`;
   } else if (st.status === 'ready') {
-    actionHtml = `<button type="button" class="zqm-claim" data-action="claim-zone-quest" data-quest-id="${st.id}">🎁 보상 받기</button>`;
+    actionHtml = `<button type="button" class="zqm-claim" data-action="claim-zone-quest" data-quest-id="${st.id}">${nicon('gift')} 보상 받기</button>`;
   } else if (st.status === 'claimed') {
-    actionHtml = `<div class="zqm-claimed-note">${st.isFinale ? '🏅 칭호 획득 완료' : '✓ 보상 수령 완료'}</div>`;
+    actionHtml = `<div class="zqm-claimed-note">${st.isFinale ? `${nicon('medal-ribbon')} 칭호 획득 완료` : `${nicon('check')} 보상 수령 완료`}</div>`;
   } else {
-    actionHtml = `<button type="button" class="zqm-claim is-disabled" disabled>${st.status === 'locked' ? '🔒 이전 화를 먼저 완료해 주세요' : `진행 중 · ${st.progress}/${st.total}`}</button>`;
+    actionHtml = `<button type="button" class="zqm-claim is-disabled" disabled>${st.status === 'locked' ? `${nicon('lock')} 이전 화를 먼저 완료해 주세요` : `진행 중 · ${st.progress}/${st.total}`}</button>`;
   }
   return `<div class="zqm-step is-${st.status}${st.isFinale ? ' is-finale' : ''}" data-quest-step="${st.id}">
     <div class="zqm-step-head">
@@ -786,9 +788,9 @@ export function renderZoneQuestModal(state, modal = {}, ctx = {}) {
     const z = unlocked ? getZoneQuestZoneSummary(state, zid) : null;
     const dot = z && z.readyCount > 0 ? '<span class="zqm-tab-dot" aria-hidden="true">!</span>' : '';
     return `<button type="button" class="zqm-tab zqm-theme-${zid}${zid === zoneId ? ' active' : ''}${unlocked ? '' : ' is-locked'}" role="tab" aria-selected="${zid === zoneId ? 'true' : 'false'}" data-action="zone-quest-tab" data-zone="${zid}" ${unlocked ? '' : 'disabled'}>
-      <span class="zqm-tab-mark" aria-hidden="true">${unlocked ? m.mark : '🔒'}</span>
+      <span class="zqm-tab-mark" aria-hidden="true">${unlocked ? niconForEmoji(m.mark) : nicon('lock')}</span>
       <span class="zqm-tab-name">${unlocked ? escapeHtml(m.name) : '잠김'}</span>
-      <em>${unlocked ? (z.cleared ? '✓' : `${z.claimedCount}/3`) : '-'}</em>${dot}
+      <em>${unlocked ? (z.cleared ? nicon('check') : `${z.claimedCount}/3`) : '-'}</em>${dot}
     </button>`;
   }).join('');
 
@@ -797,13 +799,13 @@ export function renderZoneQuestModal(state, modal = {}, ctx = {}) {
       <div class="modal-card modal-pop zone-quest-modal zqm-theme-${zoneId}" role="dialog" aria-label="${escapeHtml(mascot.name)} 마스코트 스토리 퀘스트">
         <div class="zqm-head">
           <div class="zqm-head-title">
-            <span class="zqm-head-ico" aria-hidden="true">📜</span>
+            <span class="zqm-head-ico" aria-hidden="true">${nicon('scroll')}</span>
             <div>
-              <span class="zqm-head-badge">${mascot.mark} ${escapeHtml(mascot.zoneName)} · 마스코트 스토리</span>
+              <span class="zqm-head-badge">${niconForEmoji(mascot.mark)} ${escapeHtml(mascot.zoneName)} · 마스코트 스토리</span>
               <h3>${escapeHtml(mascot.name)}의 3화 이야기</h3>
             </div>
           </div>
-          <button type="button" class="icon-close-btn" data-action="close-modal" aria-label="닫기">✕</button>
+          <button type="button" class="icon-close-btn" data-action="close-modal" aria-label="닫기">${nicon('close')}</button>
         </div>
         <div class="zqm-body">
           <div class="zqm-tabs" role="tablist">${tabsHtml}</div>
@@ -812,16 +814,16 @@ export function renderZoneQuestModal(state, modal = {}, ctx = {}) {
             <div class="zqm-avatar-wrap" aria-hidden="true">
               <span class="zqm-avatar-ring"></span>
               <img class="zqm-avatar" src="./${mascot.avatar}" alt="" draggable="false" decoding="sync" />
-              <span class="zqm-avatar-mark">${mascot.mark}</span>
+              <span class="zqm-avatar-mark">${niconForEmoji(mascot.mark)}</span>
             </div>
             <div class="zqm-bubble">
-              <span class="zqm-bubble-name">${mascot.mark} ${escapeHtml(mascot.name)} <small>${escapeHtml(mascot.role)}</small></span>
+              <span class="zqm-bubble-name">${niconForEmoji(mascot.mark)} ${escapeHtml(mascot.name)} <small>${escapeHtml(mascot.role)}</small></span>
               <p class="zqm-bubble-line">${escapeHtml(speech)}</p>
               <div class="zqm-zone-progress">
                 <div class="zqm-zone-progress-top">
                   <span>이야기 진행도</span>
                   <strong>${zs.claimedCount} / ${zs.total}</strong>
-                  ${hasReady ? '<span class="zqm-ready-chip">🎁 보상 받을 준비!</span>' : ''}
+                  ${hasReady ? `<span class="zqm-ready-chip">${nicon('gift')} 보상 받을 준비!</span>` : ''}
                 </div>
                 <div class="zqm-zone-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${zs.total}" aria-valuenow="${zs.claimedCount}"><span style="width:${Math.round((zs.claimedCount / zs.total) * 100)}%"></span></div>
               </div>

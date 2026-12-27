@@ -8,6 +8,8 @@ import {
 } from '../data.js';
 import { renderCatSVG, renderCostumePixelBadge } from '../art/cats.js';
 import { icon } from '../art/icons.js';
+// v127: '고양이와 스프' 감성 커스텀 일러스트 아이콘 세트 (OS 이모지 대체)
+import { nicon, niconForEmoji } from '../icons.js';
 // v109: 하트 호감도 배지 (♥ Lv.n) · 상세 진행 바
 import { renderAffectionChip, renderAffectionMeter } from './cozyView.js';
 
@@ -199,7 +201,7 @@ export function renderCatsView(ctx) {
       <div class="cat-diary-box ai-diary-box">
         <div class="ai-diary-header">
           <div class="ai-diary-head-txt">
-            <div class="diary-box-title">✨ ${dispName}의 AI 관찰 일기장</div>
+            <div class="diary-box-title">${nicon('sparkle')} ${dispName}의 AI 관찰 일기장</div>
             <p class="ai-diary-sub">
               ${todaySumParts.length
                 ? `오늘 기록된 활동(${todaySumParts.join(' · ')})을 바탕으로 일기를 써요!`
@@ -211,13 +213,13 @@ export function renderCatsView(ctx) {
                   data-action="generate-cat-diary"
                   data-cat-id="${cat.id}"
                   ${isWritingDiary ? 'disabled' : ''}>
-            ${isWritingDiary ? '🐾 연필 꾹꾹 쓰는 중…' : '✨ 지금 활동으로 일기 쓰기'}
+            ${isWritingDiary ? `${nicon('paw')} 연필 꾹꾹 쓰는 중…` : `${nicon('sparkle')} 지금 활동으로 일기 쓰기`}
           </button>
         </div>
 
         ${isWritingDiary ? `
           <div class="ai-diary-writing-card">
-            <span class="writing-paw">🐾✏️</span>
+            <span class="writing-paw">${nicon('paw')}${icon('edit')}</span>
             <div>
               <strong>${dispName}가 방금 ${nickname}이 한 활동을 떠올리며 일기장을 펴고 있어요…</strong>
               <span>요리 · 오락실 점수 · 입혀준 의상 · 방 인테리어 기억을 모으는 중!</span>
@@ -230,7 +232,7 @@ export function renderCatsView(ctx) {
             ${aiDiaries.map(entry => `
               <article class="diary-entry unlocked ai-entry">
                 <div class="diary-entry-head ai-entry-head">
-                  <span class="ai-diary-mood">${escapeHtml(entry.mood || '🐾')}</span>
+                  <span class="ai-diary-mood">${niconForEmoji(entry.mood || '🐾')}</span>
                   <span class="diary-title">${escapeHtml(entry.title)}</span>
                   <span class="ai-diary-date">${escapeHtml(entry.timeLabel || entry.dateKey || '')}</span>
                   <button type="button"
@@ -252,12 +254,12 @@ export function renderCatsView(ctx) {
           </div>
         ` : (!isWritingDiary ? `
           <div class="ai-diary-empty">
-            위 <strong>[✨ 지금 활동으로 일기 쓰기]</strong> 버튼을 누르면 ${nickname}이 앱에서 활동한 내역으로 ${dispName}만의 특별한 새 일기가 작성돼요!
+            위 <strong>[${nicon('sparkle')} 지금 활동으로 일기 쓰기]</strong> 버튼을 누르면 ${nickname}이 앱에서 활동한 내역으로 ${dispName}만의 특별한 새 일기가 작성돼요!
           </div>
         ` : '')}
 
         <details class="milestone-diary-fold">
-          <summary>📖 첫 만남 &amp; 친밀도 추억록 보기 (${cat.diaries.filter(d => lvInfo.lv >= d.lv).length}/${cat.diaries.length})</summary>
+          <summary>${nicon('book')} 첫 만남 &amp; 친밀도 추억록 보기 (${cat.diaries.filter(d => lvInfo.lv >= d.lv).length}/${cat.diaries.length})</summary>
           <div class="milestone-diary-items">
             ${cat.diaries.map(d => {
               const unlocked = lvInfo.lv >= d.lv;
@@ -293,9 +295,9 @@ export function renderCatsView(ctx) {
               ${renderAffectionChip(cat.id, state)}
             </div>
             <div class="cat-stat-chips">
-              <span class="cstat-chip rate">${icon('paw')} +${actualRate}/s</span>
+              <span class="cstat-chip rate">${nicon('paw')} +${actualRate}/s</span>
               <span class="cstat-chip magic">${cat.magicTitle}</span>
-              ${cat.favSnack ? `<span class="cstat-chip fav-snack">♥ ${cat.favSnack}</span>` : ''}
+              ${cat.favSnack ? `<span class="cstat-chip fav-snack">${nicon('heart')} ${cat.favSnack}</span>` : ''}
               ${costumeObj.bonusPct > 0 ? `<span class="cstat-chip wear">의상 +${costumeObj.bonusPct}%</span>` : ''}
             </div>
             <div class="care-mini-bars">
@@ -311,9 +313,9 @@ export function renderCatsView(ctx) {
           </div>
         </div>
         <div class="cat-card-actions">
-          <button type="button" class="mini-btn soft" data-action="pet-cat-card" data-cat-id="${cat.id}">${icon('heart')} 쓰다듬기</button>
+          <button type="button" class="mini-btn soft" data-action="pet-cat-card" data-cat-id="${cat.id}">${nicon('heart')} 쓰다듬기</button>
           <button type="button" class="mini-btn warm ${isWardrobeOpen ? 'active' : ''}" data-action="toggle-wardrobe" data-cat-id="${cat.id}">
-            ${icon('decor')} 옷장
+            ${nicon('hanger')} 옷장
           </button>
           <button type="button" class="mini-btn outline ${isDiaryOpen ? 'active-outline' : ''}" data-action="toggle-diary" data-cat-id="${cat.id}">
             일기장
@@ -343,20 +345,20 @@ export function renderCatsView(ctx) {
               <span class="cat-tag muted">${cat.breed}</span>
             </div>
             <div class="cat-stat-chips">
-              <span class="cstat-chip rate">${icon('paw')} +${cat.jellyPerSec}/s</span>
+              <span class="cstat-chip rate">${nicon('paw')} +${cat.jellyPerSec}/s</span>
               <span class="cstat-chip magic">${cat.magicTitle}</span>
             </div>
           </div>
         </div>
         <div class="cat-card-actions">
           ${isEventCat
-            ? `<button type="button" class="mini-btn outline disabled" disabled>${icon('gift')} 크리스마스 트리 완성 시 만나요 (12/24~12/31)</button>`
+            ? `<button type="button" class="mini-btn outline disabled" disabled>${nicon('gift')} 크리스마스 트리 완성 시 만나요 (12/24~12/31)</button>`
             : isZoneCat
-            ? `<button type="button" class="mini-btn outline disabled" disabled>${icon('lock')} ${zoneNameById[cat.zoneId] || '새 존'} 오픈 시 만나요</button>`
+            ? `<button type="button" class="mini-btn outline disabled" disabled>${nicon('lock')} ${zoneNameById[cat.zoneId] || '새 존'} 오픈 시 만나요</button>`
             : needFloor
-            ? `<button type="button" class="mini-btn outline disabled" disabled>${icon('lock')} ${floorObj?.shortName || '상위 층'} 확장 필요</button>`
+            ? `<button type="button" class="mini-btn outline disabled" disabled>${nicon('lock')} ${floorObj?.shortName || '상위 층'} 확장 필요</button>`
             : `<button type="button" class="mini-btn adopt ${canAdopt ? '' : 'disabled'}" data-action="adopt-cat" data-cat-id="${cat.id}">
-                 ${icon('paw')} ${formatNum(cat.cost)} 입양하기
+                 ${nicon('paw')} ${formatNum(cat.cost)} 입양하기
                </button>`
           }
         </div>

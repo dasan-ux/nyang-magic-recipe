@@ -8,6 +8,8 @@
 import { formatNum } from '../data.js';
 import { ARCADE_GAMES } from '../games/arcadeCatalog.js';
 import { icon } from '../art/icons.js';
+// v127: '고양이와 스프' 감성 커스텀 일러스트 아이콘 세트 (OS 이모지 대체)
+import { nicon } from '../icons.js';
 import { formatAchievedDate, rankMedal, ARCADE_RANKING_TOP_N } from '../arcadeRanking.js';
 // v125: 리본형 타이틀 배너
 import { ribbonTitle } from '../viewChrome.js';
@@ -70,7 +72,7 @@ export function renderArcadeRankingModal(m, ctx = {}) {
   } else if (status === 'ready') {
     bodyHtml = `
       <div class="ar-state ar-empty">
-        <span class="ar-empty-emoji" aria-hidden="true">🐾</span>
+        <span class="ar-empty-emoji" aria-hidden="true">${nicon('paw')}</span>
         <strong>아직 기록이 없어요!</strong>
         <p>첫 1등에 도전해 보세요!</p>
       </div>
@@ -78,7 +80,7 @@ export function renderArcadeRankingModal(m, ctx = {}) {
   } else {
     bodyHtml = `
       <div class="ar-state ar-fallback">
-        <span class="ar-empty-emoji" aria-hidden="true">🏆</span>
+        <span class="ar-empty-emoji" aria-hidden="true">${nicon('trophy')}</span>
         <strong>${rankingFallbackMessage(m.code)}</strong>
         ${localBest > 0
           ? `<p>내 최고 기록은 ${formatNum(localBest)}점이에요.</p>`
@@ -108,7 +110,7 @@ export function renderArcadeRankingModal(m, ctx = {}) {
     <div class="modal-backdrop" data-modal-backdrop="true">
       <div class="modal-card arcade-rank-card" role="dialog" aria-modal="true" aria-label="오락실 TOP 10 랭킹">
         <div class="ar-head">
-          ${ribbonTitle('오락실 TOP 10', { icon: '🏆', cls: 'v125-ribbon-modal' })}
+          ${ribbonTitle('오락실 TOP 10', { icon: nicon('trophy'), cls: 'v125-ribbon-modal' })}
           <button type="button" class="icon-close-btn" data-action="close-modal" aria-label="닫기">${icon('close')}</button>
         </div>
         <div class="ar-sub">${escapeRankingHtml(game.title)}</div>

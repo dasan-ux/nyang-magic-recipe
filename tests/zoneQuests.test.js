@@ -501,7 +501,7 @@ test('렌더: 퀘스트 버튼(! 배지) · 마스코트 배지 · 게시판 요
   const btn0 = renderZoneQuestButton(s0, 'lab');
   assert.match(btn0, /data-action="open-zone-quest"/);
   assert.match(btn0, /data-zone="lab"/);
-  assert.match(btn0, /📜/);
+  assert.match(btn0, /nyang-ico--scroll/);
   assert.match(btn0, /퀘스트/);
   assert.match(btn0, /0\/3/);
   doesNotMatch(btn0, /data-zone-quest-badge/);
@@ -538,7 +538,8 @@ test('렌더: 퀘스트 버튼(! 배지) · 마스코트 배지 · 게시판 요
   assert.match(modal, /role="progressbar"/);
   assert.match(modal, /aria-valuenow="5"/, '물약 5회 진행 바');
   assert.match(modal, /5\/5/);
-  assert.match(modal, /🎁 보상 받기/);
+  assert.match(modal, /nyang-ico--gift/);
+  assert.match(modal, /보상 받기/);
   assert.match(modal, /data-action="claim-zone-quest" data-quest-id="lab_1"/);
   assert.match(modal, /획득 칭호/);
   assert.match(modal, /0 \/ 4/);
@@ -553,8 +554,10 @@ test('렌더: 퀘스트 버튼(! 배지) · 마스코트 배지 · 게시판 요
   const resultModal = renderZoneQuestModal(s, { zoneId: 'lab' }, { now: NOW, result: res });
   assert.match(resultModal, /data-quest-result="lab_1"/);
   assert.match(resultModal, /1화 완료!/);
-  assert.match(resultModal, /★ \+25/);
-  assert.match(resultModal, /🐾 \+1,200/);
+  assert.match(resultModal, /nyang-ico--star/);
+  assert.match(resultModal, /\+25/);
+  assert.match(resultModal, /nyang-ico--paw/);
+  assert.match(resultModal, /\+1,200/);
   assert.match(resultModal, /계속 이야기하기/);
   assert.match(resultModal, /1 \/ 3/);
 
@@ -584,7 +587,7 @@ test('진입점 통합: 존 활동 모달 헤더에 📜 퀘스트 버튼이 함
   const s = prepareZone(freshState(), 'lab');
   const modal = renderZoneActivityModal(s, { zoneId: 'lab' }, {}, { now: NOW });
   assert.match(modal, /data-action="open-zone-quest" data-zone="lab"/);
-  assert.match(modal, /📜/);
+  assert.match(modal, /nyang-ico--scroll/);
   assert.match(modal, /data-zone-quest-badge>!</);
   assert.match(modal, /data-action="open-zone-codex"/, '기존 도감 버튼 유지');
 

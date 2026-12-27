@@ -6,6 +6,8 @@ import {
   getChefRank, getCostumeInventoryInfo, formatNum
 } from '../data.js';
 import { icon } from '../art/icons.js';
+// v127: '고양이와 스프' 감성 커스텀 일러스트 아이콘 세트 (OS 이모지 대체)
+import { nicon, niconForEmoji, iconText } from '../icons.js';
 import {
   STAMP_REWARDS, BOARD_QUESTS, ALL_CLEAR_REWARD, HIDDEN_BOX_REWARD,
   getDailyBoardStatus, getDailyHiddenProgress, getTodayTaskSummary
@@ -79,11 +81,11 @@ const BOARD_QUEST_SHORT = {
   merge_or_snack: '레시피 합성·간식 주기 1회'
 };
 
-// 보상 칩 (★ 소망 별 · 🐾 발바닥 젤리)
+// 보상 칩 (소망 별 · 발바닥 젤리) — v127: 커스텀 아이콘
 function rewardChips(r) {
   const parts = [];
-  if (r.stars) parts.push(`<span class="db-chip is-star">★+${formatNum(r.stars)}</span>`);
-  if (r.jelly) parts.push(`<span class="db-chip is-jelly">🐾+${formatNum(r.jelly)}</span>`);
+  if (r.stars) parts.push(`<span class="db-chip is-star">${nicon('star')}+${formatNum(r.stars)}</span>`);
+  if (r.jelly) parts.push(`<span class="db-chip is-jelly">${nicon('paw')}+${formatNum(r.jelly)}</span>`);
   return parts.join('');
 }
 
@@ -93,7 +95,7 @@ function dailyTaskRow(o) {
   const stateCls = o.state === 'ready' ? 'is-ready' : (o.state === 'claimed' ? 'is-claimed' : 'is-progress');
   return `
     <div class="db-row ${stateCls}${o.cls ? ' ' + o.cls : ''}"${o.attrs ? ' ' + o.attrs : ''}>
-      <span class="db-row-ico" aria-hidden="true">${o.icon}</span>
+      <span class="db-row-ico" aria-hidden="true">${niconForEmoji(o.icon)}</span>
       <div class="db-row-main">
         <div class="db-row-top">
           <span class="db-row-title">${escapeHtml(o.title)}</span>
@@ -131,11 +133,11 @@ export function renderDailyBoardCard(state, opts = {}) {
       fxDay === day ? 'just-stamped' : ''
     ].filter(Boolean).join(' ');
     return `
-      <div class="${cls}" data-stamp-day="${day}" title="${day}일차 보상 · ★${formatNum(r.stars)} · 🐾${formatNum(r.jelly)}">
-        <span class="db-stamp-mark" aria-hidden="true">${stamped || isNext ? '🐾' : '·'}</span>
+      <div class="${cls}" data-stamp-day="${day}" title="${day}일차 보상 · 별 ${formatNum(r.stars)} · 젤리 ${formatNum(r.jelly)}">
+        <span class="db-stamp-mark" aria-hidden="true">${stamped || isNext ? nicon('paw') : '·'}</span>
         <span class="db-stamp-info">
-          <span class="db-stamp-top"><span class="db-day">${day}일</span><span class="db-r-star">★${formatNum(r.stars)}</span></span>
-          <span class="db-r-jelly">🐾${formatNum(r.jelly)}</span>
+          <span class="db-stamp-top"><span class="db-day">${day}일</span><span class="db-r-star">${nicon('star')}${formatNum(r.stars)}</span></span>
+          <span class="db-r-jelly">${nicon('paw')}${formatNum(r.jelly)}</span>
         </span>
       </div>`;
   }).join('');
@@ -148,13 +150,13 @@ export function renderDailyBoardCard(state, opts = {}) {
     const day = status.claimedToday ? status.stampCount : status.nextClaimDay;
     const reward = STAMP_REWARDS[Math.max(1, day) - 1];
     let btn;
-    if (status.claimedToday) btn = `<button type="button" class="db-btn is-done" disabled>완료 ✓</button>`;
+    if (status.claimedToday) btn = `<button type="button" class="db-btn is-done" disabled>완료 ${nicon('check')}</button>`;
     else btn = `<button type="button" class="db-btn is-ready" data-action="claim-board-attendance">받기</button>`;
     rows.push({
       sort: [status.claimedToday ? 2 : 0, 0],
       html: dailyTaskRow({
         cls: 'db-quest db-attend-row', attrs: 'data-today-task="attendance"',
-        icon: '🐾', title: `오늘 출석 도장 (${day}일차)`, count: status.claimedToday ? 1 : 0, target: 1,
+        icon: nicon('paw'), title: `오늘 출석 도장 (${day}일차)`, count: status.claimedToday ? 1 : 0, target: 1,
         pct: status.claimedToday ? 100 : 0,
         rewards: { stars: reward.stars, jelly: reward.jelly },
         state: status.claimedToday ? 'claimed' : 'ready', btn
@@ -168,7 +170,7 @@ export function renderDailyBoardCard(state, opts = {}) {
     const stateKey = q.claimed ? 'claimed' : (q.ready ? 'ready' : 'progress');
     const sortRank = stateKey === 'ready' ? 0 : (stateKey === 'claimed' ? 2 : 1);
     let btnHtml;
-    if (q.claimed) btnHtml = `<button type="button" class="db-btn is-done" disabled>완료 ✓</button>`;
+    if (q.claimed) btnHtml = `<button type="button" class="db-btn is-done" disabled>완료 ${nicon('check')}</button>`;
     else if (q.ready) btnHtml = `<button type="button" class="db-btn is-ready" data-action="claim-board-quest" data-quest-id="${q.id}">받기</button>`;
     else btnHtml = `<button type="button" class="db-btn is-wait" disabled>진행 중</button>`;
     rows.push({
@@ -187,14 +189,14 @@ export function renderDailyBoardCard(state, opts = {}) {
     const acState = status.allClearClaimed ? 'claimed' : (status.allClearReady ? 'ready' : 'progress');
     const acRank = acState === 'ready' ? 0 : (acState === 'claimed' ? 2 : 1);
     let acBtn;
-    if (status.allClearClaimed) acBtn = `<button type="button" class="db-btn is-done" disabled>완료 ✓</button>`;
+    if (status.allClearClaimed) acBtn = `<button type="button" class="db-btn is-done" disabled>완료 ${nicon('check')}</button>`;
     else if (status.allClearReady) acBtn = `<button type="button" class="db-btn is-ready is-gold" data-action="claim-board-allclear">받기</button>`;
     else acBtn = `<button type="button" class="db-btn is-wait" disabled>${status.claimedCount}/${BOARD_QUESTS.length}</button>`;
     rows.push({
       sort: [acRank, 90],
       html: dailyTaskRow({
         cls: 'db-allclear-row',
-        icon: '👑', title: '올클리어 보너스',
+        icon: nicon('crown'), title: '올클리어 보너스',
         count: status.claimedCount, target: BOARD_QUESTS.length,
         pct: Math.round((status.claimedCount / BOARD_QUESTS.length) * 100),
         sub: status.allClearClaimed
@@ -210,7 +212,7 @@ export function renderDailyBoardCard(state, opts = {}) {
 
   let attendMeta;
   if (status.claimedToday) {
-    attendMeta = fullCycle ? '🎉 7일 완주! 내일부터 새 1일차' : `오늘 ${status.stampCount}일차 완료 · 내일은 ${status.stampCount + 1}일차`;
+    attendMeta = fullCycle ? `${nicon('party')} 7일 완주! 내일부터 새 1일차` : `오늘 ${status.stampCount}일차 완료 · 내일은 ${status.stampCount + 1}일차`;
   } else {
     attendMeta = `오늘 ${status.nextClaimDay}일차`;
   }
@@ -220,9 +222,9 @@ export function renderDailyBoardCard(state, opts = {}) {
     <div class="db-board-card" data-daily-board-card>
       <div class="db-summary">
         <div class="db-sum-main">
-          <span class="db-sum-item"><span aria-hidden="true">🐾</span> 출석 <b>${status.stampCount}/7</b></span>
+          <span class="db-sum-item"><span aria-hidden="true">${nicon('paw')}</span> 출석 <b>${status.stampCount}/7</b></span>
           <span class="db-sum-sep" aria-hidden="true">·</span>
-          <span class="db-sum-item"><span aria-hidden="true">🎯</span> 과제 <b>${status.claimedCount}/${BOARD_QUESTS.length}</b></span>
+          <span class="db-sum-item"><span aria-hidden="true">${nicon('target')}</span> 과제 <b>${status.claimedCount}/${BOARD_QUESTS.length}</b></span>
         </div>
         ${claimable > 0
           ? `<span class="db-sum-badge is-ready">받을 보상 ${claimable}</span>`
@@ -230,43 +232,43 @@ export function renderDailyBoardCard(state, opts = {}) {
       </div>
       <div class="db-sum-sub">
         <span>한국 시간 자정까지 <strong class="db-countdown" id="dailyBoardCountdown">${countdown}</strong></span>
-        <span class="db-sum-streak">🔥 연속 출석 ${streak}일차 · 올클리어 ${allClearCount}회</span>
+        <span class="db-sum-streak">${nicon('fire')} 연속 출석 ${streak}일차 · 올클리어 ${allClearCount}회</span>
       </div>
 
       <button type="button" class="db-claim-all-btn ${claimAllDisabled ? 'is-disabled' : ''}" data-action="claim-all-today" ${claimAllDisabled ? 'disabled' : ''}>
-        🎁 받을 것 모두 받기${claimable > 0 ? ` (${claimable})` : ''}
+        ${nicon('gift')} 받을 것 모두 받기${claimable > 0 ? ` (${claimable})` : ''}
       </button>
 
       <div class="db-sec-head">
-        <span class="db-sec-title">🐾 7일 출석 보드</span>
+        <span class="db-sec-title">${nicon('paw')} 7일 출석 보드</span>
         <span class="db-sec-meta">${attendMeta}</span>
       </div>
       <div class="db-stamp-grid">${stampsHtml}</div>
 
       <div class="db-sec-head db-sec-divider">
-        <span class="db-sec-title">🎯 오늘의 할 일</span>
+        <span class="db-sec-title">${nicon('target')} 오늘의 할 일</span>
         <span class="db-sec-meta">완료 ${status.claimedCount}/${BOARD_QUESTS.length} · 같은 행동이 함께 진행돼요</span>
       </div>
       <div class="db-list">${questsHtml}</div>
 
       <div class="hidden-treasure-card ${hidden.ready ? 'is-ready' : (hidden.claimed ? 'is-claimed' : '')}">
         <div class="htc-top">
-          <div class="htc-ico">${icon('gift')}</div>
+          <div class="htc-ico">${nicon('gift')}</div>
           <div class="htc-meta">
             <div class="htc-title">
               <strong>오늘의 히든 전설 상자</strong>
               <span class="htc-col-chip">${hidden.collectedCount}/${hidden.totalHiddenItems} 수집</span>
             </div>
             <div class="htc-conds">
-              <span class="htc-cond ${hidden.gamesDone >= hidden.gamesTotal ? 'ok' : ''}">${icon('gamepad')} 오락실 ${Math.min(hidden.gamesTotal, hidden.gamesDone)}/${hidden.gamesTotal}종</span>
-              <span class="htc-cond ${hidden.missionsDone >= hidden.missionsTotal ? 'ok' : ''}">${icon('mission')} 할 일 ${hidden.missionsDone}/${hidden.missionsTotal}</span>
-              <span class="htc-cond">★${HIDDEN_BOX_REWARD.stars} · 🐾${formatNum(HIDDEN_BOX_REWARD.jelly)}</span>
+              <span class="htc-cond ${hidden.gamesDone >= hidden.gamesTotal ? 'ok' : ''}">${nicon('gamepad')} 오락실 ${Math.min(hidden.gamesTotal, hidden.gamesDone)}/${hidden.gamesTotal}종</span>
+              <span class="htc-cond ${hidden.missionsDone >= hidden.missionsTotal ? 'ok' : ''}">${nicon('clipboard')} 할 일 ${hidden.missionsDone}/${hidden.missionsTotal}</span>
+              <span class="htc-cond">${nicon('star')}${HIDDEN_BOX_REWARD.stars} · ${nicon('paw')}${formatNum(HIDDEN_BOX_REWARD.jelly)}</span>
             </div>
           </div>
         </div>
         ${hidden.ready
           ? `<button type="button" class="htc-claim-full-btn" data-action="claim-daily-hidden">히든 전설 보물 열기</button>`
-          : (hidden.claimed ? `<div class="htc-claimed-banner">${icon('check')} 오늘의 히든 전설 획득 완료</div>` : '')
+          : (hidden.claimed ? `<div class="htc-claimed-banner">${nicon('check')} 오늘의 히든 전설 획득 완료</div>` : '')
         }
       </div>
     </div>
@@ -278,7 +280,7 @@ function renderDailyQuests(state, ctx = {}) {
   const boardFxDay = (boardFx && Date.now() - (boardFx.at || 0) < 1600) ? boardFx.day : 0;
 
   return `
-    <!-- v112: ✨ 시즌 패스 — 오늘의 할 일 탭 최상단 진행 배너 (받을 보상이 있으면 빨간 ! 배지) -->
+    <!-- v112:  시즌 패스 — 오늘의 할 일 탭 최상단 진행 배너 (받을 보상이 있으면 빨간 ! 배지) -->
     ${renderSeasonPassBanner(state)}
 
     <!-- v113: 출석 + 미니 과제 + 올클리어 + 히든 상자를 하나로 합친 「오늘의 할 일」 카드 -->
@@ -325,7 +327,7 @@ function renderAchievements(state) {
 
   return `
     <div class="ach-summary-bar">
-      <span>${icon('trophy')} 마스터 업적 달성</span>
+      <span>${nicon('trophy')} 마스터 업적 달성</span>
       <strong>${claimedTotal} / ${ACHIEVEMENTS.length}</strong>
     </div>
     <div class="ach-list">
@@ -346,11 +348,11 @@ function renderAchievements(state) {
                 <div class="ach-prog-bg"><div class="ach-prog-fill ${tier}" style="width:${pct}%"></div></div>
                 <span class="ach-prog-txt">${formatNum(cur)}/${formatNum(a.target)}</span>
               </div>
-              <div class="ach-rew">★+${a.rewardStars || 10} · 젤리+${formatNum(a.rewardJelly)} · 하트+${a.rewardHearts}</div>
+              <div class="ach-rew">${nicon('star')}+${a.rewardStars || 10} · ${nicon('paw')}${formatNum(a.rewardJelly)} · ${nicon('heart')}+${a.rewardHearts}</div>
             </div>
             <div class="ach-action-col">
               ${claimed
-                ? `<span class="ach-done-txt">${icon('check')}</span>`
+                ? `<span class="ach-done-txt">${nicon('check')}</span>`
                 : (done
                     ? `<button type="button" class="mini-btn adopt pulse-btn" data-action="claim-ach" data-ach-id="${a.id}">받기</button>`
                     : `<span class="ach-lock-txt">${pct}%</span>`)
@@ -382,7 +384,7 @@ function renderStamps(state) {
         <div>
           <strong>${state.settings.nickname || '주인님'} · ${rank.title}</strong>
           <div class="rank-sub">함께한 지 ${days}일째 · 연속 출석 ${state.dailyBoard?.stampCount ?? state.stats.dailyStreak ?? 0}일차 (7일 주기)</div>
-          ${seasonTitle ? `<div class="rank-season-title">${seasonTitle.icon || '🎖️'} ${escapeHtml(seasonTitle.name)}</div>` : ''}
+          ${seasonTitle ? `<div class="rank-season-title">${niconForEmoji(seasonTitle.icon || '🎖️')} ${escapeHtml(seasonTitle.name)}</div>` : ''}
         </div>
       </div>
       <div class="stats-grid">
@@ -402,7 +404,7 @@ function renderStamps(state) {
           const ok = (state.unlockedCoupons || []).includes(cp.id);
           return `
             <div class="coupon-card ${ok ? 'ok' : ''}">
-              <div class="cp-ico">${ok ? cp.icon : icon('lock')}</div>
+              <div class="cp-ico">${ok ? niconForEmoji(cp.icon) : nicon('lock')}</div>
               <div class="cp-body">
                 <div class="cp-title">${ok ? cp.title : '비밀 응원 쿠폰'}</div>
                 <div class="cp-desc">${ok ? cp.desc : cp.triggerLabel}</div>
@@ -421,7 +423,7 @@ function renderStamps(state) {
           const qty = h.kind === 'costume' ? getCostumeInventoryInfo(h.id, state).owned : (ok ? 1 : 0);
           return `
             <div class="hidden-col-slot ${ok ? 'ok' : ''}">
-              <div class="hc-ico">${ok ? h.icon : icon('lock')}</div>
+              <div class="hc-ico">${ok ? niconForEmoji(h.icon) : nicon('lock')}</div>
               <div class="hc-name">${ok ? `${h.name}${qty > 1 ? ` ×${qty}` : ''}` : '???'}</div>
               <div class="hc-sub">${ok ? h.sub : (h.kind === 'costume' ? '전설 의상' : '전설 가구')}</div>
             </div>

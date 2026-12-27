@@ -4,6 +4,8 @@ import { CATS, getCatDisplayName, formatNum } from '../data.js';
 import { ARCADE_CATEGORIES, ARCADE_GAMES, getTodayBonusGameIds } from '../games/arcadeCatalog.js';
 import { getTodayKey } from '../art/hiddenStages.js';
 import { icon } from '../art/icons.js';
+// v127: '고양이와 스프' 감성 커스텀 일러스트 아이콘 세트 (OS 이모지 대체)
+import { nicon } from '../icons.js';
 import { getCatImgPath } from '../art/cats.js';
 import { pickDefaultRankingGameId } from '../arcadeRanking.js';
 
@@ -56,7 +58,7 @@ export function renderMinigameView(ctx) {
         <div class="arc-guide-strip">
           <span class="arc-guide-badge">TIP</span>
           <span class="arc-guide-text">${game.sub} <b>· ${game.control}</b></span>
-          <button type="button" class="arc-guide-rank-btn" data-action="open-arcade-ranking" data-game-id="${game.id}" aria-label="${game.title} TOP 10 랭킹 보기">🏆 랭킹</button>
+          <button type="button" class="arc-guide-rank-btn" data-action="open-arcade-ranking" data-game-id="${game.id}" aria-label="${game.title} TOP 10 랭킹 보기">${nicon('trophy')} 랭킹</button>
         </div>
   
         <div class="arcade-canvas-card">
@@ -94,7 +96,7 @@ export function renderMinigameView(ctx) {
         </button>
 
         <button type="button" class="arcade-rank-btn" data-action="open-arcade-ranking" data-game-id="${rankGameId}" title="미니게임별 TOP 10 랭킹 보기">
-          <span class="arb-ico" aria-hidden="true">🏆</span>
+          <span class="arb-ico" aria-hidden="true">${nicon('trophy')}</span>
           <span>랭킹</span>
         </button>
 
@@ -151,7 +153,7 @@ export function renderMinigameView(ctx) {
                 </div>
                 <div class="ac-badges">
                   ${isBonus ? '<span class="arc-2x-tag">2×</span>' : ''}
-                  ${isPlayedToday ? '<span class="ac-done-dot" title="오늘 플레이 완료">✓</span>' : ''}
+                  ${isPlayedToday ? `<span class="ac-done-dot" title="오늘 플레이 완료">${nicon('check')}</span>` : ''}
                 </div>
               </div>
               <div class="ac-title">${g.title}</div>

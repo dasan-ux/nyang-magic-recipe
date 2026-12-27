@@ -195,9 +195,10 @@ test('v123 랭킹 순수 함수: 페이로드(닉네임/점수 검증) · 쿼리
   assert.deepEqual(fb.rankings, []);
 
   // 메달
-  assert.equal(rankMedal(1), '🥇');
-  assert.equal(rankMedal(2), '🥈');
-  assert.equal(rankMedal(3), '🥉');
+  // v127: 1·2·3위는 커스텀 금·은·동 리본 메달 아이콘 SVG
+  assert.ok(rankMedal(1).includes('nyang-ico--medal-gold'), '1위 금메달');
+  assert.ok(rankMedal(2).includes('nyang-ico--medal-silver'), '2위 은메달');
+  assert.ok(rankMedal(3).includes('nyang-ico--medal-bronze'), '3위 동메달');
   assert.equal(rankMedal(4), '4');
   assert.equal(rankMedal(10), '10');
 
@@ -335,7 +336,7 @@ test('v123 랭킹 모달 뷰: 로딩 · TOP 10(🥇🥈🥉·숫자) · isMe 강
   // TOP 10
   const ready = renderArcadeRankingModal({ type: 'arcade-ranking', gameId: 'sky_jump', status: 'ready', rankings: TOP10, myRank: 4, total: 12 }, { localBest: 4321, nicknameUnset: false, nowMs: NOW });
   assert.equal((ready.match(/<li class="ar-row/g) || []).length, 10, 'TOP 10 행 10개');
-  assert.ok(ready.includes('🥇') && ready.includes('🥈') && ready.includes('🥉'), '1~3위 메달');
+  assert.ok(ready.includes('nyang-ico--medal-gold') && ready.includes('nyang-ico--medal-silver') && ready.includes('nyang-ico--medal-bronze'), '1~3위 커스텀 메달');
   assert.ok(ready.includes('>4</span>'), '4위 숫자');
   assert.ok(ready.includes('>10</span>'), '10위 숫자');
   assert.equal((ready.match(/class="ar-row is-me[^"]*" data-rank/g) || []).length, 1, 'isMe 행 1개 강조');
@@ -751,9 +752,9 @@ test('v123 라이브 DOM: 🏆 랭킹 버튼 → TOP 10 모달(isMe 강조) → 
     assert.equal(calls[0].gameId, rankBtn.getAttribute('data-game-id'), '기본 게임은 로비 버튼의 게임');
     const rows = [...document.querySelectorAll('.ar-row')];
     assert.equal(rows.length, 10, 'TOP 10 렌더');
-    assert.equal(rows[0].querySelector('.ar-rank').textContent.trim(), '🥇', '1위 🥇');
-    assert.equal(rows[1].querySelector('.ar-rank').textContent.trim(), '🥈', '2위 🥈');
-    assert.equal(rows[2].querySelector('.ar-rank').textContent.trim(), '🥉', '3위 🥉');
+    assert.ok(rows[0].querySelector('.ar-rank .nyang-ico--medal-gold'), '1위 금메달 아이콘');
+    assert.ok(rows[1].querySelector('.ar-rank .nyang-ico--medal-silver'), '2위 은메달 아이콘');
+    assert.ok(rows[2].querySelector('.ar-rank .nyang-ico--medal-bronze'), '3위 동메달 아이콘');
     assert.equal(rows[3].querySelector('.ar-rank').textContent.trim(), '4', '4위 숫자');
     const meRows = rows.filter((r) => r.classList.contains('is-me'));
     assert.equal(meRows.length, 1, 'isMe 행 강조 1개');

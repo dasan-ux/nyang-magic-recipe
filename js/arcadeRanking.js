@@ -7,6 +7,8 @@
 // - 보내는 항목은 gameId·deviceId·닉네임·점수뿐입니다. 시각은 서버가 기록합니다.
 
 import { ARCADE_GAMES } from './games/arcadeCatalog.js';
+// v127: 1·2·3위 금·은·동 메달을 커스텀 일러스트 아이콘으로 (OS 이모지 🥇🥈🥉 대체)
+import { nicon } from './icons.js';
 import {
   getOrCreateDeviceId, getVisitNickname, resolveVisitNickname, isValidDeviceId
 } from './visitTracker.js';
@@ -73,9 +75,9 @@ export function buildRankingQuery(gameId, deviceId = '') {
 
 export function rankMedal(rank) {
   const n = Number(rank);
-  if (n === 1) return '🥇';
-  if (n === 2) return '🥈';
-  if (n === 3) return '🥉';
+  if (n === 1) return nicon('medal-gold', 'ar-medal-ico');
+  if (n === 2) return nicon('medal-silver', 'ar-medal-ico');
+  if (n === 3) return nicon('medal-bronze', 'ar-medal-ico');
   return String(Number.isFinite(n) && n > 0 ? Math.floor(n) : '');
 }
 

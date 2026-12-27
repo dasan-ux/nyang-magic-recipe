@@ -1,5 +1,8 @@
 // 냥이네 마법의 레시피 - 게임 마스터 데이터 (고도화 밸런스 & 일일 퀘스트 · 단계별 업적 · 220+ 카탈로그)
 
+// v127: UI 커스텀 아이콘 세트(가격 라벨용)
+import { nicon } from './icons.js';
+
 import {
   COSTUME_CATEGORIES, COSTUMES, FURNITURE_CATEGORIES, FURNITURE,
   HIDDEN_COSTUMES, HIDDEN_FURNITURE, HIDDEN_REWARD_POOL,
@@ -856,11 +859,12 @@ export function canAffordItem(item, state) {
 }
 
 // '🐾 1.2M + ★ 350' / '🐾 800' / '★ 120' / '무료'
+// v127: 가격 표기도 커스텀 아이콘(발바닥 젤리·소망 별)으로 통일
 export function formatPriceLabel(item) {
   const price = getItemPrice(item);
   const parts = [];
-  if (price.jelly > 0) parts.push(`🐾 ${formatNum(price.jelly)}`);
-  if (price.stars > 0) parts.push(`★ ${formatNum(price.stars)}`);
+  if (price.jelly > 0) parts.push(`${nicon('paw')} ${formatNum(price.jelly)}`);
+  if (price.stars > 0) parts.push(`${nicon('star')} ${formatNum(price.stars)}`);
   return parts.length ? parts.join(' + ') : '무료';
 }
 

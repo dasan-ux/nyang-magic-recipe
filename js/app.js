@@ -40,7 +40,7 @@ import { ARCADE_GAMES, getTodayBonusGameIds, calcArcadeRewards } from './games/a
 import { startArcadeGame, stopArcadeGame, finishArcadeGame } from './games/arcadeEngine.js';
 import {
   renderWorldMap, renderWorldDrawer, renderZonePanelModal, renderChristmasModal,
-  WORLD_WIDTH, WORLD_HEIGHT, WORLD_LANDMARKS
+  isDayPeriod, WORLD_WIDTH, WORLD_HEIGHT, WORLD_LANDMARKS
 } from './views/worldMapView.js';
 import {
   getZoneById, isZoneUnlocked, getNextLockedZone, canUnlockZone,
@@ -121,9 +121,11 @@ import {
 import { renderFacilityUpgradeModal } from './views/facilityView.js';
 // v125: '고양이와 스프' 감성 공용 UI 크롬 — 리본형 타이틀 배너
 import { ribbonTitle } from './viewChrome.js';
+// v127: '고양이와 스프' 감성 커스텀 일러스트 아이콘 세트 (OS 이모지 대체)
+import { nicon, niconForEmoji, iconText, hasNicon, hasEmojiIconText, iconTextHtml } from './icons.js';
 
 // ===== 앱 버전 · 패치 노트 (새 버전 배포 시 APP_VERSION과 sw.js CACHE_NAME을 함께 올려요) =====
-const APP_VERSION = 'v126';
+const APP_VERSION = 'v127';
 const APP_VERSION_STORAGE_KEY = 'nyang_seen_version';
 const NEWS_DATE_STORAGE_KEY = 'nyang_last_news_date';
 const GUESTBOOK_NICK_KEY = 'nyang_guestbook_nick_v1';
@@ -131,7 +133,7 @@ const GUESTBOOK_CAT_KEY = 'nyang_guestbook_cat_v1';
 const PHOTO_FRAME_KEY = 'nyang_photo_frame_v1';
 const PHOTO_MEMO_KEY = 'nyang_photo_memo_v1';
 const PATCH_NOTES = [
-  { icon: '✨', text: '낮/밤 하늘 분리, PC·모달 잘림 수정, 야외 고양이 접지 그림자와 UI 디테일을 대폭 다듬었어요.' }
+  { icon: '🎨', text: '낮 시간대 4개 존 색온도 통일 및 UI 커스텀 아이콘 세트를 전면 적용했어요.' }
 ];
 
 const { state: initialState, offlineReward: initialOffline } = loadState();
@@ -145,6 +147,8 @@ const OVERLAY_META = {
   minigame: { ico: 'gamepad', title: '냥이 오락실', sub: '미니게임 & 에너지 충전' },
   album:    { ico: 'mission', title: '기록 게시판', sub: '오늘의 할 일 · 업적 · 도감 · 설정' }
 };
+// v127: 오버레이 리본 타이틀 아이콘 — '고양이와 스프' 감성 커스텀 컬러 아이콘 세트
+const OVERLAY_RIBBON_ICON = { merge: 'potion', cats: 'hanger', minigame: 'gamepad', album: 'clipboard' };
 
 // 층별 가구 행동 슬롯(Hotspot) 좌표 — 고양이와 스프 스타일 관찰 행동용
 const ROOM_FURNITURE_HOTSPOTS = {
@@ -1583,12 +1587,68 @@ function syncCozyWeatherUi(force = false) {
   app.lastCozyWeatherSig = sig;
   updateHeaderOnly();
   const rateEl = document.querySelector('.wm-house-landmark .rate-badge');
-  if (rateEl) rateEl.innerHTML = `${icon('paw')} +${getIncomePerSec(app.state)}/s`;
+  if (rateEl) rateEl.innerHTML = `${nicon('paw')} +${getIncomePerSec(app.state)}/s`;
   if (app.modal && app.modal.type === 'weather-guide') renderModal();
   return changed;
 }
 
 // 현재 기온·현재 기상상태 아이콘 하나만 표시 (v61 — 오전/오후 나눠 표시하던 것 제거)
+// v127: OS 이모지 대신 커스텀 일러스트 아이콘 세트(js/icons.js)로 날씨 아이콘을 그린다
+function setWeatherIconEl(iconEl, iconStr) {
+  if (!iconEl) return;
+  const html = niconForEmoji(iconStr || '⛅');
+  if (html && html.startsWith('<svg')) iconEl.innerHTML = html;
+  else iconEl.textContent = iconStr || '';
+}
+
+// v127: index.html의 [data-nicon] 자리(상단 HUD·하단 독 내비 등)에 커스텀 아이콘을 채운다
+function hydrateStaticNicons(root = document) {
+  root.querySelectorAll('[data-nicon]').forEach((el) => {
+    if (el.dataset.niconDone === '1') return;
+    const name = el.dataset.nicon;
+    const html = hasNicon(name) ? nicon(name, el.dataset.niconCls || '') : '';
+    if (html) { el.innerHTML = html; el.dataset.niconDone = '1'; }
+  });
+}
+
+// v127: UI 크롬 텍스트 노드에 남은 OS 이모지(매핑된 것만)를 커스텀 아이콘 SVG로 제자리 치환.
+// 고양이 대사·일기 본문·방명록 글·토스트처럼 콘텐츠 텍스트는 건드리지 않는다.
+const ICONIFY_SKIP_SELECTOR = '.chat-bubble, .speech-bubble, .diary-text, .diary-entry p, .gb-msg, .gb-entry-text, .toast-box, textarea, input, select, option, script, style, svg, .no-iconify, [data-no-iconify]';
+function iconifyEmojiInDom(root) {
+  if (!root || typeof document.createTreeWalker !== 'function') return;
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+    acceptNode(node) {
+      if (!node.nodeValue || !hasEmojiIconText(node.nodeValue)) return NodeFilter.FILTER_REJECT;
+      const parent = node.parentElement;
+      if (!parent) return NodeFilter.FILTER_REJECT;
+      if (parent.closest && parent.closest(ICONIFY_SKIP_SELECTOR)) return NodeFilter.FILTER_REJECT;
+      return NodeFilter.FILTER_ACCEPT;
+    }
+  });
+  const nodes = [];
+  while (walker.nextNode()) nodes.push(walker.currentNode);
+  for (const node of nodes) {
+    const tpl = document.createElement('template');
+    tpl.innerHTML = iconTextHtml(node.nodeValue);
+    node.parentNode.replaceChild(tpl.content, node);
+  }
+}
+
+// v127: 시간대를 바꿀 때 낮↔황혼 배경이 opacity로 부드럽게 교차하도록 페이드인 애니메이션을 건다
+function fadeWorldPeriodBackgrounds() {
+  if (!worldRoot) return;
+  const els = worldRoot.querySelectorAll('.world-backdrop-img, .village-bg-img, .zone-bg-img');
+  els.forEach((el) => {
+    el.classList.remove('is-period-fade');
+    void el.offsetWidth;
+    el.classList.add('is-period-fade');
+  });
+  clearTimeout(fadeWorldPeriodBackgrounds._timer);
+  fadeWorldPeriodBackgrounds._timer = setTimeout(() => {
+    els.forEach((el) => el.classList.remove('is-period-fade'));
+  }, 800);
+}
+
 function applyWeatherWidgetData(data) {
   if (!data) return;
   const setText = (id, text) => { const el = document.getElementById(id); if (el) el.textContent = text; };
@@ -1598,7 +1658,7 @@ function applyWeatherWidgetData(data) {
   const curIcon = data.currentIcon || (data.am && data.am.icon) || '⛅';
   const curSky = typeof data.currentSky === 'string' ? data.currentSky.trim() : '';
   setText('dtwLoc', data.locationShort || data.location || '');
-  setText('dtwIcon', curIcon);
+  setWeatherIconEl(document.getElementById('dtwIcon'), curIcon);
   setWeatherWidgetTemp(formatWeatherWidgetTemp(curTemp));
   const wrap = document.getElementById('dtwWeather');
   if (wrap) {
@@ -1613,7 +1673,7 @@ function applyWeatherWidgetData(data) {
 function setWeatherWidgetUnavailable() {
   const iconEl = document.getElementById('dtwIcon');
   setWeatherWidgetTemp('');
-  if (iconEl) iconEl.textContent = '⛅';
+  setWeatherIconEl(iconEl, '⛅');
 }
 
 // GPS 좌표 조회 — 권한 거부·미지원·시간 초과면 null(서버 기본 지역으로 폴백)
@@ -2511,10 +2571,10 @@ function renderNav() {
 
 function renderRewardPills(m) {
   const pills = [];
-  if (m.stars > 0) pills.push(`<span class="reward-big star">${icon('star')} +${formatNum(m.stars)}</span>`);
-  if (m.jelly > 0) pills.push(`<span class="reward-big">${icon('paw')} +${formatNum(m.jelly)}</span>`);
-  if (m.energy > 0) pills.push(`<span class="reward-big mint">${icon('bolt')} +${formatNum(m.energy)}</span>`);
-  if (m.hearts > 0) pills.push(`<span class="reward-big pink">${icon('heart')} +${formatNum(m.hearts)}</span>`);
+  if (m.stars > 0) pills.push(`<span class="reward-big star">${nicon('star')} +${formatNum(m.stars)}</span>`);
+  if (m.jelly > 0) pills.push(`<span class="reward-big">${nicon('paw')} +${formatNum(m.jelly)}</span>`);
+  if (m.energy > 0) pills.push(`<span class="reward-big mint">${nicon('bolt')} +${formatNum(m.energy)}</span>`);
+  if (m.hearts > 0) pills.push(`<span class="reward-big pink">${nicon('heart')} +${formatNum(m.hearts)}</span>`);
   if (pills.length === 0) return '';
   return `<div class="reward-pill-row">${pills.join('')}</div>`;
 }
@@ -2601,6 +2661,13 @@ function scrollCatChatBottom() {
 }
 
 function renderModal() {
+  renderModalInner();
+  // v127: 모달 안에 남은 UI 이모지(히어로·배지·보상 문구 등)를 커스텀 아이콘으로 치환
+  iconifyEmojiInDom(modalRoot);
+  markScrollablePanels();
+}
+
+function renderModalInner() {
   if (!app.modal) {
     modalRoot.innerHTML = '';
     modalRoot.classList.remove('open');
@@ -4052,11 +4119,14 @@ function renderWorld() {
   const sameCat = lastRenderedDecorCat === app.activeDecorCat;
 
   worldRoot.innerHTML = renderWorldMap(app);
+  // v127: 월드 크롬(존 간판 보조문구·칩·잠금 카드 등)에 남은 UI 이모지를 커스텀 아이콘으로 치환
+  iconifyEmojiInDom(worldRoot);
   // v118: 다시 그려진 뷰포트의 #pixiWorldMount 로 Pixi 캔버스를 옮겨 붙인다 (WebGL 컨텍스트 유지)
   attachPixiWorld(worldRoot);
   mountWorldCats(worldRoot, app);
   if (worldDrawerRoot) {
     worldDrawerRoot.innerHTML = renderWorldDrawer(app);
+    iconifyEmojiInDom(worldDrawerRoot);
     worldDrawerRoot.classList.toggle('open', !!(app.showSnacks || app.showDecorPanel));
   }
   if (app.showDecorPanel || app.showSnacks) fitRoomSplitLayout();
@@ -4109,7 +4179,7 @@ function renderOverlay() {
     <div class="overlay-sheet panel-${app.activeTab}">
       <div class="overlay-sheet-head">
         <div class="osh-title">
-          ${ribbonTitle(meta.title, { icon: icon(meta.ico) || meta.ico, cls: 'v125-ribbon-sheet' })}
+          ${ribbonTitle(meta.title, { icon: nicon(OVERLAY_RIBBON_ICON[app.activeTab] || 'sparkle'), cls: 'v125-ribbon-sheet' })}
           <small class="osh-sub">${meta.sub}</small>
         </div>
         <button type="button" class="overlay-close-btn" data-action="close-overlay" aria-label="마을로 돌아가기">
@@ -4125,6 +4195,7 @@ function renderOverlay() {
   overlayRoot.classList.toggle('panel-is-merge', app.activeTab === 'merge');
   overlayRoot.classList.add('open');
   overlayRoot.setAttribute('aria-hidden', 'false');
+  iconifyEmojiInDom(overlayRoot);
   markScrollablePanels();
 }
 
@@ -4167,7 +4238,7 @@ function refreshWorldAfterPet() {
   updateHeaderOnly();
   renderNav();
   const rateEl = document.querySelector('.wm-house-landmark .rate-badge');
-  if (rateEl) rateEl.innerHTML = `${icon('paw')} +${getIncomePerSec(app.state)}/s`;
+  if (rateEl) rateEl.innerHTML = `${nicon('paw')} +${getIncomePerSec(app.state)}/s`;
   const progEl = document.querySelector('.wm-board-mini-prog');
   if (progEl) progEl.textContent = `${getTodayTaskSummary(app.state).doneQuests}/${BOARD_QUESTS.length}`;
   const boardSpot = document.querySelector('.wm-board-spot');
@@ -5177,7 +5248,7 @@ function finishKaraokePerformance() {
 
 function updateVillageRateBadge() {
   const rateEl = document.querySelector('.wm-house-landmark .rate-badge');
-  if (rateEl) rateEl.innerHTML = `${icon('paw')} +${getIncomePerSec(app.state)}/s`;
+  if (rateEl) rateEl.innerHTML = `${nicon('paw')} +${getIncomePerSec(app.state)}/s`;
 }
 
 // 메인 마을 셰어하우스의 활성 버프 칩을 월드 전체 재렌더 없이 제자리에서 맞춘다
@@ -5200,6 +5271,7 @@ function syncVillageBuffUI() {
   const sig = buffs.map(b => `${b.id}:${b.mult}:${b.endsAt}`).join('|');
   if (box.dataset.sig !== sig) {
     box.innerHTML = renderActiveBuffChipsInner(app.state);
+    iconifyEmojiInDom(box);
     box.dataset.sig = sig;
   }
   updateVillageRateBadge();
@@ -5296,7 +5368,10 @@ function syncZoneQuestUI() {
     }
     btn.classList.toggle('has-ready', hasReady);
     const prog = btn.querySelector('.za-quest-btn-prog');
-    if (prog) prog.textContent = zs.cleared ? '✓' : `${zs.claimedCount}/${zs.total}`;
+    if (prog) {
+      if (zs.cleared) prog.innerHTML = nicon('check');
+      else prog.textContent = `${zs.claimedCount}/${zs.total}`;
+    }
   });
 }
 
@@ -7246,6 +7321,7 @@ document.addEventListener('click', (e) => {
         saveState(app.state);
         showToast('마을 시간대 분위기를 변경했어요.');
         renderWorld();
+        fadeWorldPeriodBackgrounds();
         if (app.activeTab !== 'room') renderOverlay();
         return;
 
@@ -7473,6 +7549,23 @@ if (initialOffline) {
   }
 }
 
+// v127: 낮(아침·오후)이면 낮 전용 연속 월드 배경·마을 배경을 미리 불러 첫 화면부터 색온도가 통일되게 한다
+// (index.html 정적 preload는 황혼 자산용이라 낮에는 사용되지 않으므로 낮 자산을 앞당겨 요청)
+function preloadPeriodDayAssets() {
+  try {
+    if (!isDayPeriod(getTimePeriod(app.state.settings && app.state.settings.timeOverride))) return;
+    for (const href of ['./assets/world/world-backdrop-day.webp', './assets/world/village-bg-day.webp']) {
+      if (document.querySelector(`link[rel="preload"][href="${href}"]`)) continue;
+      const link = document.createElement('link');
+      link.rel = 'preload';
+      link.as = 'image';
+      link.href = href;
+      link.fetchPriority = 'high';
+      document.head.appendChild(link);
+    }
+  } catch { /* 프리로드는 성능 힌트일 뿐이라 실패해도 무방 */ }
+}
+
 // 새 버전 첫 실행 시 패치 안내 → (필요하면) 첫 실행 닉네임 안내 → 오늘의 신문 순서로 이어서 표시
 enqueuePatchNoticeIfNeeded();
 enqueueNicknameOnboardingIfNeeded();
@@ -7482,6 +7575,8 @@ bindFurnitureDrag();
 bindFurnitureTouchGestures();
 bindFurniturePcControls();
 initWeatherSkyFx(); // v78: 캐시된 실시간 날씨로 첫 렌더부터 연출 적용
+hydrateStaticNicons(); // v127: 상단 HUD·하단 독 내비의 커스텀 아이콘을 채운다
+preloadPeriodDayAssets(); // v127: 낮 시간대엔 낮 배경 자산을 앞당겨 요청
 // v101: 첫 접속 시 해금 존에 즉시 깜짝 이벤트 1건 오픈 (30분 이상 방치 후에도 최대 1건)
 if (tickZoneEvents(app.state, Date.now()).changed) saveState(app.state);
 // v112: v109~v111 연동(오늘의 부탁·날씨 손님·시설 강화·사진 추억)으로 쌓인 시즌 포인트 동기화

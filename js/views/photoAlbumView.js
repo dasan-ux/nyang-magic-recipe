@@ -2,6 +2,8 @@
 // 월별 스크랩북 그리드 · 사진 크게 보기(찍은 날짜·층·함께한 냥이 수·프레임·메모·당시 날씨) · 다시 저장·공유·삭제
 
 import { icon } from '../art/icons.js';
+// v127: '고양이와 스프' 감성 커스텀 일러스트 아이콘 세트 (OS 이모지 대체)
+import { nicon, niconForEmoji } from '../icons.js';
 import { formatNum } from '../data.js';
 import {
   PHOTO_ALBUM_MAX_PHOTOS, PHOTO_FRAME_LABELS, PHOTO_MEMORY_REWARD,
@@ -79,7 +81,7 @@ export function renderPhotoAlbumModal(state, opts = {}) {
           ${wTxt ? `<span class="pa-photo-weather" title="당시 날씨">${esc(wTxt)}</span>` : ''}
         </span>
         <span class="pa-photo-meta">
-          <span class="pa-photo-date">${esc(dateTxt)}${timeTxt ? ` <small>${esc(timeTxt)}</small>` : ''}<span class="pa-photo-cats">🐾 ${Number(item.catCount) || 0}</span></span>
+          <span class="pa-photo-date">${esc(dateTxt)}${timeTxt ? ` <small>${esc(timeTxt)}</small>` : ''}<span class="pa-photo-cats">${nicon('paw')} ${Number(item.catCount) || 0}</span></span>
           <span class="pa-photo-sub">${esc(item.floorName || '우리 집')} · ${esc(frameLabel(item.frame))}</span>
           ${item.memo ? `<span class="pa-photo-memo">“${esc(item.memo)}”</span>` : ''}
         </span>
@@ -88,19 +90,19 @@ export function renderPhotoAlbumModal(state, opts = {}) {
 
   let bodyHtml = '';
   if (loading) {
-    bodyHtml = `<div class="pa-loading"><span class="pa-loading-ico">📖</span><span>사진첩을 펼치는 중…</span></div>`;
+    bodyHtml = `<div class="pa-loading"><span class="pa-loading-ico">${nicon('book')}</span><span>사진첩을 펼치는 중…</span></div>`;
   } else if (error) {
-    bodyHtml = `<div class="pa-empty"><div class="pa-empty-ico">😿</div><strong>사진첩을 불러오지 못했어요</strong><p>${esc(error)}</p></div>`;
+    bodyHtml = `<div class="pa-empty"><div class="pa-empty-ico">${nicon('cat')}</div><strong>사진첩을 불러오지 못했어요</strong><p>${esc(error)}</p></div>`;
   } else if (items.length === 0) {
     bodyHtml = `
       <div class="pa-empty">
-        <div class="pa-empty-ico">📷</div>
+        <div class="pa-empty-ico">${nicon('camera')}</div>
         <strong>아직 사진첩이 비어 있어요</strong>
-        <p>방의 📸 버튼이나 아래 <b>찍기</b> 버튼으로 포토카드를 만든 뒤<br /><b>앨범에 저장</b>을 누르면 여기에 차곡차곡 모여요.</p>
+        <p>방의 ${nicon('camera')} 버튼이나 아래 <b>찍기</b> 버튼으로 포토카드를 만든 뒤<br /><b>앨범에 저장</b>을 누르면 여기에 차곡차곡 모여요.</p>
         <button type="button" class="mini-btn adopt pa-empty-btn" data-action="open-photo-card">${icon('camera')} 첫 포토카드 찍기</button>
       </div>`;
   } else if (filtered.length === 0) {
-    bodyHtml = `<div class="pa-empty"><div class="pa-empty-ico">🗂️</div><strong>이 달에는 사진이 없어요</strong><p>다른 달을 골라 보세요.</p></div>`;
+    bodyHtml = `<div class="pa-empty"><div class="pa-empty-ico">${nicon('book')}</div><strong>이 달에는 사진이 없어요</strong><p>다른 달을 골라 보세요.</p></div>`;
   } else {
     const activeLabel = activeMonth === 'all' ? '전체 스크랩북' : formatPhotoMonthLabel(activeMonth);
     bodyHtml = `
@@ -127,12 +129,12 @@ export function renderPhotoAlbumModal(state, opts = {}) {
         </div>
 
         <div class="pa-reward-banner ${rewardDone ? 'is-done' : ''}">
-          <span class="pa-reward-ico" aria-hidden="true">${rewardDone ? '✓' : '🎁'}</span>
+          <span class="pa-reward-ico" aria-hidden="true">${rewardDone ? nicon('check') : nicon('gift')}</span>
           <span class="pa-reward-text">
             <strong>오늘의 사진 추억 보상 ${rewardDone ? '· 완성!' : ''}</strong>
             <small>${rewardDone
               ? '오늘의 추억을 완성했어요! 내일 자정에 새로운 추억이 열려요'
-              : `오늘 첫 포토카드를 저장하면 ★${r.stars} · 🐾${formatNum(r.jelly)} · 함께 찍힌 냥이 호감도 +${r.affection}`}</small>
+              : `오늘 첫 포토카드를 저장하면 ${nicon('star')}${r.stars} · ${nicon('paw')}${formatNum(r.jelly)} · 함께 찍힌 냥이 호감도 +${r.affection}`}</small>
           </span>
         </div>
 
@@ -191,13 +193,13 @@ export function renderPhotoViewerModal(state, item, opts = {}) {
         <div class="pv-action-row ${canShare ? 'is-three' : 'is-two'}">
           ${canShare ? `
           <button type="button" class="mini-btn outline" data-action="photo-viewer-share">
-            <span>📤</span><span>공유</span>
+            <span>${nicon('mail')}</span><span>공유</span>
           </button>` : ''}
           <button type="button" class="mini-btn outline pv-delete-btn" data-action="photo-viewer-delete">
-            <span>🗑️</span><span>삭제</span>
+            <span>${nicon('close')}</span><span>삭제</span>
           </button>
           <button type="button" class="mini-btn adopt" data-action="photo-viewer-download">
-            <span>💾</span><span>PNG 다시 저장</span>
+            <span>${nicon('floppy')}</span><span>PNG 다시 저장</span>
           </button>
         </div>`}
 
@@ -216,12 +218,12 @@ export function renderPhotoAlbumEntry(state, opts = {}) {
   const r = PHOTO_MEMORY_REWARD;
   return `
     <button type="button" class="fu-entry-card pa-entry-card" data-action="open-photo-album">
-      <span class="fu-entry-ico" aria-hidden="true">📖</span>
+      <span class="fu-entry-ico" aria-hidden="true">${nicon('book')}</span>
       <span class="fu-entry-body">
         <span class="fu-entry-top"><strong>포토카드 사진첩</strong><span class="fu-entry-tag">${formatNum(total)} / ${PHOTO_ALBUM_MAX_PHOTOS}장</span></span>
         <span class="fu-entry-sub">${done
-          ? '오늘의 추억 완성 ✓ · 월별 스크랩북에서 추억을 다시 꺼내 보세요'
-          : `오늘 첫 사진을 저장하면 ★${r.stars} · 🐾${formatNum(r.jelly)} · 호감도 +${r.affection} · 월별 스크랩북`}</span>
+          ? `오늘의 추억 완성 ${nicon('check')} · 월별 스크랩북에서 추억을 다시 꺼내 보세요`
+          : `오늘 첫 사진을 저장하면 ${nicon('star')}${r.stars} · ${nicon('paw')}${formatNum(r.jelly)} · 호감도 +${r.affection} · 월별 스크랩북`}</span>
       </span>
       <span class="fu-entry-arrow" aria-hidden="true">›</span>
     </button>`;

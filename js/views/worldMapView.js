@@ -11,6 +11,8 @@ import { BOARD_QUESTS, getDailyHiddenProgress, getTodayTaskSummary } from '../da
 import { renderCatSVG } from '../art/cats.js';
 import { renderRoomSVG, renderFurniturePixelBadge, FURNITURE_PNG_MAP, getTimePeriod, getTimeLabel } from '../art/room.js';
 import { icon } from '../art/icons.js';
+// v127: '고양이와 스프' 감성 커스텀 일러스트 아이콘 세트 (OS 이모지 대체)
+import { nicon, niconForEmoji, iconText } from '../icons.js';
 import { canFulfillOrder } from './mergeView.js';
 import { getReadyMissionCounts } from './albumView.js';
 import { renderWorldWeatherFx } from '../weatherSky.js';
@@ -37,9 +39,9 @@ import { renderZoneFacilityTile } from './facilityView.js';
 // v125: 리본형 타이틀 배너
 import { ribbonTitle } from '../viewChrome.js';
 
-// 수채화 아이콘 이미지 (없으면 이모지 폴백)
+// 수채화 아이콘 이미지 (없으면 v127 커스텀 아이콘 → 원문 이모지 폴백)
 function zoneIconHtml(img, emoji, cls = 'zone-ico-img') {
-  return img ? `<img class="${cls}" src="./${img}" alt="" draggable="false" loading="lazy" />` : `<span>${emoji}</span>`;
+  return img ? `<img class="${cls}" src="./${img}" alt="" draggable="false" loading="lazy" />` : niconForEmoji(emoji);
 }
 
 export const WORLD_WIDTH = 1800;
@@ -70,11 +72,53 @@ const ZONE_OPEN_BG = {
   karaoke: 'assets/zones/zone-karaoke-open.webp',
   arcade: 'assets/zones/zone-arcade-open.webp'
 };
-function renderZoneBg(zone, unlocked = false) {
+// v127: 낮(아침·오후) 전용 배경 — 구도·알파 마스크는 100% 동일, 조명·하늘만 맑은 봄 오후 톤.
+// 노을·밤(.period-sunset/.period-night)에는 기존 황혼 자산을 그대로 써서 감성을 유지한다.
+export const ZONE_OPEN_DAY_BG = {
+  lab: 'assets/zones/zone-lab-day.webp',
+  tent: 'assets/zones/zone-camp-day.webp',
+  karaoke: 'assets/zones/zone-karaoke-day.webp',
+  arcade: 'assets/zones/zone-arcade-day.webp'
+};
+// v127: 아직 잠긴 존(미리보기 1080×756)의 낮 변형 — 같은 알파 페더를 그대로 쓴다
+export const ZONE_LOCKED_DAY_BG = {
+  lab: 'assets/zones/zone-lab-locked-day.webp',
+  tent: 'assets/zones/zone-camp-locked-day.webp',
+  karaoke: 'assets/zones/zone-karaoke-locked-day.webp',
+  arcade: 'assets/zones/zone-arcade-locked-day.webp'
+};
+// v127: 낮(아침·오후) 전용 연속 월드 배경 — 하늘·조명만 맑은 봄 오후 톤(알파·구도 동일)
+export const WORLD_BACKDROP_DAY = {
+  img: 'assets/world/world-backdrop-day.webp',
+  width: TOTAL_WORLD_WIDTH,
+  height: TOTAL_WORLD_HEIGHT
+};
+// v127: 아침·오후 = 낮(day), 노을·밤 = 황혼(dusk)
+export function isDayPeriod(period) {
+  return period === 'morning' || period === 'afternoon';
+}
+export function getZoneBgSrc(zoneId, unlocked, period) {
+  const day = isDayPeriod(period);
+  const zone = getZoneById(zoneId) || {};
+  if (unlocked) return (day && ZONE_OPEN_DAY_BG[zoneId]) || ZONE_OPEN_BG[zoneId] || zone.bg || '';
+  return (day && ZONE_LOCKED_DAY_BG[zoneId]) || zone.bg || '';
+}
+export function getWorldBackdropSrc(period) {
+  return isDayPeriod(period) ? WORLD_BACKDROP_DAY.img : WORLD_BACKDROP.img;
+}
+export function getVillageBgSrc(period) {
+  return isDayPeriod(period) ? 'assets/world/village-bg-day.webp' : 'assets/world/village-bg.webp';
+}
+function renderZoneBg(zone, unlocked = false, period = 'night') {
   if (!zone.bg) return '';
-  const src = unlocked && ZONE_OPEN_BG[zone.id] ? ZONE_OPEN_BG[zone.id] : zone.bg;
+  const day = isDayPeriod(period);
+  const src = unlocked && ZONE_OPEN_DAY_BG[zone.id] && day
+    ? ZONE_OPEN_DAY_BG[zone.id]
+    : unlocked && ZONE_OPEN_BG[zone.id]
+      ? ZONE_OPEN_BG[zone.id]
+      : (!unlocked && day && ZONE_LOCKED_DAY_BG[zone.id]) || zone.bg;
   // 배경은 주소 그대로의 RGBA WebP를 즉시(eager) 불러오고, 마운트 뒤 JS가 미리 decode()한다
-  return `<img class="zone-bg-img" src="./${src}" alt="" draggable="false" loading="eager" decoding="sync" fetchpriority="high" />`;
+  return `<img class="zone-bg-img" data-period-kind="${day ? 'day' : 'dusk'}" src="./${src}" alt="" draggable="false" loading="eager" decoding="sync" fetchpriority="high" />`;
 }
 
 // v96: 존 마스코트 포즈 이미지 경로 (기존 고양이와 같은 pose-layer 세트)
@@ -110,7 +154,7 @@ function renderZoneMascotSvg(state, zone) {
         </div>
       </div>
       <span class="cat-emote-pop"></span>
-      <span class="zone-mascot-name">${m.mark} ${m.name}</span>
+      <span class="zone-mascot-name">${niconForEmoji(m.mark)} ${m.name}</span>
     </button>`;
 }
 
@@ -132,7 +176,7 @@ function renderZonePlacedItem(slot, opt) {
       </div>`;
 }
 
-function renderZoneStrip(state, zone, renderNow = Date.now(), renderedRects = []) {
+function renderZoneStrip(state, zone, renderNow = Date.now(), renderedRects = [], period = 'night') {
   const unlocked = isZoneUnlocked(state, zone.id);
   const items = state.zoneItems?.[zone.id] || {};
   const decor = state.zoneDecor?.[zone.id] || {};
@@ -164,7 +208,7 @@ function renderZoneStrip(state, zone, renderNow = Date.now(), renderedRects = []
     <section class="zone-strip zone-${zone.id} dir-${zone.dir} ${unlocked ? 'is-unlocked' : 'is-locked'}"
              style="left:${zone.x}px; top:${zone.y}px; width:${zone.width}px; height:${zone.height}px;"
              aria-label="${zone.name}">
-      ${renderZoneBg(zone, unlocked)}
+      ${renderZoneBg(zone, unlocked, period)}
       ${unlocked ? `
         <button type="button" class="zone-sign" data-action="open-zone-panel" data-zone="${zone.id}"
                 aria-label="${zone.name} 기능 메뉴 열기">
@@ -191,13 +235,13 @@ function renderLockedZoneCardLayer(state) {
   return `
     <div class="zone-lock-layer" style="left:${zone.x}px; top:${zone.y}px; width:${zone.width}px; height:${zone.height}px;">
       <div class="zone-lock-card dir-${zone.dir}">
-        <div class="zone-lock-ico">${icon('lock')}</div>
+        <div class="zone-lock-ico">${nicon('lock')}</div>
         <h3>${zoneIconHtml(zone.tabIcon, zone.icon, 'zone-title-ico')} ${zone.name}</h3>
         <p>${zone.desc}</p>
-        <p class="zone-lock-cost">🐾 ${formatNum(zone.unlockCost.jelly)} · ★ ${formatNum(zone.unlockCost.stars)}</p>
+        <p class="zone-lock-cost">${nicon('paw')} ${formatNum(zone.unlockCost.jelly)} · ${nicon('star')} ${formatNum(zone.unlockCost.stars)}</p>
         <button type="button" class="modal-primary-btn zone-unlock-btn ${afford ? '' : 'disabled'}"
                 data-action="unlock-zone" data-zone="${zone.id}">
-          ${afford ? '존 열기' : `🐾 ${formatNum(check.missingJelly)} · ★ ${formatNum(check.missingStars)} 더 필요`}
+          ${afford ? '존 열기' : `${nicon('paw')} ${formatNum(check.missingJelly)} · ${nicon('star')} ${formatNum(check.missingStars)} 더 필요`}
         </button>
       </div>
     </div>`;
@@ -303,10 +347,14 @@ function renderExposedMistRims(zone, renderedRects) {
 // 마을·4존 배경은 알파 채널에 구운 유기적 노이즈 페더로 그 위에 자연스럽게 녹아든다.
 // 4모서리 전용 타일·십자 교차점 안개(.seam-mist)·직선 안개 띠(village-mist-layer / zone-mist-rims)는 걷어냈다.
 // (잠긴 존의 안개 .zone-fog 는 그대로 둔다 — 아직 열지 않은 존이라는 표시)
-function renderWorldBackdrop() {
+function renderWorldBackdrop(period = 'night') {
+  const day = isDayPeriod(period);
+  const imgHtml = day
+    ? `<img class="world-backdrop-img" data-period-kind="day" src="./${WORLD_BACKDROP_DAY.img}" alt="" draggable="false" loading="eager" decoding="sync" fetchpriority="high" />`
+    : `<img class="world-backdrop-img" data-period-kind="dusk" src="./${WORLD_BACKDROP.img}" alt="" draggable="false" loading="eager" decoding="sync" fetchpriority="high" />`;
   return `
     <div class="world-backdrop" aria-hidden="true">
-      <img class="world-backdrop-img" src="./${WORLD_BACKDROP.img}" alt="" draggable="false" loading="eager" decoding="sync" fetchpriority="high" />
+      ${imgHtml}
     </div>
     ${renderWorldAmbient()}`;
 }
@@ -369,11 +417,11 @@ function renderVillageNightGlow() {
 }
 
 // 오픈된 존 + 다음 잠긴 존(미리보기)까지만 렌더한다
-export function renderZoneStrips(state, renderNow = Date.now(), renderedRects = []) {
+export function renderZoneStrips(state, renderNow = Date.now(), renderedRects = [], period = 'night') {
   const next = getNextLockedZone(state);
   return ZONES
     .filter(z => z.id !== 'village' && (isZoneUnlocked(state, z.id) || (next && z.id === next.id)))
-    .map(z => renderZoneStrip(state, z, renderNow, renderedRects))
+    .map(z => renderZoneStrip(state, z, renderNow, renderedRects, period))
     .join('');
 }
 
@@ -396,8 +444,8 @@ export function renderZonePanelModal(state, zoneId) {
     const costStars = opt.costStars || 0;
     const afford = (state.jelly || 0) >= costJelly && (state.stars || 0) >= costStars;
     const price = [
-      costJelly ? `🐾 ${formatNum(costJelly)}` : '',
-      costStars ? `★ ${formatNum(costStars)}` : ''
+      costJelly ? `${nicon('paw')} ${formatNum(costJelly)}` : '',
+      costStars ? `${nicon('star')} ${formatNum(costStars)}` : ''
     ].filter(Boolean).join(' · ');
     const action = kind === 'facility' ? 'buy-zone-item' : 'buy-zone-decor';
     let btn;
@@ -443,7 +491,7 @@ export function renderZonePanelModal(state, zoneId) {
         <div class="zone-panel-head">
           <div>
             ${ribbonTitle(zone.name, { icon: zoneIconHtml(zone.tabIcon, zone.icon, 'v125-ribbon-img'), cls: 'v125-ribbon-modal' })}
-            <p>${zone.desc} · 마스코트 ${zone.mascot ? `${zone.mascot.mark} ${zone.mascot.name}` : ''}</p>
+            <p>${zone.desc} · 마스코트 ${zone.mascot ? `${niconForEmoji(zone.mascot.mark)} ${zone.mascot.name}` : ''}</p>
           </div>
           <button type="button" class="icon-close-btn" data-action="close-modal" aria-label="닫기">${icon('close')}</button>
         </div>
@@ -627,8 +675,8 @@ export function renderChristmasModal(state) {
   <div class="modal-backdrop" data-modal-backdrop="true">
     <div class="modal-card modal-pop christmas-modal" role="dialog" aria-label="크리스마스 이벤트">
       <button type="button" class="icon-close-btn xmas-close" data-action="close-modal" aria-label="닫기">${icon('close')}</button>
-      <div class="xmas-badge">🎄 기간 한정 · ${CHRISTMAS_PERIOD_LABEL}</div>
-      ${ribbonTitle('크리스마스 트리', { icon: '🎄', cls: 'v125-ribbon-modal' })}
+      <div class="xmas-badge">${nicon('tree')} 기간 한정 · ${CHRISTMAS_PERIOD_LABEL}</div>
+      ${ribbonTitle('크리스마스 트리', { icon: nicon('tree'), cls: 'v125-ribbon-modal' })}
       <p class="xmas-head-desc">마을 크리스마스 트리 키우기</p>
       <div class="xmas-tree-wrap stage-${info.stage}">
         <img src="${info.img}" alt="${info.name}" class="xmas-tree-img" draggable="false" decoding="sync" />
@@ -639,7 +687,7 @@ export function renderChristmasModal(state) {
       <div class="xmas-progress" aria-label="트리 성장 단계">${[0,1,2,3].map(i => `<span class="${i <= info.stage ? 'on' : ''}"></span>`).join('')}</div>
       ${cost !== null ? `
         <button type="button" class="modal-primary-btn xmas-btn ${jelly >= cost ? '' : 'disabled'}" data-action="christmas-upgrade-tree">
-          🐾 젤리 ${formatNum(cost)}개로 장식하기 <small class="xmas-btn-sub">(보유 ${formatNum(jelly)})</small>
+          ${nicon('paw')} 젤리 ${formatNum(cost)}개로 장식하기 <small class="xmas-btn-sub">(보유 ${formatNum(jelly)})</small>
         </button>` : ''}
       ${meet ? `
         <div class="xmas-santa">
@@ -649,7 +697,7 @@ export function renderChristmasModal(state) {
             <button type="button" class="modal-primary-btn xmas-btn santa" data-action="christmas-meet-santa">${icon('gift')} 산타냥 맞이하기</button>
           </div>
         </div>` : ''}
-      ${owned ? '<p class="xmas-owned">🎅 산타냥이 셰어하우스 가족이 됐어요. 4층 존 라운지와 마을 산책에서 만나요!</p>' : (cost !== null ? '<p class="xmas-hint">트리를 완성하면 기간 한정 고양이 산타냥을 만날 수 있어요.</p>' : '')}
+      ${owned ? `<p class="xmas-owned">${nicon('santa-hat')} 산타냥이 셰어하우스 가족이 됐어요. 4층 존 라운지와 마을 산책에서 만나요!</p>` : (cost !== null ? '<p class="xmas-hint">트리를 완성하면 기간 한정 고양이 산타냥을 만날 수 있어요.</p>' : '')}
       ${renderChristmasSeasonPassButton(state)}
     </div>
   </div>`;
@@ -664,6 +712,7 @@ export function renderWorldMap(ctx) {
   } = ctx;
 
   const period = getTimePeriod(state.settings.timeOverride);
+  const dayPeriod = isDayPeriod(period);
   const income = getIncomePerSec(state);
   const rawNick = state.settings.nickname;
   const nickname = (!rawNick || rawNick === '엄마') ? '주인님' : rawNick;
@@ -723,10 +772,10 @@ export function renderWorldMap(ctx) {
           <div class="house-window-glow" aria-hidden="true"></div>
           ${splitPanel ? '' : `
           <div class="wm-house-roof">
-            <div class="wm-roof-sign">🏡 냥이네 셰어하우스</div>
+            <div class="wm-roof-sign">${nicon('house')} 냥이네 셰어하우스</div>
             <div class="wm-house-status-row">
               <span class="pill-badge time-badge weather-static-badge" title="날씨는 오른쪽 위 날짜·날씨 위젯에서 확인해요">${getTimeLabel(period)}</span>
-              <span class="pill-badge rate-badge">${icon('paw')} +${income}/s</span>
+              <span class="pill-badge rate-badge">${nicon('paw')} +${income}/s</span>
             </div>
             ${renderActiveBuffChips(state)}
           </div>`}
@@ -753,7 +802,7 @@ export function renderWorldMap(ctx) {
               ${previewFurnObj ? `
                 <div class="wm-preview-banner">
                   ${rarityBadgeHtml(previewFurnObj.rarity)}
-                  <span>✨ '${previewFurnObj.name}' 미리보기 중</span>
+                  <span>${nicon('sparkle')} '${previewFurnObj.name}' 미리보기 중</span>
                   <button type="button" data-action="cancel-preview-furn">취소</button>
                 </div>
               ` : ''}
@@ -790,7 +839,7 @@ export function renderWorldMap(ctx) {
   const facTotalLv = getTotalFacilityLevels(state);
 
   return `
-    <div class="world-viewport period-${period}" id="worldViewport" data-period="${period}">
+    <div class="world-viewport period-${period}" id="worldViewport" data-period="${period}" data-period-kind="${dayPeriod ? 'day' : 'dusk'}">
       <!-- v113: 상단 칩 3종(날씨·부탁·날씨 손님) 제거 · 조건부 돌발 이벤트 1줄 안내만 남긴다 -->
       <div class="wm-top-chips" id="wmTopChips">
         <div class="wm-event-banner-slot" id="wmEventBannerSlot" data-sig="${activeEvent ? activeEvent.id : ''}">${renderVillageEventBanner(state, eventNow)}</div>
@@ -798,11 +847,11 @@ export function renderWorldMap(ctx) {
       <!-- v98: 월드 캔버스는 4840x3220 그대로 두되, 이 래퍼가 0.84배로 합성해 실제 렌더 크기를 4096px 이하로 묶는다 -->
       <div class="world-scale" id="worldScale" style="transform:scale(${WORLD_RENDER_SCALE});">
       <div class="world-canvas" id="worldCanvas" style="width:${TOTAL_WORLD_WIDTH}px; height:${TOTAL_WORLD_HEIGHT}px;">
-        ${renderWorldBackdrop()}
-        ${renderZoneStrips(state, eventNow, renderedRects)}
+        ${renderWorldBackdrop(period)}
+        ${renderZoneStrips(state, eventNow, renderedRects, period)}
         <!-- v106: 마을 배경은 산책 고양이(z10) 아래·존 배경(z5) 위(z9)에 따로 둔다(고양이가 배경에 가려지지 않게) -->
         <div class="village-bg-layer" style="left:${VILLAGE_X}px; top:${VILLAGE_Y}px; width:${WORLD_WIDTH}px; height:${WORLD_HEIGHT}px;" aria-hidden="true">
-          <img class="village-bg-img" src="./assets/world/village-bg.webp" alt="" draggable="false" loading="eager" decoding="sync" fetchpriority="high" />
+          <img class="village-bg-img" data-period-kind="${dayPeriod ? 'day' : 'dusk'}" src="./${getVillageBgSrc(period)}" alt="" draggable="false" loading="eager" decoding="sync" fetchpriority="high" />
           ${renderVillageNightGlow()}
         </div>
         <div class="village-layer" style="left:${VILLAGE_X}px; top:${VILLAGE_Y}px; width:${WORLD_WIDTH}px; height:${WORLD_HEIGHT}px;">
@@ -817,7 +866,7 @@ export function renderWorldMap(ctx) {
           <div class="wm-spot-art cauldron-art">
             <img src="./assets/furniture/cauldron_main.webp" alt="마법의 가마솥" class="wm-cauldron-img" draggable="false"
                  onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';" />
-            <span class="wm-emoji-fallback" style="display:none;">🍲</span>
+            <span class="wm-emoji-fallback" style="display:none;">${nicon('stew')}</span>
           </div>
           <div class="wm-spot-label">
             <strong>마법의 가마솥</strong>
@@ -864,13 +913,13 @@ export function renderWorldMap(ctx) {
 
         <!-- v113: 손님 벤치는 마법의 가마솥(요리) 화면의 오늘의 손님 배너로 통합 -->
 
-        <!-- v113: 방명록 입구는 기록 게시판의 바로가기(💌 방명록)로 흡수 -->
+        <!-- v113: 방명록 입구는 기록 게시판의 바로가기(방명록)로 흡수 -->
 
         ${isChristmasEventActive() ? (() => { const ti = getTreeStageInfo(state); const meetNow = canMeetSanta(state); return `
         <button type="button" class="wm-landmark wm-xmas-spot stage-${ti.stage}"
                 style="left:${XMAS_SPOT.x}px; top:${XMAS_SPOT.y}px;"
                 data-action="open-christmas" aria-label="크리스마스 트리 이벤트 열기">
-          <span class="wm-xmas-pill ${meetNow ? 'rose' : 'amber'}">${meetNow ? '🎅 산타냥 도착!' : '🎄 기간 한정'}</span>
+          <span class="wm-xmas-pill ${meetNow ? 'rose' : 'amber'}">${meetNow ? `${nicon('santa-hat')} 산타냥 도착!` : `${nicon('tree')} 기간 한정`}</span>
           <div class="wm-xmas-art">
             <img src="${ti.img}" alt="${ti.name}" class="wm-xmas-tree-img" draggable="false" decoding="sync" />
             ${ti.stage >= TREE_MAX_STAGE ? `<img src="./assets/christmas/santany.webp" alt="산타냥" class="wm-xmas-cat-img" draggable="false" decoding="sync" />` : ''}
@@ -883,7 +932,7 @@ export function renderWorldMap(ctx) {
         <!-- 8) 숲속 구석 비밀 이스터에그 반짝이 -->
         <button type="button" class="wm-secret-star" style="left:1540px; top:325px;"
                 data-action="trigger-secret-cat" title="숲속에 반짝이는 무언가가 있어요!" aria-label="숲속 비밀 반짝이">
-          <span>✦</span>
+          <span>${nicon('sparkle')}</span>
         </button>
         </div>
         <div class="world-cats-mount" id="worldCatsMount"></div>

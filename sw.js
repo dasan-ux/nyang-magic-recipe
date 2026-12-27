@@ -1,4 +1,4 @@
-const CACHE_NAME = 'nyang-magic-recipe-v126';
+const CACHE_NAME = 'nyang-magic-recipe-v127';
 // v115: UI 리스킨 1차 — 192px WebP 썸네일(assets/thumbs/ 수백 장)은 프리캐시에 넣지 않고 런타임 캐시(cache-first)로만 받아 초기 설치 용량을 유지한다. 구버전 캐시는 activate에서 삭제된다.
 const ASSETS = [
   './',
@@ -36,6 +36,7 @@ const ASSETS = [
   './js/zoneQuests.js',
   './js/audio.js',
   './js/art/icons.js',
+  './js/icons.js',
   './js/art/cats.js',
   './js/art/room.js',
   './js/art/hiddenStages.js',
@@ -220,8 +221,18 @@ const ASSETS = [
   './assets/zones/cats/poses/mascot-arcade_wink.webp',
   './assets/zones/cats/poses/mascot-arcade_sleep.webp',
   './assets/world/world-backdrop.webp',
+  './assets/world/world-backdrop-day.webp',
+  './assets/world/village-bg-day.webp',
   './assets/world/viewport-day.webp',
   './assets/world/viewport-dusk.webp',
+  './assets/zones/zone-lab-day.webp',
+  './assets/zones/zone-camp-day.webp',
+  './assets/zones/zone-karaoke-day.webp',
+  './assets/zones/zone-arcade-day.webp',
+  './assets/zones/zone-lab-locked-day.webp',
+  './assets/zones/zone-camp-locked-day.webp',
+  './assets/zones/zone-karaoke-locked-day.webp',
+  './assets/zones/zone-arcade-locked-day.webp',
   './assets/cats/poses/cloud_run.webp',
   './assets/cats/poses/cloud_sleep.webp',
   './assets/cats/poses/latte_run.webp',

@@ -7,6 +7,8 @@
 // 이 모듈은 DOM·다른 게임 모듈에 의존하지 않는 순수 데이터·로직·뷰(HTML 문자열)다.
 // state.zoneDlc.codex 안에 발견 기록({ count, firstAt })과 미확인 NEW 목록(unseen)을 저장한다.
 // v101/v102에서 getZoneCodexSummary(state)의 결과를 그대로 활용할 수 있다.
+// v127: 도감 리본·탭·수집품 아이콘을 '고양이와 스프' 감성 커스텀 아이콘 세트로 통일한다.
+import { nicon, niconForEmoji } from './icons.js';
 
 export const CODEX_TOTAL = 20;
 export const CODEX_ZONE_ORDER = ['lab', 'tent', 'karaoke', 'arcade'];
@@ -430,7 +432,7 @@ export function renderZoneCodexButton(state, opts = {}) {
     ? `<span class="za-codex-new" data-codex-new>NEW${summary.unseenCount > 1 ? ` ${summary.unseenCount}` : ''}</span>`
     : '';
   return `<button type="button" class="za-codex-btn${opts.compact ? ' is-compact' : ''}" data-action="open-zone-codex" aria-label="존 수집 도감 열기">
-    <span class="za-codex-btn-ico" aria-hidden="true">📖</span>
+    <span class="za-codex-btn-ico" aria-hidden="true">${nicon('book')}</span>
     <span class="za-codex-btn-lbl">존 도감</span>
     <span class="za-codex-btn-prog">${summary.found}/${summary.total}</span>
     ${badge}
@@ -448,7 +450,7 @@ export function renderZoneCodexBanner(state) {
     ? `<span class="za-codex-new" data-codex-new>NEW${summary.unseenCount > 1 ? ` ${summary.unseenCount}` : ''}</span>`
     : '';
   return `<button type="button" class="zc-banner" data-action="open-zone-codex" aria-label="존 수집 도감 열기">
-    <span class="zc-banner-ico" aria-hidden="true">📖</span>
+    <span class="zc-banner-ico" aria-hidden="true">${nicon('book')}</span>
     <span class="zc-banner-main">
       <strong>존 수집 도감 <em>${summary.found} / ${summary.total}</em> ${badge}</strong>
       <small>${bonusText}</small>
@@ -463,17 +465,17 @@ function renderCodexItemCard(item, codex, freshSet) {
   if (!entry || toNonNegInt(entry.count) <= 0) {
     return `<div class="zc-item is-locked" data-codex-item="${item.id}">
       <div class="zc-item-top">
-        <span class="zc-item-ico is-silhouette" aria-hidden="true">${item.icon}</span>
+        <span class="zc-item-ico is-silhouette" aria-hidden="true">${niconForEmoji(item.icon)}</span>
         <span class="zc-grade is-mystery">???</span>
       </div>
       <strong class="zc-item-name">???</strong>
-      <p class="zc-item-hint">🔍 ${escapeHtml(item.hint)}</p>
+      <p class="zc-item-hint">${nicon('search')} ${escapeHtml(item.hint)}</p>
     </div>`;
   }
   const fresh = freshSet.has(item.id);
   return `<div class="zc-item is-found grade-${item.grade}${fresh ? ' is-fresh' : ''}" data-codex-item="${item.id}" style="--zc-grade:${grade.color}; --zc-grade-bg:${grade.bg};">
     <div class="zc-item-top">
-      <span class="zc-item-ico" aria-hidden="true">${item.icon}</span>
+      <span class="zc-item-ico" aria-hidden="true">${niconForEmoji(item.icon)}</span>
       <span class="zc-grade">${grade.label}</span>
       ${fresh ? '<span class="zc-new-chip">NEW</span>' : ''}
     </div>
@@ -487,10 +489,10 @@ function renderZoneBlock(zoneId, summary, codex, freshSet) {
   const meta = zoneMeta(zoneId);
   const zs = summary.zones[zoneId];
   const items = getCodexItems(zoneId);
-  const stateLabel = zs.allDone ? '올클리어 ✨' : (zs.threeDone ? '3종 달성 ✓' : `${zs.found}/5`);
+  const stateLabel = zs.allDone ? `올클리어 ${nicon('sparkle')}` : (zs.threeDone ? `3종 달성 ${nicon('check')}` : `${zs.found}/5`);
   return `<section class="zc-zone-block zone-${zoneId}">
     <div class="zc-zone-head">
-      <strong>${meta.icon} ${meta.label} 수집품</strong>
+      <strong>${niconForEmoji(meta.icon)} ${meta.label} 수집품</strong>
       <span>${stateLabel}</span>
     </div>
     <div class="zc-grid">
@@ -505,7 +507,7 @@ function renderMilestoneStrip(summary) {
     const zs = summary.zones[zoneId];
     const cls = zs.allDone ? 'is-clear' : (zs.threeDone ? 'is-three' : '');
     return `<div class="zc-mzone ${cls}">
-      <span class="zc-mzone-name">${meta.icon} ${meta.label} <em>${zs.found}/5</em></span>
+      <span class="zc-mzone-name">${niconForEmoji(meta.icon)} ${meta.label} <em>${zs.found}/5</em></span>
       <span class="zc-mstone ${zs.threeDone ? 'done' : ''}">3종 수익 +${CODEX_MILESTONES.three.cpsPct}%</span>
       <span class="zc-mstone ${zs.allDone ? 'done' : ''}">5종 수익 +${CODEX_MILESTONES.five.cpsPct}% · 별 +${CODEX_MILESTONES.five.starPct}%</span>
     </div>`;
@@ -525,7 +527,7 @@ export function renderZoneCodexModal(state, modal = {}, ctx = {}) {
   const tabsHtml = ZONE_CODEX_ZONES.map(z => {
     const prog = z.id === 'all' ? `${summary.found}/${summary.total}` : `${summary.zones[z.id].found}/5`;
     return `<button type="button" class="zc-tab ${tab === z.id ? 'active' : ''}" role="tab" aria-selected="${tab === z.id ? 'true' : 'false'}" data-action="zone-codex-tab" data-tab="${z.id}">
-      <span>${z.icon}</span> ${z.label} <em>${prog}</em>
+      <span>${niconForEmoji(z.icon)}</span> ${z.label} <em>${prog}</em>
     </button>`;
   }).join('');
 
@@ -538,10 +540,10 @@ export function renderZoneCodexModal(state, modal = {}, ctx = {}) {
       <div class="modal-card modal-pop zone-codex-modal" role="dialog" aria-label="존 수집 도감">
         <div class="zc-head">
           <div class="zc-head-title">
-            <div class="v125-ribbon v125-ribbon-modal"><span class="v125-ribbon-tail l" aria-hidden="true"></span><span class="v125-ribbon-face"><span class="v125-ribbon-ico" aria-hidden="true">📖</span><strong class="v125-ribbon-text">존 수집 도감</strong></span><span class="v125-ribbon-tail r" aria-hidden="true"></span></div>
+            <div class="v125-ribbon v125-ribbon-modal"><span class="v125-ribbon-tail l" aria-hidden="true"></span><span class="v125-ribbon-face"><span class="v125-ribbon-ico" aria-hidden="true">${nicon('book')}</span><strong class="v125-ribbon-text">존 수집 도감</strong></span><span class="v125-ribbon-tail r" aria-hidden="true"></span></div>
             <span class="zc-head-badge">존 한정 수집 도감</span>
           </div>
-          <button type="button" class="icon-close-btn" data-action="close-modal" aria-label="닫기">✕</button>
+          <button type="button" class="icon-close-btn" data-action="close-modal" aria-label="닫기">${nicon('close')}</button>
         </div>
         <div class="zc-body">
           <section class="zc-summary">
@@ -551,7 +553,7 @@ export function renderZoneCodexModal(state, modal = {}, ctx = {}) {
             </div>
             <div class="zc-progress-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${summary.total}" aria-valuenow="${summary.found}"><span style="width:${summary.pct}%"></span></div>
             <div class="zc-bonus-total ${bonusActive ? 'is-active' : ''}">
-              <div class="zc-bonus-total-head">✨ 현재 적용 중인 영구 도감 보너스</div>
+              <div class="zc-bonus-total-head">${nicon('sparkle')} 현재 적용 중인 영구 도감 보너스</div>
               <div class="zc-bonus-numbers">
                 <span class="zc-bonus-num is-cps"><small>전체 수익</small><strong>+${b.cpsPct}%</strong></span>
                 <span class="zc-bonus-num is-star"><small>별 획득</small><strong>+${b.starPct}%</strong></span>

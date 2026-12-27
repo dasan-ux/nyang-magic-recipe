@@ -16207,3 +16207,24 @@ button, [role="button"],
 
 /* 5) 의상실 3버튼(쓰다듬기 하트 · 옷장 행거 · 일기장 노트) 아이콘 정렬 */
 .cat-card-actions .mini-btn .nyang-ico { width: 15px; height: 15px; vertical-align: -0.24em; }
+
+/* ==========================================================================
+   v130-gpu: PixiJS WebGL 월드 고양이 스프라이트 GPU 모드 (pixiCats.js)
+   - html.pixi-world-active.pixi-cats-active 이고 해당 액터의 WebGL 텍스처가 준비되면
+     ([data-pixi-ready="1"]) DOM 고양이 몸통(.room-cat-body)·그림자(.room-cat-shadow)만
+     visibility: hidden 으로 숨긴다.
+   - 클릭 영역(.world-cat-actor), 이름표(.rep-cat-ribbon · .zone-mascot-name),
+     감정 이모지(.cat-emote-pop), 퀘스트 배지(.zm-quest-badge), 말풍선·하트(.world-cats-fx)는 DOM 유지.
+   - WebGL 불가 · 컨텍스트 로스트 · prefers-reduced-motion: reduce 시 클래스가 해제되어 즉시 DOM 폴백.
+   ========================================================================== */
+html.pixi-world-active.pixi-cats-active .world-cat-actor[data-pixi-ready="1"] .room-cat-body,
+html.pixi-world-active.pixi-cats-active .world-cat-actor[data-pixi-ready="1"] .room-cat-shadow {
+  visibility: hidden !important;
+  will-change: auto !important;
+}
+html.pixi-world-active.pixi-cats-active .world-cat-actor[data-pixi-ready="1"] .pose-layer,
+html.pixi-world-active.pixi-cats-active .world-cat-actor[data-pixi-ready="1"] .room-cat-img,
+html.pixi-world-active.pixi-cats-active .world-cat-actor[data-pixi-ready="1"] .pose-img {
+  transition: none !important;
+  animation: none !important;
+}

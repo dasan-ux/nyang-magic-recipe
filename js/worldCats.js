@@ -898,4 +898,55 @@ export function getWorldCatDebug() {
   return out;
 }
 
+// v130-gpu: pixiCats.js 가 레이아웃 강제(getBoundingClientRect) 없이 고양이 위치·상태를 동기화할 수 있는 읽기 전용 스냅샷
+export function getWorldCatsSnapshot() {
+  const out = [];
+  for (const [catId, a] of actors) {
+    if (!a || !a.el || !a.el.isConnected) continue;
+    const st = a.st;
+    out.push(Object.freeze({
+      id: catId,
+      catId,
+      kind: 'world',
+      zoneId: null,
+      x: st.x,
+      y: st.y,
+      facing: st.facing,
+      state: st.state,
+      costume: a.costume || 'none',
+      isRepresentative: !!a.isRepresentative,
+      baseW: BASE_CAT_W,
+      depthScale: depthScale(st.y, a.bounds || WALK_BOUNDS),
+      zi: Math.round(st.y - (a.zBase || 0)),
+      petUntil: st.petUntil || 0,
+      paused: layerPaused
+    }));
+  }
+  for (const [zoneId, a] of mascotActors) {
+    if (!a || !a.el || !a.el.isConnected) continue;
+    const zone = getZoneById(zoneId);
+    if (!zone) continue;
+    const st = a.st;
+    const baseW = Number.parseFloat(a.el.style?.width) || 122;
+    out.push(Object.freeze({
+      id: `mascot:${zoneId}`,
+      catId: zoneId,
+      kind: 'mascot',
+      zoneId,
+      x: zone.x + st.x,
+      y: zone.y + st.y,
+      facing: st.facing,
+      state: st.state,
+      costume: 'none',
+      isRepresentative: false,
+      baseW,
+      depthScale: depthScale(st.y, a.bounds || WALK_BOUNDS),
+      zi: Math.round(st.y - (a.zBase || 0)),
+      petUntil: st.petUntil || 0,
+      paused: layerPaused
+    }));
+  }
+  return out;
+}
+
 export const WORLD_CATS_META = { WORLD_W, WORLD_H, BASE_CAT_W };

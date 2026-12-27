@@ -16,6 +16,11 @@
 
 import { getWeatherFxState } from './weatherSky.js';
 import { ZONES } from './zones.js';
+import {
+  initPixiCats, updatePixiCats, destroyPixiCats,
+  onPixiCatsContextLost, onPixiCatsContextRestored, getPixiCatsStatus
+} from './pixiCats.js';
+import { getWorldCatsSnapshot } from './worldCats.js';
 
 export const PIXI_VENDOR_SRC = './js/vendor/pixi.min.js';
 export const PIXI_MOUNT_ID = 'pixiWorldMount';
@@ -276,7 +281,8 @@ function publishStatusGetter() {
           weather: status.weather,
           particleCount: status.particleCount,
           fps: status.fps,
-          paused: status.paused
+          paused: status.paused,
+          cats: getPixiCatsStatus()
         });
       }
     });
@@ -324,7 +330,8 @@ export function getPixiStatus() {
     weather: status.weather,
     particleCount: status.particleCount,
     fps: status.fps,
-    paused: status.paused
+    paused: status.paused,
+    cats: getPixiCatsStatus()
   });
 }
 
@@ -368,6 +375,8 @@ export function getPixiLayerSnapshot() {
     far: pick(L.far),
     mid: pick(L.mid),
     near: pick(L.near),
+    catsGlow: pick(L.catsGlow),
+    cats: pick(L.cats),
     world: pick(L.world),
     weather: pick(L.weather),
     vw: runtime.vw,
@@ -547,9 +556,18 @@ function buildScene(PIXI, app, vw, vh) {
   const farC = mkLayer('far', PIXI_PARALLAX.far, 0.8);
   const midC = mkLayer('mid', PIXI_PARALLAX.mid, 0.88);
   const nearC = mkLayer('near', PIXI_PARALLAX.near, 0.96);
+  const catsGlowC = mkLayer('catsGlow', 1, 1);
+  const catsC = mkLayer('cats', 1, 1);
   const worldC = mkLayer('world', 1, 1);
   const weatherC = mkLayer('weather', 1, 1, true);
   runtime.layers = layers;
+  initPixiCats({
+    PIXI,
+    catsLayer: catsC,
+    glowLayer: catsGlowC,
+    emitters: PIXI_EMITTERS,
+    getCatsSnapshot: getWorldCatsSnapshot
+  });
 
   const small = Math.min(vw, vh) <= 480 || (typeof window !== 'undefined' && window.innerWidth <= 640);
   runtime.small = small;
@@ -630,13 +648,18 @@ function buildScene(PIXI, app, vw, vh) {
     runtime.groups.motes = { sprites, active: 0, boost: 1 };
   }
 
-  // ---- near: 반딧불 (k=0.45) ----
+  // ---- near: 반딧불 (k=0.45) + 국소 외곽 글로우 헤일로 ----
   {
     const n = cnt(18);
     const sprites = [];
+    const halos = [];
     for (let i = 0; i < n; i++) {
-      const sp = mkSprite(PIXI, T.soft, nearC, { tint: 0xfff59c, blend: 'add' });
       const size = rr(12, 22);
+      const halo = mkSprite(PIXI, T.soft, nearC, { tint: 0xffdf78, blend: 'add' });
+      halo.width = size * 3.1;
+      halo.height = size * 3.1;
+      halos.push(halo);
+      const sp = mkSprite(PIXI, T.soft, nearC, { tint: 0xfff59c, blend: 'add' });
       sp.width = size; sp.height = size;
       sprites.push(sp);
       scene.fireflies.push({
@@ -646,7 +669,7 @@ function buildScene(PIXI, app, vw, vh) {
         alpha: rr(0.55, 0.95), size
       });
     }
-    runtime.groups.fireflies = { sprites, active: 0, boost: 1 };
+    runtime.groups.fireflies = { sprites, halos, active: 0, boost: 1 };
   }
 
   // ---- near: 밤하늘 별 반짝임 (k=0.45) ----
@@ -754,6 +777,7 @@ function setGroup(name, factor) {
   g.active = Math.min(g.sprites.length, Math.round(g.sprites.length * Math.min(1, f)));
   if (g.active === 0) {
     for (const sp of g.sprites) { sp.visible = false; sp.alpha = 0; }
+    if (g.halos) for (const h of g.halos) { h.visible = false; h.alpha = 0; }
   }
 }
 
@@ -1165,21 +1189,39 @@ function updateEffects(dt, t, cam, vw, vh) {
   {
     const b = B.near;
     const Ln = runtime.layers.near;
+    const halos = G.fireflies.halos;
     for (let i = 0; i < S.fireflies.length; i++) {
-      const p = S.fireflies[i], sp = G.fireflies.sprites[i];
-      if (i >= G.fireflies.active) { sp.visible = false; continue; }
+      const p = S.fireflies[i], sp = G.fireflies.sprites[i], halo = halos ? halos[i] : null;
+      if (i >= G.fireflies.active) {
+        sp.visible = false;
+        if (halo) halo.visible = false;
+        continue;
+      }
       // 살랑살랑 제자리 주변을 떠도는 유영
       p.x += (p.vx + Math.sin(t * 0.7 + p.ph) * 8) * dt;
       p.y += (p.vy + Math.cos(t * 0.6 + p.ph) * 6) * dt;
       wrap(p, b, 40, 40);
       if (hasClip) {
         const sc = layerPointToScreen(Ln, p.x, p.y);
-        if (isPointInClipRects(sc.x, sc.y, C, p.size * 0.5)) { sp.visible = false; clipSoft += 1; continue; }
+        if (isPointInClipRects(sc.x, sc.y, C, p.size * 0.5)) {
+          sp.visible = false;
+          if (halo) halo.visible = false;
+          clipSoft += 1;
+          continue;
+        }
       }
+      const pulse = 0.3 + 0.7 * (0.5 + 0.5 * Math.sin(t * p.spd + p.ph));
+      const a = Math.min(1, p.alpha * G.fireflies.boost * pulse);
       sp.visible = true;
       sp.x = p.x;
       sp.y = p.y;
-      sp.alpha = Math.min(1, p.alpha * G.fireflies.boost * (0.3 + 0.7 * (0.5 + 0.5 * Math.sin(t * p.spd + p.ph))));
+      sp.alpha = a;
+      if (halo) {
+        halo.visible = true;
+        halo.x = p.x;
+        halo.y = p.y;
+        halo.alpha = a * 0.32;
+      }
     }
   }
 
@@ -1444,6 +1486,8 @@ function tick(ticker) {
   layoutLayer(L.far, cam, vw, vh);
   layoutLayer(L.mid, cam, vw, vh);
   layoutLayer(L.near, cam, vw, vh);
+  layoutLayer(L.catsGlow, cam, vw, vh);
+  layoutLayer(L.cats, cam, vw, vh);
   layoutLayer(L.world, cam, vw, vh);
   layoutLayer(L.weather, cam, vw, vh);
   runtime.bounds.far = boundsOf(L.far, vw, vh);
@@ -1463,6 +1507,14 @@ function tick(ticker) {
 
   refreshClipRects(vw, vh, cam);
   updateEffects(dt, t, cam, vw, vh);
+  updatePixiCats(dtMs, t, {
+    cam,
+    vw,
+    vh,
+    mood: runtime.mood,
+    campfire: runtime.campfire,
+    openZones: runtime.openZones
+  });
   clipStatus.clippedWeather = runtime.clip.hits;
   clipStatus.clippedSoft = runtime.clip.softHits;
 
@@ -1488,6 +1540,7 @@ function applyFallback(reason) {
   status.particleCount = 0;
   status.fps = 0;
   runtime.reason = reason;
+  onPixiCatsContextLost();
   clearClipStatus();
   try { if (typeof document !== 'undefined') document.documentElement.classList.remove(PIXI_ACTIVE_CLASS); } catch { /* ignore */ }
   if (runtime.canvas) runtime.canvas.style.display = 'none';
@@ -1537,6 +1590,7 @@ function enterContextLost() {
   status.paused = true;
   status.fps = 0;
   status.particleCount = 0;
+  onPixiCatsContextLost();
   clearClipStatus();
   try { document.documentElement.classList.remove(PIXI_ACTIVE_CLASS); } catch { /* ignore */ }
   try { if (runtime.app && runtime.app.ticker) runtime.app.ticker.stop(); } catch { /* ignore */ }
@@ -1552,6 +1606,7 @@ function onContextRestored() {
   status.active = true;
   status.backend = 'webgl';
   status.paused = !!(typeof document !== 'undefined' && document.hidden);
+  onPixiCatsContextRestored();
   runtime.lastTs = performance.now();
   refreshClipRects(runtime.vw, runtime.vh, runtime.opts && runtime.opts.camera, true);
   try { if (!status.paused) runtime.app.ticker.start(); } catch { /* ignore */ }
@@ -1651,6 +1706,8 @@ async function startPixiApp(PIXI) {
   layoutLayer(runtime.layers.far, cam, vw, vh);
   layoutLayer(runtime.layers.mid, cam, vw, vh);
   layoutLayer(runtime.layers.near, cam, vw, vh);
+  layoutLayer(runtime.layers.catsGlow, cam, vw, vh);
+  layoutLayer(runtime.layers.cats, cam, vw, vh);
   layoutLayer(runtime.layers.world, cam, vw, vh);
   layoutLayer(runtime.layers.weather, cam, vw, vh);
   runtime.bounds.far = boundsOf(runtime.layers.far, vw, vh);
@@ -1660,6 +1717,14 @@ async function startPixiApp(PIXI) {
   applyWeather(resolvePixiWeather(fx), fx);
   syncClipObservers();
   refreshClipRects(vw, vh, cam, true);
+  updatePixiCats(16.7, (typeof performance !== 'undefined' ? performance.now() : Date.now()) / 1000, {
+    cam,
+    vw,
+    vh,
+    mood: runtime.mood,
+    campfire: runtime.campfire,
+    openZones: runtime.openZones
+  });
 }
 
 export function initPixiWorld(options = {}) {
@@ -1733,6 +1798,7 @@ export function refreshPixiScene() {
 export function destroyPixiWorld() {
   const app = runtime.app;
   teardownClipObservers();
+  destroyPixiCats();
   try { if (app && app.ticker) app.ticker.stop(); } catch { /* ignore */ }
   const canvas = runtime.canvas;
   if (canvas && canvas.parentNode) canvas.parentNode.removeChild(canvas);

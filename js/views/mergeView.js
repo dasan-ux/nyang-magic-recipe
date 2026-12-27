@@ -76,7 +76,7 @@ export function renderMergeView(ctx) {
     }).join('');
 
     return `
-      <div class="order-card ${ready ? 'ready' : ''}" data-order-slot="${orderIdx}" data-order-id="${order.id}">
+      <div class="order-card stage-order-bubble ${ready ? 'ready' : ''}" data-order-slot="${orderIdx}" data-order-id="${order.id}">
         <div class="order-top-row">
           <div class="order-cat-mini">
             ${renderCatSVG(cat.id, { mood: ready ? 'happy' : 'idle', costume })}
@@ -172,8 +172,22 @@ export function renderMergeView(ctx) {
 
   return `
     <section class="view-merge ${autoCooking ? 'is-auto-cooking' : ''}" id="mergeViewRoot">
-      <div class="orders-strip">
-        ${ordersHtml}
+      <div class="magic-stage-section" aria-label="마법의 가마솥 무대">
+        <div id="magicStageMount" class="magic-stage-mount" aria-hidden="true">
+          <div class="magic-stage-fallback">
+            <div class="msf-moon" aria-hidden="true"></div>
+            <img src="./assets/roam/prop-tree.webp" alt="" class="msf-tree msf-tree-l" draggable="false" />
+            <img src="./assets/roam/prop-tree.webp" alt="" class="msf-tree msf-tree-r" draggable="false" />
+            <img src="./assets/roam/prop-lantern.webp" alt="" class="msf-lantern msf-lantern-l" draggable="false" />
+            <img src="./assets/roam/prop-lantern.webp" alt="" class="msf-lantern msf-lantern-r" draggable="false" />
+            <img src="./assets/roam/cat-orange-sit.webp" alt="" class="msf-cat msf-cat-l" draggable="false" />
+            <img src="./assets/roam/cat-cream-sit.webp" alt="" class="msf-cat msf-cat-r" draggable="false" />
+            <img src="./assets/roam/prop-pot.webp" alt="" class="msf-pot" draggable="false" />
+          </div>
+        </div>
+        <div class="magic-stage-order-bubbles orders-strip" role="region" aria-label="주문 말풍선">
+          ${ordersHtml}
+        </div>
       </div>
 
       ${guestBannerHtml}

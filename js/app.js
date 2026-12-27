@@ -99,7 +99,9 @@ import {
 import { renderSeasonPassModal, summarizeSeasonClaimResult } from './views/seasonPassView.js';
 import { initWeatherSkyFx, setWeatherSnapshot, cycleWeatherPreview, syncWeatherFxDom } from './weatherSky.js';
 // v118: PixiJS WebGL 월드 환경 레이어 (1단계) — 실패·미지원 시 기존 DOM/CSS 연출로 폴백
-import { initPixiWorld, attachPixiWorld, refreshPixiScene } from './pixiWorld.js';
+import { initPixiWorld, attachPixiWorld, refreshPixiScene, setPixiWorldPaused } from './pixiWorld.js';
+// 마법의 가마솥 GPU 스테이지 — 머지 탭 상단 밤하늘·달·가마솥·젓는 고양이 2마리
+import { mountMagicStage, destroyMagicStage, triggerMagicStageBurst } from './magicStage.js';
 // v119: 고양이 액터 60fps 절차적 모션 (Pixi ticker 연동 · 폴백 시 rAF) + 쓰다듬기 젤리 바운스
 import { initCatMotion, bounceCat, bounceAllCats } from './catMotion.js';
 import { mountWorldCats, syncWorldCatsPaused, stepWorldCats, stepZoneMascots, reactWorldCat } from './worldCats.js';
@@ -176,7 +178,7 @@ const ROOM_FURNITURE_HOTSPOTS = {
 
 const app = {
   state: initialState,
-  activeTab: 'room',         // 'room'(월드맵) | 'merge' | 'cats' | 'minigame' | 'album'
+  activeTab: 'merge',        // 'merge'(가마솥 코어 루프) | 'room'(월드맵) | 'cats' | 'minigame' | 'album'
   activeFloor: 'kitchen',    // 'kitchen' | 'study' | 'terrace'
   showDecorPanel: false,
   activeDecorCat: 'wallpaper',
@@ -3986,6 +3988,9 @@ function switchTab(newTab, extra = {}) {
   if (newTab !== 'merge' && app.autoCooking) {
     stopAutoCooking();
   }
+  if (newTab !== 'merge') {
+    destroyMagicStage();
+  }
 
   // 이미 마을에 있는데 '마을' 퀵 버튼을 또 누르면 중앙 하우스로 부드럽게 복귀
   if (newTab === 'room' && app.activeTab === 'room') {
@@ -4051,6 +4056,7 @@ function goHomeScreen() {
   stopArcadeGame();
   app.activeArcadeId = null;
   if (app.autoCooking) stopAutoCooking();
+  destroyMagicStage();
 
   app.activeTab = 'room';
   app.focusedZoneId = 'village';
@@ -4169,9 +4175,23 @@ function hideSpeechBubble() {
   if (bubbleEl) bubbleEl.remove();
 }
 
+function syncMagicStageMount() {
+  if (app.activeTab !== 'merge') {
+    destroyMagicStage();
+    setPixiWorldPaused(false);
+    return;
+  }
+  setPixiWorldPaused(true);
+  const mountEl = document.getElementById('magicStageMount');
+  if (!mountEl) return;
+  mountMagicStage(mountEl, { autoCooking: !!app.autoCooking });
+}
+
 function renderOverlay() {
   if (!overlayRoot) return;
   if (app.activeTab === 'room') {
+    destroyMagicStage();
+    setPixiWorldPaused(false);
     overlayRoot.innerHTML = '';
     overlayRoot.classList.remove('open', 'panel-is-merge');
     overlayRoot.setAttribute('aria-hidden', 'true');
@@ -4209,6 +4229,7 @@ function renderOverlay() {
   overlayRoot.setAttribute('aria-hidden', 'false');
   iconifyEmojiInDom(overlayRoot);
   markScrollablePanels();
+  syncMagicStageMount();
 }
 
 function render() {
@@ -4361,6 +4382,7 @@ function updateMergeDOM() {
     if (nextEl) {
       existing.replaceWith(nextEl);
       scroller.scrollTop = scrollBefore;
+      syncMagicStageMount();
       return;
     }
   }
@@ -4778,8 +4800,12 @@ function deliverOrder(orderId, opts = {}) {
   audio.fanfare();
   showToast(`배달 완료!${nextCombo >= 2 ? ` (${nextCombo}콤보)` : ''} ★+${gainedStars}`);
   saveState(app.state);
-  if (opts.fromAuto || app.activeTab === 'merge') updateMergeDOM();
-  else render();
+  if (opts.fromAuto || app.activeTab === 'merge') {
+    updateMergeDOM();
+    triggerMagicStageBurst();
+  } else {
+    render();
+  }
 }
 
 function sellMergeCell(cellIdx, opts = {}) {

@@ -492,6 +492,8 @@ const runtime = {
   campfire: false,
   openZones: [],
   contextLost: false,
+  hiddenPaused: false,
+  externalPaused: false,
   small: false,
   vw: 0,
   vh: 0,
@@ -2502,7 +2504,8 @@ function onContextRestored() {
   try { document.documentElement.classList.add(PIXI_ACTIVE_CLASS); } catch { /* ignore */ }
   status.active = true;
   status.backend = 'webgl';
-  status.paused = !!(typeof document !== 'undefined' && document.hidden);
+  runtime.hiddenPaused = !!(typeof document !== 'undefined' && document.hidden);
+  status.paused = !!(runtime.hiddenPaused || runtime.externalPaused);
   onPixiCatsContextRestored();
   try { onRoamCatsContextRestored(); } catch { /* ignore */ }
   const now = (typeof performance !== 'undefined' ? performance.now() : Date.now());
@@ -2535,6 +2538,17 @@ function setPaused(paused) {
     runtime.watchdog.lastTickAt = (typeof performance !== 'undefined' ? performance.now() : Date.now());
     runtime.watchdog.noCatsSince = null;
   }
+}
+
+function syncCombinedPause() {
+  setPaused(runtime.hiddenPaused || runtime.externalPaused);
+}
+
+/** 머지 오버레이 등 전체 패널이 월드 Pixi 캔버스를 가릴 때 월드 Pixi 티커를 일시정지/재개한다. */
+export function setPixiWorldPaused(paused) {
+  runtime.externalPaused = !!paused;
+  syncCombinedPause();
+  return status.paused;
 }
 
 async function startPixiApp(PIXI) {
@@ -2619,10 +2633,14 @@ async function startPixiApp(PIXI) {
   canvas.addEventListener('webglcontextlost', runtime.handlers.contextLost, false);
   canvas.addEventListener('webglcontextrestored', runtime.handlers.contextRestored, false);
 
-  // 탭 비활성 시 티커 일시정지 (배터리·발열 절약)
-  runtime.handlers.visibility = () => setPaused(!!document.hidden);
+  // 탭 비활성 시 티커 일시정지 (배터리·발열 절약) + 외부 오버레이 일시정지 연동
+  runtime.hiddenPaused = !!(typeof document !== 'undefined' && document.hidden);
+  runtime.handlers.visibility = () => {
+    runtime.hiddenPaused = !!(typeof document !== 'undefined' && document.hidden);
+    syncCombinedPause();
+  };
   document.addEventListener('visibilitychange', runtime.handlers.visibility);
-  status.paused = !!document.hidden;
+  status.paused = !!(runtime.hiddenPaused || runtime.externalPaused);
 
   status.active = true;
   status.backend = 'webgl';
@@ -2784,6 +2802,8 @@ export function destroyPixiWorld() {
   runtime.scene = null;
   runtime.started = null;
   runtime.contextLost = false;
+  runtime.hiddenPaused = false;
+  runtime.externalPaused = false;
   runtime.reason = '';
   runtime.mood = 'day';
   runtime.cond = 'clear';

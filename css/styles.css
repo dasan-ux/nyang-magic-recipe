@@ -7025,9 +7025,10 @@ body.is-playing-arcade .acd-step-btn {
 }
 
 .merge-grid {
-  max-width: min(100%, calc(100dvh - 524px));
-  gap: 5px;
-  padding: 5px;
+  max-width: min(100%, calc(100dvh - var(--magic-stage-h, 40dvh) - 278px));
+  min-width: 165px;
+  gap: 4px;
+  padding: 4px;
 }
 
 .merge-inspector {
@@ -16438,4 +16439,356 @@ html.pixi-world-active.pixi-cats-active .world-cat-actor[data-pixi-ready="1"] .r
 html.pixi-world-active.pixi-cats-active .world-cat-actor[data-pixi-ready="1"] .pose-img {
   transition: none !important;
   animation: none !important;
+}
+
+/* ==========================================================================
+   마법의 가마솥 GPU 스테이지 (밤하늘·달·큰 가마솥·젓는 고양이 2마리 + 컴팩트 주문 행)
+   - 뿌연 전체 베일(backdrop-filter/흐린 화이트 워시) 금지, 국소 글로우만 사용
+   - dvh 연동 고정 높이(~40dvh)로 주문 준비(ready) 시 높이 흔들림 0, 주문 행은 무대 상단(달·별·김) 비가림
+   ========================================================================== */
+#overlayRoot.panel-is-merge {
+  --magic-stage-h: clamp(216px, 40dvh, 344px);
+  padding: calc(54px + env(safe-area-inset-top)) 8px calc(10px + env(safe-area-inset-bottom));
+}
+
+#overlayRoot.panel-is-merge .overlay-sheet-head {
+  padding: 6px 50px 5px;
+}
+
+#overlayRoot.panel-is-merge .overlay-sheet-head .osh-title {
+  gap: 2px;
+}
+
+#overlayRoot.panel-is-merge .overlay-sheet-body {
+  padding: 6px 8px 8px;
+}
+
+#overlayRoot.panel-is-merge .view-merge {
+  gap: 4px;
+}
+
+.magic-stage-section {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  flex: 0 0 auto;
+  height: var(--magic-stage-h, clamp(216px, 40dvh, 344px));
+  padding: 0;
+  border-radius: 18px;
+  border: 2px solid #594032;
+  background: #101830;
+  box-shadow: inset 0 0 0 1px rgba(255, 224, 160, 0.16), 0 6px 16px rgba(18, 24, 46, 0.24);
+  overflow: hidden;
+}
+
+.magic-stage-mount {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  z-index: 1;
+  overflow: hidden;
+  pointer-events: none;
+  background: linear-gradient(180deg, #101830 0%, #1b294f 48%, #1a2d54 68%, #1d2f3b 86%, #16242f 100%);
+}
+
+.magic-stage-canvas {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.magic-stage-mount.is-gpu-active .magic-stage-fallback {
+  display: none;
+}
+
+/* WebGL 미지원 · prefers-reduced-motion · 텍스처 로딩 중 폴백용 정적 밤 가마솥 무대 (베일/디밍 필터 없음) */
+.magic-stage-fallback {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.msf-moon {
+  position: absolute;
+  right: 11%;
+  top: 14%;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 38% 36%, #fffdf0 0%, #ffeeb6 68%, #f4d382 100%);
+  box-shadow: 0 0 14px 3px rgba(255, 236, 178, 0.28);
+}
+
+.msf-tree {
+  position: absolute;
+  bottom: 8%;
+  width: 108px;
+  height: 108px;
+  object-fit: contain;
+}
+.msf-tree-l { left: -12px; }
+.msf-tree-r { right: -12px; transform: scaleX(-1); }
+
+.msf-lantern {
+  position: absolute;
+  bottom: 9%;
+  width: 62px;
+  height: 62px;
+  object-fit: contain;
+  filter: drop-shadow(0 0 8px rgba(255, 202, 108, 0.36));
+}
+.msf-lantern-l { left: 14%; }
+.msf-lantern-r { right: 14%; }
+
+.msf-cat {
+  position: absolute;
+  bottom: 6%;
+  width: 74px;
+  height: 74px;
+  object-fit: contain;
+  transform-origin: 50% 92%;
+}
+.msf-cat-l {
+  left: calc(50% - 88px);
+  animation: msfStirLeft 2.5s ease-in-out infinite;
+}
+.msf-cat-r {
+  right: calc(50% - 88px);
+  transform: scaleX(-1);
+  animation: msfStirRight 2.85s ease-in-out infinite;
+}
+
+.msf-pot {
+  position: absolute;
+  left: 50%;
+  bottom: 4%;
+  width: 96px;
+  height: 96px;
+  object-fit: contain;
+  transform: translateX(-50%);
+  filter: drop-shadow(0 0 10px rgba(255, 188, 92, 0.32));
+}
+
+@keyframes msfStirLeft {
+  0%, 100% { transform: rotate(2deg) translateY(0); }
+  50% { transform: rotate(9deg) translate(2px, -2px); }
+}
+
+@keyframes msfStirRight {
+  0%, 100% { transform: scaleX(-1) rotate(2deg) translateY(0); }
+  50% { transform: scaleX(-1) rotate(9deg) translate(2px, -2px); }
+}
+
+/* 가마솥 무대 하단 컴팩트 주문 행 — 상단 밤하늘(달·별·김) 비가림 · ready 전환 시 높이 고정(시프트 0) */
+.magic-stage-order-bubbles {
+  position: relative;
+  z-index: 3;
+  flex: 0 0 auto;
+  gap: 4px;
+  padding: 5px 5px 5px;
+  background: linear-gradient(180deg, rgba(16, 24, 48, 0.90) 0%, rgba(13, 20, 40, 0.98) 100%);
+  border-top: 1px solid rgba(255, 224, 160, 0.16);
+}
+
+.magic-stage-order-bubbles .stage-order-bubble {
+  position: relative;
+  height: 60px;
+  padding: 3px 5px;
+  gap: 2px;
+  justify-content: space-between;
+  background: #FFFDF8;
+  border: 1.5px solid rgba(139, 101, 72, 0.56);
+  border-radius: 10px;
+  box-shadow: 0 2px 6px rgba(8, 12, 26, 0.28);
+  box-sizing: border-box;
+  overflow: visible;
+}
+
+.magic-stage-order-bubbles .stage-order-bubble::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: -5px;
+  width: 7px;
+  height: 7px;
+  background: #FFFDF8;
+  border-left: 1.5px solid rgba(139, 101, 72, 0.56);
+  border-top: 1.5px solid rgba(139, 101, 72, 0.56);
+  transform: translateX(-50%) rotate(45deg);
+  pointer-events: none;
+}
+
+.magic-stage-order-bubbles .stage-order-bubble.ready {
+  border-color: var(--mint);
+  background: #F4FBF7;
+  box-shadow: 0 0 0 1.5px rgba(104, 198, 152, 0.42), 0 2px 6px rgba(8, 12, 26, 0.28);
+}
+
+.magic-stage-order-bubbles .stage-order-bubble.ready::before {
+  background: #F4FBF7;
+  border-left-color: var(--mint);
+  border-top-color: var(--mint);
+}
+
+.magic-stage-order-bubbles .order-top-row {
+  gap: 3px;
+  height: 16px;
+  min-height: 16px;
+  overflow: hidden;
+}
+
+.magic-stage-order-bubbles .order-cat-mini {
+  width: 16px;
+  height: 16px;
+  border-radius: 5px;
+}
+
+.magic-stage-order-bubbles .order-meta {
+  flex: 1 1 auto;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2px;
+  line-height: 1;
+}
+
+.magic-stage-order-bubbles .order-wait-txt {
+  font-size: 9.5px;
+}
+
+.magic-stage-order-bubbles .order-reward {
+  font-size: 9.5px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.magic-stage-order-bubbles .order-reqs {
+  gap: 3px;
+  height: 18px;
+  min-height: 18px;
+  overflow: hidden;
+}
+
+.magic-stage-order-bubbles .order-req {
+  padding: 1px 3px;
+  border-radius: 5px;
+  font-size: 9px;
+  line-height: 1;
+}
+
+.magic-stage-order-bubbles .order-req-img {
+  width: 14px;
+  height: 14px;
+}
+
+.magic-stage-order-bubbles .order-deliver-btn,
+.magic-stage-order-bubbles .order-status-slot {
+  height: 17px;
+  min-height: 17px;
+  max-height: 17px;
+  line-height: 15px;
+  font-size: 9.5px;
+  border-radius: 5px;
+  box-sizing: border-box;
+  margin: 0;
+}
+
+.magic-stage-order-bubbles .order-deliver-btn {
+  box-shadow: inset 0 -1.5px 0 var(--mint-dark);
+}
+
+#overlayRoot.panel-is-merge .merge-guest-banner {
+  padding: 4px 8px;
+  gap: 6px;
+}
+
+#overlayRoot.panel-is-merge .merge-board-card {
+  padding: 5px 6px;
+}
+
+#overlayRoot.panel-is-merge .merge-board-head {
+  min-height: 25px;
+  margin-bottom: 4px;
+}
+
+#overlayRoot.panel-is-merge .merge-grid {
+  max-width: min(100%, calc(100dvh - var(--magic-stage-h, 40dvh) - 278px));
+  min-width: 165px;
+  gap: 4px;
+  padding: 4px;
+}
+
+#overlayRoot.panel-is-merge .merge-inspector {
+  margin-top: 4px;
+  min-height: 30px;
+  padding: 3px 8px;
+}
+
+#overlayRoot.panel-is-merge .gen-btn {
+  height: 40px;
+  padding: 3px 6px;
+}
+
+#overlayRoot.panel-is-merge .gen-item-img {
+  width: 26px;
+  height: 26px;
+}
+
+@media (min-width: 700px) {
+  #overlayRoot.panel-is-merge {
+    padding: calc(58px + env(safe-area-inset-top)) 10px calc(14px + env(safe-area-inset-bottom));
+  }
+}
+
+@media (max-height: 740px) {
+  #overlayRoot.panel-is-merge {
+    --magic-stage-h: clamp(180px, 35dvh, 240px);
+    padding: calc(50px + env(safe-area-inset-top)) 6px calc(8px + env(safe-area-inset-bottom));
+  }
+  #overlayRoot.panel-is-merge .overlay-sheet-head {
+    padding: 5px 46px 4px;
+  }
+  #overlayRoot.panel-is-merge .overlay-sheet-head .osh-sub {
+    display: none;
+  }
+  #overlayRoot.panel-is-merge .overlay-sheet-body {
+    padding: 4px 6px 6px;
+  }
+  #overlayRoot.panel-is-merge .merge-grid {
+    max-width: min(100%, calc(100dvh - var(--magic-stage-h, 35dvh) - 242px));
+    min-width: 158px;
+    gap: 3px;
+    padding: 3px;
+  }
+  #overlayRoot.panel-is-merge .merge-guest-banner {
+    padding: 3px 7px;
+  }
+  #overlayRoot.panel-is-merge .merge-inspector {
+    min-height: 26px;
+    padding: 2px 7px;
+  }
+  #overlayRoot.panel-is-merge .gen-btn {
+    height: 36px;
+  }
+}
+
+@media (max-width: 420px) {
+  .msf-pot { width: 84px; height: 84px; }
+  .msf-cat { width: 64px; height: 64px; }
+  .msf-cat-l { left: calc(50% - 76px); }
+  .msf-cat-r { right: calc(50% - 76px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .msf-cat-l,
+  .msf-cat-r {
+    animation: none !important;
+  }
 }

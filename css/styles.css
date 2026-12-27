@@ -16209,6 +16209,217 @@ button, [role="button"],
 .cat-card-actions .mini-btn .nyang-ico { width: 15px; height: 15px; vertical-align: -0.24em; }
 
 /* ==========================================================================
+   v129: 고양이 모션 깜빡임 제거 · 대표 고양이/빠른 배치 · 가족 그리드 · 실내 온기
+   ========================================================================== */
+
+/* 1) 포즈 크로스페이드 — 상태 전환(앉기↔윙크 등)은 부드럽게, 걷기 프레임 전환은 crisp하게.
+      걷기 프레임 주기는 stride 1.7Hz·4프레임 기준 약 147ms라, 전환이 그보다 길면
+      (구 130ms+40ms 지연=170ms) 두 프레임이 겹쳐 보이는 고스팅이 생긴다.
+      걷기 전환은 프레임 주기의 1/3 이하(40ms)로 줄이고, 나가는 프레임은 scale 1.08로
+      살짝 물러나 들어오는 프레임(1.1)과 겹칠 때 이중 윤곽이 덜 보이게 보정한다.
+      걷기 프레임은 catMotion의 stride 위상(data-walk-frame)이 고르고 CSS 타이머 애니메이션은 끈다. */
+html.cat-motion-active .cat-3d-torso.has-poses > .pose-layer {
+  transition: opacity 140ms ease-out 45ms;
+}
+html.cat-motion-active .state-wink .has-poses > .pose-wink,
+html.cat-motion-active .state-sleep .has-poses > .pose-sleep,
+html.cat-motion-active .state-run .has-poses > .pose-run,
+html.cat-motion-active .cat-3d-torso.has-poses > .pose-sit {
+  transition: opacity 90ms ease-out 0ms;
+}
+html.cat-motion-active .state-walk .cat-3d-torso.has-poses[data-walk-frame] > .pose-walk-a,
+html.cat-motion-active .state-walk .cat-3d-torso.has-poses[data-walk-frame] > .pose-walk-mid-a,
+html.cat-motion-active .state-walk .cat-3d-torso.has-poses[data-walk-frame] > .pose-walk-b,
+html.cat-motion-active .state-walk .cat-3d-torso.has-poses[data-walk-frame] > .pose-walk-mid-b {
+  opacity: 0;
+  animation: none !important;
+  transform: scale(1.08);
+  transition: opacity 40ms ease-out 0ms, transform 40ms ease-out 0ms;
+}
+html.cat-motion-active .state-walk .cat-3d-torso.has-poses[data-walk-frame="0"] > .pose-walk-a,
+html.cat-motion-active .state-walk .cat-3d-torso.has-poses[data-walk-frame="1"] > .pose-walk-mid-a,
+html.cat-motion-active .state-walk .cat-3d-torso.has-poses.has-walk4[data-walk-frame="2"] > .pose-walk-b,
+html.cat-motion-active .state-walk .cat-3d-torso.has-poses.has-walk4[data-walk-frame="3"] > .pose-walk-mid-b,
+html.cat-motion-active .state-walk .cat-3d-torso.has-poses:not(.has-walk4)[data-walk-frame="1"] > .pose-walk-b {
+  opacity: 1;
+  z-index: 3;
+  transform: scale(1.1);
+  transition: opacity 40ms ease-out 0ms, transform 40ms ease-out 0ms;
+}
+/* P0-3: data-walk-frame이 아직 없는 신규/재구축 액터 — 구 CSS 타이머 애니메이션
+   (catPoseWalkCrossA/B, poseStep*)이 되살아나 깜빡이거나, has-walk4 전 프레임이
+   opacity 0이라 사라지지 않게 첫 프레임(walk-a)을 정적으로 보여 준다.
+   catMotion 스캔이 즉시 속성을 부여하므로 이 상태는 한 프레임 수준으로만 머문다. */
+html.cat-motion-active .state-walk .cat-3d-torso.has-poses:not([data-walk-frame]) > .pose-walk-a,
+html.cat-motion-active .state-walk .cat-3d-torso.has-poses:not([data-walk-frame]) > .pose-walk-mid-a,
+html.cat-motion-active .state-walk .cat-3d-torso.has-poses:not([data-walk-frame]) > .pose-walk-b,
+html.cat-motion-active .state-walk .cat-3d-torso.has-poses:not([data-walk-frame]) > .pose-walk-mid-b {
+  opacity: 0;
+  animation: none !important;
+  transform: scale(1.1);
+  transition: opacity 40ms ease-out 0ms;
+}
+html.cat-motion-active .state-walk .cat-3d-torso.has-poses:not([data-walk-frame]) > .pose-walk-a {
+  opacity: 1;
+  z-index: 3;
+}
+
+/* 2) 대표 고양이 — 마을 산책 중 리본 이름표 */
+.world-cat-actor.is-representative .rep-cat-ribbon {
+  position: absolute;
+  left: 50%;
+  bottom: -14px;
+  transform: translateX(-50%);
+  z-index: 5;
+  pointer-events: none;
+  white-space: nowrap;
+}
+.rep-cat-name {
+  display: inline-block;
+  padding: 2px 10px 3px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #F6C343, #E8B04B);
+  border: 1.5px solid #8B6548;
+  box-shadow: 0 2px 0 rgba(86, 65, 55, 0.55);
+  color: #564137;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.25;
+}
+.rep-cat-name::before { content: '🎀 '; font-size: 11px; }
+
+/* 3) 대표 스테이지 + 빠른 배치 + 가족 그리드 (고양이 탭) */
+.rep-stage {
+  margin: 10px 0 14px;
+  padding: 14px 14px 12px;
+  border-radius: 20px;
+  background: linear-gradient(180deg, #FFF6E6 0%, #FBEED3 100%);
+  border: 2px solid rgba(139, 101, 72, 0.35);
+  box-shadow: 0 3px 0 rgba(120, 88, 62, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.7);
+}
+.rep-stage-main { display: flex; gap: 14px; align-items: center; }
+.rep-stage-cat {
+  flex: 0 0 118px;
+  width: 118px; height: 118px;
+  display: grid; place-items: end center;
+  border-radius: 18px;
+  background:
+    radial-gradient(ellipse 70% 22% at 50% 88%, rgba(139, 101, 72, 0.28) 0%, rgba(139, 101, 72, 0) 70%),
+    linear-gradient(180deg, #FDF3DF 0%, #F3E2C2 78%, #E8CF9F 100%);
+  border: 1.5px solid rgba(139, 101, 72, 0.3);
+  overflow: hidden;
+}
+.rep-stage-cat img, .rep-stage-cat svg { max-width: 108px; max-height: 108px; }
+.rep-stage-meta { flex: 1; min-width: 0; }
+.rep-stage-name { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 19px; color: #564137; }
+.rep-stage-badge, .rep-badge-btn {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 3px 9px; border-radius: 999px;
+  background: linear-gradient(180deg, #F6C343, #E8B04B);
+  border: 1.5px solid #8B6548; color: #564137;
+  font-size: 12px; font-weight: 800;
+}
+.rep-stage-badge .nyang-ico, .rep-badge-btn .nyang-ico { width: 14px; height: 14px; }
+.rep-stage-sub { margin: 4px 0 10px; font-size: 13px; color: #8a6a52; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rep-stage-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.rep-stage-actions .mini-btn .nyang-ico { width: 15px; height: 15px; vertical-align: -0.24em; }
+
+.quick-place-bar {
+  display: flex; flex-wrap: wrap; gap: 6px; align-items: center;
+  margin-top: 14px; padding: 9px 10px;
+  border-radius: 16px;
+  background: rgba(255, 252, 246, 0.85);
+  border: 1.5px dashed rgba(139, 101, 72, 0.45);
+}
+.quick-place-bar.is-active { border-style: solid; border-color: #7FB069; background: #EFF7E4; }
+.qpb-label { font-weight: 800; color: #564137; font-size: 14px; margin-right: 2px; }
+.qpb-label .nyang-ico { width: 16px; height: 16px; vertical-align: -0.25em; }
+.qpb-chip {
+  padding: 6px 12px; border-radius: 999px; cursor: pointer;
+  border: 1.5px solid rgba(139, 101, 72, 0.45);
+  background: #FFFDF8; color: #564137;
+  font-size: 13px; font-weight: 800;
+  box-shadow: 0 2px 0 rgba(120, 88, 62, 0.25);
+}
+.qpb-chip.active { background: #7FB069; border-color: #527a3e; color: #fff; }
+.qpb-chip.locked { opacity: 0.45; cursor: default; box-shadow: none; }
+.qpb-chip .nyang-ico { width: 13px; height: 13px; vertical-align: -0.2em; margin-right: 3px; }
+.quick-place-hint { margin: 8px 2px 10px; font-size: 12.5px; color: #8a6a52; font-weight: 600; line-height: 1.45; }
+
+.family-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+.family-grid-card {
+  position: relative;
+  display: flex; flex-direction: column; align-items: center; gap: 1px;
+  padding: 16px 4px 8px;
+  border-radius: 16px; cursor: pointer;
+  background: #FFFDF8;
+  border: 2px solid rgba(139, 101, 72, 0.28);
+  box-shadow: 0 2px 0 rgba(120, 88, 62, 0.2);
+  color: #564137;
+}
+.family-grid-card.is-stage { border-color: #E8B04B; background: #FFF6E0; box-shadow: 0 0 0 2px rgba(232, 176, 75, 0.45), 0 2px 0 rgba(120, 88, 62, 0.2); }
+.family-grid-card.is-quick { border-color: #7FB069; }
+.family-grid-card:active { transform: translateY(1px); }
+.fgc-avatar { width: 56px; height: 56px; display: grid; place-items: end center; }
+.fgc-avatar img, .fgc-avatar svg { max-width: 56px; max-height: 56px; }
+.fgc-name { font-size: 13px; font-weight: 800; line-height: 1.2; }
+.fgc-lv {
+  position: absolute; top: 5px; left: 6px;
+  display: inline-flex; align-items: center; gap: 2px;
+  padding: 1px 7px 1px 4px; border-radius: 999px;
+  background: #F2907B; color: #fff; font-size: 11px; font-weight: 800;
+}
+.fgc-lv .nyang-ico { width: 12px; height: 12px; }
+.fgc-rep { position: absolute; top: 4px; right: 6px; }
+.fgc-rep .nyang-ico { width: 17px; height: 17px; }
+.fgc-zone {
+  padding: 1px 7px; border-radius: 999px;
+  background: #EFF7E4; border: 1px solid #B7D69B;
+  color: #527a3e; font-size: 10.5px; font-weight: 800;
+}
+.cat-card-actions { flex-wrap: wrap; }
+
+/* 의상 보유 필터 빈 상태 — 빈 그리드 대신 이유와 해제 방법을 알려 준다 */
+.wardrobe-empty {
+  grid-column: 1 / -1;
+  margin: 6px 2px;
+  padding: 18px 14px;
+  border-radius: 16px;
+  border: 1.5px dashed rgba(139, 101, 72, 0.45);
+  background: rgba(255, 252, 246, 0.85);
+  color: #8a6a52;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.55;
+  text-align: center;
+}
+
+/* 4) 실내 셰어하우스 — 평평한 CSS 벽에 수채화 온기(창빛·비네트·종이결) 얹기.
+      상단 뿌연 베일이 아니라 가장자리 음영과 따뜻한 바닥 반사만 더한다. */
+.anime-room-stage::after {
+  content: '';
+  position: absolute; inset: 0; z-index: 5;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 55% 38% at 50% 30%, rgba(255, 236, 190, 0.20) 0%, rgba(255, 236, 190, 0) 70%),
+    radial-gradient(ellipse 120% 105% at 50% 45%, rgba(0, 0, 0, 0) 62%, rgba(96, 62, 38, 0.16) 100%),
+    linear-gradient(180deg, rgba(0, 0, 0, 0) 72%, rgba(160, 104, 58, 0.10) 100%);
+}
+.wm-house-frame { box-shadow: inset 0 0 0 2px rgba(139, 101, 72, 0.18), 0 6px 18px rgba(86, 65, 55, 0.22); }
+
+@media (max-width: 380px) {
+  .family-grid { grid-template-columns: repeat(3, 1fr); }
+  .rep-stage-cat { flex-basis: 96px; width: 96px; height: 96px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html.cat-motion-active .cat-3d-torso.has-poses > .pose-layer { transition: none; }
+}
+
+/* ==========================================================================
    v130-gpu: PixiJS WebGL 월드 고양이 스프라이트 GPU 모드 (pixiCats.js)
    - html.pixi-world-active.pixi-cats-active 이고 해당 액터의 WebGL 텍스처가 준비되면
      ([data-pixi-ready="1"]) DOM 고양이 몸통(.room-cat-body)·그림자(.room-cat-shadow)만

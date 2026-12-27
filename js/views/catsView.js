@@ -25,8 +25,11 @@ const WARDROBE_TAB_ICON = {
   flower: 'blossom', glasses: 'glasses', neck: 'scarf', aura: 'aura', hidden: 'diamond'
 };
 
+const ZONE_SHORT = { village: '마을', lab: '실험실', tent: '캠핑장', karaoke: '노래방', arcade: '게임존' };
+
 export function renderCatsView(ctx) {
-  const { state, selectedDiaryCatId, selectedWardrobeCatId, activeWardrobeCat = 'all', previewCostumeId } = ctx;
+  const { state, selectedDiaryCatId, selectedWardrobeCatId, activeWardrobeCat = 'all', previewCostumeId,
+    selectedStageCatId = null, quickPlaceZone = null, wardrobeOwnedOnly = false } = ctx;
   const nickname = state.settings.nickname || '주인님';
   const unlockedFloors = state.unlockedFloors || ['kitchen'];
   const totalCostumes = COSTUMES.length - 1;
@@ -53,7 +56,10 @@ export function renderCatsView(ctx) {
         if (activeWardrobeCat === 'all') return true;
         return co.category === activeWardrobeCat;
       });
-      const sorted = [...filtered].sort((a, b) => {
+      const visible = wardrobeOwnedOnly
+        ? filtered.filter(co => co.id === 'none' || co.id === costumeId || getCostumeInventoryInfo(co.id, state).owned > 0)
+        : filtered;
+      const sorted = [...visible].sort((a, b) => {
         if (a.id === 'none') return -1;
         if (b.id === 'none') return 1;
         const aWear = costumeId === a.id ? 1 : 0;
@@ -108,6 +114,7 @@ export function renderCatsView(ctx) {
           <div class="wardrobe-cat-tabs-wrap">
             <div class="wardrobe-cat-tabs" role="tablist">
               <button type="button" class="w-cat-tab ls-entry-pill" data-action="open-limited-shop"><span class="w-cat-tab-ico" aria-hidden="true">${nicon('sparkle')}</span> 오늘의 한정</button>
+              <button type="button" class="qpb-chip wardrobe-owned-chip ${wardrobeOwnedOnly ? 'active' : ''}" data-action="toggle-wardrobe-owned" aria-pressed="${wardrobeOwnedOnly}"><span>♥ 보유만 보기</span></button>
               ${COSTUME_CATEGORIES.map(cc => `
                 <button type="button"
                         class="w-cat-tab ${activeWardrobeCat === cc.id ? 'active' : ''}"
@@ -121,6 +128,9 @@ export function renderCatsView(ctx) {
           </div>
 
           <div class="wardrobe-grid">
+            ${sorted.length === 0 ? `<p class="wardrobe-empty">${wardrobeOwnedOnly
+              ? '이 카테고리에는 아직 보유한 의상이 없어요.<br>「♥ 보유만 보기」를 끄면 전체 의상을 볼 수 있어요.'
+              : '이 카테고리에는 아직 의상이 없어요.'}</p>` : ''}
             ${sorted.map(co => {
               const inv = getCostumeInventoryInfo(co.id, state);
               const isWearing = costumeId === co.id;
@@ -316,6 +326,9 @@ export function renderCatsView(ctx) {
           </div>
         </div>
         <div class="cat-card-actions">
+          ${state.representativeCatId === cat.id
+            ? `<span class="mini-btn rep-badge-btn" aria-label="대표 고양이">${nicon('ribbon')} 대표 고양이</span>`
+            : `<button type="button" class="mini-btn outline" data-action="set-representative-cat" data-cat-id="${cat.id}">${nicon('ribbon')} 대표로 지정</button>`}
           <button type="button" class="mini-btn soft" data-action="pet-cat-card" data-cat-id="${cat.id}">${nicon('heart')} 쓰다듬기</button>
           <button type="button" class="mini-btn warm ${isWardrobeOpen ? 'active' : ''}" data-action="toggle-wardrobe" data-cat-id="${cat.id}">
             ${nicon('hanger')} 옷장
@@ -380,6 +393,8 @@ export function renderCatsView(ctx) {
         </div>
       </div>
 
+      ${renderRepStageAndGrid(state, ownedList, { selectedStageCatId, quickPlaceZone })}
+
       <div class="cat-list">
         ${ownedHtml}
       </div>
@@ -394,4 +409,74 @@ export function renderCatsView(ctx) {
       `}
     </section>
   `;
+}
+
+
+// v129: 대표 고양이 스테이지 + 빠른 배치 + 가족 그리드
+// - 위 스테이지에서 선택한 고양이를 크게 보고, 대표 지정/옷장/쓰다듬기를 바로 한다.
+// - 빠른 배치 모드에서는 존 칩을 고른 뒤 그리드 고양이를 누르면 선호 산책 존이 즉시 지정된다
+//   (강제 배치가 아니라 산책 목적지 편향 — worldCats PREFERRED_ZONE_BIAS).
+function renderRepStageAndGrid(state, ownedList, { selectedStageCatId, quickPlaceZone }) {
+  if (!ownedList.length) return '';
+  const repId = ownedList.some(c => c.id === state.representativeCatId) ? state.representativeCatId : ownedList[0].id;
+  const stageCat = ownedList.find(c => c.id === selectedStageCatId) || ownedList.find(c => c.id === repId) || ownedList[0];
+  const stageName = getCatDisplayName(stageCat, state);
+  const stageCostume = (state.catCostumes && state.catCostumes[stageCat.id]) || 'none';
+  const stageLv = getCatLevelInfo(state.catExp[stageCat.id] || 0).lv;
+  const unlocked = Array.isArray(state.unlockedZones) ? state.unlockedZones : ['village'];
+  const zoneIds = ['village', 'lab', 'tent', 'karaoke', 'arcade'];
+  const quickActive = quickPlaceZone != null;
+
+  const gridHtml = ownedList.map(cat => {
+    const dispName = getCatDisplayName(cat, state);
+    const lv = getCatLevelInfo(state.catExp[cat.id] || 0).lv;
+    const pref = state.catZones && state.catZones[cat.id] ? ZONE_SHORT[state.catZones[cat.id]] : null;
+    const isRep = cat.id === repId;
+    const isStage = cat.id === stageCat.id;
+    const action = quickActive ? 'quick-place-cat' : 'select-stage-cat';
+    return `
+      <button type="button" class="family-grid-card ${isStage ? 'is-stage' : ''} ${isRep ? 'is-rep' : ''} ${quickActive ? 'is-quick' : ''}"
+              data-action="${action}" data-cat-id="${cat.id}"
+              aria-label="${escapeHtml(dispName)}${quickActive ? ` ${ZONE_SHORT[quickPlaceZone]}에 빠른 배치` : ' 선택'}">
+        <span class="fgc-lv">${nicon('heart')} ${lv}</span>
+        ${isRep ? `<span class="fgc-rep" title="대표 고양이">${nicon('ribbon')}</span>` : ''}
+        <span class="fgc-avatar">${renderCatSVG(cat.id, { mood: 'happy', costume: (state.catCostumes && state.catCostumes[cat.id]) || 'none' })}</span>
+        <span class="fgc-name">${escapeHtml(dispName)}</span>
+        ${pref ? `<span class="fgc-zone">${pref} 선호</span>` : ''}
+      </button>`;
+  }).join('');
+
+  return `
+    <section class="rep-stage" aria-label="대표 고양이와 빠른 배치">
+      <div class="rep-stage-main">
+        <div class="rep-stage-cat">${renderCatSVG(stageCat.id, { mood: 'happy', costume: stageCostume, sizeClass: 'preview-xl' })}</div>
+        <div class="rep-stage-meta">
+          <div class="rep-stage-name"><strong>${escapeHtml(stageName)}</strong>
+            ${stageCat.id === repId ? `<span class="rep-stage-badge">${nicon('ribbon')} 대표 고양이</span>` : ''}
+          </div>
+          <div class="rep-stage-sub">${escapeHtml(stageCat.breed || '')} · Lv.${stageLv} · ${escapeHtml(stageCat.magicTitle || '')}</div>
+          <div class="rep-stage-actions">
+            ${stageCat.id === repId
+              ? `<span class="mini-btn rep-badge-btn">${nicon('ribbon')} 마을에서 리본 표시 중</span>`
+              : `<button type="button" class="mini-btn warm" data-action="set-representative-cat" data-cat-id="${stageCat.id}">${nicon('ribbon')} 대표로 지정</button>`}
+            <button type="button" class="mini-btn soft" data-action="pet-cat-card" data-cat-id="${stageCat.id}">${nicon('heart')} 쓰다듬기</button>
+            <button type="button" class="mini-btn outline" data-action="toggle-wardrobe" data-cat-id="${stageCat.id}">${nicon('hanger')} 옷장</button>
+          </div>
+        </div>
+      </div>
+      <div class="quick-place-bar ${quickActive ? 'is-active' : ''}">
+        <span class="qpb-label">${nicon('paw')} 빠른 배치</span>
+        ${zoneIds.map(zid => {
+          const open = zid === 'village' || unlocked.includes(zid);
+          return `<button type="button" class="qpb-chip ${quickPlaceZone === zid ? 'active' : ''} ${open ? '' : 'locked'}"
+                    data-action="toggle-quick-place" data-zone="${zid}" ${open ? '' : 'disabled'}
+                    aria-pressed="${quickPlaceZone === zid}">${open ? '' : nicon('lock')}${ZONE_SHORT[zid]}</button>`;
+        }).join('')}
+        ${quickActive ? `<button type="button" class="qpb-chip qpb-exit" data-action="toggle-quick-place" data-zone="${quickPlaceZone}">종료</button>` : ''}
+      </div>
+      <p class="quick-place-hint">${quickActive
+        ? `<strong>${ZONE_SHORT[quickPlaceZone]}</strong> 선호 산책으로 지정할 고양이를 아래에서 눌러 주세요. 같은 고양이를 다시 누르면 선호가 해제되고, 「종료」를 누르거나 다른 탭으로 이동하면 빠른 배치 모드가 꺼져요.`
+        : '존을 고르면 빠른 배치 모드가 켜져요. 지정한 고양이는 그 존으로 더 자주 산책 가요.'}</p>
+      <div class="family-grid" role="list" aria-label="고양이 가족 그리드">${gridHtml}</div>
+    </section>`;
 }

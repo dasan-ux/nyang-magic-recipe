@@ -250,8 +250,8 @@ test('v113 영구 도감 보너스: 존 3종 +3% CPS · 5종 +5% CPS/별+5% · 4
   applyBuff(sAll, BUFF_DEFS.lab_luck, 1.5, NOW);
   assert.equal(getStarGainMultiplier(sAll, NOW), 1.8);
   // 도감 CPS 보너스 + 버프 ×2 = 2 × 1.32 = 2.64
-  applyBuff(sAll, BUFF_DEFS.lab_gold, 2, NOW);
-  assert.equal(getZoneDlcIncomeMultiplier(sAll, NOW), 2.64);
+  applyBuff(sAll, BUFF_DEFS.lab_gold, 2, Date.now()); // v129: 실제 시각 기준 만료 판정과 맞춤(시간폭탄 방지)
+  assert.equal(getZoneDlcIncomeMultiplier(sAll, Date.now()), 2.64);
   assert.ok(Math.abs(getIncomePerSec(sAll) - baseAll * 2.64) <= 0.5, 'CPS ×2.64 실제 반영');
 
   // v101/v102 연계용 순수 요약

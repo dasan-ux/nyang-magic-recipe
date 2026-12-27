@@ -478,14 +478,17 @@ export function grantUnlockedZoneCats(state) {
   }
   for (const [zoneId, catId] of Object.entries(ZONE_CAT_IDS)) {
     if (!isZoneUnlocked(state, zoneId)) continue;
-    if (!state.ownedCats.includes(catId)) {
+    const isNewCat = !state.ownedCats.includes(catId);
+    if (isNewCat) {
       state.ownedCats.push(catId);
       granted.push(catId);
     }
     if (typeof state.catExp[catId] !== 'number') state.catExp[catId] = 0;
     if (!state.catCostumes[catId]) state.catCostumes[catId] = 'none';
     if (!state.catCare[catId]) state.catCare[catId] = { lastFedAt: Date.now(), lastPetAt: Date.now() };
-    if (!state.catZones[catId]) state.catZones[catId] = zoneId;
+    // 선호 존 기본값은 처음 맞이할 때만 정한다. 이미 보유한 고양이의 catZones가 비어 있는 것은
+    // 사용자가 빠른 배치로 선호를 해제한 상태이므로, 로드/존 해금 때마다 되살리면 안 된다.
+    if (isNewCat && !state.catZones[catId]) state.catZones[catId] = zoneId;
   }
   return granted;
 }

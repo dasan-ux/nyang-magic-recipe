@@ -12,14 +12,16 @@ import {
   CAT_MOTION_TUNING, WALK4_FRAMES,
   computeWalkFrame, computeWalk4Frame, computeGallop, computeWalk4Phase,
   hashPhase, computeBreathing, computeSquashStretch, computeTilt,
-  computeDepthScale, createSpring, stepSpring, computePopScale, computeContactShadow
+  computeDepthScale, createSpring, stepSpring, computePopScale, computeContactShadow,
+  computeWalkBounceSync, computeEarTwitch, nextEarTwitchDelay, computeTailSway, resolveCatDepthScale
 } from './catMotionMath.js';
 
 export {
   CAT_MOTION_TUNING, WALK4_FRAMES,
   computeWalkFrame, computeWalk4Frame, computeGallop, computeWalk4Phase,
   hashPhase, computeBreathing, computeSquashStretch, computeTilt,
-  computeDepthScale, createSpring, stepSpring, computePopScale, computeContactShadow
+  computeDepthScale, createSpring, stepSpring, computePopScale, computeContactShadow,
+  computeWalkBounceSync, computeEarTwitch, nextEarTwitchDelay, computeTailSway, resolveCatDepthScale
 };
 
 export const CAT_MOTION_CLASS = 'cat-motion-active';
@@ -283,12 +285,15 @@ function updateActor(a, dt, t) {
   if (a.hasPoses !== false) primeActorWalkFrame(a);
 
   const breath = computeBreathing(t, a.phase, isSleep ? 'sleep' : 'idle');
+  const breathDamp = 1 - mNorm;
+  const breathSx = 1 + (breath.scaleX - 1) * breathDamp;
+  const breathSy = 1 + (breath.scaleY - 1) * breathDamp;
   const st = computeSquashStretch(a.stride, mNorm, isRun ? 'run' : 'walk');
 
   // 기울기(tilt) — 부드럽게 따라가며 방향 전환 시 0 을 지나 자연스럽게 반전
   const tiltTarget = computeTilt(mNorm, facing, isRun ? 'run' : 'walk');
   a.tilt += (tiltTarget - a.tilt) * (1 - Math.exp(-dt * 4.2));
-  const wobble = Math.sin(a.stride + a.phase) * 1.15 * mNorm * facing;
+  const wobble = isRun ? 0 : Math.sin(a.stride + a.phase) * 0.6 * mNorm * facing;
 
   // 젤리 스프링(쓰다듬기·탭 바운스)
   let popSx = 1, popSy = 1;
@@ -316,16 +321,17 @@ function updateActor(a, dt, t) {
 
   // v129: 달리기 갤럽(신축·도약·기울기 진동)을 걷기 스쿼시 위에 얹어 run/walk를 확실히 가른다
   const gallop = isRun ? computeGallop(a.stride, a.move) : null;
-  const sx = breath.scaleX * st.scaleX * jumpSx * depth * popSx * (gallop ? gallop.scaleX : 1);
-  const sy = breath.scaleY * st.scaleY * jumpSy * depth * popSy * (gallop ? gallop.scaleY : 1);
+  const sx = breathSx * st.scaleX * jumpSx * depth * popSx * (gallop ? gallop.scaleX : 1);
+  const sy = breathSy * st.scaleY * jumpSy * depth * popSy * (gallop ? gallop.scaleY : 1);
   const hopY = st.hopY + popHop + jumpHop + (gallop ? gallop.arcY : 0);
   const tiltTotal = a.tilt + wobble + (gallop ? gallop.tiltOsc * facing : 0);
 
   a.body.style.transform = `translate3d(0,${hopY.toFixed(2)}px,0) rotate(${tiltTotal.toFixed(2)}deg) scale(${sx.toFixed(4)},${sy.toFixed(4)})`;
 
-  // 실시간 접지 그림자
+  // 실시간 접지 그림자 (실제 홉에 맞춘 maxHop)
   if (a.shadow) {
-    const maxHop = (isRun ? CAT_MOTION_TUNING.runHop : (isWalk ? CAT_MOTION_TUNING.walkHop : 0)) + (isJump ? 11 : 0) + 15;
+    const baseMaxHop = isRun ? (CAT_MOTION_TUNING.runHop + 5.6) : (isWalk ? CAT_MOTION_TUNING.walkHop : 0);
+    const maxHop = Math.max(1, baseMaxHop + (isJump && !moving ? 11 : 0) + (a.hopT >= 0 ? 15 : 0));
     const sh = computeContactShadow(hopY, maxHop, sx / depth);
     a.shadow.style.transform = `translate(${sh.offsetX.toFixed(2)}px, ${sh.offsetY.toFixed(2)}px) scale(${sh.scaleX.toFixed(3)},${sh.scaleY.toFixed(3)})`;
     a.shadow.style.opacity = sh.opacity.toFixed(3);

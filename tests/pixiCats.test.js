@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import {
   PIXI_CATS_ACTIVE_CLASS,
   ZONE_MASCOT_FILE_KEY,
+  VILLAGE_LIGHT_POOLS,
   parseActorTransform,
   readActorStateFromClass,
   resolveCatPoseKey,
@@ -14,7 +15,11 @@ import {
   isCatInViewBounds,
   computeCatContainerLayout,
   computeCostumeSpriteBox,
+  computeLightPoolStyle,
+  computeLightPoolStyleBlended,
   computeLocalGlowPulse,
+  computeRepRingPulse,
+  computeRepSparkleOrbit,
   initPixiCats,
   updatePixiCats,
   onPixiCatsContextLost,
@@ -24,7 +29,23 @@ import {
 } from '../js/pixiCats.js';
 import {
   PIXI_ACTIVE_CLASS,
+  PIXI_PARALLAX,
   PIXI_WATCHDOG_TIMEOUT_MS,
+  VILLAGE_POND_CENTER,
+  CANOPY_SHADOW_SPOTS,
+  FG_EDGE_FRACS,
+  MOOD_LERP_DURATION_S,
+  VILLAGE_CENTER_WARM_SPOTS,
+  VILLAGE_CENTER_SPARKLES,
+  capMidPointCounts,
+  createMoodTransition,
+  stepMoodTransition,
+  computeFireflyMotion,
+  computePollenDrift,
+  computePetalFall,
+  computeCanopySway,
+  computeWaterSparkle,
+  computeForegroundFoliagePose,
   getPixiStatus,
   getPixiLayerSnapshot,
   getPixiWatchdogStatus,
@@ -187,9 +208,9 @@ test('폴백/미초기화 상태: pixiWorld · pixiCats · worldCats 스냅샷 �
   assert.deepEqual(getWorldCatsSnapshot(), []);
 });
 
-test('정적 무결성: sw.js(v131-gpu·프리캐시) · styles.css(GPU 모드 visibility) · CDN·강제레이아웃 금지', () => {
+test('정적 무결성: sw.js(v132-gpu·프리캐시) · styles.css(GPU 모드 visibility) · CDN·강제레이아웃 금지', () => {
   const sw = fs.readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
-  assert.ok(sw.includes("const CACHE_NAME = 'nyang-magic-recipe-v131-gpu';"));
+  assert.ok(sw.includes("const CACHE_NAME = 'nyang-magic-recipe-v132-gpu';"));
   const assets = [...sw.matchAll(/'\.\/([^']+)'/g)].map((m) => m[1]).filter((a) => a && !a.endsWith('/'));
   assert.ok(assets.includes('js/pixiCats.js'), 'sw.js 프리캐시에 js/pixiCats.js 포함');
   assert.ok(assets.includes('js/catMotionMath.js'), 'sw.js 프리캐시에 js/catMotionMath.js 포함');
@@ -718,6 +739,269 @@ test('런타임 워치독 폴백: 불투명 캔버스 · 틱 예외 · 컨텍스
     globalThis.document = prevDoc;
     if (prevNavDesc) Object.defineProperty(globalThis, 'navigator', prevNavDesc);
     else delete globalThis.navigator;
+    globalThis.Image = prevImage;
+  }
+});
+
+test('v132 살아있는 마을 조명: 가로등·창문·가마솥 국소 빛 웅덩이 시간대별 강도·색온도', () => {
+  assert.ok(VILLAGE_LIGHT_POOLS.length >= 10, '가로등·창문 국소 광원 다수 배치');
+  for (const pool of VILLAGE_LIGHT_POOLS) {
+    assert.ok(pool.width <= 260 && pool.height <= 200, `국소 크기 제한 준수: ${pool.id}`);
+  }
+  const dayLantern = computeLightPoolStyle(1.0, 0.4, 'day', 'lantern');
+  const sunsetLantern = computeLightPoolStyle(1.0, 0.4, 'sunset', 'lantern');
+  const nightLantern = computeLightPoolStyle(1.0, 0.4, 'night', 'lantern');
+  assert.ok(nightLantern.alpha > sunsetLantern.alpha && sunsetLantern.alpha > dayLantern.alpha, '낮 < 황혼 < 밤 밝기');
+  assert.notEqual(dayLantern.tint, nightLantern.tint, '낮/밤 색온도 차별화');
+  assert.ok(nightLantern.alpha <= 0.55, '전체화면 블룸 방지 알파 상한');
+
+  const winNight = computeLightPoolStyle(2.0, 1.1, 'night', 'window');
+  const winDay = computeLightPoolStyle(2.0, 1.1, 'day', 'window');
+  assert.ok(winNight.alpha > winDay.alpha && winNight.alpha <= 0.55);
+});
+
+test('v132 생동감 입자: 꽃가루·꽃잎·반딧불 궤적·나무 그늘·연못 반짝임·전경 깊이 순수 헬퍼', () => {
+  // 반딧불 사인 궤적 + 위상 분산
+  const f1 = computeFireflyMotion(1.2, { vx: 5, vy: -3, ph: 0.2, spd: 1.5 });
+  const f2 = computeFireflyMotion(1.2, { vx: 5, vy: -3, ph: 3.3, spd: 1.5 });
+  assert.notEqual(f1.pulse.toFixed(4), f2.pulse.toFixed(4), '반딧불 깜빡임 위상 분산');
+  assert.ok(Number.isFinite(f1.trailOffsetX) && Number.isFinite(f1.trailOffsetY));
+
+  // 낮 꽃가루 · 민들레
+  const pol = computePollenDrift(2.0, { sw: 10, swf: 0.8, phase: 0.5, alpha: 0.5, isDandelion: true }, 'day');
+  assert.ok(pol.gust > 0.5 && pol.alpha > 0 && pol.alpha <= 0.75);
+
+  // 꽃잎 낙하 팔랑임
+  const pet = computePetalFall(1.4, { sw: 14, swf: 1.2, size: 12, alpha: 0.65, phase: 0.3 });
+  assert.ok(pet.scaleY > 0 && pet.scaleY <= pet.scaleX);
+
+  // 나무 그늘 캐노피 sway
+  assert.ok(CANOPY_SHADOW_SPOTS.length >= 6);
+  const cDay = computeCanopySway(1.5, CANOPY_SHADOW_SPOTS[0], 'day', 'clear');
+  const cNight = computeCanopySway(1.5, CANOPY_SHADOW_SPOTS[0], 'night', 'clear');
+  const cRain = computeCanopySway(1.5, CANOPY_SHADOW_SPOTS[0], 'day', 'rain');
+  assert.ok(cDay.alpha > 0 && cDay.alpha <= 0.24, '나무 그늘 과하지 않은 알파');
+  assert.equal(cNight.alpha, 0, '밤에는 햇빛 나무 그늘 없음');
+  assert.equal(cRain.alpha, 0, '비 올 때 그림자 없음');
+
+  // 연못 물 반짝임 (시간차 점멸)
+  assert.ok(VILLAGE_POND_CENTER.x === 1820 && VILLAGE_POND_CENTER.y === 1385);
+  const wsA = computeWaterSparkle(1.0, { ph: 0.0, spd: 1.8, alpha: 0.8 }, 'day');
+  const wsB = computeWaterSparkle(1.0, { ph: Math.PI, spd: 1.8, alpha: 0.8 }, 'day');
+  assert.ok(wsA.alpha > 0.3 && wsB.alpha === 0, '시간차 위상 분리 점멸');
+
+  // 전경 하단 풀잎·꽃 실루엣 (패럴랙스 > 1.0, 하단 가장자리만, 낮은 투명도)
+  assert.ok(PIXI_PARALLAX.fg > PIXI_PARALLAX.world, '전경 패럴랙스가 월드보다 빠르게 이동');
+  const fg = computeForegroundFoliagePose(1.2, { x: 2400, bottomMargin: 4, alpha: 0.22, spd: 1.1, phase: 0.5 }, { x0: 2000, x1: 2800, y0: 1000, y1: 1800 }, 'day');
+  assert.equal(fg.y, 1796, '화면 하단 가장자리 배치');
+  assert.ok(fg.alpha > 0 && fg.alpha <= 0.28, '투명도 낮게 유지');
+});
+
+test('v132 고양이 모션 강화 & 대표 고양이 링/반짝임 궤적 순수 헬퍼', () => {
+  const {
+    computeWalkBounceSync,
+    computeEarTwitch,
+    nextEarTwitchDelay,
+    computeTailSway,
+    resolveCatDepthScale,
+    computeGallop
+  } = catMotionMathApi;
+
+  // 걷기 바운스-스쿼시 동기화
+  const wbStill = computeWalkBounceSync(1.0, 0);
+  assert.equal(wbStill.bounceY, 0);
+  const wbMove = computeWalkBounceSync(Math.PI / 2, 1);
+  assert.ok(wbMove.bounceY < 0 && wbMove.scaleY > 1);
+
+  // 정지 시 귀 쫑긋 펄스 & 랜덤 간격
+  const earOff = computeEarTwitch(-1);
+  assert.equal(earOff.active, false);
+  assert.equal(earOff.scaleY, 1);
+  const earOn = computeEarTwitch(0.16, 0.32);
+  assert.equal(earOn.active, true);
+  assert.ok(earOn.scaleY > 1 && earOn.scaleY <= 1.02, '귀 쫑긋 시 미세 세로 스케일 펄스');
+  const d0 = nextEarTwitchDelay(1.2, 0);
+  const d1 = nextEarTwitchDelay(1.2, 1);
+  assert.ok(d0 >= 6 && d0 <= 14 && d0 !== d1, '랜덤 간격 6~14초');
+
+  // 꼬리 느낌 미세 회전 sway (sleep 가중 0)
+  const tailIdle = computeTailSway(1.1, 0.4, 'idle');
+  const tailSleep = computeTailSway(1.1, 0.4, 'sleep');
+  const tailRun = computeTailSway(1.1, 0.4, 'run');
+  assert.ok(Math.abs(tailIdle.tiltDeg) > 0 && Math.abs(tailIdle.tiltDeg) <= 0.56);
+  assert.equal(tailSleep.tiltDeg, 0);
+  assert.equal(tailRun.tiltDeg, 0);
+
+  // y좌표 원근 스케일 & 그림자 크기 연동
+  const farCat = resolveCatDepthScale({ y: 1400 }, 1382, 2085);
+  const nearCat = resolveCatDepthScale({ y: 2050 }, 1382, 2085);
+  assert.ok(nearCat.depth > farCat.depth);
+  assert.ok(nearCat.shadowScale > farCat.shadowScale, '원근 스케일과 그림자 크기 연동');
+
+  // 절제된 달리기 갤럽
+  const gRun = computeGallop(Math.PI / 2, 1.7);
+  assert.ok(-gRun.arcY >= 5.0 && -gRun.arcY <= 6.5, `달리기 갤럽 도약: ${-gRun.arcY}`);
+
+  // 대표 고양이 발밑 금빛 링 펄스 + 작은 반짝임 궤적
+  const ringDay = computeRepRingPulse(1.0, 0.3, 'day');
+  const ringNight = computeRepRingPulse(1.0, 0.3, 'night');
+  assert.ok(ringDay.alpha >= 0.12 && ringDay.alpha <= 0.20, `낮 링 알파: ${ringDay.alpha}`);
+  assert.ok(ringNight.alpha > ringDay.alpha && ringNight.alpha <= 0.38, `밤 링 알파 상한: ${ringNight.alpha}`);
+  assert.ok(ringDay.scaleY < ringDay.scaleX, '바닥 타원 링 비율');
+
+  const sp0 = computeRepSparkleOrbit(1.2, 0.5, 0, 2, 104, 1);
+  const sp1 = computeRepSparkleOrbit(1.2, 0.5, 1, 2, 104, 1);
+  assert.notEqual(sp0.x.toFixed(2), sp1.x.toFixed(2), '반짝임 궤적 위상 분산');
+  assert.ok(sp0.size >= 7 && sp0.size <= 10, `반짝임 크기: ${sp0.size}`);
+  assert.ok(sp0.alpha >= 0 && sp0.alpha <= 0.45, `반짝임 알파 상한: ${sp0.alpha}`);
+});
+
+test('v132 전문가 비판 반영 검증: 베일 감량 · 모션 상한 · 시간대 lerp · 날씨 off 게이트 · 중앙 풍성함', async () => {
+  // P0-1: mid 점 입자 총량 하드캡 (모바일 20 / 데스크톱 28)
+  const capMob = capMidPointCounts({ motes: 18, pollen: 12, petals: 6 }, true);
+  assert.ok(capMob.motes + capMob.pollen + capMob.petals <= 20, '모바일 mid 점 입자 총량 <= 20');
+  const capDesk = capMidPointCounts({ motes: 18, pollen: 12, petals: 6 }, false);
+  assert.ok(capDesk.motes + capDesk.pollen + capDesk.petals <= 28, '데스크톱 mid 점 입자 총량 <= 28');
+
+  // P0-2 & P2: 전경 풀잎 가장자리 고정 frac + 60px wrap 경계 페이드 + 알파 하한 0.08 제거
+  assert.deepEqual([...FG_EDGE_FRACS], [0.06, 0.18, 0.82, 0.94]);
+  const fgEdgeIn = computeForegroundFoliagePose(0.5, { x: 2060, alpha: 0.07 }, { x0: 2000, x1: 2800, y0: 1000, y1: 1800 }, 'day');
+  assert.ok(Math.abs(fgEdgeIn.alpha - 0.07) < 1e-6, '알파 하한 0.08 제거 확인');
+  const fgEdgeMid = computeForegroundFoliagePose(0.5, { x: 1970, alpha: 0.10 }, { x0: 2000, x1: 2800, y0: 1000, y1: 1800 }, 'day');
+  assert.ok(Math.abs(fgEdgeMid.alpha - 0.05) < 1e-6, 'wrap 30px 지점 50% 페이드');
+  const fgEdgeOut = computeForegroundFoliagePose(0.5, { x: 1940, alpha: 0.10 }, { x0: 2000, x1: 2800, y0: 1000, y1: 1800 }, 'day');
+  assert.equal(fgEdgeOut.alpha, 0, 'wrap 60px 경계 완전 페이드 아웃');
+
+  // P0-3: 걷기 총 홉 <= 3.2px, scaleY 피크-피크 <= 4.5%, 달리기 총 홉 <= 13px, 틸트 진동 <= 3°
+  const { computeSquashStretch, computeWalkBounceSync, computeTailSway, computeGallop } = catMotionMathApi;
+  let maxWalkHop = 0, minWalkSy = 9, maxWalkSy = 0;
+  let maxRunHop = 0, maxRunTiltOsc = 0;
+  for (let i = 0; i < 128; i++) {
+    const ph = (i / 128) * Math.PI * 2;
+    const sqW = computeSquashStretch(ph, 1, 'walk');
+    const wb = computeWalkBounceSync(ph, 1);
+    const tailW = computeTailSway(i * 0.05, 0.3, 'walk');
+    const walkHop = -(sqW.hopY + wb.bounceY + tailW.bobY);
+    const walkSy = sqW.scaleY * wb.scaleY;
+    maxWalkHop = Math.max(maxWalkHop, walkHop);
+    minWalkSy = Math.min(minWalkSy, walkSy);
+    maxWalkSy = Math.max(maxWalkSy, walkSy);
+
+    const sqR = computeSquashStretch(ph, 1, 'run');
+    const gal = computeGallop(ph, 1.7);
+    maxRunHop = Math.max(maxRunHop, -(sqR.hopY + gal.arcY));
+    maxRunTiltOsc = Math.max(maxRunTiltOsc, Math.abs(gal.tiltOsc));
+  }
+  assert.ok(maxWalkHop <= 3.2, `걷기 총 홉 <= 3.2px (${maxWalkHop.toFixed(3)})`);
+  assert.ok((maxWalkSy - minWalkSy) <= 0.045, `걷기 scaleY 피크-피크 <= 4.5% (${((maxWalkSy - minWalkSy) * 100).toFixed(2)}%)`);
+  assert.ok(maxRunHop <= 13, `달리기 총 홉 <= 13px (${maxRunHop.toFixed(3)})`);
+  assert.ok(maxRunTiltOsc <= 3, `달리기 틸트 진동 <= 3° (${maxRunTiltOsc.toFixed(3)})`);
+
+  // P0-5: lantern_n1/n2 제거 · 낮 0 · 아침 0.02 · sunset/night 수치 · mood 60-90초 lerp
+  const poolIds = VILLAGE_LIGHT_POOLS.map((p) => p.id);
+  assert.equal(poolIds.includes('lantern_n1'), false, '하늘 좌표 lantern_n1 제거');
+  assert.equal(poolIds.includes('lantern_n2'), false, '하늘 좌표 lantern_n2 제거');
+  assert.equal(computeLightPoolStyle(1.0, 0.2, 'day', 'lantern').alpha, 0);
+  assert.equal(computeLightPoolStyle(1.0, 0.2, 'day', 'window').alpha, 0);
+  assert.equal(computeLightPoolStyle(1.0, 0.2, 'morning', 'lantern').alpha, 0.02);
+  const sl = computeLightPoolStyle(1.0, 0.2, 'sunset', 'lantern');
+  assert.ok(sl.alpha >= 0.10 && sl.alpha <= 0.14);
+  const nl = computeLightPoolStyle(1.0, 0.2, 'night', 'lantern');
+  assert.ok(nl.alpha >= 0.18 && nl.alpha <= 0.24);
+  const nw = computeLightPoolStyle(1.0, 0.2, 'night', 'window');
+  assert.ok(nw.alpha >= 0.20 && nw.alpha <= 0.25);
+
+  assert.ok(MOOD_LERP_DURATION_S >= 60 && MOOD_LERP_DURATION_S <= 90, `mood lerp 시간 60-90초 (${MOOD_LERP_DURATION_S})`);
+  const mt = createMoodTransition('sunset');
+  stepMoodTransition(mt, 'night', MOOD_LERP_DURATION_S / 2);
+  assert.equal(mt.from, 'sunset');
+  assert.equal(mt.to, 'night');
+  assert.ok(Math.abs(mt.t - 0.5) < 1e-6);
+  const blendedPool = computeLightPoolStyleBlended(1.0, 0.2, 'night', mt, 'lantern');
+  assert.ok(blendedPool.alpha > sl.alpha && blendedPool.alpha < nl.alpha, 'mood 전환 중 빛 웅덩이 알파 lerp');
+
+  // P1: 캐노피(6개, 알파<=0.10) · 반딧불(pulse>=0.02, halo 1.9-2.3) · 연못(알파<=0.5, 회전 0)
+  assert.equal(CANOPY_SHADOW_SPOTS.length, 6);
+  const canDay = computeCanopySway(1.2, CANOPY_SHADOW_SPOTS[0], 'day', 'clear');
+  assert.ok(canDay.alpha > 0 && canDay.alpha <= 0.10, `캐노피 알파 <= 0.10 (${canDay.alpha})`);
+  const ff = computeFireflyMotion(1.2, { vx: 4, vy: -2, ph: 0.5, spd: 1.8 });
+  assert.ok(ff.pulse >= 0.02 && ff.haloScale >= 1.9 && ff.haloScale <= 2.3);
+  const ws = computeWaterSparkle(1.5, { ph: 0.2, spd: 1.7, alpha: 0.5 }, 'day');
+  assert.ok(ws.alpha <= 0.5 && ws.rotation === 0, '연못 반짝임 알파 <= 0.5 & 회전 고정');
+
+  // 첫 화면 중앙(2100-2750, 1200-1950) 국소 따뜻한 빛 · 작은 반짝임 배치 검증
+  for (const spot of VILLAGE_CENTER_WARM_SPOTS) {
+    assert.ok(spot.x >= 2100 && spot.x <= 2750 && spot.y >= 1200 && spot.y <= 1950, `중앙 따뜻한 빛 범위: ${spot.x},${spot.y}`);
+    assert.ok(spot.alpha <= 0.12 && spot.size <= 160, '베일이 되지 않는 국소 크기·알파');
+  }
+  for (const sp of VILLAGE_CENTER_SPARKLES) {
+    assert.ok(sp.x >= 2100 && sp.x <= 2750 && sp.y >= 1200 && sp.y <= 1950, `중앙 반짝임 범위: ${sp.x},${sp.y}`);
+    assert.ok(sp.size <= 10);
+  }
+
+  // P0-4 & P0-5: sleep/run 중 대표 링·반짝임 끄기 + weather off 시 전부 게이트
+  class MockNode {
+    constructor() {
+      this.children = []; this.parent = null;
+      this.x = 0; this.y = 0; this.width = 0; this.height = 0;
+      this.alpha = 1; this.visible = true; this.rotation = 0; this.zIndex = 0;
+      this.scale = { set: (sx, sy) => { this.sx = sx; this.sy = sy == null ? sx : sy; } };
+      this.anchor = { set: (ax, ay) => { this.ax = ax; this.ay = ay; } };
+    }
+    addChild(c) { c.parent = this; this.children.push(c); return c; }
+    removeChild(c) { const i = this.children.indexOf(c); if (i >= 0) this.children.splice(i, 1); c.parent = null; }
+    destroy() { this.children = []; }
+  }
+  class MockSprite extends MockNode {
+    constructor(tex) { super(); this.texture = tex; }
+  }
+  const EMPTY = { width: 1, height: 1, source: { update() {} }, destroy() {} };
+  const MockPIXI = {
+    Container: MockNode,
+    Sprite: MockSprite,
+    Texture: { EMPTY, from(src) { return { width: 128, height: 128, src, source: { update() {} }, destroy() {} }; } }
+  };
+  const prevImage = globalThis.Image;
+  globalThis.Image = class MockImage {
+    constructor() { this.naturalWidth = 128; this.complete = true; }
+    decode() { return Promise.resolve(); }
+    set src(v) { this._src = v; }
+    get src() { return this._src; }
+  };
+  try {
+    const catsLayer = new MockNode();
+    const glowLayer = new MockNode();
+    let curState = 'idle';
+    const snap = () => [{ id: 'mochi', catId: 'mochi', kind: 'world', zoneId: null, x: 2420, y: 1850, facing: 1, state: curState, costume: 'none', isRepresentative: true, baseW: 104, depthScale: 1, zi: 1850, petUntil: 0, paused: false }];
+    initPixiCats({ PIXI: MockPIXI, catsLayer, glowLayer, emitters: PIXI_EMITTERS, getCatsSnapshot: snap });
+    updatePixiCats(16.7, 1.0, { cam: { x: 2420, y: 1850, scale: 1 }, vw: 400, vh: 800, mood: 'night', weather: 'night', fxActive: true });
+    await new Promise((r) => setTimeout(r, 10));
+
+    // idle + night: repRing & repSparkles ON
+    updatePixiCats(16.7, 1.05, { cam: { x: 2420, y: 1850, scale: 1 }, vw: 400, vh: 800, mood: 'night', weather: 'night', fxActive: true });
+    const mochiNode = catsLayer.children[0];
+    assert.equal(mochiNode.children[1].visible, true, 'idle 중 대표 링 활성');
+
+    // sleep 중 링·반짝임 OFF
+    curState = 'sleep';
+    updatePixiCats(16.7, 1.10, { cam: { x: 2420, y: 1850, scale: 1 }, vw: 400, vh: 800, mood: 'night', weather: 'night', fxActive: true });
+    assert.equal(mochiNode.children[1].visible, false, 'sleep 중 대표 링 끄기');
+    assert.equal(mochiNode.children[4].visible, false, 'sleep 중 대표 반짝임 끄기');
+
+    // run 중 링·반짝임 OFF
+    curState = 'run';
+    updatePixiCats(16.7, 1.15, { cam: { x: 2420, y: 1850, scale: 1 }, vw: 400, vh: 800, mood: 'night', weather: 'night', fxActive: true });
+    assert.equal(mochiNode.children[1].visible, false, 'run 중 대표 링 끄기');
+    assert.equal(mochiNode.children[4].visible, false, 'run 중 대표 반짝임 끄기');
+
+    // weather off 시 pools·landmark·rep 링 전부 게이트
+    curState = 'idle';
+    updatePixiCats(16.7, 1.20, { cam: { x: 2420, y: 1850, scale: 1 }, vw: 400, vh: 800, mood: 'night', weather: 'off', fxActive: false });
+    assert.equal(getPixiCatsStatus().glows, 0, '날씨 off 시 모든 글로우·풀·대표 링 게이트');
+    assert.equal(mochiNode.children[0].visible, false);
+    assert.equal(mochiNode.children[1].visible, false);
+    destroyPixiCats();
+  } finally {
     globalThis.Image = prevImage;
   }
 });

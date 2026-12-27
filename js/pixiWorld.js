@@ -19,7 +19,8 @@ import { ZONES } from './zones.js';
 import {
   PIXI_CATS_ACTIVE_CLASS,
   initPixiCats, updatePixiCats, destroyPixiCats,
-  onPixiCatsContextLost, onPixiCatsContextRestored, getPixiCatsStatus
+  onPixiCatsContextLost, onPixiCatsContextRestored, getPixiCatsStatus,
+  computeWorldViewBounds, isCatInViewBounds
 } from './pixiCats.js';
 import { getWorldCatsSnapshot } from './worldCats.js';
 
@@ -49,14 +50,50 @@ export function computeWindowGlassBox(roomRect, windowRect, inset = WINDOW_GLASS
   if (x2 - x1 < 6 || y2 - y1 < 6) return null;
   return { x1, y1, x2, y2, width: x2 - x1, height: y2 - y1 };
 }
-// 패럴랙스 계수: far(구름 그림자 0.12) · mid(빛줄기·부유 먼지 0.25) · near(가까운 보케·반딧불·별 0.45)
-export const PIXI_PARALLAX = Object.freeze({ far: 0.12, mid: 0.25, near: 0.45, world: 1 });
+// 패럴랙스 계수: far(구름 그림자 0.12) · mid(빛줄기·부유 먼지 0.25) · near(가까운 보케·반딧불·별 0.45) · fg(전경 풀잎 1.24)
+export const PIXI_PARALLAX = Object.freeze({ far: 0.12, mid: 0.25, near: 0.45, world: 1, fg: 1.24 });
 
-// 월드 좌표(4840x3220) 기준 이미터 위치 — 마을 가마솥(village 900,945 → 2420,1925) / 캠핑장 모닥불(tent 930,1030 → 930,2010)
+// 월드 좌표(4840x3220) 기준 이미터·연못·나무그늘 위치
 export const PIXI_EMITTERS = Object.freeze({
   cauldron: Object.freeze({ x: 2420, y: 1866 }),
   campfire: Object.freeze({ x: 930, y: 1976 })
 });
+
+// 마을 힐링 연못 중심(worldCats.js OBSTACLE_CIRCLES[0] { x: 300, y: 405 } + VILLAGE_X/Y)
+export const VILLAGE_POND_CENTER = Object.freeze({ x: 1820, y: 1385, rx: 86, ry: 48 });
+
+// 마을 외곽 나무 캐노피 그림자 좌표 (6개 · 부드러운 그늘 sway · 알파 0.07-0.10)
+export const CANOPY_SHADOW_SPOTS = Object.freeze([
+  Object.freeze({ x: 1715, y: 1525, w: 220, h: 140, rot: -0.18, swayX: 4.0, swayY: 2.0, alpha: 0.09, phase: 0.2 }),
+  Object.freeze({ x: 1755, y: 1835, w: 240, h: 150, rot: 0.14,  swayX: 3.5, swayY: 2.2, alpha: 0.10, phase: 1.1 }),
+  Object.freeze({ x: 2055, y: 1265, w: 210, h: 135, rot: 0.10,  swayX: 3.2, swayY: 1.7, alpha: 0.075, phase: 2.4 }),
+  Object.freeze({ x: 2785, y: 1265, w: 215, h: 138, rot: -0.15, swayX: 3.8, swayY: 1.8, alpha: 0.075, phase: 3.5 }),
+  Object.freeze({ x: 3105, y: 1540, w: 235, h: 148, rot: 0.20,  swayX: 4.4, swayY: 2.4, alpha: 0.09, phase: 4.3 }),
+  Object.freeze({ x: 3075, y: 1865, w: 240, h: 152, rot: -0.16, swayX: 4.8, swayY: 2.1, alpha: 0.10, phase: 5.2 })
+]);
+
+export const FG_EDGE_FRACS = Object.freeze([0.06, 0.18, 0.82, 0.94]);
+export const MID_POINT_CAP_MOBILE = 20;
+export const MID_POINT_CAP_DESKTOP = 28;
+export const MOOD_LERP_DURATION_S = 75;
+
+// 마을 중앙 가시 영역(월드 x 2100-2750, y 1200-1950) 낮에도 은은히 보이는 국소 따뜻한 빛 · 작은 반짝임
+export const VILLAGE_CENTER_WARM_SPOTS = Object.freeze([
+  Object.freeze({ x: 2245, y: 1795, size: 132, alpha: 0.085, phase: 0.4 }),
+  Object.freeze({ x: 2595, y: 1795, size: 132, alpha: 0.085, phase: 2.1 }),
+  Object.freeze({ x: 2420, y: 1725, size: 146, alpha: 0.095, phase: 1.2 })
+]);
+
+export const VILLAGE_CENTER_SPARKLES = Object.freeze([
+  Object.freeze({ x: 2165, y: 1740, size: 7.5, phase: 0.0, spd: 1.35 }),
+  Object.freeze({ x: 2255, y: 1495, size: 6.8, phase: 1.1, spd: 1.55 }),
+  Object.freeze({ x: 2335, y: 1815, size: 8.2, phase: 2.2, spd: 1.25 }),
+  Object.freeze({ x: 2420, y: 1665, size: 7.2, phase: 3.1, spd: 1.65 }),
+  Object.freeze({ x: 2505, y: 1825, size: 8.0, phase: 4.0, spd: 1.40 }),
+  Object.freeze({ x: 2585, y: 1510, size: 6.8, phase: 4.9, spd: 1.50 }),
+  Object.freeze({ x: 2675, y: 1755, size: 7.6, phase: 5.6, spd: 1.30 }),
+  Object.freeze({ x: 2420, y: 1385, size: 7.0, phase: 2.7, spd: 1.45 })
+]);
 
 // ===== 순수 헬퍼 (테스트에서 바로 검증) =====
 
@@ -249,6 +286,168 @@ export function evaluatePixiWatchdog({
   return { fallbackReason: null, nextNoCatsSince: since };
 }
 
+// ===== v132: 생동감 환경 순수 헬퍼 (단위 테스트 대상) =====
+
+/** mid 점 입자(motes · pollen · petals) 총량 하드캡(모바일 20 / 데스크톱 28) 적용 */
+export function capMidPointCounts(counts, small = false) {
+  const cap = small ? MID_POINT_CAP_MOBILE : MID_POINT_CAP_DESKTOP;
+  const m = Math.max(0, Math.round(Number(counts && counts.motes) || 0));
+  const po = Math.max(0, Math.round(Number(counts && counts.pollen) || 0));
+  const pe = Math.max(0, Math.round(Number(counts && counts.petals) || 0));
+  const total = m + po + pe;
+  if (total <= cap || total === 0) return { motes: m, pollen: po, petals: pe };
+  const r = cap / total;
+  let nm = Math.floor(m * r);
+  let npo = Math.floor(po * r);
+  let npe = Math.floor(pe * r);
+  let rem = cap - (nm + npo + npe);
+  if (rem > 0 && nm < m) { const d = Math.min(rem, m - nm); nm += d; rem -= d; }
+  if (rem > 0 && npo < po) { const d = Math.min(rem, po - npo); npo += d; rem -= d; }
+  if (rem > 0 && npe < pe) { const d = Math.min(rem, pe - npe); npe += d; rem -= d; }
+  return { motes: nm, pollen: npo, petals: npe };
+}
+
+/** 시간대(mood) 전환 60-90초 알파 lerp 상태 생성 · 갱신 */
+export function createMoodTransition(mood = 'day') {
+  const m = mood || 'day';
+  return { from: m, to: m, t: 1, duration: MOOD_LERP_DURATION_S };
+}
+
+export function stepMoodTransition(tr, targetMood, dt = 0, durationS = MOOD_LERP_DURATION_S) {
+  const next = targetMood || 'day';
+  if (!tr) return createMoodTransition(next);
+  if (next !== tr.to) {
+    tr.from = tr.t >= 0.5 ? tr.to : tr.from;
+    tr.to = next;
+    tr.duration = Math.max(0.5, Number(durationS) || MOOD_LERP_DURATION_S);
+    tr.t = 0;
+  }
+  const d = Math.max(0, Number(dt) || 0);
+  if (tr.t < 1 && d > 0) {
+    tr.t = Math.min(1, tr.t + d / tr.duration);
+  }
+  return tr;
+}
+
+/** 황혼·밤 반딧불 사인 궤적 · 깜빡임 위상 · 잔상 궤적 오프셋 계산 */
+export function computeFireflyMotion(t, p = {}) {
+  const time = Number(t) || 0;
+  const ph = Number(p.ph) || 0;
+  const spd = Number(p.spd) || 1.6;
+  const vxWave = (Number(p.vx) || 0) + Math.sin(time * 0.85 + ph) * 12 + Math.cos(time * 0.42 + ph * 1.3) * 5;
+  const vyWave = (Number(p.vy) || 0) + Math.cos(time * 0.68 + ph * 1.1) * 9 + Math.sin(time * 0.37 + ph * 0.7) * 4;
+  const pulse = 0.02 + 0.98 * Math.pow(0.5 + 0.5 * Math.sin(time * spd + ph), 2.6);
+  return {
+    vxWave,
+    vyWave,
+    trailOffsetX: -vxWave * 0.14 * 0.35,
+    trailOffsetY: -vyWave * 0.14 * 0.35,
+    pulse,
+    haloScale: 1.9 + 0.4 * pulse
+  };
+}
+
+/** 낮 꽃가루·민들레 씨앗의 바람 흔들림·색조 계산 */
+export function computePollenDrift(t, p = {}, mood = 'day') {
+  const time = Number(t) || 0;
+  const ph = Number(p.phase) || 0;
+  const swf = Number(p.swf) || 0.7;
+  const sw = Number(p.sw) || 10;
+  const gust = 1 + 0.35 * Math.sin(time * 0.42 + ph * 0.5);
+  const swayX = Math.sin(time * swf + ph) * sw;
+  const swayY = Math.cos(time * swf * 0.75 + ph) * (sw * 0.55);
+  const tint = mood === 'sunset' ? 0xffe4b8 : (p.isDandelion ? 0xfffef0 : 0xfff2bf);
+  const baseAlpha = Number.isFinite(p.alpha) ? p.alpha : 0.25;
+  return {
+    gust,
+    swayX,
+    swayY,
+    rotation: Math.sin(time * 0.9 + ph) * 0.45,
+    alpha: Math.min(0.75, baseAlpha * (0.72 + 0.28 * Math.sin(time * 1.4 + ph))),
+    tint
+  };
+}
+
+/** 가끔 떨어지며 흔들리는 꽃잎의 3D 느낌 팔랑임 스케일·회전 계산 */
+export function computePetalFall(t, p = {}) {
+  const time = Number(t) || 0;
+  const ph = Number(p.phase) || 0;
+  const swf = Number(p.swf) || 1.1;
+  const sw = Number(p.sw) || 16;
+  const size = Number(p.size) || 10;
+  const baseAlpha = Number.isFinite(p.alpha) ? p.alpha : 0.4;
+  const flutter = 0.52 + 0.48 * Math.abs(Math.sin(time * (swf * 1.4) + ph));
+  return {
+    swayX: Math.sin(time * swf + ph) * sw,
+    scaleX: size,
+    scaleY: size * flutter,
+    rotation: (Number(p.rot) || 0) + Math.cos(time * swf + ph) * 0.65,
+    alpha: Math.min(0.82, baseAlpha * (0.75 + 0.25 * flutter))
+  };
+}
+
+/** 나무 그늘 캐노피 sway — 미세 이동·변형(3-5 / 1.5-2.5 / 0.015·0.01 / 0.012rad), 알파 0.07-0.10 */
+export function computeCanopySway(t, shadow = {}, mood = 'day', cond = 'clear') {
+  const time = Number(t) || 0;
+  const ph = Number(shadow.phase) || 0;
+  let condFactor = 0;
+  if (mood !== 'night' && cond !== 'rain' && cond !== 'snow' && cond !== 'off') {
+    if (cond === 'cloudy') condFactor = 0.28;
+    else if (mood === 'sunset') condFactor = 0.78;
+    else condFactor = 1.0;
+  }
+  const dx = Math.sin(time * 0.45 + ph) * (Number(shadow.swayX) || 4);
+  const dy = Math.cos(time * 0.36 + ph * 1.3) * (Number(shadow.swayY) || 2);
+  const baseAlpha = Number.isFinite(shadow.alpha) ? shadow.alpha : 0.085;
+  return {
+    x: (Number(shadow.x) || 0) + dx,
+    y: (Number(shadow.y) || 0) + dy,
+    scaleX: 1 + 0.015 * Math.sin(time * 0.52 + ph),
+    scaleY: 1 - 0.01 * Math.cos(time * 0.41 + ph),
+    rotation: (Number(shadow.rot) || 0) + Math.sin(time * 0.38 + ph) * 0.012,
+    alpha: Math.min(0.10, Math.max(0, baseAlpha * condFactor * (0.88 + 0.12 * Math.sin(time * 0.6 + ph))))
+  };
+}
+
+/** 마을 연못 수면 위 시간차 반짝임 스파클 계산 (회전 고정 · 알파 상한 0.5) */
+export function computeWaterSparkle(t, p = {}, mood = 'day') {
+  const time = Number(t) || 0;
+  const ph = Number(p.ph) || 0;
+  const spd = Number(p.spd) || 1.7;
+  const wave = Math.max(0, Math.sin(time * spd + ph));
+  const glint = Math.pow(wave, 3.6);
+  const tint = mood === 'sunset' ? 0xffe0b2 : (mood === 'night' ? 0xd6ebff : 0xf2ffff);
+  const baseAlpha = Number.isFinite(p.alpha) ? p.alpha : 0.45;
+  return {
+    alpha: Math.min(0.5, baseAlpha * glint),
+    scale: 0.45 + 0.75 * glint,
+    rotation: 0,
+    tint
+  };
+}
+
+/** 전경 하단 풀잎·꽃 실루엣 — 화면 하단 가장자리 고정, wrap 경계 60px 페이드, 알파 하한 없음 */
+export function computeForegroundFoliagePose(t, item = {}, bounds = null, mood = 'day') {
+  const time = Number(t) || 0;
+  const ph = Number(item.phase) || 0;
+  const spd = Number(item.spd) || 1.15;
+  const x = Number(item.x) || 0;
+  const y1 = bounds && Number.isFinite(bounds.y1) ? bounds.y1 : 0;
+  const margin = Number.isFinite(item.bottomMargin) ? item.bottomMargin : 4;
+  const tint = mood === 'night' ? 0x1d2b44 : (mood === 'sunset' ? 0x4d3f35 : 0x325230);
+  const baseAlpha = Number.isFinite(item.alpha) ? item.alpha : 0.10;
+  const hasXBounds = bounds && Number.isFinite(bounds.x0) && Number.isFinite(bounds.x1);
+  const distOut = hasXBounds ? Math.max(bounds.x0 - x, x - bounds.x1, 0) : 0;
+  const wrapFade = Math.max(0, Math.min(1, 1 - distOut / 60));
+  return {
+    x,
+    y: y1 - margin,
+    rotation: Math.sin(time * spd + ph) * 0.055,
+    alpha: Math.min(0.28, Math.max(0, baseAlpha)) * wrapFade,
+    tint
+  };
+}
+
 // ===== 상태 (읽기 전용 노출) =====
 const status = {
   active: false,
@@ -282,6 +481,9 @@ const runtime = {
   scene: null,
   vis: null,
   mood: 'day',
+  cond: 'clear',
+  fxMode: 'auto',
+  moodBlend: null,
   emittersOn: false,
   campfire: false,
   openZones: [],
@@ -440,16 +642,19 @@ export function getPixiLayerSnapshot() {
     far: pick(L.far),
     mid: pick(L.mid),
     near: pick(L.near),
+    groundFx: pick(L.groundFx),
     catsGlow: pick(L.catsGlow),
     cats: pick(L.cats),
     world: pick(L.world),
+    fg: pick(L.fg),
     weather: pick(L.weather),
     vw: runtime.vw,
     vh: runtime.vh,
     bounds: runtime.bounds ? {
       far: runtime.bounds.far ? { ...runtime.bounds.far } : null,
       mid: runtime.bounds.mid ? { ...runtime.bounds.mid } : null,
-      near: runtime.bounds.near ? { ...runtime.bounds.near } : null
+      near: runtime.bounds.near ? { ...runtime.bounds.near } : null,
+      fg: runtime.bounds.fg ? { ...runtime.bounds.fg } : null
     } : null
   };
 }
@@ -562,7 +767,7 @@ function buildTextures(PIXI) {
     cross(cx, 2, cx, h - 2);
     cross(2, cy, w - 2, cy);
   }));
-  // 꽃잎(노을용 부드러운 타원)
+  // 꽃잎(노을·낮 낙하용 부드러운 타원)
   const petal = PIXI.Texture.from(makeCanvas(64, 64, (g, w, h) => {
     const grd = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
     grd.addColorStop(0, 'rgba(255,255,255,1)');
@@ -577,7 +782,103 @@ function buildTextures(PIXI) {
     g.fillRect(0, 0, w, h);
     g.restore();
   }));
-  return { soft, ray, streak, ring, sparkle, petal };
+  // 민들레 씨앗 솜털
+  const dandelion = PIXI.Texture.from(makeCanvas(48, 48, (g, w, h) => {
+    const cx = w / 2, cy = h / 2;
+    const grd = g.createRadialGradient(cx, cy, 0, cx, cy, w * 0.44);
+    grd.addColorStop(0, 'rgba(255,255,255,0.95)');
+    grd.addColorStop(0.35, 'rgba(255,255,255,0.45)');
+    grd.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = grd;
+    g.fillRect(0, 0, w, h);
+    g.strokeStyle = 'rgba(255,255,255,0.85)';
+    g.lineWidth = 1.2;
+    for (let i = 0; i < 6; i++) {
+      const a = -Math.PI * 0.85 + (i / 5) * Math.PI * 0.7;
+      g.beginPath();
+      g.moveTo(cx, cy + 2);
+      g.lineTo(cx + Math.cos(a) * 14, cy + Math.sin(a) * 14);
+      g.stroke();
+    }
+    g.fillStyle = 'rgba(255,255,255,0.95)';
+    g.beginPath();
+    g.arc(cx, cy + 6, 2.2, 0, Math.PI * 2);
+    g.fill();
+  }));
+  // 나무 그늘 얼룩 (부드러운 캐노피 다발)
+  const canopy = PIXI.Texture.from(makeCanvas(128, 128, (g, w, h) => {
+    const lobes = [
+      [0.42, 0.45, 0.36, 0.28],
+      [0.62, 0.48, 0.32, 0.25],
+      [0.48, 0.62, 0.34, 0.24],
+      [0.34, 0.56, 0.26, 0.22]
+    ];
+    for (const [fx, fy, rx, ry] of lobes) {
+      const lx = w * fx, ly = h * fy;
+      g.save();
+      g.translate(lx, ly);
+      g.scale(1, ry / rx);
+      const r = w * rx;
+      const gr = g.createRadialGradient(0, 0, 0, 0, 0, r);
+      gr.addColorStop(0, 'rgba(32, 52, 28, 0.55)');
+      gr.addColorStop(0.55, 'rgba(32, 52, 28, 0.26)');
+      gr.addColorStop(1, 'rgba(32, 52, 28, 0)');
+      g.fillStyle = gr;
+      g.beginPath();
+      g.arc(0, 0, r, 0, Math.PI * 2);
+      g.fill();
+      g.restore();
+    }
+  }));
+  // 전경 하단 풀잎 실루엣
+  const fgGrass = PIXI.Texture.from(makeCanvas(128, 84, (g, w, h) => {
+    const blades = [
+      [24, 82, 10, 28, 30],
+      [44, 82, 34, 16, 52],
+      [64, 82, 62, 10, 72],
+      [84, 82, 92, 18, 92],
+      [104, 82, 118, 32, 110]
+    ];
+    const gr = g.createLinearGradient(0, h, 0, 8);
+    gr.addColorStop(0, 'rgba(255,255,255,0.95)');
+    gr.addColorStop(0.6, 'rgba(255,255,255,0.72)');
+    gr.addColorStop(1, 'rgba(255,255,255,0.18)');
+    g.fillStyle = gr;
+    for (const [bx, by, tx, ty, rx] of blades) {
+      g.beginPath();
+      g.moveTo(bx - 5, by);
+      g.lineTo(tx, ty);
+      g.lineTo(rx + 4, by);
+      g.fill();
+    }
+  }));
+  // 전경 하단 풀잎 + 작은 들꽃 실루엣
+  const fgFlower = PIXI.Texture.from(makeCanvas(128, 88, (g, w, h) => {
+    const gr = g.createLinearGradient(0, h, 0, 12);
+    gr.addColorStop(0, 'rgba(255,255,255,0.95)');
+    gr.addColorStop(0.65, 'rgba(255,255,255,0.70)');
+    gr.addColorStop(1, 'rgba(255,255,255,0.22)');
+    g.fillStyle = gr;
+    for (const [bx, tx, rx, ty] of [[28, 22, 36, 30], [56, 48, 64, 18], [84, 92, 92, 24], [104, 112, 112, 38]]) {
+      g.beginPath();
+      g.moveTo(bx - 4, h);
+      g.lineTo(tx, ty);
+      g.lineTo(rx + 3, h);
+      g.fill();
+    }
+    for (const [fx, fy] of [[48, 20], [92, 26]]) {
+      for (let i = 0; i < 5; i++) {
+        const a = (i / 5) * Math.PI * 2;
+        g.beginPath();
+        g.arc(fx + Math.cos(a) * 5.2, fy + Math.sin(a) * 5.2, 4.2, 0, Math.PI * 2);
+        g.fill();
+      }
+      g.beginPath();
+      g.arc(fx, fy, 3.2, 0, Math.PI * 2);
+      g.fill();
+    }
+  }));
+  return { soft, ray, streak, ring, sparkle, petal, dandelion, canopy, fgGrass, fgFlower };
 }
 
 function mkSprite(PIXI, tex, parent, opts = {}) {
@@ -621,9 +922,11 @@ function buildScene(PIXI, app, vw, vh) {
   const farC = mkLayer('far', PIXI_PARALLAX.far, 0.8);
   const midC = mkLayer('mid', PIXI_PARALLAX.mid, 0.88);
   const nearC = mkLayer('near', PIXI_PARALLAX.near, 0.96);
+  const groundFxC = mkLayer('groundFx', 1, 1);
   const catsGlowC = mkLayer('catsGlow', 1, 1);
   const catsC = mkLayer('cats', 1, 1);
   const worldC = mkLayer('world', 1, 1);
+  const fgC = mkLayer('fg', PIXI_PARALLAX.fg, 1.04);
   const weatherC = mkLayer('weather', 1, 1, true);
   runtime.layers = layers;
   const catsOk = initPixiCats({
@@ -650,10 +953,14 @@ function buildScene(PIXI, app, vw, vh) {
   const bFar = layerBounds(computeLayerTransform(cam0, vw, vh, PIXI_PARALLAX.far, 0.8), vw, vh);
   const bMid = layerBounds(computeLayerTransform(cam0, vw, vh, PIXI_PARALLAX.mid, 0.88), vw, vh);
   const bNear = layerBounds(computeLayerTransform(cam0, vw, vh, PIXI_PARALLAX.near, 0.96), vw, vh);
-  runtime.bounds = { far: bFar, mid: bMid, near: bNear, world: null };
+  const bFg = layerBounds(computeLayerTransform(cam0, vw, vh, PIXI_PARALLAX.fg, 1.04), vw, vh);
+  runtime.bounds = { far: bFar, mid: bMid, near: bNear, fg: bFg, world: null };
 
   const scene = {
-    clouds: [], rays: [], motes: [], fireflies: [], stars: [], rain: [], snow: [],
+    clouds: [], rays: [], motes: [], pollen: [], petals: [],
+    fireflies: [], stars: [], rain: [], snow: [],
+    canopy: [], pondSparkles: [], fgFoliage: [],
+    centerWarm: [], centerSparkles: [],
     puffs: [], smoke: [], embers: [], sparkles: [], ripples: [], dust: [], bursts: []
   };
   runtime.scene = scene;
@@ -664,20 +971,20 @@ function buildScene(PIXI, app, vw, vh) {
     const sprites = [];
     for (let i = 0; i < n; i++) {
       const sp = mkSprite(PIXI, T.soft, farC, { tint: 0x3f5170 });
-      const w = rr(520, 960), h = rr(260, 430);
+      const w = rr(480, 860), h = rr(240, 390);
       sp.width = w; sp.height = h;
       sprites.push(sp);
       scene.clouds.push({
         x: bFar.x0 + rand() * bFar.w, y: bFar.y0 + rand() * bFar.h,
         w, h, vx: rr(7, 18), vy: rr(-2.5, 2.5),
-        alpha: rr(0.08, 0.14), phase: rand() * Math.PI * 2
+        alpha: rr(0.05, 0.095), phase: rand() * Math.PI * 2
       });
     }
     runtime.groups = runtime.groups || {};
     runtime.groups.clouds = { sprites, active: 0, boost: 1 };
   }
 
-  // ---- mid: 햇살 빛줄기 (k=0.25) ----
+  // ---- mid: 햇살 빛줄기 (k=0.25, 상단 헤이즈 없이 은은하게) ----
   {
     const n = cnt(4);
     const sprites = [];
@@ -686,8 +993,8 @@ function buildScene(PIXI, app, vw, vh) {
       sprites.push(sp);
       scene.rays.push({
         fx: [0.16, 0.38, 0.58, 0.76][i % 4] + rr(-0.03, 0.03),
-        fw: rr(0.075, 0.115), fh: rr(1.0, 1.28),
-        rot: rr(-0.22, 0.22), alpha: rr(0.55, 0.8), phase: rand() * Math.PI * 2
+        fw: rr(0.065, 0.10), fh: rr(0.95, 1.18),
+        rot: rr(-0.22, 0.22), alpha: rr(0.18, 0.30), phase: rand() * Math.PI * 2
       });
     }
     runtime.groups.rays = { sprites, active: 0, boost: 1 };
@@ -695,47 +1002,183 @@ function buildScene(PIXI, app, vw, vh) {
 
   // ---- mid: 부유하는 먼지·꽃잎 보케 (k=0.25) ----
   {
-    const n = cnt(40);
+    const n = cnt(12);
     const sprites = [];
     const tints = [0xfff1c4, 0xffe4ae, 0xfff7de, 0xffd6c4];
     for (let i = 0; i < n; i++) {
       const tint = tints[i % tints.length];
       const sp = mkSprite(PIXI, i % 5 === 0 ? T.petal : T.soft, midC, { tint, blend: 'add' });
-      const size = rr(7, 19);
+      const size = rr(7, 15);
       sp.width = size; sp.height = size;
       sprites.push(sp);
       scene.motes.push({
         x: bMid.x0 + rand() * bMid.w, y: bMid.y0 + rand() * bMid.h,
         size, tint, vx: rr(4, 13), vy: rr(-8, -2),
         sw: rr(5, 16), swf: rr(0.35, 1.1), phase: rand() * Math.PI * 2,
-        alpha: rr(0.2, 0.5)
+        alpha: rr(0.16, 0.34)
       });
     }
     runtime.groups.motes = { sprites, active: 0, boost: 1 };
   }
 
-  // ---- near: 반딧불 (k=0.45) + 국소 외곽 글로우 헤일로 ----
+  // ---- mid: 낮 꽃가루 · 민들레 씨앗 바람 흐름 (k=0.25) ----
   {
-    const n = cnt(18);
+    const n = cnt(8);
+    const sprites = [];
+    for (let i = 0; i < n; i++) {
+      const isDandelion = i % 3 === 0;
+      const sp = mkSprite(PIXI, isDandelion ? T.dandelion : T.soft, midC, { tint: 0xfff8d6, blend: 'add' });
+      const size = isDandelion ? rr(9, 13) : rr(5, 9);
+      sp.width = size; sp.height = size;
+      sprites.push(sp);
+      scene.pollen.push({
+        x: bMid.x0 + rand() * bMid.w, y: bMid.y0 + rand() * bMid.h,
+        size, isDandelion, vx: rr(14, 28), vy: rr(-7, 5),
+        sw: rr(6, 15), swf: rr(0.45, 1.1), phase: rand() * Math.PI * 2,
+        alpha: isDandelion ? rr(0.18, 0.32) : rr(0.16, 0.28)
+      });
+    }
+    runtime.groups.pollen = { sprites, active: 0, boost: 1 };
+  }
+
+  // ---- mid: 가끔 떨어져 흔들리며 낙하하는 꽃잎 (k=0.25) ----
+  {
+    const n = cnt(5);
+    const sprites = [];
+    const petalTints = [0xffd8e4, 0xffe4cc, 0xfff0d4, 0xffccd9];
+    for (let i = 0; i < n; i++) {
+      const tint = petalTints[i % petalTints.length];
+      const sp = mkSprite(PIXI, T.petal, midC, { tint });
+      const size = rr(9, 15);
+      sp.width = size; sp.height = size;
+      sprites.push(sp);
+      scene.petals.push({
+        x: bMid.x0 + rand() * bMid.w, y: bMid.y0 + rand() * bMid.h,
+        size, tint, vx: rr(14, 30), vy: rr(24, 46),
+        sw: rr(12, 26), swf: rr(0.9, 1.8), phase: rand() * Math.PI * 2,
+        rot: rr(-0.6, 0.6), alpha: rr(0.30, 0.48)
+      });
+    }
+    runtime.groups.petals = { sprites, active: 0, boost: 1 };
+  }
+
+  // ---- near: 반딧불 (k=0.45) + 외곽 헤일로 + 사인 궤적 잔상 ----
+  {
+    const n = cnt(14);
     const sprites = [];
     const halos = [];
+    const trails = [];
     for (let i = 0; i < n; i++) {
-      const size = rr(12, 22);
+      const size = rr(11, 20);
       const halo = mkSprite(PIXI, T.soft, nearC, { tint: 0xffdf78, blend: 'add' });
-      halo.width = size * 3.1;
-      halo.height = size * 3.1;
+      halo.width = size * 2.1;
+      halo.height = size * 2.1;
       halos.push(halo);
+      const trail = mkSprite(PIXI, T.soft, nearC, { tint: 0xffe994, blend: 'add' });
+      trail.width = size * 1.1;
+      trail.height = size * 1.1;
+      trails.push(trail);
       const sp = mkSprite(PIXI, T.soft, nearC, { tint: 0xfff59c, blend: 'add' });
       sp.width = size; sp.height = size;
       sprites.push(sp);
       scene.fireflies.push({
         x: bNear.x0 + rand() * bNear.w, y: bNear.y0 + rand() * bNear.h,
-        vx: rr(-9, 9), vy: rr(-6, 6),
-        ph: rand() * Math.PI * 2, spd: rr(1.1, 2.6),
-        alpha: rr(0.55, 0.95), size
+        vx: rr(-11, 11), vy: rr(-7, 7),
+        ph: (i / Math.max(1, n)) * Math.PI * 2 + rr(-0.3, 0.3), spd: rr(1.1, 2.8),
+        alpha: rr(0.58, 0.96), size
       });
     }
-    runtime.groups.fireflies = { sprites, halos, active: 0, boost: 1 };
+    runtime.groups.fireflies = { sprites, halos, trails, active: 0, boost: 1 };
+  }
+
+  // ---- groundFx(k=1): 나무 캐노피 그늘 얼룩 + 연못 물 반짝임 + 마을 중앙 국소 따뜻한 빛/반짝임 ----
+  {
+    const n = CANOPY_SHADOW_SPOTS.length;
+    const sprites = [];
+    for (let i = 0; i < n; i++) {
+      const cSpot = CANOPY_SHADOW_SPOTS[i];
+      const sp = mkSprite(PIXI, T.canopy, groundFxC);
+      sp.width = cSpot.w;
+      sp.height = cSpot.h;
+      sp.x = cSpot.x;
+      sp.y = cSpot.y;
+      sprites.push(sp);
+      scene.canopy.push({ ...cSpot });
+    }
+    runtime.groups.canopy = { sprites, active: 0, boost: 1 };
+  }
+  {
+    const n = cnt(6);
+    const sprites = [];
+    for (let i = 0; i < n; i++) {
+      const sp = mkSprite(PIXI, T.sparkle, groundFxC, { tint: 0xf2ffff, blend: 'add' });
+      const size = rr(7, 11);
+      sp.width = size; sp.height = size;
+      sprites.push(sp);
+      const ang = (i / Math.max(1, n)) * Math.PI * 2 + rr(-0.25, 0.25);
+      const rad = 0.22 + 0.72 * Math.sqrt(rand());
+      scene.pondSparkles.push({
+        x: VILLAGE_POND_CENTER.x + Math.cos(ang) * VILLAGE_POND_CENTER.rx * rad,
+        y: VILLAGE_POND_CENTER.y + Math.sin(ang) * VILLAGE_POND_CENTER.ry * rad,
+        ph: (i / Math.max(1, n)) * Math.PI * 2,
+        spd: rr(1.3, 2.5),
+        size,
+        alpha: rr(0.32, 0.50)
+      });
+    }
+    runtime.groups.pondSparkles = { sprites, active: 0, boost: 1 };
+  }
+  {
+    const warmSprites = [];
+    for (let i = 0; i < VILLAGE_CENTER_WARM_SPOTS.length; i++) {
+      const wSpot = VILLAGE_CENTER_WARM_SPOTS[i];
+      const sp = mkSprite(PIXI, T.soft, groundFxC, { tint: 0xffe8a6, blend: 'add' });
+      sp.x = wSpot.x;
+      sp.y = wSpot.y;
+      sp.width = wSpot.size;
+      sp.height = wSpot.size * 0.78;
+      warmSprites.push(sp);
+      scene.centerWarm.push({ ...wSpot });
+    }
+    runtime.groups.centerWarm = { sprites: warmSprites, active: warmSprites.length, boost: 1 };
+
+    const spSprites = [];
+    for (let i = 0; i < VILLAGE_CENTER_SPARKLES.length; i++) {
+      const cSp = VILLAGE_CENTER_SPARKLES[i];
+      const sp = mkSprite(PIXI, T.sparkle, groundFxC, { tint: 0xfff3c4, blend: 'add' });
+      sp.x = cSp.x;
+      sp.y = cSp.y;
+      sp.width = cSp.size;
+      sp.height = cSp.size;
+      spSprites.push(sp);
+      scene.centerSparkles.push({ ...cSp });
+    }
+    runtime.groups.centerSparkles = { sprites: spSprites, active: spSprites.length, boost: 1 };
+  }
+
+  // ---- fg(k=1.24): 화면 하단 좌우 가장자리 풀잎·꽃 실루엣 (4개 고정 frac, 폭 70-105, 알파 0.07-0.12) ----
+  {
+    const n = FG_EDGE_FRACS.length;
+    const sprites = [];
+    for (let i = 0; i < n; i++) {
+      const isFlower = i === 1 || i === 2;
+      const sp = mkSprite(PIXI, isFlower ? T.fgFlower : T.fgGrass, fgC, { tint: 0x325230 });
+      sp.anchor.set(0.5, 0.94);
+      const w = rr(70, 105);
+      const h = w * 0.66;
+      sp.width = w; sp.height = h;
+      sprites.push(sp);
+      const frac = FG_EDGE_FRACS[i];
+      scene.fgFoliage.push({
+        x: bFg.x0 + frac * bFg.w,
+        w, h,
+        bottomMargin: rr(-4, 2),
+        alpha: rr(0.07, 0.12),
+        spd: rr(0.9, 1.4),
+        phase: rand() * Math.PI * 2
+      });
+    }
+    runtime.groups.fgFoliage = { sprites, active: 0, boost: 1 };
   }
 
   // ---- near: 밤하늘 별 반짝임 (k=0.45) ----
@@ -812,8 +1255,8 @@ function buildScene(PIXI, app, vw, vh) {
     }
     return pool;
   };
-  scene.puffs = mkPool('soft', 0xfff6ea, cnt(16));
-  scene.sparkles = mkPool('sparkle', 0xffe9a8, cnt(8), { blend: 'add' });
+  scene.puffs = mkPool('soft', 0xfff6ea, cnt(22));
+  scene.sparkles = mkPool('sparkle', 0xffe9a8, cnt(12), { blend: 'add' });
   scene.smoke = mkPool('soft', 0xffe2c4, cnt(12));
   scene.embers = mkPool('soft', 0xffb050, cnt(12), { blend: 'add' });
   scene.ripples = mkPool('ring', 0xcfe6ff, cnt(28));
@@ -844,18 +1287,29 @@ function setGroup(name, factor) {
   if (g.active === 0) {
     for (const sp of g.sprites) { sp.visible = false; sp.alpha = 0; }
     if (g.halos) for (const h of g.halos) { h.visible = false; h.alpha = 0; }
+    if (g.trails) for (const tr of g.trails) { tr.visible = false; tr.alpha = 0; }
   }
 }
 
 const WEATHER_VIS = {
-  clear:  { clouds: 1.0,  rays: 1.0,  motes: 1.0,  fireflies: 0,    stars: 0,    rain: 0, snow: 0 },
-  cloudy: { clouds: 1.5,  rays: 0.25, motes: 0.4,  fireflies: 0,    stars: 0,    rain: 0, snow: 0 },
-  rain:   { clouds: 0.55, rays: 0,    motes: 0.25, fireflies: 0,    stars: 0,    rain: 1, snow: 0 },
-  snow:   { clouds: 0.55, rays: 0.12, motes: 0.2,  fireflies: 0,    stars: 0,    rain: 0, snow: 1 },
-  sunset: { clouds: 0.85, rays: 0.9,  motes: 0.85, fireflies: 0.35, stars: 0.12, rain: 0, snow: 0 },
-  night:  { clouds: 0.4,  rays: 0,    motes: 0.18, fireflies: 1.0,  stars: 1.0,  rain: 0, snow: 0 },
-  off:    { clouds: 0,    rays: 0,    motes: 0,    fireflies: 0,    stars: 0,    rain: 0, snow: 0 }
+  clear:  { clouds: 0.85, rays: 0.85, motes: 0.85, pollen: 0.6,  petals: 0.4,  fireflies: 0,    stars: 0,    rain: 0, snow: 0, canopy: 1.0,  pondSparkles: 1.0,  fgFoliage: 1.0 },
+  cloudy: { clouds: 1.35, rays: 0.15, motes: 0.35, pollen: 0.45, petals: 0.35, fireflies: 0,    stars: 0,    rain: 0, snow: 0, canopy: 0.35, pondSparkles: 0.5,  fgFoliage: 1.0 },
+  rain:   { clouds: 0.45, rays: 0,    motes: 0.2,  pollen: 0,    petals: 0,    fireflies: 0,    stars: 0,    rain: 1, snow: 0, canopy: 0,    pondSparkles: 0.35, fgFoliage: 0 },
+  snow:   { clouds: 0.45, rays: 0.1,  motes: 0.2,  pollen: 0,    petals: 0,    fireflies: 0,    stars: 0,    rain: 0, snow: 1, canopy: 0,    pondSparkles: 0.45, fgFoliage: 0 },
+  sunset: { clouds: 0.75, rays: 0.75, motes: 0.8,  pollen: 0.75, petals: 1.0,  fireflies: 0.35, stars: 0.15, rain: 0, snow: 0, canopy: 0.8,  pondSparkles: 1.0,  fgFoliage: 1.0 },
+  night:  { clouds: 0.35, rays: 0,    motes: 0.16, pollen: 0,    petals: 0,    fireflies: 1.0,  stars: 1.0,  rain: 0, snow: 0, canopy: 0,    pondSparkles: 0.85, fgFoliage: 0.9 },
+  off:    { clouds: 0,    rays: 0,    motes: 0,    pollen: 0,    petals: 0,    fireflies: 0,    stars: 0,    rain: 0, snow: 0, canopy: 0,    pondSparkles: 0,    fgFoliage: 0 }
 };
+
+function visForMood(mood, cond, weather) {
+  if (weather === 'off') return WEATHER_VIS.off;
+  if (cond === 'rain') return WEATHER_VIS.rain;
+  if (cond === 'snow') return WEATHER_VIS.snow;
+  if (mood === 'night') return WEATHER_VIS.night;
+  if (mood === 'sunset') return WEATHER_VIS.sunset;
+  if (cond === 'cloudy') return WEATHER_VIS.cloudy;
+  return WEATHER_VIS.clear;
+}
 
 function resetDynamic() {
   const S = runtime.scene;
@@ -868,6 +1322,8 @@ function resetDynamic() {
 function applyWeather(w, fx) {
   status.weather = w;
   runtime.mood = (fx && fx.mood) || 'day';
+  runtime.cond = (fx && fx.active === false) ? 'off' : ((fx && fx.cond) || 'clear');
+  runtime.fxMode = (fx && fx.mode) || 'auto';
   const G = runtime.groups;
   if (!G) return;
   const vis = WEATHER_VIS[w] || WEATHER_VIS.off;
@@ -875,11 +1331,55 @@ function applyWeather(w, fx) {
   setGroup('clouds', vis.clouds);
   setGroup('rays', vis.rays);
   setGroup('motes', vis.motes);
-  setGroup('fireflies', vis.fireflies);
+  setGroup('pollen', vis.pollen);
+  setGroup('petals', vis.petals);
+  // 낮 mid 점 입자(motes+pollen+petals) 총량 하드캡: 모바일 20 / 데스크톱 28
+  const capped = capMidPointCounts({
+    motes: G.motes.active,
+    pollen: G.pollen ? G.pollen.active : 0,
+    petals: G.petals ? G.petals.active : 0
+  }, runtime.small);
+  G.motes.active = capped.motes;
+  for (let i = capped.motes; i < G.motes.sprites.length; i++) {
+    G.motes.sprites[i].visible = false;
+    G.motes.sprites[i].alpha = 0;
+  }
+  if (G.pollen) {
+    G.pollen.active = capped.pollen;
+    for (let i = capped.pollen; i < G.pollen.sprites.length; i++) {
+      G.pollen.sprites[i].visible = false;
+      G.pollen.sprites[i].alpha = 0;
+    }
+  }
+  if (G.petals) {
+    G.petals.active = capped.petals;
+    for (let i = capped.petals; i < G.petals.sprites.length; i++) {
+      G.petals.sprites[i].visible = false;
+      G.petals.sprites[i].alpha = 0;
+    }
+  }
+
+  const mb = runtime.moodBlend;
+  let fireflyFactor = vis.fireflies;
+  let canopyFactor = vis.canopy;
+  if (w !== 'off' && mb && mb.t < 1 && mb.from !== mb.to) {
+    const vFrom = visForMood(mb.from, runtime.cond, w);
+    const vTo = visForMood(mb.to, runtime.cond, w);
+    fireflyFactor = Math.max(vFrom.fireflies, vTo.fireflies);
+    canopyFactor = Math.max(vFrom.canopy, vTo.canopy);
+  }
+  setGroup('fireflies', fireflyFactor);
   setGroup('stars', vis.stars);
   setGroup('rain', vis.rain);
   setGroup('snow', vis.snow);
+  setGroup('canopy', canopyFactor);
+  setGroup('pondSparkles', vis.pondSparkles);
+  setGroup('fgFoliage', vis.fgFoliage);
   runtime.emittersOn = w !== 'off';
+  if (!runtime.emittersOn) {
+    if (G.centerWarm) for (const sp of G.centerWarm.sprites) { sp.visible = false; sp.alpha = 0; }
+    if (G.centerSparkles) for (const sp of G.centerSparkles.sprites) { sp.visible = false; sp.alpha = 0; }
+  }
 
   // 시간대·날씨 색조
   const rayTint = w === 'sunset' ? 0xffbe82 : (runtime.mood === 'morning' ? 0xfff0c2 : 0xfff7dc);
@@ -900,7 +1400,9 @@ function computeParticleCount() {
   const S = runtime.scene;
   if (!G || !S) return 0;
   let n = 0;
-  n += G.motes.active + G.fireflies.active + G.stars.active + G.rain.active + G.snow.active;
+  n += G.motes.active + (G.pollen ? G.pollen.active : 0) + (G.petals ? G.petals.active : 0)
+    + G.fireflies.active + G.stars.active + G.rain.active + G.snow.active
+    + (G.pondSparkles ? G.pondSparkles.active : 0);
   for (const key of ['puffs', 'smoke', 'embers', 'sparkles', 'ripples', 'dust', 'bursts']) {
     for (const p of S[key]) if (p.alive) n += 1;
   }
@@ -1251,43 +1753,237 @@ function updateEffects(dt, t, cam, vw, vh) {
     }
   }
 
-  // ---- near: 반딧불 ----
+  // ---- mid: 낮 꽃가루 · 민들레 씨앗 바람 흐름 ----
+  if (G.pollen && S.pollen.length) {
+    const b = B.mid;
+    const Lm = runtime.layers.mid;
+    for (let i = 0; i < S.pollen.length; i++) {
+      const p = S.pollen[i], sp = G.pollen.sprites[i];
+      if (i >= G.pollen.active) { sp.visible = false; continue; }
+      const dr = computePollenDrift(t, p, runtime.mood);
+      p.x += p.vx * dr.gust * dt;
+      p.y += p.vy * dt;
+      wrap(p, b, 60, 60);
+      const px = p.x + dr.swayX;
+      const py = p.y + dr.swayY;
+      if (hasClip) {
+        const sc = layerPointToScreen(Lm, px, py);
+        if (isPointInClipRects(sc.x, sc.y, C, p.size * 0.5)) { sp.visible = false; clipSoft += 1; continue; }
+      }
+      sp.visible = true;
+      sp.x = px;
+      sp.y = py;
+      sp.rotation = dr.rotation;
+      sp.tint = dr.tint;
+      sp.alpha = Math.min(0.8, dr.alpha * G.pollen.boost);
+    }
+  }
+
+  // ---- mid: 흔들리며 떨어지는 꽃잎 ----
+  if (G.petals && S.petals.length) {
+    const b = B.mid;
+    const Lm = runtime.layers.mid;
+    for (let i = 0; i < S.petals.length; i++) {
+      const p = S.petals[i], sp = G.petals.sprites[i];
+      if (i >= G.petals.active) { sp.visible = false; continue; }
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      wrap(p, b, 60, 60);
+      const pf = computePetalFall(t, p);
+      const px = p.x + pf.swayX;
+      const py = p.y;
+      if (hasClip) {
+        const sc = layerPointToScreen(Lm, px, py);
+        if (isPointInClipRects(sc.x, sc.y, C, p.size * 0.5)) { sp.visible = false; clipSoft += 1; continue; }
+      }
+      sp.visible = true;
+      sp.x = px;
+      sp.y = py;
+      sp.width = pf.scaleX;
+      sp.height = pf.scaleY;
+      sp.rotation = pf.rotation;
+      sp.alpha = Math.min(0.85, pf.alpha * G.petals.boost);
+    }
+  }
+
+  // ---- near: 반딧불 (사인 궤적 + 깜빡임 위상 분산 + 작은 궤적 잔상 · mood 전환 알파 lerp) ----
   {
     const b = B.near;
     const Ln = runtime.layers.near;
     const halos = G.fireflies.halos;
+    const trails = G.fireflies.trails;
+    const mb = runtime.moodBlend;
+    let fireflyBoost = G.fireflies.boost;
+    if (status.weather !== 'off' && mb && mb.t < 1 && mb.from !== mb.to) {
+      const fFrom = visForMood(mb.from, runtime.cond, status.weather).fireflies;
+      const fTo = visForMood(mb.to, runtime.cond, status.weather).fireflies;
+      const bFrom = fFrom > 0 ? (0.45 + 0.55 * fFrom) : 0;
+      const bTo = fTo > 0 ? (0.45 + 0.55 * fTo) : 0;
+      fireflyBoost = bFrom + (bTo - bFrom) * mb.t;
+    }
     for (let i = 0; i < S.fireflies.length; i++) {
-      const p = S.fireflies[i], sp = G.fireflies.sprites[i], halo = halos ? halos[i] : null;
-      if (i >= G.fireflies.active) {
+      const p = S.fireflies[i], sp = G.fireflies.sprites[i];
+      const halo = halos ? halos[i] : null;
+      const trail = trails ? trails[i] : null;
+      if (i >= G.fireflies.active || fireflyBoost <= 0.002) {
         sp.visible = false;
         if (halo) halo.visible = false;
+        if (trail) trail.visible = false;
         continue;
       }
-      // 살랑살랑 제자리 주변을 떠도는 유영
-      p.x += (p.vx + Math.sin(t * 0.7 + p.ph) * 8) * dt;
-      p.y += (p.vy + Math.cos(t * 0.6 + p.ph) * 6) * dt;
+      const fm = computeFireflyMotion(t, p);
+      p.x += fm.vxWave * dt;
+      p.y += fm.vyWave * dt;
       wrap(p, b, 40, 40);
       if (hasClip) {
         const sc = layerPointToScreen(Ln, p.x, p.y);
         if (isPointInClipRects(sc.x, sc.y, C, p.size * 0.5)) {
           sp.visible = false;
           if (halo) halo.visible = false;
+          if (trail) trail.visible = false;
           clipSoft += 1;
           continue;
         }
       }
-      const pulse = 0.3 + 0.7 * (0.5 + 0.5 * Math.sin(t * p.spd + p.ph));
-      const a = Math.min(1, p.alpha * G.fireflies.boost * pulse);
-      sp.visible = true;
+      const a = Math.min(1, p.alpha * fireflyBoost * fm.pulse);
+      sp.visible = a > 0.005;
       sp.x = p.x;
       sp.y = p.y;
       sp.alpha = a;
       if (halo) {
-        halo.visible = true;
+        halo.visible = sp.visible;
         halo.x = p.x;
         halo.y = p.y;
-        halo.alpha = a * 0.32;
+        halo.width = p.size * fm.haloScale;
+        halo.height = p.size * fm.haloScale;
+        halo.alpha = a * 0.16;
       }
+      if (trail) {
+        trail.visible = a > 0.22;
+        trail.x = p.x + fm.trailOffsetX;
+        trail.y = p.y + fm.trailOffsetY;
+        trail.alpha = a * 0.18;
+      }
+    }
+  }
+
+  // ---- groundFx: 나무 그늘 캐노피 sway + 연못 물 반짝임 + 마을 중앙 국소 따뜻한 빛/반짝임 (화면 밖 컬링) ----
+  {
+    const worldBounds = (vw > 0 && vh > 0) ? computeWorldViewBounds(cam, vw, vh, 240) : null;
+    const mb = runtime.moodBlend;
+    if (G.canopy && S.canopy.length) {
+      for (let i = 0; i < S.canopy.length; i++) {
+        const cSpot = S.canopy[i], sp = G.canopy.sprites[i];
+        if (i >= G.canopy.active || (worldBounds && !isCatInViewBounds(cSpot.x, cSpot.y, worldBounds, cSpot.w))) {
+          sp.visible = false;
+          continue;
+        }
+        const cs = computeCanopySway(t, cSpot, runtime.mood, runtime.cond);
+        let alpha = cs.alpha;
+        if (mb && mb.t < 1 && mb.from !== mb.to) {
+          const csFrom = computeCanopySway(t, cSpot, mb.from, runtime.cond);
+          const csTo = computeCanopySway(t, cSpot, mb.to, runtime.cond);
+          alpha = csFrom.alpha + (csTo.alpha - csFrom.alpha) * mb.t;
+        }
+        if (alpha <= 0.005) {
+          sp.visible = false;
+          continue;
+        }
+        sp.visible = true;
+        sp.x = cs.x;
+        sp.y = cs.y;
+        sp.width = cSpot.w * cs.scaleX;
+        sp.height = cSpot.h * cs.scaleY;
+        sp.rotation = cs.rotation;
+        sp.alpha = alpha;
+      }
+    }
+    if (G.pondSparkles && S.pondSparkles.length) {
+      const pondInView = !worldBounds || isCatInViewBounds(VILLAGE_POND_CENTER.x, VILLAGE_POND_CENTER.y, worldBounds, 160);
+      for (let i = 0; i < S.pondSparkles.length; i++) {
+        const p = S.pondSparkles[i], sp = G.pondSparkles.sprites[i];
+        if (i >= G.pondSparkles.active || !pondInView) {
+          sp.visible = false;
+          continue;
+        }
+        const ws = computeWaterSparkle(t, p, runtime.mood);
+        sp.visible = ws.alpha > 0.02;
+        if (!sp.visible) continue;
+        sp.x = p.x;
+        sp.y = p.y;
+        sp.width = p.size * ws.scale;
+        sp.height = p.size * ws.scale;
+        sp.rotation = ws.rotation;
+        sp.tint = ws.tint;
+        sp.alpha = Math.min(0.5, ws.alpha * G.pondSparkles.boost);
+      }
+    }
+    if (G.centerWarm && S.centerWarm.length) {
+      const dayFactor = runtime.emittersOn
+        ? (runtime.cond === 'rain' || runtime.cond === 'snow' ? 0.25 : (runtime.cond === 'cloudy' ? 0.55 : (runtime.mood === 'night' ? 0.55 : 1.0)))
+        : 0;
+      const warmTint = runtime.mood === 'night' ? 0xffcc70 : (runtime.mood === 'sunset' ? 0xffd185 : 0xffe8a6);
+      for (let i = 0; i < S.centerWarm.length; i++) {
+        const p = S.centerWarm[i], sp = G.centerWarm.sprites[i];
+        if (dayFactor <= 0 || (worldBounds && !isCatInViewBounds(p.x, p.y, worldBounds, p.size))) {
+          sp.visible = false;
+          continue;
+        }
+        const pulse = 0.84 + 0.16 * Math.sin(t * 1.1 + p.phase);
+        sp.visible = true;
+        sp.tint = warmTint;
+        sp.alpha = p.alpha * dayFactor * pulse;
+        sp.width = p.size * (0.96 + 0.06 * pulse);
+        sp.height = p.size * 0.78 * (0.96 + 0.06 * pulse);
+      }
+    }
+    if (G.centerSparkles && S.centerSparkles.length) {
+      const spFactor = runtime.emittersOn
+        ? (runtime.cond === 'rain' || runtime.cond === 'snow' ? 0.2 : (runtime.cond === 'cloudy' ? 0.5 : 1.0))
+        : 0;
+      for (let i = 0; i < S.centerSparkles.length; i++) {
+        const p = S.centerSparkles[i], sp = G.centerSparkles.sprites[i];
+        if (spFactor <= 0 || (worldBounds && !isCatInViewBounds(p.x, p.y, worldBounds, 40))) {
+          sp.visible = false;
+          continue;
+        }
+        const wave = Math.max(0, Math.sin(t * p.spd + p.phase));
+        const glint = Math.pow(wave, 2.8);
+        const alpha = Math.min(0.38, 0.36 * spFactor * glint);
+        sp.visible = alpha > 0.02;
+        if (!sp.visible) continue;
+        sp.x = p.x + Math.sin(t * 0.7 + p.phase) * 2.5;
+        sp.y = p.y + Math.cos(t * 0.9 + p.phase) * 2.5;
+        const sc = 0.55 + 0.55 * glint;
+        sp.width = p.size * sc;
+        sp.height = p.size * sc;
+        sp.alpha = alpha;
+      }
+    }
+  }
+
+  // ---- fg: 하단 좌우 가장자리 풀잎·꽃 실루엣 (패럴랙스 1.24, wrap 경계 60px 페이드) ----
+  if (G.fgFoliage && S.fgFoliage.length && B.fg) {
+    const b = B.fg;
+    const Lf = runtime.layers.fg;
+    for (let i = 0; i < S.fgFoliage.length; i++) {
+      const p = S.fgFoliage[i], sp = G.fgFoliage.sprites[i];
+      if (i >= G.fgFoliage.active) { sp.visible = false; continue; }
+      wrap(p, { x0: b.x0, x1: b.x1, y0: b.y0, y1: b.y1, w: b.w, h: b.h }, 60, 120);
+      const fp = computeForegroundFoliagePose(t, p, b, runtime.mood);
+      if (hasClip && Lf) {
+        const sc = layerPointToScreen(Lf, fp.x, fp.y - p.h * 0.4);
+        if (isPointInClipRects(sc.x, sc.y, C, p.w * 0.35, p.h * 0.4)) {
+          sp.visible = false;
+          continue;
+        }
+      }
+      sp.visible = fp.alpha > 0.004;
+      sp.x = fp.x;
+      sp.y = fp.y;
+      sp.rotation = fp.rotation;
+      sp.tint = fp.tint;
+      sp.alpha = Math.min(0.16, fp.alpha * G.fgFoliage.boost);
     }
   }
 
@@ -1369,27 +2065,28 @@ function updateEffects(dt, t, cam, vw, vh) {
   const emitters = runtime.emittersOn;
   const Sp = runtime.spawn;
 
-  // 가마솥 김
+  // 가마솥 김 (부드러운 상승 + 확산 + 페이드)
   if (emitters && B.world !== undefined) {
     Sp.steam -= dt;
     if (Sp.steam <= 0) {
-      Sp.steam = rr2(0.24, 0.4);
+      Sp.steam = rr2(0.19, 0.32);
       const e = PIXI_EMITTERS.cauldron;
-      const size = rr2(42, 68);
+      const sx = e.x + rr2(-18, 18);
+      const size = rr2(38, 60);
       spawnFrom(S.puffs, {
-        x: e.x + rr2(-22, 22), y: e.y + rr2(-8, 8),
-        vx: rr2(-9, 9), vy: rr2(-42, -26), life: rr2(3.2, 5.4),
-        size, alpha: rr2(0.22, 0.38), sway: rr2(8, 20), swf: rr2(0.6, 1.4), ph: rand2() * 6.283, rot: rr2(-0.4, 0.4)
+        x: sx, y: e.y + rr2(-14, -2),
+        vx: (sx - e.x) * 0.45 + rr2(-10, 10), vy: rr2(-46, -28), life: rr2(3.0, 4.6),
+        size, alpha: rr2(0.24, 0.40), sway: rr2(10, 22), swf: rr2(0.55, 1.25), ph: rand2() * 6.283, rot: rr2(-0.4, 0.4)
       });
     }
     Sp.spark -= dt;
     if (Sp.spark <= 0) {
-      Sp.spark = rr2(0.42, 0.95);
+      Sp.spark = rr2(0.36, 0.78);
       const e = PIXI_EMITTERS.cauldron;
       spawnFrom(S.sparkles, {
-        x: e.x + rr2(-70, 70), y: e.y + rr2(-90, 10),
-        vx: rr2(-5, 5), vy: rr2(-22, -8), life: rr2(0.9, 1.8),
-        size: rr2(12, 22), alpha: rr2(0.6, 0.95), sway: 0, swf: 1, ph: rand2() * 6.283, rot: rr2(-0.3, 0.3)
+        x: e.x + rr2(-65, 65), y: e.y + rr2(-86, 8),
+        vx: rr2(-6, 6), vy: rr2(-24, -9), life: rr2(1.0, 1.9),
+        size: rr2(9, 16), alpha: rr2(0.45, 0.78), sway: 0, swf: 1, ph: rand2() * 6.283, rot: rr2(-0.3, 0.3)
       });
     }
     // 모닥불 연기·불똥 (캠핑장 해금 시에만)
@@ -1445,9 +2142,9 @@ function updateEffects(dt, t, cam, vw, vh) {
   }
 
   // 동적 풀 공통 갱신
-  updatePool(S.puffs, dt, { rise: true, grow: 1.5 });
+  updatePool(S.puffs, dt, { rise: true, grow: 2.1, spread: 14, buoyancy: -6, softFade: true });
   updatePool(S.sparkles, dt, { grow: 0.35, twinkle: true });
-  updatePool(S.smoke, dt, { rise: true, grow: 1.7 });
+  updatePool(S.smoke, dt, { rise: true, grow: 1.7, softFade: true });
   updatePool(S.embers, dt, { grow: 0.5, twinkle: true });
   updatePool(S.ripples, dt, { grow: 0.92, fadeIn: false });
   updatePool(S.dust, dt, { grow: 1.35 });
@@ -1472,20 +2169,28 @@ function updatePool(pool, dt, opt) {
       p.sp.alpha = 0;
       continue;
     }
+    if (opt.buoyancy) p.vy = (p.vy || 0) + opt.buoyancy * dt;
     p.x += (p.vx || 0) * dt;
     p.y += (p.vy || 0) * dt;
     const sp = p.sp;
     sp.visible = true;
-    const amp = p.sway || 0;
+    const amp = (p.sway || 0) + (opt.spread ? opt.spread * k : 0);
     sp.x = p.x + (amp ? Math.sin(p.age * p.swf + p.ph) * amp : 0);
     sp.y = p.y;
-    const size = p.size * (0.42 + (opt.grow || 1) * k);
+    const size = p.size * (0.38 + (opt.grow || 1) * k);
     sp.width = size;
-    sp.height = size;
+    sp.height = size * (opt.spread ? (0.86 + 0.14 * k) : 1);
     sp.rotation = (p.rot || 0) + (opt.rise ? k * 0.5 : 0);
     let fade;
     if (opt.fadeIn === false) {
       fade = Math.pow(1 - k, 1.35);
+    } else if (opt.softFade) {
+      if (k < 0.22) {
+        const u = k / 0.22;
+        fade = u * u * (3 - 2 * u);
+      } else {
+        fade = Math.pow((1 - k) / 0.78, 1.65);
+      }
     } else {
       fade = k < 0.16 ? k / 0.16 : Math.pow((1 - k) / 0.84, 1.05);
     }
@@ -1626,22 +2331,31 @@ function tick(ticker) {
     layoutLayer(L.far, cam, vw, vh);
     layoutLayer(L.mid, cam, vw, vh);
     layoutLayer(L.near, cam, vw, vh);
+    layoutLayer(L.groundFx, cam, vw, vh);
     layoutLayer(L.catsGlow, cam, vw, vh);
     layoutLayer(L.cats, cam, vw, vh);
     layoutLayer(L.world, cam, vw, vh);
+    layoutLayer(L.fg, cam, vw, vh);
     layoutLayer(L.weather, cam, vw, vh);
     runtime.bounds.far = boundsOf(L.far, vw, vh);
     runtime.bounds.mid = boundsOf(L.mid, vw, vh);
     runtime.bounds.near = boundsOf(L.near, vw, vh);
+    runtime.bounds.fg = boundsOf(L.fg, vw, vh);
 
     let fx = null;
     try { fx = getWeatherFxState(new Date()); } catch { /* ignore */ }
     const w = resolvePixiWeather(fx);
     const mood = (fx && fx.mood) || 'day';
-    if (w !== status.weather) {
-      readScene();
-      applyWeather(w, fx);
-    } else if (mood !== runtime.mood) {
+    const cond = (fx && fx.active === false) ? 'off' : ((fx && fx.cond) || 'clear');
+    const fxMode = (fx && fx.mode) || 'auto';
+    if (!runtime.moodBlend) runtime.moodBlend = createMoodTransition(mood);
+    const lerpDuration = fxMode !== runtime.fxMode ? 1.5 : MOOD_LERP_DURATION_S;
+    const wasBlending = runtime.moodBlend.t < 1;
+    stepMoodTransition(runtime.moodBlend, mood, dt, lerpDuration);
+    const finishedBlending = wasBlending && runtime.moodBlend.t >= 1;
+
+    if (w !== status.weather || mood !== runtime.mood || cond !== runtime.cond || fxMode !== runtime.fxMode || finishedBlending) {
+      if (w !== status.weather) readScene();
       applyWeather(w, fx);
     }
 
@@ -1652,6 +2366,9 @@ function tick(ticker) {
       vw,
       vh,
       mood: runtime.mood,
+      weather: status.weather,
+      fxActive: runtime.emittersOn,
+      moodBlend: runtime.moodBlend,
       campfire: runtime.campfire,
       openZones: runtime.openZones
     });
@@ -1907,14 +2624,18 @@ async function startPixiApp(PIXI) {
   layoutLayer(runtime.layers.far, cam, vw, vh);
   layoutLayer(runtime.layers.mid, cam, vw, vh);
   layoutLayer(runtime.layers.near, cam, vw, vh);
+  layoutLayer(runtime.layers.groundFx, cam, vw, vh);
   layoutLayer(runtime.layers.catsGlow, cam, vw, vh);
   layoutLayer(runtime.layers.cats, cam, vw, vh);
   layoutLayer(runtime.layers.world, cam, vw, vh);
+  layoutLayer(runtime.layers.fg, cam, vw, vh);
   layoutLayer(runtime.layers.weather, cam, vw, vh);
   runtime.bounds.far = boundsOf(runtime.layers.far, vw, vh);
   runtime.bounds.mid = boundsOf(runtime.layers.mid, vw, vh);
   runtime.bounds.near = boundsOf(runtime.layers.near, vw, vh);
+  runtime.bounds.fg = boundsOf(runtime.layers.fg, vw, vh);
   runtime.bounds.world = {};
+  runtime.moodBlend = createMoodTransition((fx && fx.mood) || 'day');
   applyWeather(resolvePixiWeather(fx), fx);
   syncClipObservers();
   refreshClipRects(vw, vh, cam, true);
@@ -1923,6 +2644,9 @@ async function startPixiApp(PIXI) {
     vw,
     vh,
     mood: runtime.mood,
+    weather: status.weather,
+    fxActive: runtime.emittersOn,
+    moodBlend: runtime.moodBlend,
     campfire: runtime.campfire,
     openZones: runtime.openZones
   });
@@ -2021,6 +2745,10 @@ export function destroyPixiWorld() {
   runtime.started = null;
   runtime.contextLost = false;
   runtime.reason = '';
+  runtime.mood = 'day';
+  runtime.cond = 'clear';
+  runtime.fxMode = 'auto';
+  runtime.moodBlend = null;
   runtime.watchdog.startedAt = 0;
   runtime.watchdog.lastTickAt = 0;
   runtime.watchdog.noCatsSince = null;

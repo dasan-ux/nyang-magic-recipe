@@ -418,14 +418,21 @@ test('v119 먼지/스파클 API: emitDust · emitSparkleBurst · onPixiTick 동�
 test('v119 쓰다듬기 바운스: 탭 시 bounces 증가 · 기존 고양이 쓰담(말풍선)·랜드마크 클릭 100% 보존', async () => {
   await waitFor(() => window.__nyangCatMotion && window.__nyangCatMotion.active === true, 9000);
   await closeAnyModal();
-  const wcat = document.querySelector('#worldCatsLayer .world-cat-actor[data-action="pet-world-cat"]');
-  assert.ok(wcat, '마을 고양이 DOM 유지');
+  // v129: 산책 고양이가 줌미즈로 마을을 크게 뛰어다녀 화면 밖에 있을 수 있으므로
+  // 캔버스 히트 테스트는 "화면 안에 보이는" 고양이로 한다(화면 밖이면 elementFromPoint 가 null).
+  const wcats = Array.from(document.querySelectorAll('#worldCatsLayer .world-cat-actor[data-action="pet-world-cat"]'));
+  assert.ok(wcats.length >= 1, '마을 고양이 DOM 유지');
+  const inViewport = (el) => {
+    const r = el.getBoundingClientRect();
+    return r.width > 8 && r.height > 8 && r.left >= 0 && r.top >= 0 && r.right <= window.innerWidth && r.bottom <= window.innerHeight;
+  };
+  const wcat = wcats.find(inViewport) || wcats[0];
   assert.equal(wcat.getAttribute('role'), 'button', '접근성 role 유지');
   assert.ok(wcat.getAttribute('aria-label').includes('쓰다듬기'), 'aria-label 유지');
 
   // 캔버스가 고양이를 가리지 않는다 (Pixi 캔버스 pointer-events none)
   const wr = wcat.getBoundingClientRect();
-  if (wr.width > 0 && wr.height > 0) {
+  if (inViewport(wcat)) {
     const hit = document.elementFromPoint(wr.left + wr.width / 2, wr.top + wr.height * 0.6);
     assert.ok(hit && !hit.closest('#pixiWorldMount'), 'Pixi 캔버스가 고양이 클릭을 가리지 않음');
   }

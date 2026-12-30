@@ -27,6 +27,10 @@ import {
 import { sanitizePhotoAlbumMeta, createDefaultPhotoAlbumMeta } from './photoAlbum.js';
 // v112: 시즌 패스「계절 별빛 여정」— 구세이브 안전 병합·오염 정제·시즌 전환
 import { sanitizeSeasonPass, createDefaultSeasonPass, ensureSeasonPassState } from './seasonPass.js';
+// v131: 하단 원목 요리 선반 · 마을 필드 소품 쿨타임 · 계절 숲 테마
+import { sanitizeDishShelf, createDefaultDishShelf } from './dishShelf.js';
+import { sanitizeVillagePropCooldowns } from './villageProps.js';
+import { normalizeVillageTheme } from './villageTheme.js';
 
 const SAVE_KEY = 'nyang_attic_save_v1';
 export const MAX_OFFLINE_SEC = 2 * 3600; // v113: 오프라인 보상 최대 누적 2시간(7,200초) · CPS의 25%
@@ -256,7 +260,8 @@ function sanitizeFurniturePlacements(raw) {
         left: Math.max(0, Math.min(100, Math.round(left * 10) / 10)),
         top: Math.max(0, Math.min(100, Math.round(top * 10) / 10)),
         scale,
-        rotate: sanitizeFurnitureRotate(p.rotate)
+        // v131: 창문·커튼은 벽에 수평 고정 — 두 손가락 비틀기로 사선이 된 저장값을 바로잡는다
+        rotate: cat === 'window' ? 0 : sanitizeFurnitureRotate(p.rotate)
       };
     }
   }
@@ -464,8 +469,12 @@ export function sanitizeLoadedState(parsed) {
       ...(parsed.settings || {}),
       sound: parsed.settings?.sound !== undefined ? !!parsed.settings.sound : true,
       soundTheme: ['cozy', 'dynamic', 'lively'].includes(parsed.settings?.soundTheme) ? parsed.settings.soundTheme : 'cozy',
-      nickname: sanitizeDisplayName(parsed.settings?.nickname, 12) || '주인님'
+      nickname: sanitizeDisplayName(parsed.settings?.nickname, 12) || '주인님',
+      villageTheme: normalizeVillageTheme(parsed.settings?.villageTheme)
     },
+    // v131: 마을 하단 원목 요리 선반 · 필드 소품 쿨타임
+    dishShelf: sanitizeDishShelf(parsed.dishShelf, base.lastSavedAt),
+    villagePropCooldowns: sanitizeVillagePropCooldowns(parsed.villagePropCooldowns),
     stats: { ...base.stats, ...(parsed.stats || {}) },
     catExp: { ...base.catExp, ...(parsed.catExp || {}) },
     // v110: 마법 시설 레벨업 (구세이브는 모든 시설 Lv.1 기본값으로 안전 병합)
@@ -577,8 +586,12 @@ export function createInitialState() {
       sound: true,
       soundTheme: 'cozy',
       timeOverride: 'auto',
-      nickname: '주인님'
+      nickname: '주인님',
+      villageTheme: 'forest'
     },
+    // v131: 하단 원목 요리 선반(기본 완성 요리 4접시) · 필드 소품 쿨타임
+    dishShelf: createDefaultDishShelf(now),
+    villagePropCooldowns: {},
     stats: {
       totalPets: 0,
       snacksGiven: 0,

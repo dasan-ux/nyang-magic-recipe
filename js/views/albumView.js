@@ -21,6 +21,8 @@ import { renderDailyFavCard, renderAsmrControls } from './cozyView.js';
 // v112: ✨ 시즌 패스「계절 별빛 여정」— 일일 미션 최상단 진행 배너 · 시즌 칭호 표시
 import { renderSeasonPassBanner } from './seasonPassView.js';
 import { getActiveSeasonTitle } from '../seasonPass.js';
+// v131: 계절·테마 숲 스킨(5종)
+import { listVillageThemes, getVillageTheme } from '../villageTheme.js';
 
 export function getReadyMissionCounts(state) {
   // v113: 「오늘의 할 일」 통합 — 출석·과제·올클리어·히든 상자 미수령 수 + 업적 미수령 수
@@ -517,6 +519,20 @@ function renderSettings(state, ctx = {}) {
             </button>
           `).join('')}
         </div>
+      </div>
+
+      <div class="setting-col theme-setting-col">
+        <strong>마을 계절·테마 숲 <small>즉시 전환 · 저장됨</small></strong>
+        <div class="time-pills theme-pills">
+          ${listVillageThemes().map(t => `
+            <button type="button" class="time-chip theme-chip ${getVillageTheme(state.settings.villageTheme).id === t.id ? 'active' : ''}" data-action="set-village-theme" data-village-theme="${t.id}">
+              ${nicon(t.icon)} ${t.name}
+            </button>
+          `).join('')}
+        </div>
+        <p class="setting-desc theme-setting-desc">
+          마을 배경 색조와 파티클(꽃잎·단풍·빗줄기·유령빛)이 테마에 맞게 바뀌어요.
+        </p>
       </div>
 
       <div class="setting-col geo-setting-col">

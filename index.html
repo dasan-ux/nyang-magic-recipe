@@ -80,6 +80,34 @@
     <!-- v115: 상단 HUD 뒤로 북쪽 존 바닥·산책 고양이 모서리가 비쳐 보이지 않도록 크림 페이드 마스크 -->
     <div class="hud-top-scrim" aria-hidden="true"></div>
 
+    <!-- v131: 좌측 퀵 보상·선물 배지 (양피지·원목·갈색 잉크선) -->
+    <div class="village-hud-left" id="villageHudLeft" aria-label="빠른 보상">
+      <button type="button" class="vhud-btn" data-action="open-daily-quests" title="오늘의 할 일 — 받을 보상" aria-label="오늘의 할 일 보상 열기">
+        <span class="vhud-ico" data-nicon="clipboard"></span>
+        <span class="vhud-badge" id="hudDailyBadge" hidden>0</span>
+      </button>
+      <button type="button" class="vhud-btn" data-action="open-weather-guide" title="오늘의 날씨 보너스 · 날씨 손님 선물" aria-label="날씨 보너스와 날씨 손님 선물 열기">
+        <span class="vhud-ico" data-nicon="gift"></span>
+        <span class="vhud-dot" id="hudGiftBadge" hidden></span>
+      </button>
+    </div>
+
+    <!-- v131: 우측 하단 퀵 버튼 그룹 (테마 전환 · 시설 일괄 강화 · 포토카드 카메라 · 방 빠른 이동 문) -->
+    <div class="village-hud-quick" id="villageHudQuick" role="group" aria-label="빠른 메뉴">
+      <button type="button" class="vhq-btn vhq-theme" data-action="cycle-village-theme" title="마을 계절 테마 바꾸기" aria-label="마을 계절 테마 바꾸기">
+        <span class="vhq-ico" id="vhqThemeIco" data-nicon="leaf"></span><span class="vhq-lbl" id="vhqThemeLbl">기본 숲</span>
+      </button>
+      <button type="button" class="vhq-btn vhq-upgrade" data-action="bulk-upgrade-facilities" title="지금 강화할 수 있는 시설을 한 번에" aria-label="시설 일괄 강화">
+        <span class="vhq-ico" data-nicon="hammer"></span><span class="vhq-lbl">일괄강화</span>
+      </button>
+      <button type="button" class="vhq-btn vhq-photo" data-action="open-photo-card" title="포토카드 카메라" aria-label="포토카드 찍기">
+        <span class="vhq-ico" data-nicon="camera"></span><span class="vhq-lbl">포토카드</span>
+      </button>
+      <button type="button" class="vhq-btn vhq-door" data-action="world-reset-cam" title="방으로 빠른 이동" aria-label="방으로 빠른 이동">
+        <span class="vhq-ico" data-nicon="door"></span><span class="vhq-lbl">방으로</span>
+      </button>
+    </div>
+
     <!-- 풀스크린 2D 자유 탐색 맵 영역 -->
     <main class="main-content world-main" id="mainContent">
       <!-- 드래그·핀치줌 2D 월드맵 뷰포트 -->
@@ -96,6 +124,9 @@
       <!-- 맵 건물 터치 시 열리는 기존 뷰 오버레이 시트 -->
       <div class="overlay-sheet-layer" id="overlayRoot" aria-hidden="true"></div>
     </main>
+
+    <!-- v131: 마을 하단 원목 요리 선반 (완성 요리 접시·병 + 가격표 + 황금 표지판 「모두 판매」) -->
+    <div class="dish-shelf-layer" id="dishShelfLayer"></div>
 
     <!-- 하단 자동 숨김 탭바 (v88): 마을·실험실·캠핑장·노래방·게임존 하나의 탭 그룹.
          가마솥·의상실·오락실·게시판은 마을 랜드마크를 눌러 들어간다. -->

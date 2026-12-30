@@ -15,7 +15,10 @@ import { icon } from '../art/icons.js';
 import { nicon, niconForEmoji, iconText } from '../icons.js';
 import { canFulfillOrder } from './mergeView.js';
 import { getReadyMissionCounts } from './albumView.js';
-import { renderWorldWeatherFx } from '../weatherSky.js';
+import { renderWorldWeatherFx, getWeatherFxState } from '../weatherSky.js';
+// v131: 계절·테마 숲 스킨(5종) · 필드 미니 소품 8종
+import { getVillageTheme, getVillageThemeParticles } from '../villageTheme.js';
+import { VILLAGE_PROPS, getPropCooldownRemainingMs, formatPropCooldown } from '../villageProps.js';
 import {
   ZONES, VILLAGE_X, VILLAGE_Y, TOTAL_WORLD_WIDTH, TOTAL_WORLD_HEIGHT, WORLD_BACKDROP, WORLD_RENDER_SCALE,
   getZoneById, isZoneUnlocked, getNextLockedZone, canUnlockZone,
@@ -703,6 +706,39 @@ export function renderChristmasModal(state) {
   </div>`;
 }
 
+// v131: 마을 필드 미니 휴식·놀이 소품 8종 — 탭하면 말풍선·반짝 이펙트 + 소소한 젤리 보상(쿨타임 5분)
+function renderVillageProps(state, now = Date.now()) {
+  const props = VILLAGE_PROPS.map((p) => {
+    const remain = getPropCooldownRemainingMs(state, p.id, now);
+    const ready = remain <= 0;
+    return `
+      <button type="button" class="wm-village-prop${ready ? '' : ' is-cooling'}" data-action="tap-village-prop" data-prop="${p.id}"
+              style="left:${p.x}px; top:${p.y}px; width:${p.w}px; z-index:${p.z};"
+              aria-label="${p.name}${ready ? ' — 탭해서 놀아주기' : ' — 곧 다시 놀 수 있어요'}">
+        <img class="wm-village-prop-img" src="./${p.img}" alt="${p.name}" draggable="false" decoding="async" />
+        <span class="wm-village-prop-label">${p.name}</span>
+        <span class="wm-village-prop-cd"${ready ? ' hidden' : ''}>${ready ? '' : formatPropCooldown(remain)}</span>
+      </button>`;
+  }).join('');
+  return `<div class="village-props-layer" id="villagePropsLayer">${props}</div>`;
+}
+
+// v131: 계절·테마 숲 스킨 연출 — 색조 베일 + 파티클(꽃잎·단풍·빗줄기·유령빛·반딧불이)
+function renderVillageThemeFx(themeDef) {
+  const glyphFor = (kind) => {
+    if (kind === 'petal') return nicon('blossom');
+    if (kind === 'leaf') return nicon('leaf');
+    return '';
+  };
+  const parts = getVillageThemeParticles(themeDef.id, 12).map((pt) =>
+    `<span class="vth-particle vth-${pt.kind}" style="left:${pt.x}%;top:${pt.y}%;--dur:${pt.dur}s;--delay:${pt.delay}s;--drift:${pt.drift}px;--sz:${pt.size};">${glyphFor(pt.kind)}</span>`).join('');
+  return `
+    <div class="village-theme-fx" data-theme-fx="${themeDef.id}" aria-hidden="true">
+      <div class="village-theme-tint"></div>
+      <div class="village-theme-particles">${parts}</div>
+    </div>`;
+}
+
 // 메인 2D 자유 탐색 월드맵 렌더러
 export function renderWorldMap(ctx) {
   const {
@@ -837,9 +873,15 @@ export function renderWorldMap(ctx) {
   const renderedRects = getRenderedRects(state);
   const facTotalUp = getTotalFacilityUpgrades(state);
   const facTotalLv = getTotalFacilityLevels(state);
+  // v131: 테마 스킨(색조 변수·파티클) · 날씨 반응 속성
+  const themeDef = getVillageTheme(state.settings && state.settings.villageTheme);
+  const themeVars = Object.entries(themeDef.vars).map(([k, v]) => `${k}:${v}`).join(';');
+  const wxState = getWeatherFxState();
+  const themeFxHtml = renderVillageThemeFx(themeDef);
+  const propsHtml = renderVillageProps(state, eventNow);
 
   return `
-    <div class="world-viewport period-${period}" id="worldViewport" data-period="${period}" data-period-kind="${dayPeriod ? 'day' : 'dusk'}">
+    <div class="world-viewport period-${period}" id="worldViewport" data-period="${period}" data-period-kind="${dayPeriod ? 'day' : 'dusk'}" data-village-theme="${themeDef.id}" data-wx-cond="${wxState.active ? wxState.cond : 'off'}" data-wx-mood="${wxState.mood}" data-wx-active="${wxState.active ? '1' : '0'}" style="${themeVars}">
       <!-- v113: 상단 칩 3종(날씨·부탁·날씨 손님) 제거 · 조건부 돌발 이벤트 1줄 안내만 남긴다 -->
       <div class="wm-top-chips" id="wmTopChips">
         <div class="wm-event-banner-slot" id="wmEventBannerSlot" data-sig="${activeEvent ? activeEvent.id : ''}">${renderVillageEventBanner(state, eventNow)}</div>
@@ -943,6 +985,8 @@ export function renderWorldMap(ctx) {
                 data-action="trigger-secret-cat" title="숲속에 반짝이는 무언가가 있어요!" aria-label="숲속 비밀 반짝이">
           <span>${nicon('sparkle')}</span>
         </button>
+        <!-- v131: 마을 필드 미니 휴식·놀이 소품 8종 -->
+        ${propsHtml}
         </div>
         <div class="world-cats-mount" id="worldCatsMount"></div>
         ${renderLockedZoneCardLayer(state)}
@@ -950,6 +994,8 @@ export function renderWorldMap(ctx) {
       </div>
       <!-- v125: 시간대별 은은한 빛 베일 (화면 고정 · transform/opacity만 — 월드 캔버스 재합성 없음) -->
       <div class="world-period-veil period-${period}" aria-hidden="true"></div>
+      <!-- v131: 계절·테마 숲 스킨 색조·파티클 (화면 고정 레이어) -->
+      ${themeFxHtml}
       ${renderWorldWeatherFx()}
       <!-- v118: PixiJS WebGL 월드 환경·파티클 레이어 마운트 (pixiWorld.js 가 이 안에 캔버스를 옮겨 넣는다) -->
       <div class="pixi-world-layer" id="pixiWorldMount" aria-hidden="true"></div>

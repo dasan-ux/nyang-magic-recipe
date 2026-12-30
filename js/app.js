@@ -97,12 +97,16 @@ import {
   getUnlockedSeasonFrameIds, isSeasonFrameUnlocked
 } from './seasonPass.js';
 import { renderSeasonPassModal, summarizeSeasonClaimResult } from './views/seasonPassView.js';
-import { initWeatherSkyFx, setWeatherSnapshot, cycleWeatherPreview, syncWeatherFxDom } from './weatherSky.js';
+import { initWeatherSkyFx, setWeatherSnapshot, cycleWeatherPreview, syncWeatherFxDom, confineRoomWeatherFx, getWeatherFxState, resolveWeatherWidgetIcon } from './weatherSky.js';
 // v118: PixiJS WebGL 월드 환경 레이어 (1단계) — 실패·미지원 시 기존 DOM/CSS 연출로 폴백
 import { initPixiWorld, attachPixiWorld, refreshPixiScene } from './pixiWorld.js';
 // v119: 고양이 액터 60fps 절차적 모션 (Pixi ticker 연동 · 폴백 시 rAF) + 쓰다듬기 젤리 바운스
 import { initCatMotion, bounceCat, bounceAllCats } from './catMotion.js';
-import { mountWorldCats, syncWorldCatsPaused, stepWorldCats, stepZoneMascots, reactWorldCat } from './worldCats.js';
+import { mountWorldCats, syncWorldCatsPaused, stepWorldCats, stepZoneMascots, reactWorldCat, lureCatsToPoint } from './worldCats.js';
+// v131: 계절·테마 숲 스킨(5종) · 마을 필드 미니 소품 8종 · 하단 원목 요리 선반
+import { getVillageTheme, nextVillageThemeId, normalizeVillageTheme, isValidVillageTheme, VILLAGE_THEME_STORAGE_KEY } from './villageTheme.js';
+import { claimVillageProp, getPropCooldownRemainingMs, formatPropCooldown, getVillageProp, VILLAGE_PROPS } from './villageProps.js';
+import { autoProduceDish, addDishToShelf, sellDishAt, sellAllDishes, renderDishShelf, getDishShelfTotal, ensureDishShelf, isDish, DISH_SHELF_MAX } from './dishShelf.js';
 import { upgradeChristmasTree, CHRISTMAS_CAT_ID } from './christmas.js';
 // v109: 힐링 ASMR · 취향 간식 · 하트 호감도 · 오늘의 부탁 · 오늘의 날씨 보너스 · 날씨 손님
 import {
@@ -116,7 +120,8 @@ import {
 import { renderWeatherGuideModal } from './views/cozyView.js';
 // v110: 마법 시설 레벨업 (가마솥·셰어하우스·오락실·4개 존 대표 시설)
 import {
-  upgradeFacility, getFacilityEffectLines, getFacilitySoupLv2Chance, getFacilityArcadeRewardMultiplier
+  upgradeFacility, getFacilityEffectLines, getFacilitySoupLv2Chance, getFacilityArcadeRewardMultiplier,
+  canUpgradeFacility, FACILITY_IDS, FACILITY_DEFS
 } from './facilityUpgrade.js';
 import { renderFacilityUpgradeModal } from './views/facilityView.js';
 // v125: '고양이와 스프' 감성 공용 UI 크롬 — 리본형 타이틀 배너
@@ -125,15 +130,17 @@ import { ribbonTitle } from './viewChrome.js';
 import { nicon, niconForEmoji, iconText, hasNicon, hasEmojiIconText, iconTextHtml } from './icons.js';
 
 // ===== 앱 버전 · 패치 노트 (새 버전 배포 시 APP_VERSION과 sw.js CACHE_NAME을 함께 올려요) =====
-const APP_VERSION = 'v130';
+const APP_VERSION = 'v131';
 const APP_VERSION_STORAGE_KEY = 'nyang_seen_version';
+const SW_RELOAD_GUARD_KEY = 'nyang_sw_reload_guard_v1';
+const SW_RELOAD_GUARD_MS = 15000;
 const NEWS_DATE_STORAGE_KEY = 'nyang_last_news_date';
 const GUESTBOOK_NICK_KEY = 'nyang_guestbook_nick_v1';
 const GUESTBOOK_CAT_KEY = 'nyang_guestbook_cat_v1';
 const PHOTO_FRAME_KEY = 'nyang_photo_frame_v1';
 const PHOTO_MEMO_KEY = 'nyang_photo_memo_v1';
 const PATCH_NOTES = [
-  { icon: '✨', text: '방명록 우편함 부활·가마솥 한 화면 수납·메뉴 스크롤 위치 유지·고양이 새 액션 5종(GPU 조명 블렌딩)·투명 독립 하단 메뉴 아이콘까지 5대 개선을 담았어요.' }
+  { icon: '✨', text: '서비스워커 구버전 캐시 고착 해결·하단 독 항상 표시·밤 달 아이콘·실내 눈 차단·레이스 커튼 수평 고정에, 필드 미니 소품 8종·원목 요리 선반·5종 계절 숲 테마·날씨 반응 오버레이·HUD 퀵 버튼 정리까지 담았어요.' }
 ];
 
 const { state: initialState, offlineReward: initialOffline } = loadState();
@@ -1477,32 +1484,93 @@ async function openDailyNewsModal({ forceRefresh = false } = {}) {
   }
 }
 
+// v131: 서비스워커 구버전 캐시 고착 해결 — 새 워커가 제어권을 가져오면(controllerchange) 한 번만 안전하게 자동 새로고침
+function readSwReloadGuard() {
+  try { return Number(sessionStorage.getItem(SW_RELOAD_GUARD_KEY)) || 0; } catch { return 0; }
+}
+function markSwReloadGuard() {
+  try { sessionStorage.setItem(SW_RELOAD_GUARD_KEY, String(Date.now())); } catch { /* ignore */ }
+}
+let swReloading = false;
+function reloadOnceForUpdate() {
+  if (swReloading) return false;
+  const last = readSwReloadGuard();
+  if (last && Date.now() - last < SW_RELOAD_GUARD_MS) return false; // 무한 루프 방지 가드
+  swReloading = true;
+  markSwReloadGuard();
+  try { window.location.reload(); } catch { /* ignore */ }
+  return true;
+}
+
+// v131: 구버전 캐시 즉시 정리 — 현재 앱 버전의 캐시만 남기고 nyang-magic-recipe-* 구 캐시를 지운다
+function cleanupOldSwCaches() {
+  try {
+    if (typeof caches === 'undefined' || !caches.keys) return;
+    const keep = `nyang-magic-recipe-${APP_VERSION}`;
+    caches.keys().then((keys) => Promise.all(
+      keys.filter((k) => k.startsWith('nyang-magic-recipe-') && k !== keep).map((k) => caches.delete(k))
+    )).catch(() => {});
+  } catch { /* ignore */ }
+}
+
 function showSwUpdateBanner() {
   const banner = document.getElementById('swUpdateBanner');
   if (!banner || !banner.hidden) return;
   banner.hidden = false;
   requestAnimationFrame(() => banner.classList.add('show'));
 }
+function hideSwUpdateBanner() {
+  const banner = document.getElementById('swUpdateBanner');
+  if (!banner) return;
+  banner.classList.remove('show');
+  banner.hidden = true;
+}
 
-// 탭을 이미 열어둔 상태에서 새 버전이 배포되면 "눌러서 새로고침" 배너 표시
+// 배너 클릭: 대기 중인 새 워커에 SKIP_WAITING을 보내고, 안 오면 700ms 뒤 직접 새로고침
+function reloadForUpdate() {
+  const hardReload = () => {
+    swReloading = true;
+    markSwReloadGuard();
+    try { window.location.reload(); } catch { /* ignore */ }
+  };
+  try {
+    const sw = navigator.serviceWorker;
+    if (sw && sw.getRegistration) {
+      sw.getRegistration().then((reg) => {
+        if (reg && reg.waiting) { try { reg.waiting.postMessage({ type: 'SKIP_WAITING' }); } catch { /* ignore */ } }
+        setTimeout(hardReload, 700);
+      }).catch(hardReload);
+      return;
+    }
+  } catch { /* ignore */ }
+  hardReload();
+}
+
+// 탭을 이미 열어둔 상태에서 새 버전이 배포되면 "눌러서 새로고침" 배너 표시 + 자동 새로고침(가드)
 function initServiceWorkerUpdates() {
+  cleanupOldSwCaches();
   if (!('serviceWorker' in navigator)) return;
   const hadController = !!navigator.serviceWorker.controller;
 
   navigator.serviceWorker.addEventListener('controllerchange', () => {
     // 최초 설치 때는 배너를 띄우지 않고, 기존 워커가 새 워커로 교체될 때만
     if (!hadController) return;
-    showSwUpdateBanner();
+    // v131: 새 워커가 제어권을 가져오면 한 번만 자동 새로고침(가드로 무한 루프 방지). 이미 새로고침했으면 배너만 정리.
+    if (reloadOnceForUpdate()) return;
+    hideSwUpdateBanner();
   });
 
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js').then((reg) => {
+    navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then((reg) => {
       if (reg.waiting) showSwUpdateBanner();
+      reg.update().catch(() => {});
       reg.addEventListener('updatefound', () => {
         const installing = reg.installing;
         if (!installing) return;
         installing.addEventListener('statechange', () => {
           if (installing.state === 'installed' && navigator.serviceWorker.controller) {
+            // 새 워커가 설치되면 바로 교체를 요청 → controllerchange → 자동 새로고침
+            try { installing.postMessage({ type: 'SKIP_WAITING' }); } catch { /* ignore */ }
             showSwUpdateBanner();
           }
         });
@@ -1596,7 +1664,8 @@ function syncCozyWeatherUi(force = false) {
 // v127: OS 이모지 대신 커스텀 일러스트 아이콘 세트(js/icons.js)로 날씨 아이콘을 그린다
 function setWeatherIconEl(iconEl, iconStr) {
   if (!iconEl) return;
-  const html = niconForEmoji(iconStr || '⛅');
+  // v131: KST 밤(18:00~06:00)의 맑음은 달 아이콘(nyang-ico--moon)으로
+  const html = niconForEmoji(resolveWeatherWidgetIcon(iconStr) || '⛅');
   if (html && html.startsWith('<svg')) iconEl.innerHTML = html;
   else iconEl.textContent = iconStr || '';
 }
@@ -1657,6 +1726,7 @@ function applyWeatherWidgetData(data) {
     : (data.am && typeof data.am.temp === 'number' ? data.am.temp : null);
   const curIcon = data.currentIcon || (data.am && data.am.icon) || '⛅';
   const curSky = typeof data.currentSky === 'string' ? data.currentSky.trim() : '';
+  app.weatherWidgetRawIcon = curIcon; // v131: 밤낮 전환 시에도 원래 하늘 아이콘을 기억해 달/해를 다시 고른다
   setText('dtwLoc', data.locationShort || data.location || '');
   setWeatherIconEl(document.getElementById('dtwIcon'), curIcon);
   setWeatherWidgetTemp(formatWeatherWidgetTemp(curTemp));
@@ -1858,6 +1928,7 @@ function initDateTimeWeatherWidget() {
   // 30초마다 KST 시계 갱신 + 캐시가 오래됐거나 날짜가 바뀌면 날씨 다시 조회
   setInterval(() => {
     renderDateTimeWidgetClock();
+    if (app.weatherWidgetRawIcon) setWeatherIconEl(document.getElementById('dtwIcon'), app.weatherWidgetRawIcon); // v131: 밤이 되면 맑음 아이콘 → 달
     syncWeatherFxDom(); // v78: KST 시간대가 바뀌면(아침·낮·노을·밤) 방·마을 연출도 따라 전환
     syncCozyWeatherUi(); // v109: 시간대·날씨가 바뀌면 날씨 보너스·ASMR 추천 칩도 전환
     const todayKey = getKstNowParts().dateKey;
@@ -2583,8 +2654,62 @@ function updateHeaderOnly() {
     headerQuestBadge.textContent = missionCounts.totalReady;
     headerQuestBadge.style.display = missionCounts.totalReady > 0 ? 'inline-flex' : 'none';
   }
+  // v131: 좌측 퀵 보상·선물 배지 — 받을 보상 개수 / 날씨 손님 선물 가능 점
+  const hudDailyBadge = document.getElementById('hudDailyBadge');
+  if (hudDailyBadge) {
+    hudDailyBadge.textContent = String(missionCounts.totalReady || 0);
+    hudDailyBadge.hidden = !(missionCounts.totalReady > 0);
+  }
+  const hudGiftBadge = document.getElementById('hudGiftBadge');
+  if (hudGiftBadge) hudGiftBadge.hidden = !!app.state.weatherGuest?.claimed;
 
   // 가마솥/게시판 알림 배지는 마을 랜드마크의 has-alert 알약이 대신 표시한다 (v88)
+}
+
+// ===== v131: 마을 계절 테마 · 필드 소품 · 하단 원목 요리 선반 · HUD 도우미 =====
+function updateVillageThemeHud() {
+  const t = getVillageTheme(app.state.settings && app.state.settings.villageTheme);
+  document.documentElement.dataset.villageTheme = t.id;
+  const lbl = document.getElementById('vhqThemeLbl');
+  if (lbl) lbl.textContent = t.name;
+  const ico = document.getElementById('vhqThemeIco');
+  if (ico) {
+    const html = nicon(t.icon);
+    if (html) { ico.innerHTML = html; ico.dataset.nicon = t.icon; ico.dataset.niconDone = '1'; }
+  }
+}
+
+function applyVillageTheme(themeId, opts = {}) {
+  const id = normalizeVillageTheme(themeId);
+  app.state.settings.villageTheme = id;
+  safeLocalSet(VILLAGE_THEME_STORAGE_KEY, id);
+  updateVillageThemeHud();
+  if (opts.save !== false) saveState(app.state);
+  if (opts.render !== false) renderWorld();
+  return getVillageTheme(id);
+}
+
+function renderDishShelfDom() {
+  const layer = document.getElementById('dishShelfLayer');
+  if (!layer) return;
+  layer.innerHTML = renderDishShelf(app.state);
+  if (typeof iconifyEmojiInDom === 'function') iconifyEmojiInDom(layer);
+}
+
+function updateVillagePropCooldownsDom() {
+  if (!worldRoot) return;
+  const now = Date.now();
+  VILLAGE_PROPS.forEach((p) => {
+    const btn = worldRoot.querySelector(`.wm-village-prop[data-prop="${p.id}"]`);
+    if (!btn) return;
+    const remain = getPropCooldownRemainingMs(app.state, p.id, now);
+    const cd = btn.querySelector('.wm-village-prop-cd');
+    btn.classList.toggle('is-cooling', remain > 0);
+    if (cd) {
+      cd.hidden = remain <= 0;
+      cd.textContent = remain > 0 ? formatPropCooldown(remain) : '';
+    }
+  });
 }
 
 function renderNav() {
@@ -4268,6 +4393,8 @@ function renderWorld() {
   app.houseRestoreAnim = false;
   applyWorldCamera();
   refreshPixiScene(); // v118: 열린 존(모닥불 이미터 등) 변경을 Pixi 레이어에 반영
+  confineRoomWeatherFx(worldRoot); // v131: 방 안 비·눈 레이어를 항상 창문 유리 안쪽으로 제한 (Pixi 폴백에서도)
+  updateVillagePropCooldownsDom();
   syncAllCatsDOM();
   predecodeImages(worldRoot);
   syncFurnitureGizmo();
@@ -4283,6 +4410,8 @@ function hideSpeechBubble() {
 
 function renderOverlay() {
   if (!overlayRoot) return;
+  // v131: 마을 하단 독·요리 선반·퀵 HUD는 마을 화면(room 탭)에서만 보인다 — 오버레이 패널(가마솥·의상실·오락실·기록)이 열리면 숨긴다
+  document.body.classList.toggle('overlay-panel-open', app.activeTab !== 'room');
   // v130: 같은 탭/하위탭 문맥이면 재렌더 전 스크롤 위치를 그대로 복원한다
   const prevCtx = lastOverlayScrollCtx;
   const snap = captureScrollSnapshot(overlayRoot);
@@ -4369,6 +4498,9 @@ function render() {
   renderModal();
   mountArcadeIfNeeded();
   syncWorldCatsPaused(app);
+  // v131: 하단 원목 요리 선반 · 테마 HUD
+  renderDishShelfDom();
+  updateVillageThemeHud();
 }
 
 // v98: 마을 산책 고양이 쓰다듬기 뒤 — 월드맵을 통째로 다시 그리지 않고 바뀐 값만 제자리 갱신
@@ -4609,6 +4741,12 @@ function tryMergeOrMove(fromIdx, toIdx, opts = {}) {
 
       const drops = [];
       const maxE = getMaxEnergy(app.state);
+
+      // v131: 완성 요리가 나오면 마을 하단 원목 요리 선반에 한 접시 올라간다
+      if (isDish(upgradedId) && addDishToShelf(app.state, upgradedId, Date.now())) {
+        drops.push('🍽️선반+1');
+        renderDishShelfDom();
+      }
 
       if (app.state.ownedCats.includes('kong') && Math.random() < 0.16) {
         app.state.energy = Math.min(maxE, app.state.energy + 2);
@@ -6386,7 +6524,8 @@ document.addEventListener('click', (e) => {
       }
 
       case 'reload-for-update':
-        window.location.reload();
+        // v131: 새 워커에 SKIP_WAITING 요청 후 안전하게 새로고침 (타임아웃 방지)
+        reloadForUpdate();
         return;
 
       case 'open-daily-quests':
@@ -7463,6 +7602,99 @@ document.addEventListener('click', (e) => {
         if (app.activeTab !== 'room') renderOverlay();
         return;
 
+      // ===== v131: 계절·테마 숲 스킨 · 필드 미니 소품 · 원목 요리 선반 · 시설 일괄 강화 =====
+      case 'set-village-theme': {
+        audio.chime();
+        const t = applyVillageTheme(btn.dataset.villageTheme || 'forest');
+        showToast(`마을 테마를 '${t.name}'(으)로 바꿨어요. ${t.desc}`);
+        if (app.activeTab === 'album') renderOverlay();
+        return;
+      }
+
+      case 'cycle-village-theme': {
+        audio.pop();
+        const nextId = nextVillageThemeId(app.state.settings && app.state.settings.villageTheme);
+        const t = applyVillageTheme(nextId);
+        showToast(`🍃 마을 테마: '${t.name}' — ${t.desc}`);
+        return;
+      }
+
+      case 'tap-village-prop': {
+        const propId = btn.dataset.prop || '';
+        const res = claimVillageProp(app.state, propId, Date.now());
+        if (!res.ok) {
+          audio.miss();
+          if (res.reason === 'cooldown') showToast(`아직 ${formatPropCooldown(res.remainingMs)} 뒤에 다시 놀 수 있어요.`);
+          return;
+        }
+        audio.chime();
+        const p = res.prop;
+        showToast(`${p.line} 🐾+${res.reward}`);
+        // 마을 고양이들이 소품 근처로 놀러 온다
+        const lured = lureCatsToPoint(VILLAGE_X + p.lure.x, VILLAGE_Y + p.lure.y, { count: 2 });
+        btn.classList.add('is-tapped');
+        setTimeout(() => btn.classList.remove('is-tapped'), 520);
+        updateVillagePropCooldownsDom();
+        saveState(app.state);
+        updateHeaderOnly();
+        logUserActivity('village', `마을 소품 '${p.name}'에서 한숨 돌렸어요 (고양이 ${lured}마리 불러옴 · 🐾+${res.reward})`);
+        return;
+      }
+
+      case 'sell-dish': {
+        const res = sellDishAt(app.state, Number(btn.dataset.dishIdx));
+        if (!res.ok) return;
+        audio.chime();
+        showToast(`🍽️ ${res.name} 판매! 🐾 +${formatNum(res.price)}`);
+        saveState(app.state);
+        updateHeaderOnly();
+        renderDishShelfDom();
+        return;
+      }
+
+      case 'sell-all-dishes': {
+        const res = sellAllDishes(app.state);
+        if (!res.ok) {
+          audio.miss();
+          showToast('선반에 판매할 요리가 없어요.');
+          return;
+        }
+        audio.fanfare();
+        showToast(`🍽️ 요리 ${res.count}접시 모두 판매! 🐾 +${formatNum(res.total)}`);
+        spawnParticle(`🐾+${formatNum(res.total)}`, 50, 78);
+        saveState(app.state);
+        updateHeaderOnly();
+        renderDishShelfDom();
+        return;
+      }
+
+      case 'bulk-upgrade-facilities': {
+        let count = 0, spent = 0;
+        const names = [];
+        for (const fid of FACILITY_IDS) {
+          if (!canUpgradeFacility(app.state, fid).ok) continue;
+          const r = upgradeFacility(app.state, fid);
+          if (r.ok) {
+            count += 1;
+            spent += r.cost;
+            names.push(`${r.def.shortName} Lv.${r.level}`);
+          }
+        }
+        if (!count) {
+          audio.miss();
+          showToast('지금 한 번에 강화할 수 있는 시설이 없어요. (젤리 부족 또는 최고 레벨)');
+          return;
+        }
+        audio.fanfare();
+        app.facilityJustUpgraded = { id: 'bulk', level: count, at: Date.now() };
+        const sres = seasonSyncPoints();
+        saveState(app.state);
+        showToast(`⚒️ 시설 ${count}개 일괄 강화! ${names.join(' · ')} (🐾 ${formatNum(spent)} 사용)${seasonGainSuffix(sres)}`);
+        logUserActivity('facility', `시설 일괄 강화 ${count}개 (${names.join(', ')})`);
+        render();
+        return;
+      }
+
       case 'save-nickname': {
         const input = document.getElementById('nicknameInput');
         const val = sanitizeDisplayName(input?.value || '', VISIT_NICKNAME_MAX_LEN);
@@ -7629,6 +7861,11 @@ setInterval(() => {
 
   updateHeaderOnly();
 
+  // v131: 원목 요리 선반 자동 생산(45초마다 한 접시) · 필드 소품 쿨타임 표시 갱신
+  const autoDish = autoProduceDish(app.state, Date.now());
+  if (autoDish) renderDishShelfDom();
+  updateVillagePropCooldownsDom();
+
   if (app.allPetCooldown > 0) {
     app.allPetCooldown -= 1;
     const petBtn = document.querySelector('[data-action="pet-all"] .act-txt');
@@ -7707,6 +7944,25 @@ function preloadPeriodDayAssets() {
 // 새 버전 첫 실행 시 패치 안내 → (필요하면) 첫 실행 닉네임 안내 → 오늘의 신문 순서로 이어서 표시
 enqueuePatchNoticeIfNeeded();
 enqueueNicknameOnboardingIfNeeded();
+
+// v131: 마을 계절·테마 숲 스킨 복원 (localStorage 우선 · 없으면 세이브 설정) + 요리 선반 초기화
+(function initVillageThemeState() {
+  try {
+    const stored = safeLocalGet(VILLAGE_THEME_STORAGE_KEY);
+    if (isValidVillageTheme(stored)) app.state.settings.villageTheme = stored;
+    else safeLocalSet(VILLAGE_THEME_STORAGE_KEY, normalizeVillageTheme(app.state.settings.villageTheme));
+  } catch { /* ignore */ }
+  document.documentElement.dataset.villageTheme = normalizeVillageTheme(app.state.settings.villageTheme);
+  ensureDishShelf(app.state, Date.now());
+})();
+
+// v131: 창 크기·폰트 로드가 바뀌면 방 창문 유리박스도 다시 계산해 실내 비·눈 침투 0건 유지
+window.addEventListener('resize', () => {
+  requestAnimationFrame(() => { try { confineRoomWeatherFx(worldRoot); } catch { /* ignore */ } });
+});
+try {
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => confineRoomWeatherFx(worldRoot)).catch(() => {});
+} catch { /* ignore */ }
 
 bindWorldCameraGestures();
 bindFurnitureDrag();
@@ -7796,6 +8052,7 @@ document.addEventListener('keydown', (e) => {
   function revealDock(durationMs = 2400) {
     if (document.body.classList.contains('is-playing-arcade')) return; // ← 이 1줄만 추가!
     if (document.body.classList.contains('panel-merge-open')) return; // v130: 가마솥 화면에서는 하단 메뉴탭 숨김
+    if (app.activeTab !== 'room') return; // v131: 오버레이 패널이 열려 있으면 하단 독·요리 선반·퀵 HUD를 띄우지 않는다
     dockEl.classList.add('is-visible');
     document.body.classList.add('dock-visible');
     clearTimeout(hideTimer);

@@ -24,7 +24,7 @@
 //   world/fx/particle 레이어 컨테이너: scale = cam.scale, position = (vw/2 - cam.x*cam.scale, vh/2 - cam.y*cam.scale) → 1:1 일치
 //   패럴랙스 레이어: position = vw/2 - cam.x*cam.scale*k, scale = cam.scale*zoomK (k = 0.12 / 0.25 / 0.45)
 
-import { getWeatherFxState } from './weatherSky.js';
+import { getWeatherFxState, confineRoomWeatherFx } from './weatherSky.js';
 import { ZONES, VILLAGE_X, VILLAGE_Y, TOTAL_WORLD_WIDTH, TOTAL_WORLD_HEIGHT } from './zones.js';
 
 export const PIXI_VENDOR_SRC = './js/vendor/pixi.min.js';
@@ -1312,63 +1312,12 @@ function computeParticleCount() {
 // ===== v119: 실내 역마스크 (셰어하우스 방 박스 DOM rect 를 스크린 공간에서 제외) =====
 // 방 안쪽의 DOM 연출(#roomWeatherFx) 중 비·눈 낙하 레이어(.wfx-rain/.wfx-snow)는
 // 방 전체가 아니라 실제 창문 아이템 박스 안으로만 떨어지도록 잘라 준다(창문 너머 날씨만 보이게).
+// v131: 방 안쪽 DOM 연출(#roomWeatherFx)의 비·눈 낙하 레이어를 창문 유리 안쪽으로 제한한다.
+// 실제 계산·적용은 weatherSky.confineRoomWeatherFx 가 맡는다(Pixi 비활성·폴백에서도 항상 동작).
 function confineRoomWeatherToWindow(roomEl) {
   try {
-    const fx = roomEl.querySelector('#roomWeatherFx');
-    if (!fx) return;
     runtime.clip.domReads += 1;
-    const rr = roomEl.getBoundingClientRect ? roomEl.getBoundingClientRect() : null;
-    if (!rr || rr.width < 8 || rr.height < 8) return;
-    let box = null;
-    const win = roomEl.querySelector('.room-furn-item[data-furn-cat="window"]');
-    let winRect = null;
-    if (win && win.getBoundingClientRect) {
-      // v120: 창문 아이템 슬롯 박스(w46%×h40%)는 그림보다 훨씬 넓어 contain-fit 좌우 여백이 생긴다.
-      // (모바일 390 실측: 슬롯 145.9px vs 그림 83.1px → 좌우 여백만 31px(21%)씩) 실제 창문 그림(room-furn-png)의 사각형을
-      // 기준으로 유리 안쪽(좌·우 커튼, 위 창틀·아래 창턱 안쪽)을 계산해야 눈·비가 커튼 밖으로 새지 않는다.
-      const img = win.querySelector('img.room-furn-png');
-      runtime.clip.domReads += 1;
-      const ir = img && img.getBoundingClientRect ? img.getBoundingClientRect() : null;
-      if (ir && ir.width > 8 && ir.height > 8) winRect = ir;
-      else {
-        runtime.clip.domReads += 1;
-        const wr = win.getBoundingClientRect();
-        if (wr && wr.width > 8 && wr.height > 8) winRect = wr;
-      }
-    }
-    const glass = computeWindowGlassBox(rr, winRect, WINDOW_GLASS_INSET);
-    if (glass) {
-      box = {
-        left: ((glass.x1 - rr.left) / rr.width) * 100,
-        top: ((glass.y1 - rr.top) / rr.height) * 100,
-        width: (glass.width / rr.width) * 100,
-        height: (glass.height / rr.height) * 100,
-        px: glass.height
-      };
-    }
-    const sig = box
-      ? `${box.left.toFixed(1)},${box.top.toFixed(1)},${box.width.toFixed(1)},${box.height.toFixed(1)}`
-      : 'none';
-    if (fx.dataset.winClip === sig) return;
-    fx.dataset.winClip = sig;
-    for (const sel of ['.wfx-rain', '.wfx-snow']) {
-      const layer = fx.querySelector(sel);
-      if (!layer) continue;
-      if (box) {
-        layer.style.left = box.left.toFixed(2) + '%';
-        layer.style.top = box.top.toFixed(2) + '%';
-        layer.style.width = box.width.toFixed(2) + '%';
-        layer.style.height = box.height.toFixed(2) + '%';
-        layer.style.right = 'auto';
-        layer.style.bottom = 'auto';
-        layer.style.overflow = 'hidden';
-        layer.style.setProperty('--fall', Math.round(box.px * 1.25) + 'px');
-      } else {
-        layer.style.left = ''; layer.style.top = ''; layer.style.width = ''; layer.style.height = '';
-        layer.style.right = ''; layer.style.bottom = ''; layer.style.overflow = '';
-        layer.style.removeProperty('--fall');
-      }
-    }
+    return confineRoomWeatherFx(roomEl);
   } catch { /* ignore */ }
 }
 

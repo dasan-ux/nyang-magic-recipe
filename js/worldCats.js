@@ -10,6 +10,7 @@ import { getZoneById, getRoamZoneIds, VILLAGE_X, VILLAGE_Y, TOTAL_WORLD_WIDTH, T
 import { isChristmasEventActive, XMAS_SPOT_OBSTACLE } from './christmas.js';
 import { emitDashSkid, emitDashPuff, emitPawTrail, emitCatEmoteSpark } from './pixiWorld.js';
 import { noteCatEvent } from './catMotion.js';
+import { nicon } from './icons.js';
 
 const WORLD_W = 1800;
 const WORLD_H = 1260;
@@ -563,6 +564,55 @@ export function triggerCatAction(catId, action, now = performance.now()) {
   return startAction(a, action, now);
 }
 
+// v131: 마을 필드 소품(해먹·버스킹 무대·낚시 데크…)으로 고양이들을 불러들인다.
+// 가까운 고양이부터 count 마리까지 소품 주변의 산책 가능한 자리로 걸어오거나 달려온다.
+export function lureCatsToPoint(x, y, opts = {}) {
+  const state = roamState;
+  if (!state || !Number.isFinite(x) || !Number.isFinite(y)) return 0;
+  const count = Math.max(1, Math.min(4, Number(opts.count) || 2));
+  const now = Number.isFinite(opts.now) ? opts.now : performance.now();
+  const maxDist = Number.isFinite(opts.maxDist) ? opts.maxDist : 1600;
+  const list = [];
+  for (const a of actors.values()) {
+    if (a.fixedLane || a.st.chaseRunner || a.st.state === 'chase') continue;
+    const d = Math.hypot(a.st.x - x, a.st.y - y);
+    if (d <= maxDist) list.push({ a, d });
+  }
+  list.sort((p, q) => p.d - q.d);
+  let lured = 0;
+  for (const { a, d } of list) {
+    if (lured >= count) break;
+    const ang = (lured * 2.1) + 0.7;
+    const offR = 34 + lured * 26;
+    const want = snapToWalkable(x + Math.cos(ang) * offR, y + Math.sin(ang) * offR * 0.7, state);
+    const path = planRoamPath(a.st.x, a.st.y, want.x, want.y, state);
+    if (!path || !path.length) continue;
+    if (!path.every(p => Number.isFinite(p.x) && Number.isFinite(p.y))) continue;
+    const st = a.st;
+    st.path = path;
+    st.travelTo = null;
+    st.tx = path[0].x;
+    st.ty = path[0].y;
+    if (Math.abs(path[0].x - st.x) > 0.5) st.facing = path[0].x >= st.x ? 1 : -1;
+    st.chaseRunner = false;
+    st.chaseTargetId = null;
+    st.chaseUntil = 0;
+    const run = d > 380;
+    setPose(a, run ? 'run' : 'walk', opts.emote || '✨', now + Math.max(4500, (d / (run ? RUN_SPEED : WALK_SPEED)) * 1000 + 2600));
+    lured += 1;
+  }
+  return lured;
+}
+
+// v131: 테스트·검증용 — 소품으로 불러들인 고양이 수를 포함한 현재 액터 상태 요약
+export function getLuredCatIds() {
+  const out = [];
+  for (const [id, a] of actors) {
+    if (a.st.path && a.st.path.length && (a.st.state === 'walk' || a.st.state === 'run') && a.st.emote === '✨') out.push(id);
+  }
+  return out;
+}
+
 // v129: 둘 추격전 — 한 마리(runner)가 도망치고 다른 한 마리(chaser)가 뒤쫓는다
 function startChasePair(chaser, runner, now) {
   const state = roamState;
@@ -843,6 +893,8 @@ function stepActor(a, dt, now, period) {
 // DOM
 // ─────────────────────────────────────────────────────────────
 function buildActorInner(catId, dispName, costume) {
+  // v131: 날씨 반응 소품·의상 오버레이 — 비 오면 우산 · 눈 오면 목도리 · 밤이면 은은한 손랜턴 글로우
+  // (표시 여부는 .world-viewport[data-wx-cond/data-wx-mood] CSS가 제어한다)
   return `
     <div class="room-cat-shadow"></div>
     <div class="room-cat-body">
@@ -850,6 +902,9 @@ function buildActorInner(catId, dispName, costume) {
         ${render3DCatActorInner(catId, dispName, costume || 'none')}
       </div>
     </div>
+    <span class="cat-wx-acc cat-wx-umbrella" aria-hidden="true">${nicon('umbrella')}</span>
+    <span class="cat-wx-acc cat-wx-scarf" aria-hidden="true">${nicon('scarf')}</span>
+    <span class="cat-wx-acc cat-wx-lantern" aria-hidden="true">${nicon('lantern')}</span>
     <div class="cat-emote-pop"></div>
   `;
 }

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'nyang-magic-recipe-v130';
+const CACHE_NAME = 'nyang-magic-recipe-v131';
 // v115: UI 리스킨 1차 — 192px WebP 썸네일(assets/thumbs/ 수백 장)은 프리캐시에 넣지 않고 런타임 캐시(cache-first)로만 받아 초기 설치 용량을 유지한다. 구버전 캐시는 activate에서 삭제된다.
 const ASSETS = [
   './',
@@ -13,6 +13,18 @@ const ASSETS = [
   './assets/ui/dock-tent.webp',
   './assets/ui/dock-karaoke.webp',
   './assets/ui/dock-arcade.webp',
+  // v131: 계절·테마 숲 스킨 · 필드 미니 소품 8종 · 요리 선반 모듈 · HUD(망치·문·우산) 아이콘은 icons.js
+  './js/villageTheme.js',
+  './js/villageProps.js',
+  './js/dishShelf.js',
+  './assets/world/props/prop-hammock.webp',
+  './assets/world/props/prop-busking.webp',
+  './assets/world/props/prop-fishing.webp',
+  './assets/world/props/prop-strawberry.webp',
+  './assets/world/props/prop-picnic.webp',
+  './assets/world/props/prop-beanbag.webp',
+  './assets/world/props/prop-carousel.webp',
+  './assets/world/props/prop-footbath.webp',
   './js/app.js',
   './js/visitTracker.js',
   './js/arcadeRanking.js',
@@ -295,15 +307,18 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
-    )
+      Promise.all(keys.filter((k) => k !== CACHE_NAME && k.startsWith('nyang-magic-recipe-')).map((k) => caches.delete(k)))
+    ).then(() => self.clients.claim())
   );
-  self.clients.claim();
+  // v131: 새 워커가 제어권을 가져갔음을 열린 탭에 알린다(페이지는 controllerchange로 안전하게 한 번만 새로고침)
+  self.clients.matchAll({ includeUncontrolled: true, type: 'window' }).then((list) => {
+    list.forEach((client) => { try { client.postMessage({ type: 'SW_ACTIVATED', cache: CACHE_NAME }); } catch (e) { /* ignore */ } });
+  }).catch(() => {});
 });
 
 // 페이지에서 새 워커로 즉시 전환을 요청할 수 있게 함
 self.addEventListener('message', (event) => {
-  if (event.data === 'SKIP_WAITING') self.skipWaiting();
+  if (event.data === 'SKIP_WAITING' || (event.data && event.data.type === 'SKIP_WAITING')) self.skipWaiting();
 });
 
 function isCacheable(res) {
@@ -319,10 +334,9 @@ self.addEventListener('fetch', (event) => {
   if (url.pathname === '/admin' || url.pathname.startsWith('/admin/')) return;
   if (url.pathname.includes('/apps-script/')) return;
 
-  // v97: 이미지·스크립트·스타일 등 정적 파일은 cache-first — 캐시에 있으면 네트워크·재검증 없이
-  // 즉시 반환해 팬 도중 새 요청/깜빡임이 생기지 않는다. 버전이 오르면 activate에서 구 캐시를 지운다.
-  const isStatic = /\.(png|jpg|jpeg|svg|webp|css|js|woff2?)$/i.test(url.pathname);
-  if (isStatic) {
+  // v131: 이미지·폰트는 cache-first (버전이 오르면 activate에서 구 캐시를 지운다)
+  const isMedia = /\.(png|jpg|jpeg|svg|webp|ico|woff2?)$/i.test(url.pathname);
+  if (isMedia) {
     event.respondWith(
       caches.match(event.request).then((cached) => {
         if (cached) return cached;
@@ -338,7 +352,8 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 문서(HTML)는 네트워크 우선, 오프라인일 때만 캐시 폴백
+  // v131: JS·CSS·HTML(문서)는 network-first — 새 배포가 곧바로 반영되고, 오프라인일 때만 캐시로 폴백한다.
+  // (구버전 워커의 cache-first가 오래된 app.js/css를 붙들고 있어 구버전 화면이 고착되던 문제의 재발 방지)
   event.respondWith(
     fetch(event.request)
       .then((res) => {

@@ -16572,3 +16572,527 @@ html.cat-motion-active .state-pounce .has-poses > .pose-run { opacity: 1; z-inde
   .room-cat-actor .cat-3d-torso { transition: none; }
   .room-cat-actor::before { transition: none; }
 }
+
+/* ==========================================================================
+   v131: 버그 5건 마감 + '고양이와 스프' 감성 기능 5종
+   · 서비스워커 캐시 고착은 sw.js/앱 로직에서 해결 (CSS 없음)
+   · 하단 독 항상 표시 · 밤 달 아이콘(로직) · 실내 눈 차단 · 레이스 커튼 수평 고정
+   · 필드 미니 소품 8종 · 하단 원목 요리 선반 · 5종 계절 숲 테마 · 날씨 반응 오버레이 · HUD 퀵 버튼
+   ========================================================================== */
+
+/* ---------- 1) 하단 독립 아이콘 독 — 마을 화면에서는 항상 선명하게 ---------- */
+.bottom-nav.world-dock.auto-hide-nav {
+  opacity: 1 !important;
+  transform: translate(-50%, 0) !important;
+  pointer-events: none;
+}
+/* 오버레이 패널(가마솥·의상실·오락실·기록) · 꾸미기 분할 · 오락실 게임 중에는 숨김 */
+body.overlay-panel-open #bottomNavDock,
+body.room-split-open #bottomNavDock,
+body.is-playing-arcade #bottomNavDock,
+body.panel-merge-open #bottomNavDock { display: none !important; }
+body.overlay-panel-open .village-hud-left,
+body.overlay-panel-open .village-hud-quick,
+body.overlay-panel-open .dish-shelf-layer,
+body.room-split-open .village-hud-left,
+body.room-split-open .village-hud-quick,
+body.room-split-open .dish-shelf-layer,
+body.is-playing-arcade .village-hud-left,
+body.is-playing-arcade .village-hud-quick,
+body.is-playing-arcade .dish-shelf-layer { display: none !important; }
+
+/* ---------- 2) 패치 노트 줄바꿈(호감\도 → 호감도) ---------- */
+.patch-notes-list li,
+.patch-notes-list .pn-txt,
+.patch-migrate-note { word-break: keep-all; overflow-wrap: break-word; }
+
+/* ---------- 3) 실내 비·눈 — 창문 유리 박스가 확인된 경우에만 표시 ---------- */
+.weather-fx-layer:not([data-win-clip-ok="1"]) .wfx-rain,
+.weather-fx-layer:not([data-win-clip-ok="1"]) .wfx-snow { display: none !important; }
+
+/* ---------- 4) 마을 필드 미니 소품 8종 ---------- */
+.village-props-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 11;
+  pointer-events: none;
+}
+.wm-village-prop {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 0;
+  margin: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.16s ease;
+}
+.wm-village-prop:hover { transform: translate(-50%, -53%) scale(1.04); }
+.wm-village-prop:active { transform: translate(-50%, -49%) scale(0.97); }
+.wm-village-prop-img {
+  width: 100%;
+  height: auto;
+  display: block;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-drag: none;
+  filter: drop-shadow(0 6px 6px rgba(50, 32, 16, 0.30));
+  transition: filter 0.2s ease;
+}
+.wm-village-prop.is-cooling .wm-village-prop-img {
+  filter: saturate(0.72) brightness(0.9) drop-shadow(0 4px 5px rgba(50, 32, 16, 0.24));
+}
+.wm-village-prop-label {
+  margin-top: -8px;
+  display: inline-block;
+  padding: 2px 9px 3px;
+  border-radius: 999px;
+  background: rgba(255, 250, 241, 0.94);
+  border: 1.5px solid #C69B72;
+  box-shadow: 0 3px 8px rgba(58, 40, 24, 0.18);
+  color: #5F4334;
+  font-family: 'Jua', 'Noto Sans KR', sans-serif;
+  font-size: 12px;
+  line-height: 1.15;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.wm-village-prop-cd {
+  position: absolute;
+  top: 2%;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 1px 7px 2px;
+  border-radius: 999px;
+  background: rgba(58, 38, 26, 0.86);
+  border: 1px solid rgba(255, 236, 200, 0.45);
+  color: #FFF3DA;
+  font-size: 10.5px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.3;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.wm-village-prop-cd[hidden] { display: none !important; }
+.wm-village-prop.is-tapped { animation: v131PropTap 0.5s ease; }
+@keyframes v131PropTap {
+  0% { transform: translate(-50%, -50%) scale(1); }
+  35% { transform: translate(-50%, -58%) scale(1.12); }
+  100% { transform: translate(-50%, -50%) scale(1); }
+}
+
+/* ---------- 5) 하단 원목 요리 선반(Dish Shelf) ---------- */
+.dish-shelf-layer {
+  position: fixed;
+  left: 50%;
+  bottom: calc(92px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  width: min(640px, calc(100% - 8px));
+  z-index: 50;
+  pointer-events: none;
+}
+.dish-shelf {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  gap: 3px;
+  padding: 7px 6px 4px;
+  pointer-events: auto;
+}
+.dish-shelf-wood {
+  position: absolute;
+  inset: 8px 0 0 0;
+  border-radius: 13px 13px 12px 12px;
+  background:
+    linear-gradient(180deg, rgba(255, 232, 190, 0.50) 0%, rgba(255, 232, 190, 0) 42%),
+    linear-gradient(180deg, #CF9A61 0%, #B77C45 46%, #94603A 100%);
+  border: 2.5px solid #4A2E20;
+  box-shadow: inset 0 2px 0 rgba(255, 232, 190, 0.45), inset 0 -2px 0 rgba(60, 34, 16, 0.35), 0 3px 0 #5e3c22, 0 8px 16px rgba(20, 12, 8, 0.34);
+  z-index: 0;
+}
+.dish-shelf-wood::before {
+  content: '';
+  position: absolute;
+  left: 8px; right: 8px; top: 4px;
+  height: 2px;
+  border-radius: 2px;
+  background: rgba(255, 236, 200, 0.4);
+}
+.dish-shelf-slots {
+  position: relative;
+  z-index: 1;
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: flex-end;
+  gap: 1px;
+}
+.dish-slot {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 1px;
+  padding: 1px 1px 2px;
+  margin: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  font-family: inherit;
+}
+.dish-slot.is-empty { cursor: default; pointer-events: none; }
+.dish-plate {
+  width: clamp(28px, 8.4vw, 42px);
+  aspect-ratio: 1 / 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 58%, rgba(255, 250, 236, 0.96) 0%, rgba(255, 244, 222, 0.86) 58%, rgba(240, 220, 188, 0.6) 100%);
+  border: 1.5px solid rgba(120, 82, 46, 0.55);
+  box-shadow: 0 2px 4px rgba(30, 18, 10, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
+}
+.dish-slot.is-filled:hover .dish-plate { transform: translateY(-3px) scale(1.06); }
+.dish-slot.is-filled:active .dish-plate { transform: translateY(1px) scale(0.96); }
+.dish-plate--empty {
+  background: rgba(255, 245, 226, 0.28);
+  border: 1.5px dashed rgba(255, 236, 200, 0.55);
+  box-shadow: inset 0 1px 2px rgba(40, 22, 10, 0.25);
+}
+.dish-img {
+  width: 86%;
+  height: 86%;
+  object-fit: contain;
+  display: block;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-drag: none;
+  filter: drop-shadow(0 2px 2px rgba(40, 24, 12, 0.3));
+}
+.dish-price {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  max-width: 100%;
+  padding: 0 4px 1px;
+  border-radius: 999px;
+  background: rgba(255, 248, 234, 0.95);
+  border: 1px solid #8A5A32;
+  color: #5A3A1E;
+  font-size: clamp(8.5px, 2.4vw, 10.5px);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+.dish-price .nyang-ico { width: 1em; height: 1em; vertical-align: -0.15em; }
+.dish-price--empty { background: transparent; border-color: transparent; }
+.dish-sell-all {
+  position: relative;
+  z-index: 1;
+  flex: 0 0 auto;
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  min-width: 58px;
+  padding: 4px 8px 4px;
+  margin-left: 2px;
+  border-radius: 12px;
+  border: 2.5px solid #4A2E20;
+  background:
+    linear-gradient(180deg, rgba(255, 248, 220, 0.65) 0%, rgba(255, 248, 220, 0) 46%),
+    linear-gradient(180deg, #FFE08A 0%, #F4BC4D 55%, #DA9A32 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 252, 235, 0.7), 0 3px 0 #6d4a1f, 0 5px 10px rgba(24, 14, 8, 0.32);
+  color: #4A2E20;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.14s ease;
+  font-family: inherit;
+}
+.dish-sell-all:active { transform: translateY(2px) scale(0.97); }
+.dish-sell-all.is-disabled { filter: saturate(0.55) brightness(0.92); opacity: 0.8; cursor: default; }
+.dish-sell-all-ico { display: inline-flex; }
+.dish-sell-all-ico .nyang-ico { width: 15px; height: 15px; }
+.dish-sell-all-txt { display: flex; flex-direction: column; align-items: center; line-height: 1.1; }
+.dish-sell-all-txt strong { font-family: 'Jua', 'Noto Sans KR', sans-serif; font-size: clamp(10px, 2.6vw, 12px); font-weight: 400; letter-spacing: -0.02em; white-space: nowrap; }
+.dish-sell-all-txt small { display: inline-flex; align-items: center; gap: 1px; font-size: clamp(8.5px, 2.2vw, 10px); font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.dish-sell-all-txt small .nyang-ico { width: 1em; height: 1em; vertical-align: -0.12em; }
+
+/* 모바일: 선반을 조금 더 낮게, 슬롯 접시 크기는 clamp가 줄여 준다 */
+@media (max-width: 420px) {
+  .dish-shelf-layer { bottom: calc(86px + env(safe-area-inset-bottom, 0px)); }
+  .dish-shelf { padding: 6px 4px 3px; gap: 2px; }
+  .dish-sell-all { min-width: 50px; padding: 3px 5px; }
+}
+
+/* ---------- 6) 5종 계절·테마 숲 스킨 ---------- */
+.world-viewport .village-bg-img,
+.world-viewport .world-backdrop-img {
+  filter: var(--th-bg-filter, none);
+  transition: filter 0.45s ease;
+}
+.village-theme-fx {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.village-theme-tint {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(180deg, var(--th-tint-top, rgba(0,0,0,0)) 0%, rgba(0,0,0,0) 42%, var(--th-tint-bottom, rgba(0,0,0,0)) 100%);
+}
+.village-theme-particles {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  overflow: hidden;
+  pointer-events: none;
+}
+.vth-particle {
+  position: absolute;
+  display: block;
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+.vth-particle .nyang-ico { width: 17px; height: 17px; display: block; filter: drop-shadow(0 1px 1px rgba(40, 24, 12, 0.25)); }
+.vth-petal { animation: vthFall var(--dur, 7s) linear var(--delay, 0s) infinite; }
+.vth-petal .nyang-ico { width: 15px; height: 15px; }
+.vth-leaf { animation: vthFall var(--dur, 8s) linear var(--delay, 0s) infinite; }
+.vth-leaf .nyang-ico { width: 17px; height: 17px; transform: rotate(-12deg); }
+.vth-firefly {
+  width: calc(5px * var(--sz, 1));
+  height: calc(5px * var(--sz, 1));
+  border-radius: 50%;
+  background: radial-gradient(circle, #FFFBDF 0%, rgba(255, 240, 160, 0.9) 45%, rgba(255, 224, 120, 0) 100%);
+  box-shadow: 0 0 10px 3px rgba(255, 226, 120, 0.55);
+  animation: vthFloat var(--dur, 6s) ease-in-out var(--delay, 0s) infinite;
+}
+.vth-rain {
+  width: 2px;
+  height: 30px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(220, 240, 255, 0) 0%, rgba(206, 232, 252, 0.85) 55%, rgba(220, 240, 255, 0) 100%);
+  animation: vthRain var(--dur, 2.4s) linear var(--delay, 0s) infinite;
+}
+.vth-ghost {
+  width: calc(9px * var(--sz, 1));
+  height: calc(9px * var(--sz, 1));
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 246, 220, 0.95) 0%, rgba(186, 140, 255, 0.75) 50%, rgba(150, 96, 230, 0) 100%);
+  box-shadow: 0 0 12px 4px rgba(180, 130, 255, 0.5);
+  animation: vthFloat var(--dur, 7s) ease-in-out var(--delay, 0s) infinite;
+}
+@keyframes vthFall {
+  0% { transform: translate3d(0, -6vh, 0) rotate(0deg); opacity: 0; }
+  12% { opacity: 0.95; }
+  85% { opacity: 0.85; }
+  100% { transform: translate3d(var(--drift, 30px), 78vh, 0) rotate(220deg); opacity: 0; }
+}
+@keyframes vthFloat {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(0.85); opacity: 0.35; }
+  50% { transform: translate3d(var(--drift, 16px), -16px, 0) scale(1.1); opacity: 0.95; }
+}
+@keyframes vthRain {
+  0% { transform: translate3d(0, -12vh, 0); opacity: 0; }
+  14% { opacity: 0.9; }
+  100% { transform: translate3d(calc(var(--drift, 24px) * -0.6), 86vh, 0); opacity: 0.8; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .vth-particle { animation: none !important; opacity: 0.5; }
+}
+
+/* ---------- 7) 날씨 반응 소품·의상 오버레이 (우산 · 목도리 · 손랜턴 글로우) ---------- */
+.cat-wx-acc {
+  position: absolute;
+  display: none;
+  pointer-events: none;
+  z-index: 6;
+}
+.cat-wx-acc .nyang-ico { display: block; width: 100%; height: 100%; }
+.cat-wx-umbrella {
+  top: -7%;
+  right: 0;
+  width: 46%;
+  height: 46%;
+  transform: rotate(12deg);
+  filter: drop-shadow(0 2px 2px rgba(30, 18, 10, 0.35));
+}
+.cat-wx-scarf {
+  bottom: 13%;
+  left: 30%;
+  width: 32%;
+  height: 32%;
+  filter: drop-shadow(0 1px 1px rgba(30, 18, 10, 0.3));
+}
+.cat-wx-lantern {
+  bottom: 12%;
+  right: 2%;
+  width: 34%;
+  height: 34%;
+  filter: drop-shadow(0 0 7px rgba(255, 214, 120, 0.95)) drop-shadow(0 0 16px rgba(255, 186, 80, 0.7));
+  animation: catLanternGlow 2.6s ease-in-out infinite;
+}
+@keyframes catLanternGlow {
+  0%, 100% { opacity: 0.82; transform: scale(0.96); }
+  50% { opacity: 1; transform: scale(1.05); }
+}
+.world-viewport[data-wx-active="1"][data-wx-cond="rain"] .world-cat-actor .cat-wx-umbrella,
+.world-viewport[data-wx-active="1"][data-wx-cond="storm"] .world-cat-actor .cat-wx-umbrella { display: block; }
+.world-viewport[data-wx-active="1"][data-wx-cond="snow"] .world-cat-actor .cat-wx-scarf { display: block; }
+.world-viewport[data-wx-active="1"][data-wx-mood="night"] .world-cat-actor .cat-wx-lantern { display: block; }
+@media (prefers-reduced-motion: reduce) {
+  .cat-wx-lantern { animation: none; }
+}
+
+/* ---------- 8) HUD 좌측 퀵 보상·선물 배지 ---------- */
+.village-hud-left {
+  position: fixed;
+  left: 8px;
+  top: calc(66px + env(safe-area-inset-top, 0px));
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  pointer-events: none;
+}
+.vhud-btn {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 50%;
+  border: 2.5px solid #4A2E20;
+  background:
+    linear-gradient(180deg, rgba(255, 250, 236, 0.9) 0%, rgba(255, 250, 236, 0) 50%),
+    linear-gradient(180deg, #FFF6E2 0%, #F5DFBB 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.75), 0 3px 0 #8B6548, 0 6px 12px rgba(24, 14, 8, 0.30);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #5F4334;
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.14s ease;
+}
+.vhud-btn:active { transform: translateY(2px) scale(0.96); }
+.vhud-ico { display: inline-flex; }
+.vhud-ico .nyang-ico { width: 23px; height: 23px; }
+.vhud-badge {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #FF9E8B 0%, #EE7664 100%);
+  border: 1.5px solid #4A2E20;
+  color: #FFFBF2;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 15px;
+  text-align: center;
+  box-shadow: 0 1px 0 rgba(60, 30, 18, 0.5);
+}
+.vhud-badge[hidden], .vhud-dot[hidden] { display: none !important; }
+.vhud-dot {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 35%, #FFD27A 0%, #F0862E 70%);
+  border: 2px solid #4A2E20;
+  box-shadow: 0 1px 2px rgba(30, 16, 8, 0.5);
+  animation: wmBounce 1.8s ease-in-out infinite;
+}
+
+/* ---------- 9) HUD 우측 하단 퀵 버튼 그룹 (테마 · 일괄 강화 · 포토카드 카메라 · 방으로) ---------- */
+.village-hud-quick {
+  position: fixed;
+  right: 8px;
+  bottom: calc(158px + env(safe-area-inset-bottom, 0px));
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  pointer-events: none;
+}
+.vhq-btn {
+  width: 46px;
+  min-height: 46px;
+  padding: 3px 2px 2px;
+  border-radius: 16px;
+  border: 2.5px solid #4A2E20;
+  background:
+    linear-gradient(180deg, rgba(255, 250, 236, 0.92) 0%, rgba(255, 250, 236, 0) 52%),
+    linear-gradient(180deg, #FFF6E2 0%, #F3DCB4 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.75), 0 3px 0 #8B6548, 0 6px 12px rgba(24, 14, 8, 0.32);
+  color: #5F4334;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.14s ease;
+  font-family: inherit;
+}
+.vhq-btn:active { transform: translateY(2px) scale(0.96); }
+.vhq-ico { display: inline-flex; }
+.vhq-ico .nyang-ico { width: 23px; height: 23px; }
+.vhq-lbl {
+  font-size: 8.5px;
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+  color: #5A3A1E;
+  white-space: nowrap;
+}
+.vhq-theme { background: linear-gradient(180deg, #FFF9E8 0%, var(--th-accent-soft, #EEF5DC) 100%); }
+.vhq-theme .nyang-ico { filter: drop-shadow(0 1px 0 rgba(255, 255, 255, 0.6)); }
+/* 좁은 화면(모바일): 퀵 버튼 4종을 2×2 그리드로 접어 요리 선반 바로 위에 올린다 — 하우스 퀵바·선반·하단 독과 겹침 0 */
+@media (max-width: 520px) {
+  .village-hud-quick {
+    flex-direction: row;
+    flex-wrap: wrap;
+    width: 94px;
+    justify-content: flex-end;
+    bottom: calc(154px + env(safe-area-inset-bottom, 0px));
+    gap: 6px;
+  }
+  .vhq-btn { width: 44px; min-height: 44px; padding: 2px 1px; border-radius: 14px; }
+  .vhq-ico .nyang-ico { width: 20px; height: 20px; }
+  .vhq-lbl { font-size: 8px; }
+}
+@media (max-width: 390px) {
+  .village-hud-left { top: calc(62px + env(safe-area-inset-top, 0px)); }
+  .village-hud-quick { bottom: calc(150px + env(safe-area-inset-bottom, 0px)); gap: 6px; }
+}
+@media (max-height: 700px) {
+  .village-hud-quick { bottom: calc(146px + env(safe-area-inset-bottom, 0px)); gap: 5px; }
+}

@@ -115,12 +115,12 @@ function allZonesOpen(state, override) {
 // ===== 1) 버전 · 프리캐시 · 낮 자산 등록 =====
 test('v127 버전·프리캐시: APP_VERSION·CACHE_NAME v127 · 패치노트 1줄 · 낮 자산 10종+icons.js 프리캐시 · 중복/누락 0 · mask-image 0 · iOS 불변', async () => {
   const appSrc = await (await fetch('./js/app.js?cb=v127ver')).text();
-  assert.ok(appSrc.includes("const APP_VERSION = 'v130';"), 'APP_VERSION = v127');
+  assert.ok(appSrc.includes("const APP_VERSION = 'v131';"), 'APP_VERSION = v127');
   assert.match(appSrc, /const PATCH_NOTES = \[\s*\{ icon: '[^']+', text: '[^']+' \}\s*\];/, '패치노트 1줄');
-  assert.ok(appSrc.includes('방명록 우편함 부활·가마솥 한 화면 수납'), 'v127 패치노트 문구');
+  assert.ok(appSrc.includes('서비스워커 구버전 캐시 고착 해결'), 'v131 패치노트 문구');
 
   const sw = await (await fetch('./sw.js?cb=v127ver')).text();
-  assert.ok(sw.includes("const CACHE_NAME = 'nyang-magic-recipe-v130';"), 'CACHE_NAME = v127');
+  assert.ok(sw.includes("const CACHE_NAME = 'nyang-magic-recipe-v131';"), 'CACHE_NAME = v127');
   const need = [
     './js/icons.js',
     './assets/zones/zone-lab-day.webp', './assets/zones/zone-camp-day.webp',

@@ -33,6 +33,17 @@ export function getKstHour(now = new Date()) {
   return (now.getUTCHours() + 9) % 24;
 }
 
+// v131: KST 밤(18:00~06:00)의 '맑음(☀)'은 태양이 아니라 달(🌙) 아이콘으로 보여 준다
+export function isKstNightHour(hour) {
+  return hour >= 18 || hour < 6;
+}
+export function resolveWeatherWidgetIcon(iconStr, now = new Date()) {
+  const raw = String(iconStr || '').trim();
+  const isClearSun = raw === 'sun' || raw === '☀' || raw === '☀️' || raw.startsWith('☀');
+  if (isClearSun && isKstNightHour(getKstHour(now))) return '🌙';
+  return raw || '⛅';
+}
+
 // 시간대 무드: 아침 06~10 / 낮 10~17 / 노을 17~19 / 밤 19~06
 export function getKstMood(now = new Date()) {
   const h = getKstHour(now);
@@ -174,6 +185,15 @@ export function syncWeatherFxDom() {
     badge.dataset.fxMood = st.mood;
     badge.dataset.fxCond = st.cond;
   }
+  // v131: 마을 산책 고양이의 날씨 반응 소품·의상 오버레이(우산·목도리·손랜턴)를 여닫는 속성
+  document.querySelectorAll('.world-viewport').forEach((el) => {
+    el.dataset.wxCond = st.active ? st.cond : 'off';
+    el.dataset.wxMood = st.mood;
+    el.dataset.wxActive = st.active ? '1' : '0';
+    el.dataset.wxMode = st.mode;
+  });
+  // v131: 실내 비·눈 낙하 레이어를 항상 창문 유리 안쪽으로 제한한다 (Pixi 비활성·폴백에서도 동작)
+  confineRoomWeatherFx();
 }
 
 // ===== 경량 파티클 (순수 CSS transform 애니메이션 · 고정 시드라 매 렌더 같은 모양) =====
@@ -295,4 +315,88 @@ export function renderRoomWeatherFx() {
 export function renderWorldWeatherFx() {
   const st = getWeatherFxState();
   return `<div class="world-weather-fx ${fxClassNames(st)}" id="worldWeatherFx" data-fx-base="world-weather-fx" data-fx-mode="${st.mode}" data-fx-mood="${st.mood}" data-fx-cond="${st.cond}" data-fx-active="${st.active ? '1' : '0'}" aria-hidden="true">${weatherFxInnerHtml('world')}</div>`;
+}
+
+// ===== v131: 실내 비·눈 침투 차단 — 창문 유리 박스 계산 + 방 안쪽 낙하 레이어 제한 =====
+// v120의 픽셀 실측 비율(창문 아트 유리 안쪽)을 그대로 쓰되, Pixi 클립 루프와 분리해
+// 방이 그려질 때마다·날씨가 바뀔 때마다·창 크기가 바뀔 때마다 항상 실행된다.
+// → WebGL 미지원·context lost·저전력 폴백에서도 방 안에는 눈·비가 0건.
+export const ROOM_GLASS_INSET = Object.freeze({ left: 0.36, right: 0.36, top: 0.17, bottom: 0.20 });
+
+export function computeRoomGlassBox(roomRect, windowRect, inset = ROOM_GLASS_INSET) {
+  if (!roomRect || !windowRect) return null;
+  const rw = Number(roomRect.width) || 0, rh = Number(roomRect.height) || 0;
+  const ww = Number(windowRect.width) || 0, wh = Number(windowRect.height) || 0;
+  if (rw < 8 || rh < 8 || ww < 8 || wh < 8) return null;
+  const ins = inset || ROOM_GLASS_INSET;
+  const x1 = Math.max(roomRect.left, windowRect.left + ww * ins.left);
+  const y1 = Math.max(roomRect.top, windowRect.top + wh * ins.top);
+  const x2 = Math.min(roomRect.left + rw, windowRect.left + ww * (1 - ins.right));
+  const y2 = Math.min(roomRect.top + rh, windowRect.top + wh * (1 - ins.bottom));
+  if (x2 - x1 < 6 || y2 - y1 < 6) return null;
+  return { x1, y1, x2, y2, width: x2 - x1, height: y2 - y1 };
+}
+
+export function confineRoomWeatherFx(root) {
+  if (typeof document === 'undefined') return null;
+  const scope = root && typeof root.querySelectorAll === 'function' ? root : document;
+  const layers = scope.querySelectorAll('#roomWeatherFx, .weather-fx-layer');
+  let result = null;
+  layers.forEach((fx) => {
+    try {
+      const room = fx.closest('.wm-room-wrap') || fx.closest('.anime-room-stage') || fx.parentElement;
+      if (!room || !room.getBoundingClientRect) return;
+      const rr = room.getBoundingClientRect();
+      if (!rr || rr.width < 8 || rr.height < 8) return;
+      let winRect = null;
+      const win = room.querySelector('.room-furn-item[data-furn-cat="window"]');
+      if (win) {
+        const img = win.querySelector('img.room-furn-png');
+        if (img && img.getBoundingClientRect) {
+          const ir = img.getBoundingClientRect();
+          if (ir && ir.width > 8 && ir.height > 8) winRect = ir;
+        }
+        if (!winRect && win.getBoundingClientRect) {
+          const wr = win.getBoundingClientRect();
+          if (wr && wr.width > 8 && wr.height > 8) winRect = wr;
+        }
+      }
+      const glass = computeRoomGlassBox(rr, winRect, ROOM_GLASS_INSET);
+      let box = null;
+      if (glass) {
+        box = {
+          left: ((glass.x1 - rr.left) / rr.width) * 100,
+          top: ((glass.y1 - rr.top) / rr.height) * 100,
+          width: (glass.width / rr.width) * 100,
+          height: (glass.height / rr.height) * 100,
+          px: glass.height
+        };
+      }
+      const sig = box
+        ? `${box.left.toFixed(1)},${box.top.toFixed(1)},${box.width.toFixed(1)},${box.height.toFixed(1)}`
+        : 'none';
+      fx.dataset.winClip = sig;
+      fx.dataset.winClipOk = box ? '1' : '0';
+      for (const sel of ['.wfx-rain', '.wfx-snow']) {
+        const layer = fx.querySelector(sel);
+        if (!layer) continue;
+        if (box) {
+          layer.style.left = box.left.toFixed(2) + '%';
+          layer.style.top = box.top.toFixed(2) + '%';
+          layer.style.width = box.width.toFixed(2) + '%';
+          layer.style.height = box.height.toFixed(2) + '%';
+          layer.style.right = 'auto';
+          layer.style.bottom = 'auto';
+          layer.style.overflow = 'hidden';
+          layer.style.setProperty('--fall', Math.round(box.px * 1.25) + 'px');
+        } else {
+          layer.style.left = ''; layer.style.top = ''; layer.style.width = ''; layer.style.height = '';
+          layer.style.right = ''; layer.style.bottom = ''; layer.style.overflow = '';
+          layer.style.removeProperty('--fall');
+        }
+      }
+      result = { sig, box };
+    } catch { /* 개별 레이어 오류는 무시 */ }
+  });
+  return result;
 }

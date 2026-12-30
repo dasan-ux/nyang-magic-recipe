@@ -2,7 +2,14 @@
 
 import { COSTUMES } from '../catalog.js';
 // v120: 다프레임 걷기 — 어떤 고양이가 4프레임 사이클을 쓰는지는 js/data.js 가 단일 소스다 (v121: 마을 고양이 8종 전원).
-import { CAT_WALK_CYCLES } from '../data.js';
+import { CAT_WALK_CYCLES, CATS } from '../data.js';
+
+// v131: alt 텍스트에 영문 id(kong·cloud·mochi…)가 노출되던 문제 — 한글 고양이 이름으로 통일
+const CAT_KO_NAME = Object.fromEntries(CATS.map(c => [c.id, c.name]));
+const ZONE_MASCOT_KO_NAME = { 'mascot-lab': '퐁실', 'mascot-camp': '탄탄', 'mascot-karaoke': '미니', 'mascot-arcade': '픽셀' };
+export function getCatAltName(catId) {
+  return CAT_KO_NAME[catId] || ZONE_MASCOT_KO_NAME[catId] || '고양이';
+}
 
 const STORY_INK = '#5A3E30';
 
@@ -1100,7 +1107,7 @@ export function renderCatSVG(catId, options = {}) {
   return `
     <div class="anime-cat-avatar ${mood === 'happy' ? 'is-happy' : ''} ${sizeClass}">
       <div class="cat-sprite-frame">
-        <img src="${getCatImgPath(catId)}" alt="${catId}" class="anime-cat-img" draggable="false" />
+        <img src="${getCatImgPath(catId)}" alt="${getCatAltName(catId)}" class="anime-cat-img" draggable="false" />
         ${renderCostumeOverlay(costume, catId)}
       </div>
     </div>

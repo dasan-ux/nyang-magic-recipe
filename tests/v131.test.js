@@ -65,15 +65,15 @@ function intersect(a, b) {
 // ===== 1) 버전 · 서비스워커 · 프리캐시 · 자산 · CSS 불변식 =====
 test('v131 버전·SW·프리캐시: APP_VERSION/CACHE_NAME v131 · network-first·skipWaiting·clients.claim · 새 모듈/소품 8종 프리캐시 · mask-image 0', async () => {
   const appSrc = await (await fetch('./js/app.js?cb=v131ver')).text();
-  assert.ok(appSrc.includes("const APP_VERSION = 'v134';"), 'APP_VERSION = v131');
+  assert.ok(appSrc.includes("const APP_VERSION = 'v135';"), 'APP_VERSION = v131');
   assert.match(appSrc, /const PATCH_NOTES = \[\s*\{ icon: '[^']+', text: '[^']+' \}\s*\];/, '패치노트 1줄');
-  assert.ok(appSrc.includes('HUD를 깔끔하게 다듬었어요'), 'v134 패치노트 문구');
+  assert.ok(appSrc.includes('상단을 뿌옇게 덮던'), 'v135 패치노트 문구');
   for (const needle of ['cleanupOldSwCaches', 'reloadOnceForUpdate', 'controllerchange', 'updateViaCache', 'reloadForUpdate', 'SW_RELOAD_GUARD_KEY']) {
     assert.ok(appSrc.includes(needle), 'app.js SW 자동복구 ' + needle);
   }
 
   const sw = await (await fetch('./sw.js?cb=v131sw')).text();
-  assert.ok(sw.includes("const CACHE_NAME = 'nyang-magic-recipe-v134';"), 'CACHE_NAME = v131');
+  assert.ok(sw.includes("const CACHE_NAME = 'nyang-magic-recipe-v135';"), 'CACHE_NAME = v131');
   for (const needle of ['self.skipWaiting()', 'self.clients.claim()', "event.data.type === 'SKIP_WAITING'", 'isMedia', 'network-first']) {
     assert.ok(sw.includes(needle), 'sw.js ' + needle);
   }
@@ -590,43 +590,50 @@ test('v131 라이브 테마: 퀵 버튼 순환(벚꽃→가을→비→할로윈
 });
 
 // ===== 9) 라이브: HUD 정리 · 일괄 강화 · 날씨 반응 오버레이 =====
-test('v131 라이브 HUD·오버레이: 좌측 보상/선물 배지 · 우측 퀵 버튼 4종(44px+) · 겹침 0 · 일괄 강화 동작 · 날씨 반응 소품', async () => {
+test('v131 라이브 HUD·오버레이: 할 일·선물·테마·일괄강화·포토카드 5버튼 투명 한 줄(v135) · 겹침 0 · 일괄 강화 동작 · 날씨 반응 소품', async () => {
   await closeAnyModal();
   const left = document.getElementById('villageHudLeft');
   const quick = document.getElementById('villageHudQuick');
-  assert.ok(left && quick, 'HUD 좌/우 그룹 존재');
-  // 좌측 배지 2개: 아이콘 렌더 + 배지/점
+  assert.ok(left && quick, 'HUD 두 그룹 존재');
+  const row = document.getElementById('hudQuickRow');
+  assert.ok(row && row.contains(left) && row.contains(quick), 'v135: 5버튼이 헤더 아래 한 줄(#hudQuickRow)로 모임');
+  // 할 일·선물 버튼 2개: 아이콘 렌더 + 배지/점 + 터치 44px+
   const lbtns = [...left.querySelectorAll('.vhud-btn')];
-  assert.equal(lbtns.length, 2, '좌측 퀵 배지 2개');
+  assert.equal(lbtns.length, 2, '할 일·선물 버튼 2개');
   for (const b of lbtns) {
     assert.ok(b.querySelector('.nyang-ico'), '커스텀 아이콘');
     const r = rectOf(b);
     assert.ok(r.w >= 44 && r.h >= 44, '터치 44px+');
     assert.ok(r.l >= 0 && r.t >= 0, '뷰포트 안');
-    assert.equal(r.l < window.innerWidth / 2, true, '좌측 배치');
+    assert.equal(parseFloat(getComputedStyle(b).borderTopWidth), 0, 'v135: 테두리 없는 투명 버튼');
+    assert.equal(getComputedStyle(b).backgroundColor, 'rgba(0, 0, 0, 0)', 'v135: 배경 투명');
   }
   const dailyBadge = document.getElementById('hudDailyBadge');
   assert.ok(dailyBadge, '오늘의 할 일 보상 배지');
-  // 우측 퀵 3종 (v134: 중복 '방으로' 삭제 · 1px 얇은 테두리)
+  // 테마·일괄강화·포토카드 3종 (v135: 5버튼 줄 오른쪽 3칸 · 투명 · 44px+)
   const qbtns = [...quick.querySelectorAll('.vhq-btn')];
   assert.equal(qbtns.length, 3, '퀵 버튼 3종(테마·일괄강화·포토카드)');
   for (const b of qbtns) {
     assert.ok(b.querySelector('.nyang-ico'), '퀵 버튼 커스텀 아이콘');
     const r = rectOf(b);
     assert.ok(r.w >= 44 && r.h >= 44, '퀵 버튼 터치 44px+');
-    assert.ok(r.r <= window.innerWidth + 0.5 && r.b <= window.innerHeight + 0.5 && r.l >= window.innerWidth / 2, '우측 하단 + 뷰포트 안');
-    assert.equal(parseFloat(getComputedStyle(b).borderTopWidth), 1, 'v134: 1px 얇은 테두리');
+    assert.ok(r.r <= window.innerWidth + 0.5 && r.b <= window.innerHeight + 0.5, '뷰포트 안');
+    assert.equal(parseFloat(getComputedStyle(b).borderTopWidth), 0, 'v135: 테두리 없는 투명 버튼');
+    assert.equal(getComputedStyle(b).backgroundColor, 'rgba(0, 0, 0, 0)', 'v135: 배경 투명');
   }
-  // 서로 겹침 0: 좌측 배지 / 우측 퀵 / 하단 독 / 퀵바 (v134: 요리 선반은 마을에서 사라짐)
+  // 한 줄 정렬: 다섯 버튼의 top 이 같다
+  const rowBtns = [...row.querySelectorAll('.vhud-btn, .vhq-btn')];
+  assert.equal(rowBtns.length, 5, '상단 5버튼');
+  const t0 = rectOf(rowBtns[0]).t;
+  for (const b of rowBtns) assert.ok(Math.abs(rectOf(b).t - t0) < 0.6, 'v135: 5버튼 한 줄 정렬');
+  // 서로 겹침 0: 5버튼 줄 / 하단 독 / 퀵바 (v134: 요리 선반은 마을에서 사라짐)
   const rects = {
-    left: rectOf(left), quick: rectOf(quick),
+    row: rectOf(row),
     dock: rectOf(document.getElementById('bottomNavDock')),
     quickbar: rectOf(document.querySelector('.wm-house-quickbar'))
   };
-  assert.equal(intersect(rects.left, rects.quick), 0, '좌측 배지 ↔ 우측 퀵 겹침 0');
-  assert.equal(intersect(rects.quick, rects.dock), 0, '우측 퀵 ↔ 하단 독 겹침 0');
-  assert.equal(intersect(rects.left, rects.dock), 0, '좌측 배지 ↔ 하단 독 겹침 0');
-  if (rects.quickbar.w > 0) assert.equal(intersect(rects.quick, rects.quickbar), 0, '우측 퀵 ↔ 하우스 퀵바(쓰담·수다) 겹침 0');
+  assert.equal(intersect(rects.row, rects.dock), 0, '5버튼 줄 ↔ 하단 독 겹침 0');
+  if (rects.quickbar.w > 0) assert.equal(intersect(rects.row, rects.quickbar), 0, '5버튼 줄 ↔ 하우스 퀵바(쓰담·수다) 겹침 0');
   assert.equal(document.documentElement.scrollWidth - window.innerWidth, 0, '가로 넘침 0');
 
   // 일괄 강화 버튼: 클릭 시 토스트(성공 또는 여유 없음 안내) + 오류 없음

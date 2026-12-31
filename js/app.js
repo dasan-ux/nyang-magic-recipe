@@ -130,7 +130,7 @@ import { ribbonTitle } from './viewChrome.js';
 import { nicon, niconForEmoji, iconText, hasNicon, hasEmojiIconText, iconTextHtml } from './icons.js';
 
 // ===== 앱 버전 · 패치 노트 (새 버전 배포 시 APP_VERSION과 sw.js CACHE_NAME을 함께 올려요) =====
-const APP_VERSION = 'v134';
+const APP_VERSION = 'v135';
 const APP_VERSION_STORAGE_KEY = 'nyang_seen_version';
 const SW_RELOAD_GUARD_KEY = 'nyang_sw_reload_guard_v1';
 const SW_RELOAD_GUARD_MS = 15000;
@@ -140,7 +140,7 @@ const GUESTBOOK_CAT_KEY = 'nyang_guestbook_cat_v1';
 const PHOTO_FRAME_KEY = 'nyang_photo_frame_v1';
 const PHOTO_MEMO_KEY = 'nyang_photo_memo_v1';
 const PATCH_NOTES = [
-  { icon: '🧹', text: 'HUD를 깔끔하게 다듬었어요! 굵은 갈색 테두리를 얇은 1px 따뜻한 선으로 바꾸고, 중복이던 방으로 버튼과 넘치던 긴 테마 이름을 정리했어요. 4초 동안 가만히 있으면 헤더·배너·배지·퀵 버튼·하단 독이 스르륵 사라져 고양이와 마을을 온전히 감상할 수 있고, 화면을 만지면 바로 돌아와요. 하단 요리 선반은 마법의 가마솥 안 요리 선반 탭으로 옮겼어요.' }
+  { icon: '✨', text: '상단을 뿌옇게 덮던 배경 효과를 모든 화면에서 걷어냈어요! 할 일·선물·테마·일괄강화·포토카드 다섯 버튼은 배경 없는 투명 아이콘으로 헤더 바로 아래 한 줄에 나란히 모았고, 상단 날짜·날씨 표시는 줄간격과 여백을 줄여 옆 재화 칩과 높이를 맞췄어요.' }
 ];
 
 const { state: initialState, offlineReward: initialOffline } = loadState();

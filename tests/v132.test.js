@@ -54,12 +54,12 @@ function intersect(a, b) {
 // ===== 1) 버전 · SW · CSS · 소스 불변식 =====
 test('v132 버전·SW·CSS: APP_VERSION/CACHE_NAME v132 · 패치노트 1줄 · 종이 결/빛줄기/밤빛 CSS · mask-image 0 · 무거운 blur 0', async () => {
   const appSrc = await (await fetch('./js/app.js?cb=v132ver')).text();
-  assert.ok(appSrc.includes("const APP_VERSION = 'v134';"), 'APP_VERSION = v132');
+  assert.ok(appSrc.includes("const APP_VERSION = 'v135';"), 'APP_VERSION = v132');
   assert.match(appSrc, /const PATCH_NOTES = \[\s*\{ icon: '[^']+', text: '[^']+' \}\s*\];/, '패치노트 1줄');
-  assert.ok(appSrc.includes('HUD를 깔끔하게 다듬었어요'), 'v134 패치노트 문구');
+  assert.ok(appSrc.includes('상단을 뿌옇게 덮던'), 'v135 패치노트 문구');
 
   const sw = await (await fetch('./sw.js?cb=v132sw')).text();
-  assert.ok(sw.includes("const CACHE_NAME = 'nyang-magic-recipe-v134';"), 'CACHE_NAME = v132');
+  assert.ok(sw.includes("const CACHE_NAME = 'nyang-magic-recipe-v135';"), 'CACHE_NAME = v132');
   const assets = [...sw.matchAll(/'\.\/([^']+)'/g)].map((m) => m[1]).filter((a) => a && !a.endsWith('/'));
   assert.equal(new Set(assets).size, assets.length, '프리캐시 중복 0');
   assert.deepEqual(assets.filter((a) => !fs.existsSync('./' + a)), [], '프리캐시 누락 파일 0');

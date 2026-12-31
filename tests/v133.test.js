@@ -74,12 +74,12 @@ function pxAt(px, x, y) {
 // ===== 1) 버전 · SW · CSS · 에셋 · PWA 메타 불변식 =====
 test('v133 버전·SW·CSS·PWA: APP_VERSION/CACHE_NAME v133 · 종이 결 정적 PNG(normal) · feTurbulence/soft-light 0 · iOS PWA 메타·manifest·아이콘', async () => {
   const appSrc = await (await fetch('./js/app.js?cb=v133ver')).text();
-  assert.ok(appSrc.includes("const APP_VERSION = 'v134';"), 'APP_VERSION = v133');
+  assert.ok(appSrc.includes("const APP_VERSION = 'v135';"), 'APP_VERSION = v133');
   assert.match(appSrc, /const PATCH_NOTES = \[\s*\{ icon: '[^']+', text: '[^']+' \}\s*\];/, '패치노트 1줄');
-  assert.ok(appSrc.includes('HUD를 깔끔하게 다듬었어요'), 'v134 패치노트 문구');
+  assert.ok(appSrc.includes('상단을 뿌옇게 덮던'), 'v135 패치노트 문구');
 
   const sw = await (await fetch('./sw.js?cb=v133sw')).text();
-  assert.ok(sw.includes("const CACHE_NAME = 'nyang-magic-recipe-v134';"), 'CACHE_NAME = v133');
+  assert.ok(sw.includes("const CACHE_NAME = 'nyang-magic-recipe-v135';"), 'CACHE_NAME = v133');
   const assets = [...sw.matchAll(/'\.\/([^']+)'/g)].map((m) => m[1]).filter((a) => a && !a.endsWith('/'));
   assert.equal(new Set(assets).size, assets.length, '프리캐시 중복 0');
   assert.deepEqual(assets.filter((a) => !fs.existsSync('./' + a)), [], '프리캐시 누락 파일 0');
@@ -317,7 +317,7 @@ test('v133 라이브 목도리: state-run 목(좌우 반전 포함)·state-idle�
 });
 
 // ===== 5) 라이브: 상단 이벤트 배너 ↔ 좌측 할 일·선물 배지 겹침 0 =====
-test('v133 라이브 상단 HUD: 모바일(390)에서 이벤트 배너가 좌측 할 일·선물 배지 기둥(60px) 오른쪽에서 시작 · 겹침 0 · safe-top', async () => {
+test('v133 라이브 상단 HUD: 모바일(390) 이벤트 배너가 5버튼 줄 아래 전폭으로 깔리고 겹침 0 · safe-top', async () => {
   await closeAnyModal();
   const probe = document.createElement('div');
   probe.className = 'world-viewport period-afternoon';
@@ -335,33 +335,33 @@ test('v133 라이브 상단 HUD: 모바일(390)에서 이벤트 배너가 좌측
     const chips = probe.querySelector('.wm-top-chips');
     const banner = probe.querySelector('.wm-event-banner');
     const cs = getComputedStyle(chips);
-    assert.equal(Math.round(parseFloat(cs.left)), 60, '배너 트랙 왼쪽 60px (배지 기둥 8~52 + 배지 5 + 여유)');
+    // v135: 좌측 배지 기둥이 사라지고 5버튼이 헤더 아래 한 줄로 모여 — 배너는 그 줄 아래 전폭(6px 여백)
+    assert.equal(Math.round(parseFloat(cs.left)), 6, '배너 트랙 왼쪽 6px (v135: 전폭)');
     assert.equal(Math.round(parseFloat(cs.right)), 6, '오른쪽 여백 6px');
-    assert.ok(Math.abs(parseFloat(cs.width) - 324) <= 2, '남은 폭 324px (' + cs.width + ')');
-    assert.equal(Math.round(parseFloat(cs.top)), 74, 'top 74px (+safe-area-top 0)');
+    assert.ok(Math.abs(parseFloat(cs.width) - 378) <= 2, '남은 폭 378px (' + cs.width + ')');
+    assert.equal(Math.round(parseFloat(cs.top)), 120, 'top 120px = 5버튼 줄(66~114) 아래 (+safe-area-top 0)');
     assert.ok(Math.abs(parseFloat(cs.marginLeft)) < 0.01, 'margin 0 (중앙 정렬 해제)');
     const cr = rectOf(chips), br = rectOf(banner);
-    assert.ok(br.l >= 59 && br.r <= 385, `배너가 화면 안 (${Math.round(br.l)}~${Math.round(br.r)})`);
+    assert.ok(br.l >= 5 && br.r <= 385, `배너가 화면 안 (${Math.round(br.l)}~${Math.round(br.r)})`);
     assert.ok(br.w >= 300, '배너 폭 ≥300 (' + Math.round(br.w) + ')');
-    // 실제 좌측 HUD 배지 기둥과 겹침 0
-    const hudLeft = document.getElementById('villageHudLeft');
-    assert.ok(hudLeft, '#villageHudLeft 존재');
-    const hr = rectOf(hudLeft);
-    assert.equal(intersect(hr, br), 0, '할 일·선물 배지 ↔ 이벤트 배너 겹침 0');
-    assert.equal(intersect(hr, cr), 0, '배지 ↔ 배너 트랙 겹침 0');
-    assert.ok(br.l >= hr.r + 4, `배너 왼쪽 ≥ 배지 오른쪽+4 (${Math.round(br.l)} ≥ ${Math.round(hr.r)}+4)`);
-    // 두 번째(선물) 버튼도 배너와 분리
-    const btns = [...hudLeft.querySelectorAll('.vhud-btn')];
-    assert.ok(btns.length >= 2, '배지 버튼 2개');
-    for (const b of btns) assert.equal(intersect(rectOf(b), br), 0, '배지 버튼 ↔ 배너 겹침 0');
+    // v135: 헤더 아래 5버튼 줄(#hudQuickRow)과 이벤트 배너가 겹치지 않는다
+    const row = document.getElementById('hudQuickRow');
+    assert.ok(row, '#hudQuickRow 존재');
+    const rr = rectOf(row);
+    assert.equal(intersect(rr, br), 0, '5버튼 줄 ↔ 이벤트 배너 겹침 0');
+    assert.ok(br.t >= rr.b + 4, `배너 위 ≥ 5버튼 줄 아래+4 (${Math.round(br.t)} ≥ ${Math.round(rr.b)}+4)`);
+    // 5버튼 모두 배너와 분리
+    const btns = [...row.querySelectorAll('.vhud-btn, .vhq-btn')];
+    assert.equal(btns.length, 5, '상단 5버튼');
+    for (const b of btns) assert.equal(intersect(rectOf(b), br), 0, 'HUD 버튼 ↔ 배너 겹침 0');
     // 배너 내부 텍스트(주제목)가 잘리지 않고 보인다
     const main = banner.querySelector('.wm-eb-main');
     assert.ok(main.getBoundingClientRect().width > 60 && main.getBoundingClientRect().right <= br.r, '배너 주제목 온전히 표시');
-    // Safe Area: CSS 규칙에 env(safe-area-inset-top) 포함
+    // Safe Area: CSS 규칙에 env(safe-area-inset) 포함
     const css = await (await fetch('./css/styles.css?cb=v133hud')).text();
-    assert.ok(css.includes('.wm-top-chips { top: calc(74px + env(safe-area-inset-top, 0px)); }'), '배너 top safe-area');
-    assert.ok(css.includes('.village-hud-left { left: calc(8px + env(safe-area-inset-left, 0px)); }'), '좌측 배지 safe-left');
-    assert.ok(css.includes('.village-hud-quick { right: calc(8px + env(safe-area-inset-right, 0px)); }'), '우측 퀵 safe-right');
+    assert.ok(css.includes('top: calc(120px + env(safe-area-inset-top, 0px)) !important;'), '배너 top safe-area');
+    assert.ok(css.includes('left: calc(6px + env(safe-area-inset-left, 0px)) !important;'), '배너 safe-left');
+    assert.ok(css.includes('right: calc(6px + env(safe-area-inset-right, 0px)) !important;'), '배너 safe-right');
   } finally {
     probe.remove();
   }

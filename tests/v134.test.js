@@ -85,12 +85,12 @@ async function loadImage(url) {
 // ===== 1) 버전 · SW · 정적 불변식 =====
 test('v134 버전·SW: APP_VERSION/CACHE_NAME v134 · 패치노트 1줄 · 프리캐시 무결 · v134 CSS 블록', async () => {
   const appSrc = await (await fetch('./js/app.js?cb=v134ver')).text();
-  assert.ok(appSrc.includes("const APP_VERSION = 'v134';"), 'APP_VERSION = v134');
+  assert.ok(appSrc.includes("const APP_VERSION = 'v135';"), 'APP_VERSION = v134');
   assert.match(appSrc, /const PATCH_NOTES = \[\s*\{ icon: '[^']+', text: '[^']+' \}\s*\];/, '패치노트 1줄');
-  assert.ok(appSrc.includes('HUD를 깔끔하게 다듬었어요'), 'v134 패치노트 문구');
+  assert.ok(appSrc.includes('상단을 뿌옇게 덮던'), 'v135 패치노트 문구');
 
   const sw = await (await fetch('./sw.js?cb=v134sw')).text();
-  assert.ok(sw.includes("const CACHE_NAME = 'nyang-magic-recipe-v134';"), 'CACHE_NAME = v134');
+  assert.ok(sw.includes("const CACHE_NAME = 'nyang-magic-recipe-v135';"), 'CACHE_NAME = v134');
   const assets = [...sw.matchAll(/'\.\/([^']+)'/g)].map((m) => m[1]).filter((a) => a && !a.endsWith('/'));
   assert.equal(new Set(assets).size, assets.length, '프리캐시 중복 0');
   assert.deepEqual(assets.filter((a) => !fs.existsSync('./' + a)), [], '프리캐시 누락 파일 0');
@@ -187,8 +187,6 @@ test('v134 라이브 깔끔 HUD: 1px 얇은 테두리 · 퀵 3종 44px 한 줄 �
     ['.app-header.world-header .curr-pill', 1],
     ['.app-header.world-header .hud-icon-btn', 1],
     ['.app-header.world-header .world-dt-widget', 1],
-    ['.vhud-btn', 1],
-    ['.vhq-btn', 1],
     ['.wm-house-frame', 1],
     ['.wm-floor-tabs .floor-tab', 1],
     ['.wm-qbtn', 1],
@@ -212,42 +210,62 @@ test('v134 라이브 깔끔 HUD: 1px 얇은 테두리 · 퀵 3종 44px 한 줄 �
   assert.equal(parseFloat(getComputedStyle(bannerProbe).borderTopWidth), 1, '이벤트 배너 1px');
   bannerProbe.remove();
 
-  // ---- 우측 퀵 3종: 한 줄 정렬 · 44px · 간격 6px · 독 바로 위 ----
+  // ---- v135: 5버튼은 헤더 바로 아래 한 줄 · 배경/테두리/그림자 없는 투명 아이콘 ----
   assert.equal(document.querySelector('.vhq-door'), null, '중복 방으로 버튼 없음');
   const quick = document.getElementById('villageHudQuick');
+  const leftGroup = document.getElementById('villageHudLeft');
+  const row = document.getElementById('hudQuickRow');
+  assert.ok(row && row.contains(leftGroup) && row.contains(quick), 'v135: 5버튼이 한 줄(#hudQuickRow)로 모임');
   const qbtns = [...quick.querySelectorAll('.vhq-btn')];
   assert.equal(qbtns.length, 3, '퀵 3종');
-  const qRects = qbtns.map(rectOf);
-  for (const r of qRects) {
-    assert.ok(Math.abs(r.w - 44) < 0.6 && Math.abs(r.h - 44) < 0.6, `퀵 44×44 (${Math.round(r.w)}×${Math.round(r.h)})`);
-    assert.ok(Math.abs(r.t - qRects[0].t) < 0.6, '한 줄 정렬 (top 동일)');
-    assert.ok(r.l >= window.innerWidth / 2, '우측 정렬');
-    assert.ok(r.r <= window.innerWidth + 0.5 && r.b <= window.innerHeight + 0.5, '뷰포트 안');
+  const lbtns = [...leftGroup.querySelectorAll('.vhud-btn')];
+  assert.equal(lbtns.length, 2, '할 일·선물 2종');
+  const rowBtns = [...row.querySelectorAll('.vhud-btn, .vhq-btn')];
+  assert.equal(rowBtns.length, 5, '상단 5버튼');
+  const rRects = rowBtns.map(rectOf);
+  const headerR = rectOf(document.querySelector('.app-header.world-header'));
+  for (const r of rRects) {
+    assert.ok(r.w >= 44 && r.h >= 44, `터치 44px+ (${Math.round(r.w)}×${Math.round(r.h)})`);
+    assert.ok(Math.abs(r.t - rRects[0].t) < 0.6, 'v135: 5버튼 한 줄 정렬 (top 동일)');
+    assert.ok(r.t >= headerR.b - 0.5, 'v135: 헤더 아래에 위치 (header bottom ' + headerR.b.toFixed(1) + ', row top ' + r.t.toFixed(1) + ')');
+    assert.ok(r.t - headerR.b <= 12, 'v135: 헤더 바로 아래 (' + (r.t - headerR.b).toFixed(1) + 'px)');
+    assert.ok(r.l >= 0 && r.r <= window.innerWidth + 0.5 && r.b <= window.innerHeight + 0.5, '뷰포트 안');
   }
-  for (let i = 1; i < qRects.length; i++) {
-    const gap = qRects[i].l - qRects[i - 1].r;
-    assert.ok(Math.abs(gap - 6) < 1.2, '퀵 간격 6px (' + gap.toFixed(1) + ')');
+  for (let i = 1; i < rRects.length; i++) {
+    const gap = rRects[i].l - rRects[i - 1].r;
+    assert.ok(gap >= -0.2 && gap <= 4.5, 'v135: 5버튼 간격 0~4px (' + gap.toFixed(1) + ')');
   }
-  assert.ok(Math.abs(qRects[2].r - (window.innerWidth - 8)) < 1.5, '오른쪽 여백 8px');
-  const qr = rectOf(quick);
+  // 중심 정렬 (모바일) — 한 덩어리로 모여 있다
+  const rowR = rectOf(row);
+  if (window.innerWidth < 880) {
+    assert.ok(Math.abs((rowR.l + rowR.r) / 2 - window.innerWidth / 2) < 2, 'v135: 5버튼 줄 가운데 정렬');
+  }
+  // 모든 5버튼: 배경 투명 · 테두리 없음 · 그림자 없음
+  for (const b of rowBtns) {
+    const cs = getComputedStyle(b);
+    assert.equal(cs.backgroundColor, 'rgba(0, 0, 0, 0)', 'v135: 배경 투명 (' + b.className + ')');
+    assert.equal(cs.backgroundImage, 'none', 'v135: 배경 이미지 없음 (' + b.className + ')');
+    assert.equal(parseFloat(cs.borderTopWidth), 0, 'v135: 테두리 없음 (' + b.className + ')');
+    assert.equal(cs.boxShadow, 'none', 'v135: 그림자 없음 (' + b.className + ')');
+    assert.ok(b.querySelector('.nyang-ico'), 'v135: 커스텀 아이콘 (' + b.className + ')');
+    const lbl = b.querySelector('.vhq-lbl, .vhud-lbl');
+    assert.ok(lbl && lbl.textContent.trim().length >= 1, 'v135: 짧은 라벨 (' + b.className + ')');
+  }
+  const qr = rowR;
   const dockR = rectOf(document.getElementById('bottomNavDock'));
   const quickbarR = rectOf(document.querySelector('.wm-house-quickbar'));
+  const houseR = rectOf(document.querySelector('.wm-house-landmark'));
   const beanbag = document.querySelector('.wm-village-prop[data-prop="beanbag"]');
   const beanbagR = beanbag ? rectOf(beanbag) : null;
-  assert.equal(intersect(qr, quickbarR), 0, '우측 퀵 ↔ 쓰담·간식·꾸미기·수다 겹침 0');
-  assert.equal(intersect(qr, dockR), 0, '우측 퀵 ↔ 하단 독 겹침 0');
-  if (beanbagR) assert.equal(intersect(qr, beanbagR), 0, '우측 퀵 ↔ 빈백 소품 겹침 0');
-  assert.ok(dockR.t - qr.b >= 0 && dockR.t - qr.b <= 12, '독 바로 위 (' + (dockR.t - qr.b).toFixed(1) + 'px)');
-
-  // ---- 좌측 배지: 44px 원형 · 같은 x · 8px 간격 ----
-  const lbtns = [...document.querySelectorAll('#villageHudLeft .vhud-btn')];
-  assert.equal(lbtns.length, 2, '좌측 배지 2개');
-  const lRects = lbtns.map(rectOf);
-  for (const r of lRects) {
-    assert.ok(Math.abs(r.w - 44) < 0.6 && Math.abs(r.h - 44) < 0.6, '좌측 배지 44×44');
-    assert.ok(Math.abs(r.l - 8) < 1.2, 'left 8px 정렬');
+  assert.equal(intersect(qr, quickbarR), 0, '5버튼 줄 ↔ 쓰담·간식·꾸미기·수다 겹침 0');
+  assert.equal(intersect(qr, dockR), 0, '5버튼 줄 ↔ 하단 독 겹침 0');
+  assert.equal(intersect(qr, houseR), 0, '5버튼 줄 ↔ 하우스 카드 겹침 0');
+  if (beanbagR) assert.equal(intersect(qr, beanbagR), 0, '5버튼 줄 ↔ 빈백 소품 겹침 0');
+  assert.equal(intersect(qr, headerR), 0, '5버튼 줄 ↔ 헤더 겹침 0');
+  const bannerSlot = document.querySelector('.wm-event-banner-slot');
+  if (bannerSlot && bannerSlot.getBoundingClientRect().height > 0) {
+    assert.equal(intersect(qr, rectOf(bannerSlot)), 0, '5버튼 줄 ↔ 이벤트 배너 겹침 0');
   }
-  assert.ok(Math.abs((lRects[1].t - lRects[0].b) - 8) < 1.2, '좌측 배지 간격 8px');
 
   // ---- 테마 라벨: 짧은 이름(1~3자) + 버튼 안 넘침 0 + 전체 이름은 title/aria ----
   const themeBtn = document.querySelector('.vhq-theme');

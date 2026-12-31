@@ -83,10 +83,10 @@ async function waitFor(fn, timeout = 7000) {
 // ===== 1) 버전 · 프리캐시 · 낮/밤 풍경 이미지 =====
 test('v126 버전·프리캐시: APP_VERSION·CACHE_NAME v126 · 패치노트 1줄 · viewport-day 프리캐시 · viewport-day/dusk 1024×1536 · iOS 불변', async () => {
   const appSrc = await (await fetch('./js/app.js?cb=v126ver')).text();
-  assert.ok(appSrc.includes("const APP_VERSION = 'v134';"), 'APP_VERSION = v127');
-  assert.ok(appSrc.includes('HUD를 깔끔하게 다듬었어요'), 'v134 패치노트 문구');
+  assert.ok(appSrc.includes("const APP_VERSION = 'v135';"), 'APP_VERSION = v127');
+  assert.ok(appSrc.includes('상단을 뿌옇게 덮던'), 'v135 패치노트 문구');
   const sw = await (await fetch('./sw.js?cb=v126ver')).text();
-  assert.ok(sw.includes("const CACHE_NAME = 'nyang-magic-recipe-v134';"), 'CACHE_NAME = v127');
+  assert.ok(sw.includes("const CACHE_NAME = 'nyang-magic-recipe-v135';"), 'CACHE_NAME = v127');
   for (const a of ['./assets/world/viewport-day.webp', './assets/world/viewport-dusk.webp']) {
     assert.ok(sw.includes(`'${a}'`), `${a} 프리캐시`);
   }
@@ -111,13 +111,13 @@ test('v126 버전·프리캐시: APP_VERSION·CACHE_NAME v126 · 패치노트 1�
 // ===== 2) CSS 계약 — 스크림·낮/밤 풍경·반딧불·글로우 =====
 test('v126 CSS: 상단 스크림 전폭(640px 직사각형 제거) · 아침/오후 viewport-day · 노을/밤 viewport-dusk · 낮 반딧불 숨김 · 밤 글로우', async () => {
   const css = await (await fetch('./css/styles.css?cb=v126css2')).text();
-  const scrim = ruleBlocks(css, '.hud-top-scrim').join('\n');
-  assert.ok(/width\s*:\s*100%/.test(scrim), '스크림 width 100%');
-  assert.ok(/left\s*:\s*0/.test(scrim) && /right\s*:\s*0/.test(scrim), '스크림 left/right 0 (전폭)');
-  assert.ok(/max-width\s*:\s*none/.test(scrim), '스크림 max-width none');
-  assert.equal(scrim.includes('translateX(-50%)'), false, '스크림 중앙 정렬 translateX 제거');
-  assert.equal(/min\(640px/.test(scrim), false, '640px 직사각형 제거');
-  assert.ok(scrim.includes('rgba(44, 30, 28, 0.42)'), '스크림 소프트 그라데이션');
+  const scrimRules = ruleBlocks(css, '.hud-top-scrim');
+  assert.ok(scrimRules.length >= 2, '스크림 규칙 존재');
+  const scrim = scrimRules[scrimRules.length - 1];
+  // v135: 상단 뿌연 스크림 전면 제거 — 마지막 규칙이 display none · background none
+  assert.ok(/display\s*:\s*none/.test(scrim), 'v135: 스크림 display none');
+  assert.ok(/background\s*:\s*none/.test(scrim), 'v135: 스크림 background none');
+  assert.equal(scrim.includes('rgba(44, 30, 28, 0.42)'), false, 'v135: 어두운 그라데이션 제거');
 
   const dayRule = ruleBlocks(css, '.world-viewport, .world-viewport.period-morning, .world-viewport.period-afternoon').join('\n');
   assert.ok(dayRule.includes('viewport-day.webp'), '아침/오후 = viewport-day.webp');
@@ -220,10 +220,10 @@ test('v126 라이브 월드: data-period와 배경 일치(낮=viewport-day·밤=
     const fly = document.querySelector('.wa-firefly');
     assert.equal(getComputedStyle(fly).animationName, 'waFireflyFloat', '밤 반딧불 반짝임');
   }
-  const scrim = document.querySelector('.hud-top-scrim');
-  const sr = scrim.getBoundingClientRect();
-  assert.ok(Math.abs(sr.width - window.innerWidth) <= 1, `스크림 전폭 (${sr.width}/${window.innerWidth})`);
-  assert.equal(getComputedStyle(scrim).transform, 'none', '스크림 translateX 없음');
+  // v135: 상단 뿌연 스크림 전면 제거 (요소 없음 + 모바일 크림 페이드 ::before 없음)
+  assert.equal(document.querySelector('.hud-top-scrim'), null, 'v135: .hud-top-scrim 요소 제거');
+  const mainBefore = getComputedStyle(document.querySelector('.main-content.world-main'), '::before');
+  assert.equal(mainBefore.content, 'none', 'v135: 모바일 크림 페이드 ::before 제거');
   const glow = document.querySelector('.village-night-glow');
   assert.ok(glow && glow.children.length === 8, '랜턴 글로우 8개');
   assert.ok(document.querySelector('.house-window-glow'), '창문 글로우');

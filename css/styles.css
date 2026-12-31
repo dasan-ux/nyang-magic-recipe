@@ -17725,3 +17725,245 @@ body.hud-idle .wm-house-landmark .wm-house-quickbar * {
 #overlayRoot.panel-is-merge .merge-grid {
   max-width: min(100%, calc(100dvh - 506px));
 }
+
+/* ==========================================================================
+   v135: 상단 뿌연 스크림 제거 · 투명 5버튼 한 줄 · 날짜/날씨 높이 통일
+   - (1) 상단을 뿌옇게 덮던 배경 효과 전면 제거:
+         .hud-top-scrim(어두운 그라데이션) + 모바일 .main-content.world-main::before(크림 156px 페이드)
+         → 모든 화면·모든 폭·활성/유휴 상태에서 안 보인다
+   - (2) 할 일·선물·테마·일괄강화·포토카드 5버튼 → 배경·테두리·그림자 없는 투명 아이콘 버튼으로
+         헤더 바로 아래 한 줄(.hud-quick-row)에 모아 정렬 (모바일 360~430 · PC 1440)
+         · 아이콘·라벨은 하단 독처럼 따뜻한 어두운 텍스트섀도/헤일로로 숲 배경 위에서도 또렷
+         · 이벤트 배너(.wm-top-chips)는 5버튼 줄 아래(모바일·좁은 폭) / 줄 옆(넓은 PC ≥880px)
+   - (3) 상단 날짜·날씨 위젯 높이를 옆 재화 캡슐(.curr-pill)과 정확히 같게(±2px)
+         — 줄간격·간격·세로 패딩을 줄여 두 줄이 캡슐 안에 나란히 들어간다
+   ========================================================================== */
+
+/* ---------- 1) 상단 뿌연 배경 스크림 전면 제거 (모든 화면 · 모든 폭) ---------- */
+.hud-top-scrim {
+  display: none !important;
+  background: none !important;
+  height: 0 !important;
+  opacity: 0 !important;
+  visibility: hidden !important;
+}
+.main-content.world-main::before,
+.main-content.world-main::after {
+  content: none !important;
+  display: none !important;
+  background: none !important;
+}
+
+/* ---------- 2) 헤더 바로 아래 5버튼 한 줄 — 투명 배경 없는 아이콘 버튼 ---------- */
+.app-header.world-header {
+  overflow: visible;
+}
+.hud-quick-row {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 50;
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  width: max-content;
+  max-width: calc(100vw - 8px);
+  padding: 0;
+  margin: 0;
+  pointer-events: none;
+  transition: opacity 0.45s ease !important;
+}
+.hud-quick-row .village-hud-left,
+.hud-quick-row .village-hud-quick {
+  position: static !important;
+  left: auto !important;
+  right: auto !important;
+  top: auto !important;
+  bottom: auto !important;
+  display: flex !important;
+  flex-direction: row !important;
+  flex-wrap: nowrap !important;
+  align-items: center;
+  justify-content: center;
+  width: auto !important;
+  height: auto !important;
+  min-width: 0 !important;
+  gap: 2px !important;
+  margin: 0 !important;
+  opacity: 1;
+  pointer-events: none;
+  transform: none !important;
+}
+.hud-quick-row .vhud-btn,
+.hud-quick-row .vhq-btn,
+.hud-quick-row .vhq-btn.vhq-theme {
+  position: relative !important;
+  width: 46px !important;
+  min-width: 46px !important;
+  height: 48px !important;
+  min-height: 48px !important;
+  padding: 2px 1px 1px !important;
+  border: none !important;
+  border-radius: 12px !important;
+  background: transparent !important;
+  background-image: none !important;
+  box-shadow: none !important;
+  overflow: visible !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 0 !important;
+  color: #FFFDF8 !important;
+  pointer-events: auto;
+  cursor: pointer;
+}
+.hud-quick-row .vhud-btn:active,
+.hud-quick-row .vhq-btn:active {
+  transform: translateY(1px) scale(0.94) !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+.hud-quick-row .vhud-ico,
+.hud-quick-row .vhq-ico {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+}
+.hud-quick-row .vhud-ico .nyang-ico,
+.hud-quick-row .vhq-ico .nyang-ico {
+  width: 26px !important;
+  height: 26px !important;
+  filter: drop-shadow(0 1.5px 2px rgba(24, 14, 8, 0.60)) drop-shadow(0 0 2px rgba(255, 248, 232, 0.55)) !important;
+}
+.hud-quick-row .vhud-lbl,
+.hud-quick-row .vhq-lbl {
+  display: block;
+  max-width: 100%;
+  padding: 0 1px;
+  font-size: 9px !important;
+  font-weight: 800 !important;
+  line-height: 1.05 !important;
+  letter-spacing: -0.03em;
+  color: #FFFDF8 !important;
+  text-shadow: 0 1px 0 rgba(40, 22, 10, 0.95), 0 0 3px rgba(24, 12, 6, 0.95), 0 0 7px rgba(24, 12, 6, 0.7) !important;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: center;
+}
+.hud-quick-row .vhud-badge {
+  position: absolute !important;
+  top: 1px !important;
+  right: 1px !important;
+  min-width: 16px !important;
+  height: 16px !important;
+  padding: 0 4px !important;
+  border-radius: 999px !important;
+  font-size: 9.5px !important;
+  line-height: 13px !important;
+  border: 1px solid rgba(110, 82, 58, 0.45) !important;
+  box-shadow: 0 1px 3px rgba(60, 30, 18, 0.35) !important;
+}
+.hud-quick-row .vhud-dot {
+  position: absolute !important;
+  top: 3px !important;
+  right: 4px !important;
+  width: 11px !important;
+  height: 11px !important;
+  border: 1px solid rgba(110, 82, 58, 0.45) !important;
+  box-shadow: 0 1px 2px rgba(30, 16, 8, 0.4) !important;
+}
+
+/* 유휴 제니 모드 · 오버레이 패널 상태도 5버튼 줄 전체에 그대로 적용 */
+body.hud-idle .hud-quick-row { opacity: 0 !important; }
+body.hud-idle .hud-quick-row * { pointer-events: none !important; }
+body.overlay-panel-open .hud-quick-row,
+body.room-split-open .hud-quick-row,
+body.is-playing-arcade .hud-quick-row { display: none !important; }
+
+/* 이벤트 배너: 기본은 5버튼 줄 바로 아래(5버튼 줄 66~114 → 배너 120~) */
+.wm-top-chips {
+  top: calc(120px + env(safe-area-inset-top, 0px)) !important;
+}
+@media (max-width: 520px) {
+  .wm-top-chips {
+    left: calc(6px + env(safe-area-inset-left, 0px)) !important;
+    right: calc(6px + env(safe-area-inset-right, 0px)) !important;
+    width: auto !important;
+    margin: 0 !important;
+  }
+}
+/* 넓은 PC(≥880px): 5버튼 줄을 이벤트 배너 오른쪽 옆에 나란히 — 배너는 원래 자리(74px) 그대로 */
+@media (min-width: 880px) {
+  .hud-quick-row {
+    left: calc(50% + 198px);
+    top: calc(100% + 12px);
+    transform: none;
+  }
+  .wm-top-chips {
+    top: calc(74px + env(safe-area-inset-top, 0px)) !important;
+  }
+}
+
+/* ---------- 3) 상단 날짜·날씨 위젯: 옆 재화 캡슐과 렌더 높이 일치(±2px) ---------- */
+:root { --v135-hud-pill-h: 34px; }
+@media (max-width: 520px) { :root { --v135-hud-pill-h: 30px; } }
+@media (max-width: 380px) { :root { --v135-hud-pill-h: 28px; } }
+
+.app-header.world-header .world-dt-widget {
+  height: var(--v135-hud-pill-h) !important;
+  min-height: 0 !important;
+  padding: 0 7px !important;
+  gap: 0 !important;
+  justify-content: center !important;
+  align-items: stretch !important;
+  line-height: 1 !important;
+  box-sizing: border-box !important;
+  overflow: hidden;
+}
+.app-header.world-header .world-dt-widget .dtw-date-row,
+.app-header.world-header .world-dt-widget .dtw-weather {
+  height: auto !important;
+  min-height: 0 !important;
+  line-height: 1.02 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  align-items: center !important;
+}
+.app-header.world-header .world-dt-widget .dtw-date {
+  font-size: 10.5px !important;
+  line-height: 1.02 !important;
+}
+.app-header.world-header .world-dt-widget .dtw-weather {
+  font-size: 9.5px !important;
+  line-height: 1.02 !important;
+  gap: 3px !important;
+}
+.app-header.world-header .world-dt-widget .dtw-loc {
+  font-size: 9.5px !important;
+  line-height: 1.02 !important;
+  max-width: 48px !important;
+}
+.app-header.world-header .world-dt-widget .dtw-wicon .nyang-ico {
+  width: 12px !important;
+  height: 12px !important;
+  vertical-align: middle !important;
+}
+@media (max-width: 520px) {
+  .app-header.world-header .world-dt-widget { padding: 0 6px !important; }
+  .app-header.world-header .world-dt-widget .dtw-date { font-size: 10px !important; }
+  .app-header.world-header .world-dt-widget .dtw-weather { font-size: 9px !important; gap: 2px !important; }
+  .app-header.world-header .world-dt-widget .dtw-loc { font-size: 9px !important; max-width: 44px !important; }
+  .app-header.world-header .world-dt-widget .dtw-wicon .nyang-ico { width: 11px !important; height: 11px !important; }
+}
+@media (max-width: 380px) {
+  .app-header.world-header .world-dt-widget .dtw-date { font-size: 9.5px !important; }
+  .app-header.world-header .world-dt-widget .dtw-loc { max-width: 38px !important; }
+}

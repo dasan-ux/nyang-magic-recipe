@@ -18077,3 +18077,23 @@ body.perf-eco .world-viewport .village-night-glow { filter: none !important; }
 /* ---------- 설정: 그래픽 품질 토글 (기존 time-pills 스타일 재사용 + 설명 여백) ---------- */
 .gfx-quality-setting-col strong small { font-size: 10.5px; font-weight: 600; color: #8D6A52; margin-left: 4px; }
 .gfx-quality-setting-col .gfx-quality-desc { margin-top: 6px; }
+
+/* ==========================================================================
+   v138: 상단 빠른 메뉴 정리 — 중복 '할 일' 삭제(4버튼) · 모달/기능 창 위 겹침 제거
+   - (1) #hudQuickRow 의 '할 일' 버튼 삭제 → 선물·테마·일괄강화·포토카드 4버튼이 가운데 정렬
+         (v135 의 flex 가운데 정렬·2px 간격·46px 버튼 규격을 그대로 쓴다)
+   - (2) #hudQuickRow 가 모달(#modalRoot z120)·기능 시트(#overlayRoot z46) 위로 떠서 제목 줄과 겹치던 버그:
+         · z-index 를 50 → 42 로 내린다 (하단 스크림 43 · 드로어 44 · 기능 시트 46 · 모달 120 아래)
+         · #hudQuickRow 는 헤더(z130)의 자식이라 헤더 스태킹 컨텍스트를 따라가므로, 모달·기능 시트가
+           열려 있는 동안(body.ui-perf-paused — v137 syncWorldPerfPause 가 #modalRoot/#overlayRoot 를 보고 토글)
+           완전히 숨긴다. 닫히면 즉시 원래대로 돌아온다.
+         · 마을(방 탭)에서는 지금처럼 투명 4버튼 줄이 그대로 보이고 클릭된다.
+   - (3) 고양이 날씨 반응 소품(우산·목도리·손랜턴) 자동 오버레이는 worldCats.js WEATHER_CAT_PROPS_ENABLED=false 로
+         기본 OFF — .cat-wx-acc 요소 자체가 렌더링되지 않는다(CSS 규칙은 다시 켤 때를 위해 그대로 둔다).
+   ========================================================================== */
+.hud-quick-row {
+  z-index: 42;
+}
+body.ui-perf-paused .hud-quick-row {
+  display: none !important;
+}

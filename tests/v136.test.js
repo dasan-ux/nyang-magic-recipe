@@ -104,12 +104,12 @@ function backgroundWeatherState(cond) {
 // ===== 1) 버전 · SW · CSS 레이어 계약 =====
 test('v136 버전·SW·CSS: APP_VERSION/CACHE_NAME v136 · 프리캐시 무결 · 날씨 < 스크림43 < 드로어44 < 기능시트46 < 모달120 < 헤더130 < 토스트140 토큰', async () => {
   const appSrc = await (await fetch('./js/app.js?cb=v136ver')).text();
-  assert.ok(appSrc.includes("const APP_VERSION = 'v137';"), 'APP_VERSION = v137');
+  assert.ok(appSrc.includes("const APP_VERSION = 'v138';"), 'APP_VERSION = v137');
   assert.match(appSrc, /const PATCH_NOTES = \[\s*\{ icon: '[^']+', text: '[^']+' \}\s*\];/, '패치노트 1줄');
-  assert.ok(appSrc.includes('화면 전환이 느려지던 무거운 연출을 전부 가볍게 다듬었어요'), 'v137 패치노트 문구');
+  assert.ok(appSrc.includes('상단 메뉴를 깔끔하게 정리했어요'), 'v138 패치노트 문구');
 
   const sw = await (await fetch('./sw.js?cb=v137sw')).text();
-  assert.ok(sw.includes("const CACHE_NAME = 'nyang-magic-recipe-v137';"), 'CACHE_NAME = v137');
+  assert.ok(sw.includes("const CACHE_NAME = 'nyang-magic-recipe-v138';"), 'CACHE_NAME = v137');
   const assets = [...sw.matchAll(/'\.\/([^']+)'/g)].map((m) => m[1]).filter((a) => a && !a.endsWith('/'));
   assert.equal(new Set(assets).size, assets.length, '프리캐시 중복 0');
   assert.deepEqual(assets.filter((a) => !fs.existsSync('./' + a)), [], '프리캐시 누락 파일 0');

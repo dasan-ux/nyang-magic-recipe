@@ -65,15 +65,15 @@ function intersect(a, b) {
 // ===== 1) 버전 · 서비스워커 · 프리캐시 · 자산 · CSS 불변식 =====
 test('v131 버전·SW·프리캐시: APP_VERSION/CACHE_NAME v131 · network-first·skipWaiting·clients.claim · 새 모듈/소품 8종 프리캐시 · mask-image 0', async () => {
   const appSrc = await (await fetch('./js/app.js?cb=v131ver')).text();
-  assert.ok(appSrc.includes("const APP_VERSION = 'v137';"), 'APP_VERSION = v131');
+  assert.ok(appSrc.includes("const APP_VERSION = 'v138';"), 'APP_VERSION = v131');
   assert.match(appSrc, /const PATCH_NOTES = \[\s*\{ icon: '[^']+', text: '[^']+' \}\s*\];/, '패치노트 1줄');
-  assert.ok(appSrc.includes('화면 전환이 느려지던 무거운 연출을 전부 가볍게 다듬었어요'), 'v137 패치노트 문구');
+  assert.ok(appSrc.includes('상단 메뉴를 깔끔하게 정리했어요'), 'v138 패치노트 문구');
   for (const needle of ['cleanupOldSwCaches', 'reloadOnceForUpdate', 'controllerchange', 'updateViaCache', 'reloadForUpdate', 'SW_RELOAD_GUARD_KEY']) {
     assert.ok(appSrc.includes(needle), 'app.js SW 자동복구 ' + needle);
   }
 
   const sw = await (await fetch('./sw.js?cb=v131sw')).text();
-  assert.ok(sw.includes("const CACHE_NAME = 'nyang-magic-recipe-v137';"), 'CACHE_NAME = v131');
+  assert.ok(sw.includes("const CACHE_NAME = 'nyang-magic-recipe-v138';"), 'CACHE_NAME = v131');
   for (const needle of ['self.skipWaiting()', 'self.clients.claim()', "event.data.type === 'SKIP_WAITING'", 'isMedia', 'network-first']) {
     assert.ok(sw.includes(needle), 'sw.js ' + needle);
   }
@@ -597,9 +597,10 @@ test('v131 라이브 HUD·오버레이: 할 일·선물·테마·일괄강화·�
   assert.ok(left && quick, 'HUD 두 그룹 존재');
   const row = document.getElementById('hudQuickRow');
   assert.ok(row && row.contains(left) && row.contains(quick), 'v135: 5버튼이 헤더 아래 한 줄(#hudQuickRow)로 모임');
-  // 할 일·선물 버튼 2개: 아이콘 렌더 + 배지/점 + 터치 44px+
+  // v138: 중복 '할 일' 삭제 → 선물 1개 (할 일·배지는 최상단 헤더 클립보드 버튼이 맡는다)
   const lbtns = [...left.querySelectorAll('.vhud-btn')];
-  assert.equal(lbtns.length, 2, '할 일·선물 버튼 2개');
+  assert.equal(lbtns.length, 1, 'v138: 선물 버튼 1개');
+  assert.equal(left.querySelector('[data-action="open-daily-quests"]'), null, 'v138: 퀵 줄에 할 일 버튼 없음');
   for (const b of lbtns) {
     assert.ok(b.querySelector('.nyang-ico'), '커스텀 아이콘');
     const r = rectOf(b);
@@ -608,8 +609,10 @@ test('v131 라이브 HUD·오버레이: 할 일·선물·테마·일괄강화·�
     assert.equal(parseFloat(getComputedStyle(b).borderTopWidth), 0, 'v135: 테두리 없는 투명 버튼');
     assert.equal(getComputedStyle(b).backgroundColor, 'rgba(0, 0, 0, 0)', 'v135: 배경 투명');
   }
-  const dailyBadge = document.getElementById('hudDailyBadge');
-  assert.ok(dailyBadge, '오늘의 할 일 보상 배지');
+  // v138: 할 일 배지·알림 카운트는 최상단 헤더 버튼에 그대로 유지
+  assert.equal(document.getElementById('hudDailyBadge'), null, 'v138: 퀵 줄 할 일 배지 삭제');
+  assert.ok(document.getElementById('headerQuestBadge'), 'v138: 최상단 헤더 할 일 배지 유지');
+  assert.ok(document.querySelector('.app-header .hud-icon-btn[data-action="open-daily-quests"]'), 'v138: 최상단 헤더 할 일 버튼 유지');
   // 테마·일괄강화·포토카드 3종 (v135: 5버튼 줄 오른쪽 3칸 · 투명 · 44px+)
   const qbtns = [...quick.querySelectorAll('.vhq-btn')];
   assert.equal(qbtns.length, 3, '퀵 버튼 3종(테마·일괄강화·포토카드)');
@@ -623,7 +626,7 @@ test('v131 라이브 HUD·오버레이: 할 일·선물·테마·일괄강화·�
   }
   // 한 줄 정렬: 다섯 버튼의 top 이 같다
   const rowBtns = [...row.querySelectorAll('.vhud-btn, .vhq-btn')];
-  assert.equal(rowBtns.length, 5, '상단 5버튼');
+  assert.equal(rowBtns.length, 4, 'v138: 상단 4버튼');
   const t0 = rectOf(rowBtns[0]).t;
   for (const b of rowBtns) assert.ok(Math.abs(rectOf(b).t - t0) < 0.6, 'v135: 5버튼 한 줄 정렬');
   // 서로 겹침 0: 5버튼 줄 / 하단 독 / 퀵바 (v134: 요리 선반은 마을에서 사라짐)
@@ -651,20 +654,15 @@ test('v131 라이브 HUD·오버레이: 할 일·선물·테마·일괄강화·�
   // v134: 중복 '방으로' 퀵 버튼 제거 — 왼쪽 위 집(브랜드) 아이콘이 이미 방으로 이동
   assert.equal(document.querySelector('.vhq-door'), null, '중복 방으로 버튼 없음');
 
-  // 날씨 반응 오버레이 — 각 산책 고양이에 우산·목도리·손랜턴 요소 존재 & 현재 날씨(밤 눈)에 맞게 표시
+  // v138: 날씨 반응 소품(우산·목도리·손랜턴) 자동 오버레이 OFF — 밤·눈 조건에서도 고양이 본연 모습만
   const vw = document.getElementById('worldViewport');
   const cats = [...document.querySelectorAll('.world-cat-actor')];
   assert.ok(cats.length >= 1, '산책 고양이 존재');
   for (const c of cats) {
-    assert.ok(c.querySelector('.cat-wx-umbrella') && c.querySelector('.cat-wx-scarf') && c.querySelector('.cat-wx-lantern'), '날씨 반응 소품 3종');
+    assert.equal(c.querySelector('.cat-wx-umbrella, .cat-wx-scarf, .cat-wx-lantern, .cat-wx-acc'), null, 'v138: 날씨 소품 DOM 0 (밤·눈에도 표시 안 함)');
   }
-  assert.equal(vw.dataset.wxActive, '1', '날씨 연출 활성');
-  const cond = vw.dataset.wxCond, mood = vw.dataset.wxMood;
-  const firstCat = cats[0];
-  if (cond === 'rain') assert.equal(getComputedStyle(firstCat.querySelector('.cat-wx-umbrella')).display, 'block', '비 → 우산');
-  if (cond === 'snow') assert.equal(getComputedStyle(firstCat.querySelector('.cat-wx-scarf')).display, 'block', '눈 → 목도리');
-  if (mood === 'night') assert.equal(getComputedStyle(firstCat.querySelector('.cat-wx-lantern')).display, 'block', '밤 → 손랜턴');
-  if (cond !== 'rain') assert.equal(getComputedStyle(firstCat.querySelector('.cat-wx-umbrella')).display, 'none', '비 아닐 때 우산 숨김');
-  if (cond !== 'snow') assert.equal(getComputedStyle(firstCat.querySelector('.cat-wx-scarf')).display, 'none', '눈 아닐 때 목도리 숨김');
-  if (mood !== 'night') assert.equal(getComputedStyle(firstCat.querySelector('.cat-wx-lantern')).display, 'none', '낮엔 랜턴 숨김');
+  assert.equal(vw.dataset.wxActive, '1', '날씨 연출 자체는 활성');
+  assert.equal(document.querySelectorAll('.cat-wx-acc').length, 0, 'v138: .cat-wx-acc 요소 0개');
+  const wcMod = await import('/js/worldCats.js');
+  assert.equal(wcMod.WEATHER_CAT_PROPS_ENABLED, false, 'v138: WEATHER_CAT_PROPS_ENABLED = false (기본 OFF)');
 });

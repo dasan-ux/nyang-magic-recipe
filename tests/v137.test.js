@@ -84,9 +84,9 @@ async function closeModal() {
 // ===== 1) 버전 · SW · 프리캐시 · CSS 계약 (정적) =====
 test('v137 버전·SW·프리캐시·CSS: APP_VERSION/CACHE_NAME v137 · perfQuality 프리캐시 · 모달/시트 blur 0 · 쾌적 규칙 · v136 레이어 계약 유지', async () => {
   const appSrc = await (await fetch('./js/app.js?cb=v137ver')).text();
-  assert.ok(appSrc.includes("const APP_VERSION = 'v137';"), 'APP_VERSION = v137');
+  assert.ok(appSrc.includes("const APP_VERSION = 'v138';"), 'APP_VERSION = v137');
   assert.match(appSrc, /const PATCH_NOTES = \[\s*\{ icon: '[^']+', text: '[^']+' \}\s*\];/, '패치노트 1줄');
-  assert.ok(appSrc.includes('화면 전환이 느려지던 무거운 연출을 전부 가볍게 다듬었어요'), 'v137 패치노트 문구');
+  assert.ok(appSrc.includes('상단 메뉴를 깔끔하게 정리했어요'), 'v138 패치노트 문구');
   assert.ok(appSrc.includes('setPixiUiPaused'), 'app.js → setPixiUiPaused 연결');
   assert.ok(appSrc.includes('syncWorldPerfPause'), 'app.js 모달/시트 열림 감지');
   assert.ok(appSrc.includes("case 'set-gfx-quality'"), '그래픽 품질 토글 액션');
@@ -104,7 +104,7 @@ test('v137 버전·SW·프리캐시·CSS: APP_VERSION/CACHE_NAME v137 · perfQua
   assert.ok(wmSrc.includes('getVillageThemeParticles(themeDef.id, 6)'), '테마 입자 12 → 6개');
 
   const sw = await (await fetch('./sw.js?cb=v137sw')).text();
-  assert.ok(sw.includes("const CACHE_NAME = 'nyang-magic-recipe-v137';"), 'CACHE_NAME = v137');
+  assert.ok(sw.includes("const CACHE_NAME = 'nyang-magic-recipe-v138';"), 'CACHE_NAME = v137');
   const assets = [...sw.matchAll(/\.\/([^']+)'/g)].map((m) => m[1]).filter((a) => a && !a.endsWith('/'));
   assert.equal(new Set(assets).size, assets.length, '프리캐시 중복 0');
   assert.ok(assets.includes('js/perfQuality.js'), 'perfQuality.js 프리캐시 포함');

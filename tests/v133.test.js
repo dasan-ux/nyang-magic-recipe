@@ -74,12 +74,12 @@ function pxAt(px, x, y) {
 // ===== 1) 버전 · SW · CSS · 에셋 · PWA 메타 불변식 =====
 test('v133 버전·SW·CSS·PWA: APP_VERSION/CACHE_NAME v133 · 종이 결 정적 PNG(normal) · feTurbulence/soft-light 0 · iOS PWA 메타·manifest·아이콘', async () => {
   const appSrc = await (await fetch('./js/app.js?cb=v133ver')).text();
-  assert.ok(appSrc.includes("const APP_VERSION = 'v137';"), 'APP_VERSION = v133');
+  assert.ok(appSrc.includes("const APP_VERSION = 'v138';"), 'APP_VERSION = v133');
   assert.match(appSrc, /const PATCH_NOTES = \[\s*\{ icon: '[^']+', text: '[^']+' \}\s*\];/, '패치노트 1줄');
-  assert.ok(appSrc.includes('화면 전환이 느려지던 무거운 연출을 전부 가볍게 다듬었어요'), 'v137 패치노트 문구');
+  assert.ok(appSrc.includes('상단 메뉴를 깔끔하게 정리했어요'), 'v138 패치노트 문구');
 
   const sw = await (await fetch('./sw.js?cb=v133sw')).text();
-  assert.ok(sw.includes("const CACHE_NAME = 'nyang-magic-recipe-v137';"), 'CACHE_NAME = v133');
+  assert.ok(sw.includes("const CACHE_NAME = 'nyang-magic-recipe-v138';"), 'CACHE_NAME = v133');
   const assets = [...sw.matchAll(/'\.\/([^']+)'/g)].map((m) => m[1]).filter((a) => a && !a.endsWith('/'));
   assert.equal(new Set(assets).size, assets.length, '프리캐시 중복 0');
   assert.deepEqual(assets.filter((a) => !fs.existsSync('./' + a)), [], '프리캐시 누락 파일 0');
@@ -295,21 +295,14 @@ test('v133 라이브 목도리: state-run 목(좌우 반전 포함)·state-idle�
     await waitFor(() => document.getElementById('worldViewport')?.dataset.wxCond === 'snow', 5000);
     await waitFor(() => document.querySelectorAll('.world-cat-actor').length > 0, 5000);
     await new Promise((r) => setTimeout(r, 350));
-    const cats = [...document.querySelectorAll('.world-cat-actor')].filter((c) => c.querySelector('.cat-wx-scarf'));
-    assert.ok(cats.length >= 1, '마을 고양이 존재 (' + cats.length + ')');
-    for (const c of cats) {
-      const sc = c.querySelector('.cat-wx-scarf');
-      const cs = getComputedStyle(sc);
-      assert.equal(cs.display, 'block', (c.dataset.worldCat || 'cat') + ' snow → 목도리 표시');
-      const ab = c.getBoundingClientRect();
-      const sb = sc.getBoundingClientRect();
-      if (ab.width < 20) continue;
-      const relTop = (sb.top - ab.top) / ab.height;
-      assert.ok(relTop > 0.05 && relTop < 0.55, `${c.dataset.worldCat} 목도리 top 이 몸통 위쪽 (${relTop.toFixed(2)})`);
-      // 가로 중심은 몸통 안쪽(0.25~0.75)
-      const relCx = (sb.left + sb.width / 2 - ab.left) / ab.width;
-      assert.ok(relCx > 0.2 && relCx < 0.8, `${c.dataset.worldCat} 목도리 중심 x 몸통 안 (${relCx.toFixed(2)})`);
+    // v138: 목도리 오버레이 기본 OFF — snow 미리보기에서도 실제 마을 고양이에는 목도리 DOM 이 없다
+    //  (위 CSS 앵커 프로브는 나중에 다시 켤 때를 위해 그대로 검증한다)
+    const allCats = [...document.querySelectorAll('.world-cat-actor')];
+    assert.ok(allCats.length >= 1, '마을 고양이 존재 (' + allCats.length + ')');
+    for (const c of allCats) {
+      assert.equal(c.querySelector('.cat-wx-scarf, .cat-wx-umbrella, .cat-wx-lantern, .cat-wx-acc'), null, (c.dataset.worldCat || 'cat') + ' v138: snow 에도 목도리 오버레이 없음');
     }
+    assert.equal(document.querySelectorAll('.cat-wx-scarf').length, 0, 'v138: 마을 목도리 요소 0개');
   } finally {
     let s = ws.getWeatherFxState(); let n = 0;
     while (s.mode !== 'auto' && n++ < 14) { ws.cycleWeatherPreview(); s = ws.getWeatherFxState(); }
@@ -352,7 +345,7 @@ test('v133 라이브 상단 HUD: 모바일(390) 이벤트 배너가 5버튼 줄 
     assert.ok(br.t >= rr.b + 4, `배너 위 ≥ 5버튼 줄 아래+4 (${Math.round(br.t)} ≥ ${Math.round(rr.b)}+4)`);
     // 5버튼 모두 배너와 분리
     const btns = [...row.querySelectorAll('.vhud-btn, .vhq-btn')];
-    assert.equal(btns.length, 5, '상단 5버튼');
+    assert.equal(btns.length, 4, 'v138: 상단 4버튼');
     for (const b of btns) assert.equal(intersect(rectOf(b), br), 0, 'HUD 버튼 ↔ 배너 겹침 0');
     // 배너 내부 텍스트(주제목)가 잘리지 않고 보인다
     const main = banner.querySelector('.wm-eb-main');

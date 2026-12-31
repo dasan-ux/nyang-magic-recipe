@@ -85,12 +85,12 @@ async function loadImage(url) {
 // ===== 1) 버전 · SW · 정적 불변식 =====
 test('v134 버전·SW: APP_VERSION/CACHE_NAME v134 · 패치노트 1줄 · 프리캐시 무결 · v134 CSS 블록', async () => {
   const appSrc = await (await fetch('./js/app.js?cb=v134ver')).text();
-  assert.ok(appSrc.includes("const APP_VERSION = 'v137';"), 'APP_VERSION = v134');
+  assert.ok(appSrc.includes("const APP_VERSION = 'v138';"), 'APP_VERSION = v134');
   assert.match(appSrc, /const PATCH_NOTES = \[\s*\{ icon: '[^']+', text: '[^']+' \}\s*\];/, '패치노트 1줄');
-  assert.ok(appSrc.includes('화면 전환이 느려지던 무거운 연출을 전부 가볍게 다듬었어요'), 'v137 패치노트 문구');
+  assert.ok(appSrc.includes('상단 메뉴를 깔끔하게 정리했어요'), 'v138 패치노트 문구');
 
   const sw = await (await fetch('./sw.js?cb=v134sw')).text();
-  assert.ok(sw.includes("const CACHE_NAME = 'nyang-magic-recipe-v137';"), 'CACHE_NAME = v134');
+  assert.ok(sw.includes("const CACHE_NAME = 'nyang-magic-recipe-v138';"), 'CACHE_NAME = v134');
   const assets = [...sw.matchAll(/'\.\/([^']+)'/g)].map((m) => m[1]).filter((a) => a && !a.endsWith('/'));
   assert.equal(new Set(assets).size, assets.length, '프리캐시 중복 0');
   assert.deepEqual(assets.filter((a) => !fs.existsSync('./' + a)), [], '프리캐시 누락 파일 0');
@@ -219,9 +219,9 @@ test('v134 라이브 깔끔 HUD: 1px 얇은 테두리 · 퀵 3종 44px 한 줄 �
   const qbtns = [...quick.querySelectorAll('.vhq-btn')];
   assert.equal(qbtns.length, 3, '퀵 3종');
   const lbtns = [...leftGroup.querySelectorAll('.vhud-btn')];
-  assert.equal(lbtns.length, 2, '할 일·선물 2종');
+  assert.equal(lbtns.length, 1, 'v138: 선물 1종 (할 일 버튼 삭제)');
   const rowBtns = [...row.querySelectorAll('.vhud-btn, .vhq-btn')];
-  assert.equal(rowBtns.length, 5, '상단 5버튼');
+  assert.equal(rowBtns.length, 4, 'v138: 상단 4버튼');
   const rRects = rowBtns.map(rectOf);
   const headerR = rectOf(document.querySelector('.app-header.world-header'));
   for (const r of rRects) {

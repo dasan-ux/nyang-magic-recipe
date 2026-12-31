@@ -79,16 +79,12 @@
         </div>
       </div>
 
-      <!-- v135: 상단 5버튼(할 일·선물·테마·일괄강화·포토카드)을 헤더 바로 아래 한 줄로 모은 투명 아이콘 바
-           — 헤더(position:fixed)의 자식이라 어떤 화면 폭·safe-area에서도 헤더 바로 밑에 붙는다 -->
+      <!-- v135: 상단 버튼(선물·테마·일괄강화·포토카드)을 헤더 바로 아래 한 줄로 모은 투명 아이콘 바
+           — 헤더(position:fixed)의 자식이라 어떤 화면 폭·safe-area에서도 헤더 바로 밑에 붙는다
+           v138: 최상단 헤더의 할 일(클립보드) 버튼과 중복이던 '할 일' 버튼 삭제 → 4버튼(선물·테마·일괄강화·포토카드) -->
       <div class="hud-quick-row" id="hudQuickRow" role="group" aria-label="빠른 메뉴">
-        <!-- v131: 할 일·선물 보상 배지 (v135: 투명 아이콘 + 짧은 라벨) -->
+        <!-- v131: 선물 보상 배지 (v135: 투명 아이콘 + 짧은 라벨 · v138: 할 일 버튼 삭제) -->
         <div class="village-hud-left" id="villageHudLeft" aria-label="빠른 보상">
-          <button type="button" class="vhud-btn" data-action="open-daily-quests" title="오늘의 할 일 — 받을 보상" aria-label="오늘의 할 일 보상 열기">
-            <span class="vhud-ico" data-nicon="clipboard"></span>
-            <span class="vhud-lbl">할 일</span>
-            <span class="vhud-badge" id="hudDailyBadge" hidden>0</span>
-          </button>
           <button type="button" class="vhud-btn" data-action="open-weather-guide" title="오늘의 날씨 보너스 · 날씨 손님 선물" aria-label="날씨 보너스와 날씨 손님 선물 열기">
             <span class="vhud-ico" data-nicon="gift"></span>
             <span class="vhud-lbl">선물</span>

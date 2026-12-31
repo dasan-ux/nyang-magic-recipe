@@ -17,6 +17,12 @@ const WORLD_H = 1260;
 const BASE_CAT_W = 104;      // 마을 캔버스 기준 고양이 프레임 폭(px)
 // v129: 경쾌한 템포 — 걷기 58 · 달리기 174 · 줌미즈 250 · 추격 240 px/s (장애물 회피 100% 유지)
 export const CAT_SPEEDS = Object.freeze({ walk: 58, run: 174, zoomie: 250, chase: 240 });
+
+// v138: 고양이 날씨 반응 소품(우산·목도리·손랜턴) 자동 오버레이 — 사용자 확정 "🙈 아예 끄기 (깔끔한 고양이 본연 모습)"
+//  · false 이면 buildActorInner 가 .cat-wx-acc 요소 자체를 만들지 않는다(비·눈·밤에도 소품 0).
+//  · 다시 켜고 싶으면 이 상수만 true 로 바꾸면 된다 (CSS 규칙은 v131/v133 그대로 남아 있음).
+export const WEATHER_CAT_PROPS_ENABLED = false;
+export const WEATHER_CAT_PROPS = Object.freeze(['umbrella', 'scarf', 'lantern']);
 const WALK_SPEED = CAT_SPEEDS.walk;
 const RUN_SPEED = CAT_SPEEDS.run;
 const ZOOMIE_SPEED = CAT_SPEEDS.zoomie;
@@ -895,16 +901,20 @@ function stepActor(a, dt, now, period) {
 function buildActorInner(catId, dispName, costume) {
   // v131: 날씨 반응 소품·의상 오버레이 — 비 오면 우산 · 눈 오면 목도리 · 밤이면 은은한 손랜턴 글로우
   // (표시 여부는 .world-viewport[data-wx-cond/data-wx-mood] CSS가 제어한다)
+  // v138: WEATHER_CAT_PROPS_ENABLED=false 이면 소품 3종을 아예 렌더링하지 않는다 — 고양이 본연 모습만
+  const wxProps = WEATHER_CAT_PROPS_ENABLED
+    ? `
+    <span class="cat-wx-acc cat-wx-umbrella" aria-hidden="true">${nicon('umbrella')}</span>
+    <span class="cat-wx-acc cat-wx-scarf" aria-hidden="true">${nicon('scarf')}</span>
+    <span class="cat-wx-acc cat-wx-lantern" aria-hidden="true">${nicon('lantern')}</span>`
+    : '';
   return `
     <div class="room-cat-shadow"></div>
     <div class="room-cat-body">
       <div class="room-cat-flip">
         ${render3DCatActorInner(catId, dispName, costume || 'none')}
       </div>
-    </div>
-    <span class="cat-wx-acc cat-wx-umbrella" aria-hidden="true">${nicon('umbrella')}</span>
-    <span class="cat-wx-acc cat-wx-scarf" aria-hidden="true">${nicon('scarf')}</span>
-    <span class="cat-wx-acc cat-wx-lantern" aria-hidden="true">${nicon('lantern')}</span>
+    </div>${wxProps}
     <div class="cat-emote-pop"></div>
   `;
 }

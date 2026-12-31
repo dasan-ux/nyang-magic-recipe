@@ -132,7 +132,7 @@ import { ribbonTitle } from './viewChrome.js';
 import { nicon, niconForEmoji, iconText, hasNicon, hasEmojiIconText, iconTextHtml } from './icons.js';
 
 // ===== 앱 버전 · 패치 노트 (새 버전 배포 시 APP_VERSION과 sw.js CACHE_NAME을 함께 올려요) =====
-const APP_VERSION = 'v137';
+const APP_VERSION = 'v138';
 const APP_VERSION_STORAGE_KEY = 'nyang_seen_version';
 const SW_RELOAD_GUARD_KEY = 'nyang_sw_reload_guard_v1';
 const SW_RELOAD_GUARD_MS = 15000;
@@ -142,7 +142,7 @@ const GUESTBOOK_CAT_KEY = 'nyang_guestbook_cat_v1';
 const PHOTO_FRAME_KEY = 'nyang_photo_frame_v1';
 const PHOTO_MEMO_KEY = 'nyang_photo_memo_v1';
 const PATCH_NOTES = [
-  { icon: '⚡', text: '화면 전환이 느려지던 무거운 연출을 전부 가볍게 다듬었어요! 기능 창·모달이 열려 있는 동안엔 배경 마을이 잠시 멈추고(닫으면 바로 이어져요), 흐림(blur) 배경 필터를 걷어냈어요. 눈·비·반딧불 같은 파티클은 절반으로 줄이되 크기를 살짝 키워 포근한 느낌은 그대로! 설정의 [그래픽 품질]에서 고화질 ↔ 쾌적 모드(종이 결·발광·해상도 1)를 언제든 바꿀 수 있어요.' }
+  { icon: '🧹', text: '상단 메뉴를 깔끔하게 정리했어요! 맨 위 클립보드(할 일) 버튼과 겹치던 바로 아래 "할 일" 버튼을 지워 선물·테마·일괄강화·포토카드 4버튼만 한 줄에 남겼고, 시설 강화·마법의 가마솥 같은 기능 창을 열면 이 버튼 줄이 창 제목 위에 겹쳐 보이던 문제를 고쳤어요. 또 고양이들이 돌아다닐 때 자동으로 붙던 목도리·손랜턴 같은 날씨 소품을 꺼서 고양이 본연의 모습으로 깔끔하게 보여요.' }
 ];
 
 const { state: initialState, offlineReward: initialOffline } = loadState();

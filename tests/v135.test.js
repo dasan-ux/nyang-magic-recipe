@@ -68,12 +68,12 @@ function textSpillsOut(btn) {
 // ===== 1) 버전 · SW · CSS 불변식 =====
 test('v135 버전·SW: APP_VERSION/CACHE_NAME v135 · 패치노트 1줄 · 프리캐시 무결 · v135 CSS 블록', async () => {
   const appSrc = await (await fetch('./js/app.js?cb=v135ver')).text();
-  assert.ok(appSrc.includes("const APP_VERSION = 'v137';"), 'APP_VERSION = v135');
+  assert.ok(appSrc.includes("const APP_VERSION = 'v138';"), 'APP_VERSION = v135');
   assert.match(appSrc, /const PATCH_NOTES = \[\s*\{ icon: '[^']+', text: '[^']+' \}\s*\];/, '패치노트 1줄');
-  assert.ok(appSrc.includes('화면 전환이 느려지던 무거운 연출을 전부 가볍게 다듬었어요'), 'v137 패치노트 문구');
+  assert.ok(appSrc.includes('상단 메뉴를 깔끔하게 정리했어요'), 'v138 패치노트 문구');
 
   const sw = await (await fetch('./sw.js?cb=v135sw')).text();
-  assert.ok(sw.includes("const CACHE_NAME = 'nyang-magic-recipe-v137';"), 'CACHE_NAME = v135');
+  assert.ok(sw.includes("const CACHE_NAME = 'nyang-magic-recipe-v138';"), 'CACHE_NAME = v135');
   const assets = [...sw.matchAll(/'\.\/([^']+)'/g)].map((m) => m[1]).filter((a) => a && !a.endsWith('/'));
   assert.equal(new Set(assets).size, assets.length, '프리캐시 중복 0');
   assert.deepEqual(assets.filter((a) => !fs.existsSync('./' + a)), [], '프리캐시 누락 파일 0');
@@ -120,14 +120,18 @@ test('v135 index.html: 상단 스크림 요소 삭제 · 5버튼이 헤더 안 #
   assert.ok(headerHtml.includes('id="villageHudLeft"') && headerHtml.includes('id="villageHudQuick"'), '두 그룹 모두 헤더 안');
   const rowBlock = headerHtml.slice(headerHtml.indexOf('id="hudQuickRow"'));
   const btns = [...rowBlock.matchAll(/class="(vh(?:u)?d?-btn[^"]*|vhq-btn[^"]*)"/g)].map((m) => m[1]);
-  assert.equal(btns.length, 5, '5버튼 (할 일·선물·테마·일괄강화·포토카드)');
-  assert.deepEqual(btns, ['vhud-btn', 'vhud-btn', 'vhq-btn vhq-theme', 'vhq-btn vhq-upgrade', 'vhq-btn vhq-photo'], '5버튼 순서');
-  assert.ok(rowBlock.includes('<span class="vhud-lbl">할 일</span>'), '할 일 라벨');
+  // v138: 중복 '할 일' 버튼 삭제 → 4버튼 (선물·테마·일괄강화·포토카드)
+  assert.equal(btns.length, 4, '4버튼 (선물·테마·일괄강화·포토카드)');
+  assert.deepEqual(btns, ['vhud-btn', 'vhq-btn vhq-theme', 'vhq-btn vhq-upgrade', 'vhq-btn vhq-photo'], '4버튼 순서');
+  assert.equal(rowBlock.includes('>할 일<'), false, 'v138: 중복 할 일 버튼 삭제');
+  assert.equal(rowBlock.includes('hudDailyBadge'), false, 'v138: 중복 할 일 배지 삭제');
   assert.ok(rowBlock.includes('<span class="vhud-lbl">선물</span>'), '선물 라벨');
   assert.ok(rowBlock.includes('<span class="vhq-lbl" id="vhqThemeLbl">기본</span>'), '테마 라벨');
-  for (const act of ['open-daily-quests', 'open-weather-guide', 'cycle-village-theme', 'bulk-upgrade-facilities', 'open-photo-card']) {
+  for (const act of ['open-weather-guide', 'cycle-village-theme', 'bulk-upgrade-facilities', 'open-photo-card']) {
     assert.ok(rowBlock.includes(`data-action="${act}"`), 'data-action ' + act);
   }
+  assert.equal(rowBlock.includes('data-action="open-daily-quests"'), false, 'v138: 할 일 data-action 은 최상단 헤더 버튼에만');
+  assert.ok(html.includes('class="hud-icon-btn" data-action="open-daily-quests"'), 'v138: 최상단 헤더 할 일 버튼 유지');
   assert.ok(html.includes('class="hud-bottom-scrim"'), '하단 스크림은 유지');
   // v133/v134 불변식
   assert.equal(html.includes('vhq-door'), false, '중복 방으로 없음');
@@ -155,7 +159,7 @@ test('v135 라이브: 상단 뿌연 스크림 0 · 5버튼 투명/테두리0/그
   const row = document.getElementById('hudQuickRow');
   assert.ok(row && header.contains(row), '5버튼 줄은 헤더 안');
   const btns = [...row.querySelectorAll('.vhud-btn, .vhq-btn')];
-  assert.equal(btns.length, 5, '상단 5버튼');
+  assert.equal(btns.length, 4, 'v138: 상단 4버튼');
   const headerR = rectOf(header);
   const rowR = rectOf(row);
   const rects = btns.map(rectOf);
@@ -270,7 +274,7 @@ test('v135 라이브 PC(1440×900): 5버튼 투명 한 줄 헤더 아래(배너 
     const row = d.querySelector('#hudQuickRow');
     const rowR = R(row);
     const btns = [...row.querySelectorAll('.vhud-btn, .vhq-btn')];
-    assert.equal(btns.length, 5, 'PC 5버튼');
+    assert.equal(btns.length, 4, 'PC 4버튼');
     const rects = btns.map(R);
     for (let i = 0; i < btns.length; i++) {
       const b = btns[i], r = rects[i], cs = w.getComputedStyle(b);

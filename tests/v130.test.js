@@ -58,12 +58,12 @@ function setScrollAndCheck(el, top) {
 // ===== 1) 버전 · 프리캐시 · 자산 · 소스 불변식 =====
 test('v130 버전·프리캐시·자산: APP_VERSION·CACHE_NAME v130 · 패치노트 · 투명 독립 아이콘 5종 프리캐시/실파일 · mask-image 0', async () => {
   const appSrc = await (await fetch('./js/app.js?cb=v130ver')).text();
-  assert.ok(appSrc.includes("const APP_VERSION = 'v135';"), 'APP_VERSION = v130');
+  assert.ok(appSrc.includes("const APP_VERSION = 'v136';"), 'APP_VERSION = v130');
   assert.match(appSrc, /const PATCH_NOTES = \[\s*\{ icon: '[^']+', text: '[^']+' \}\s*\];/, '패치노트 1줄');
-  assert.ok(appSrc.includes('상단을 뿌옇게 덮던'), 'v135 패치노트 문구');
+  assert.ok(appSrc.includes('기능 창(마법의 가마솥·의상실·오락실·기록 게시판)을 열면'), 'v136 패치노트 문구');
 
   const sw = await (await fetch('./sw.js?cb=v130ver')).text();
-  assert.ok(sw.includes("const CACHE_NAME = 'nyang-magic-recipe-v135';"), 'CACHE_NAME = v130');
+  assert.ok(sw.includes("const CACHE_NAME = 'nyang-magic-recipe-v136';"), 'CACHE_NAME = v130');
   const assets = [...sw.matchAll(/'\.\/([^']+)'/g)].map((m) => m[1]).filter((a) => a && !a.endsWith('/'));
   assert.equal(new Set(assets).size, assets.length, '프리캐시 중복 0');
   const missing = assets.filter((a) => !fs.existsSync('./' + a));

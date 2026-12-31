@@ -74,12 +74,12 @@ function pxAt(px, x, y) {
 // ===== 1) 버전 · SW · CSS · 에셋 · PWA 메타 불변식 =====
 test('v133 버전·SW·CSS·PWA: APP_VERSION/CACHE_NAME v133 · 종이 결 정적 PNG(normal) · feTurbulence/soft-light 0 · iOS PWA 메타·manifest·아이콘', async () => {
   const appSrc = await (await fetch('./js/app.js?cb=v133ver')).text();
-  assert.ok(appSrc.includes("const APP_VERSION = 'v135';"), 'APP_VERSION = v133');
+  assert.ok(appSrc.includes("const APP_VERSION = 'v136';"), 'APP_VERSION = v133');
   assert.match(appSrc, /const PATCH_NOTES = \[\s*\{ icon: '[^']+', text: '[^']+' \}\s*\];/, '패치노트 1줄');
-  assert.ok(appSrc.includes('상단을 뿌옇게 덮던'), 'v135 패치노트 문구');
+  assert.ok(appSrc.includes('기능 창(마법의 가마솥·의상실·오락실·기록 게시판)을 열면'), 'v136 패치노트 문구');
 
   const sw = await (await fetch('./sw.js?cb=v133sw')).text();
-  assert.ok(sw.includes("const CACHE_NAME = 'nyang-magic-recipe-v135';"), 'CACHE_NAME = v133');
+  assert.ok(sw.includes("const CACHE_NAME = 'nyang-magic-recipe-v136';"), 'CACHE_NAME = v133');
   const assets = [...sw.matchAll(/'\.\/([^']+)'/g)].map((m) => m[1]).filter((a) => a && !a.endsWith('/'));
   assert.equal(new Set(assets).size, assets.length, '프리캐시 중복 0');
   assert.deepEqual(assets.filter((a) => !fs.existsSync('./' + a)), [], '프리캐시 누락 파일 0');
@@ -97,7 +97,7 @@ test('v133 버전·SW·CSS·PWA: APP_VERSION/CACHE_NAME v133 · 종이 결 정�
   for (const needle of [
     '.world-cat-actor.state-idle .cat-wx-scarf', '.room-cat-actor:has(.room-cat-flip.face-left) .cat-wx-scarf',
     '@media (max-width: 520px)', 'left: calc(60px + env(safe-area-inset-left, 0px))',
-    '.hud-bottom-scrim', 'z-index: 49', 'filter: none !important',
+    '.hud-bottom-scrim', 'z-index: var(--z-hud-bottom-scrim, 43)', 'filter: none !important',
     '.room-sunshafts .rs-beam',
     '-webkit-touch-callout: none', '-webkit-tap-highlight-color: transparent', 'overscroll-behavior: none',
     'env(safe-area-inset-top', 'env(safe-area-inset-left', 'env(safe-area-inset-right', 'env(safe-area-inset-bottom',
@@ -368,7 +368,7 @@ test('v133 라이브 상단 HUD: 모바일(390) 이벤트 배너가 5버튼 줄 
 });
 
 // ===== 6) 라이브: 하단 HUD 스크림 (v134: 요리 선반이 사라져 독 뒤만 살짝 덮는다) =====
-test('v133 라이브 하단 스크림: z49(독 z55 아래) · 독 뒤만 덮음 · 클릭 통과 · 상단 스크림과 짝', async () => {
+test('v133 라이브 하단 스크림: z43(배경 전용 · 드로어 44·기능 시트 46 아래 · 독 55 아래) · 독 뒤만 덮음 · 클릭 통과 · 상단 스크림과 짝', async () => {
   await closeAnyModal();
   await waitFor(() => document.querySelector('.wm-village-prop'), 5000);
   const scrim = document.querySelector('.hud-bottom-scrim');
@@ -377,7 +377,7 @@ test('v133 라이브 하단 스크림: z49(독 z55 아래) · 독 뒤만 덮음 
   const cs = getComputedStyle(scrim);
   assert.equal(cs.position, 'fixed', 'fixed');
   assert.equal(cs.pointerEvents, 'none', '클릭 통과');
-  assert.equal(Number(cs.zIndex), 49, 'z49 (독·배지 50 아래, 월드·상단 칩 40 위)');
+  assert.equal(Number(cs.zIndex), 43, 'v136: z43 (기능 시트 46·드로어 44 아래, 월드·상단 칩 40 위 — 배경 전용)');
   const sr = rectOf(scrim);
   assert.ok(sr.b >= 844 - 1 && sr.w >= 390 - 1, '화면 하단 전폭 (' + Math.round(sr.w) + '×' + Math.round(sr.h) + ')');
   assert.ok(sr.h >= 80 && sr.h <= 120, 'v134: 요리 선반이 사라져 독 뒤만 덮는 높이 (' + Math.round(sr.h) + ')');

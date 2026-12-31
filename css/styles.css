@@ -17298,13 +17298,15 @@ body::after {
 
 /* ---------- 3) 하단 HUD 스크림 — 이동 중 월드 간판·라벨이 선반/독 뒤로 잘려 보이지 않게 ---------- */
 /* 상단 .hud-top-scrim(z49)과 짝. 선반(z50)·독(z50)보다 한 겹 아래에서 월드를 부드럽게 어둠 속으로 잠근다 */
+/* v136: 배경 전용 토큰(--z-hud-bottom-scrim 43) — 기능 시트(46)·드로어(44) 아래로 내려
+   가마솥·의상실·오락실·게시판 창 위에 어두운 안개가 얹히지 않는다 (마을 배경에서는 그대로) */
 .hud-bottom-scrim {
   position: fixed;
   left: 0;
   right: 0;
   bottom: 0;
   height: calc(164px + env(safe-area-inset-bottom, 0px));
-  z-index: 49;
+  z-index: var(--z-hud-bottom-scrim, 43);
   pointer-events: none;
   background: linear-gradient(180deg,
     rgba(40, 28, 20, 0) 0%,
@@ -17967,4 +17969,54 @@ body.is-playing-arcade .hud-quick-row { display: none !important; }
 @media (max-width: 380px) {
   .app-header.world-header .world-dt-widget .dtw-date { font-size: 9.5px !important; }
   .app-header.world-header .world-dt-widget .dtw-loc { max-width: 38px !important; }
+}
+
+/* ==========================================================================
+   v136: 기능 창 위로 날씨·분위기 효과가 절대 올라오지 않게 레이어 순서 고정
+   - 사용자: "각 기능에 들어가면 날씨 효과가 안보였으면 좋겠어 / 배경에는 그대로 보이고!"
+   - 레이어 계약(작을수록 뒤):
+       날씨(마을·Pixi z3 · 테마 입자 z4 · 방 창문 z5)
+       < 하단 스크림 z43(배경 전용) < 드로어 z44 < 기능 시트 z46
+       < 모달 z120 < 헤더 z130 < 토스트 z140
+   - 실제 원인: .hud-bottom-scrim 이 z49 로 기능 시트(z46)·드로어(z44)보다 위에 있어
+     가마솥·의상실·오락실·게시판 창 아래쪽 버튼 줄을 어두운 안개 그라데이션으로 덮었다.
+     → 배경 전용 토큰(--z-hud-bottom-scrim: 43)으로 내려 기능 창 아래로 보낸다.
+     마을 배경에서는 월드 위 · 기능 창 아래 그대로 보인다.
+   - 날씨 레이어는 토큰으로만 z 를 정해, 기능 창·모달을 여닫아도 순서가 바뀌지 않는다.
+     (날씨 입자는 기능 창이 열려도 계속 돌아간다 — 배경에서 그대로 보이게)
+   ========================================================================== */
+:root {
+  --z-weather-world: 3;     /* 마을 DOM 날씨(.world-weather-fx) · PixiJS 캔버스(.pixi-world-layer) */
+  --z-weather-theme: 4;     /* 계절 테마 입자(꽃잎·단풍·빗줄기·반딧불·유령빛) */
+  --z-weather-room: 5;      /* 방 창문 날씨(.weather-fx-layer) */
+  --z-hud-bottom-scrim: 43; /* 배경 전용 하단 스크림 — 드로어(44)·기능 시트(46) 아래 */
+  --z-drawer: 44;
+  --z-overlay-sheet: 46;
+  --z-modal: 120;
+  --z-header: 130;
+  --z-toast: 140;
+}
+
+/* 날씨·분위기 레이어: 항상 기능 창·모달보다 뒤 */
+.world-weather-fx { z-index: var(--z-weather-world); }
+.pixi-world-layer { z-index: var(--z-weather-world); }
+.village-theme-particles { z-index: var(--z-weather-theme); }
+.weather-fx-layer { z-index: var(--z-weather-room); }
+
+/* 배경 전용 스크림·드로어·기능 시트·모달·헤더·토스트 순서 고정 */
+.hud-bottom-scrim { z-index: var(--z-hud-bottom-scrim); }
+.world-drawer-layer { z-index: var(--z-drawer); }
+.overlay-sheet-layer { z-index: var(--z-overlay-sheet); }
+.modal-root { z-index: var(--z-modal); }
+.app-header.world-header { z-index: var(--z-header); }
+.toast-box { z-index: var(--z-toast); }
+
+/* 기능 시트(가마솥·의상실·오락실·기록 게시판) 표면은 완전 불투명 —
+   창 안쪽에는 배경 날씨가 비칠 틈이 없다 */
+.overlay-sheet,
+.overlay-sheet.panel-merge,
+.overlay-sheet.panel-cats,
+.overlay-sheet.panel-minigame,
+.overlay-sheet.panel-album {
+  background-color: #FFF7E9;
 }

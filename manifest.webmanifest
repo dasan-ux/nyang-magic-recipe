@@ -1,14 +1,23 @@
 {
+  "id": "./",
   "name": "냥이네 마법의 레시피",
   "short_name": "마법의 레시피",
   "description": "귀여운 고양이들과 함께하는 마법 요리 & 힐링 오락실",
   "start_url": "./index.html",
+  "scope": "./",
   "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
   "orientation": "portrait",
-  "background_color": "#FFF9F2",
+  "background_color": "#FAF6F0",
   "theme_color": "#FFF1E6",
   "lang": "ko",
   "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
     {
       "src": "./icons/apple-touch-icon.png",
       "sizes": "512x512",
@@ -18,7 +27,8 @@
     {
       "src": "./icons/icon.svg",
       "sizes": "any",
-      "type": "image/svg+xml"
+      "type": "image/svg+xml",
+      "purpose": "any"
     }
   ]
 }

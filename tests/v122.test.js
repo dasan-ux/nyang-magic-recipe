@@ -263,12 +263,15 @@ test('v122 iOS 기기 프로필: iPhone·Safari resolution 상한 1.5·파티클
   assert.equal(macSafari.isIOS, false);
   assert.equal(macSafari.isSafari, true, 'macOS Safari');
   assert.equal(macSafari.resolutionCap, 1.5, 'Safari resolution 상한 1.5');
-  // 안드로이드 크롬 · 데스크톱 크롬은 기존 그대로(2 · 100%)
+  // v133: Android Mobile · 작은 화면도 1.5x 캡 — 데스크톱 크롬만 2 · 100% 유지
   const android = detectPixiDevice({ ua: ANDROID_UA, platform: 'Linux armv8l', maxTouchPoints: 5 });
   assert.equal(android.isIOS, false);
   assert.equal(android.isSafari, false);
-  assert.equal(android.resolutionCap, 2, '안드로이드 상한 2 유지');
+  assert.equal(android.resolutionCap, 1.5, 'v133: 안드로이드 모바일 상한 1.5');
+  assert.equal(android.isMobile, true, 'v133: 안드로이드 모바일 = isMobile');
   assert.equal(android.particleScale, 1);
+  const smallViewport = detectPixiDevice({ ua: DESKTOP_CHROME_UA, platform: 'Win32', maxTouchPoints: 0, small: true });
+  assert.equal(smallViewport.resolutionCap, 1.5, 'v133: 작은 화면은 UA 무관 1.5');
   const desktop = detectPixiDevice({ ua: DESKTOP_CHROME_UA, platform: 'Win32', maxTouchPoints: 0 });
   assert.equal(desktop.resolutionCap, 2, '데스크톱 상한 2 유지');
   assert.equal(desktop.isSafari, false);
@@ -292,13 +295,16 @@ test('v122 iOS 기기 프로필: iPhone·Safari resolution 상한 1.5·파티클
   assert.equal(computePixiParticleScale({ small: true, isSafari: true }), 0.62, '작은 Safari 화면 62%');
   assert.equal(computePixiParticleScale({ isSafari: true }), 0.68, 'Safari 68%');
 
-  // 라이브(안드로이드 UA 하네스 390×844 DPR 2.75): 상한 2 · 실제 resolution 2 · 작은 화면 파티클 62%
+  // 라이브(안드로이드 UA 하네스 390×844 DPR 2.75): v133 모바일 상한 1.5 · 실제 resolution 1.5 · 작은 화면 파티클 62%
   await waitFor(() => window.__nyangPixi && window.__nyangPixi.active === true, 9000);
   const perf = getPixiPerfSnapshot();
   assert.equal(perf.isIOS, false, '하네스는 iOS 아님');
   assert.equal(perf.isSafari, false, '하네스는 Safari 아님');
-  assert.equal(perf.resolutionCap, 2, '하네스 resolution 상한 2');
-  assert.equal(perf.resolution, 2, '하네스 DPR 2.75 → resolution 2 클램프');
+  assert.equal(perf.resolutionCap, 1.5, 'v133: 하네스(모바일) resolution 상한 1.5');
+  assert.ok(perf.resolution <= 1.5 + 1e-6 && perf.resolution >= 1, 'v133: 실행 resolution 1.0~1.5 (' + perf.resolution + ')');
+  assert.ok(perf.adaptiveScale >= 0.66 && perf.adaptiveScale <= 1, 'v133: 적응형 배율 0.66~1 (' + perf.adaptiveScale + ')');
+  assert.ok(Math.abs(perf.resolution - Math.max(1, +(1.5 * perf.adaptiveScale).toFixed(3))) < 0.02, 'v133: 실행 resolution = 1.5 × adaptiveScale');
+  assert.equal(perf.fxTrim, 0.72, 'v133: 모바일 대형 글로우 trim 0.72');
   assert.equal(perf.small, true, '390×844 = small');
   assert.equal(perf.particleScale, 0.62, '하네스 파티클 62%');
   assert.ok(perf.clip && typeof perf.clip.reads === 'number', 'perf 스냅샷에 클립 캐시 통계');

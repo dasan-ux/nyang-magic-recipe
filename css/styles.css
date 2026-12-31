@@ -16949,10 +16949,13 @@ body.is-playing-arcade .dish-shelf-layer { display: none !important; }
   filter: drop-shadow(0 2px 2px rgba(30, 18, 10, 0.35));
 }
 .cat-wx-scarf {
-  bottom: 13%;
-  left: 30%;
-  width: 32%;
-  height: 32%;
+  /* v133: 배(55~87%) → 목(밴드 39~47%) 위로. 좌우 반전은 v133 블록의 flip 규칙이 맡는다 */
+  top: 28%;
+  bottom: auto;
+  left: 45%;
+  width: 36%;
+  height: 36%;
+  transform-origin: 50% 50%;
   filter: drop-shadow(0 1px 1px rgba(30, 18, 10, 0.3));
 }
 .cat-wx-lantern {
@@ -17118,8 +17121,10 @@ body.is-playing-arcade .dish-shelf-layer { display: none !important; }
    ========================================================================== */
 
 /* ---------- 5) 수채화 종이 결(paper grain) 전 화면 오버레이 ----------
-   타일형 procedural SVG(고주파 종이 섬유 결 + 저주파 물빛 번짐)를 한 장으로 겹쳐
-   모든 배경·소품·UI 가 한 권의 수채화 그림책 위에 놓인 듯한 질감으로 통일한다.
+   v133: v132 의 절차 SVG 노이즈 필터 + 소프트라이트 혼합 조합은 팬/줌·날씨 애니메이션
+   매 프레임마다 화면 전체를 다시 섞는(소프트웨어 재합성) 원인이 되어 모바일에서 깜빡임·버벅임을
+   만들었다. 이제 미리 구워 둔 작은 정적 PNG 타일(assets/ui/paper-grain.png, 160×160)을
+   일반 알파 혼합(normal)으로 얹는다 — GPU 가 타일 텍스처 1장을 알파 블렌딩만 하므로 팬/줌 비용 0.
    화면 최상층(z 6500, 모달·토스트 위)이지만 pointer-events: none 로 클릭을 막지 않는다. */
 body::after {
   content: '';
@@ -17127,17 +17132,15 @@ body::after {
   inset: 0;
   z-index: 6500;
   pointer-events: none;
-  background-image:
-    url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%27220%27%20height%3D%27220%27%3E%3Cfilter%20id%3D%27g%27%20x%3D%270%27%20y%3D%270%27%20width%3D%27100%25%27%20height%3D%27100%25%27%3E%3CfeTurbulence%20type%3D%27fractalNoise%27%20baseFrequency%3D%270.82%27%20numOctaves%3D%273%27%20seed%3D%2711%27%20stitchTiles%3D%27stitch%27%2F%3E%3CfeColorMatrix%20type%3D%27matrix%27%20values%3D%270%200%200%200%200.30%20%200%200%200%200%200.24%20%200%200%200%200%200.16%20%200%200%200%200.62%200%27%2F%3E%3C%2Ffilter%3E%3Crect%20width%3D%27220%27%20height%3D%27220%27%20filter%3D%27url%28%23g%29%27%2F%3E%3C%2Fsvg%3E"),
-    url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%27320%27%20height%3D%27320%27%3E%3Cfilter%20id%3D%27w%27%20x%3D%270%27%20y%3D%270%27%20width%3D%27100%25%27%20height%3D%27100%25%27%3E%3CfeTurbulence%20type%3D%27fractalNoise%27%20baseFrequency%3D%270.012%200.018%27%20numOctaves%3D%272%27%20seed%3D%274%27%20stitchTiles%3D%27stitch%27%2F%3E%3CfeColorMatrix%20type%3D%27matrix%27%20values%3D%270%200%200%200%200.98%20%200%200%200%200%200.93%20%200%200%200%200%200.82%20%200%200%200%200.55%20-0.08%27%2F%3E%3C%2Ffilter%3E%3Crect%20width%3D%27320%27%20height%3D%27320%27%20filter%3D%27url%28%23w%29%27%2F%3E%3C%2Fsvg%3E");
-  background-size: 220px 220px, 340px 340px;
-  background-repeat: repeat, repeat;
-  background-position: 0 0, 43px 67px;
-  mix-blend-mode: soft-light;
-  opacity: 0.5;
+  background-image: url("../assets/ui/paper-grain.png");
+  background-size: 160px 160px;
+  background-repeat: repeat;
+  background-position: 0 0;
+  mix-blend-mode: normal;
+  opacity: 0.55;
 }
 @media (prefers-reduced-motion: reduce) {
-  body::after { opacity: 0.44; }
+  body::after { opacity: 0.5; }
 }
 
 /* ---------- 2) 1층 부엌 창문 → 실내로 스며드는 사선 빛줄기 ----------
@@ -17170,8 +17173,7 @@ body::after {
   height: 86%;
   transform-origin: 50% 0%;
   border-radius: 50% 50% 46% 46% / 12% 12% 46% 46%;
-  filter: blur(4.5px);
-  mix-blend-mode: screen;
+  /* v133: filter blur·screen 블렌딩 제거 — 방 안에서도 팬/줌 시 재합성 비용 0 */
   opacity: 0;
   transition: opacity 0.55s ease;
   background: linear-gradient(180deg, rgba(255, 248, 220, 0.92) 0%, rgba(255, 243, 204, 0.4) 42%, rgba(255, 240, 198, 0) 92%);
@@ -17182,8 +17184,8 @@ body::after {
 .room-sunshafts .rs-beam.b3 { left: 50%; width: 8%; transform: rotate(10deg); animation-delay: -3.4s; }
 .room-sunshafts .rs-beam.b4 { left: 53%; width: 6%; transform: rotate(28deg); animation-delay: -7.1s; }
 @keyframes rsBeamSway {
-  0%, 100% { opacity: var(--rs-op, 0.62); filter: blur(4.5px) brightness(0.96); }
-  50% { opacity: calc(var(--rs-op, 0.62) * 1.2); filter: blur(4.5px) brightness(1.08); }
+  0%, 100% { opacity: var(--rs-op, 0.62); }
+  50% { opacity: calc(var(--rs-op, 0.62) * 1.16); }
 }
 .weather-fx:not(.fx-off):not(.cond-rain) .room-sunshafts .rs-glow { opacity: 0.9; }
 .weather-fx:not(.fx-off):not(.cond-rain) .room-sunshafts .rs-beam { --rs-op: 0.62; }
@@ -17225,4 +17227,150 @@ body::after {
   background:
     radial-gradient(96% 62% at 70% 0%, rgba(255, 190, 130, 0.26) 0%, rgba(255, 172, 116, 0.08) 40%, rgba(255, 172, 116, 0) 70%),
     linear-gradient(180deg, rgba(255, 152, 94, 0.22) 0%, rgba(255, 156, 100, 0.1) 52%, rgba(126, 92, 156, 0.08) 100%);
+}
+
+/* ==========================================================================
+   v133: 실제 단말 버그 4종 수정 + 팬/줌 깜빡임·버벅임 최적화 + iOS 홈 화면 앱(PWA) 최적화
+   - (1) 눈 날씨 목도리가 배가 아닌 목에 오도록 자세별 앵커·좌우 반전 보정
+   - (2) 화관 PNG 흰 원 → 투명 컷아웃(에셋 51종 수정)  (3) 상단 이벤트 배너 ↔ 좌측 할 일 배지 분리
+   - (4) 하단 선반·독 뒤로 월드 간판이 잘려 보이지 않게 하단 스크림(상단 스크림과 짝)
+   - 팬/줌: 이동 레이어의 CSS filter 제거 · 방 빛줄기 filter/blend 제거 · 종이 결 정적 PNG(normal)
+   - iOS: Safe Area(상·하·좌·우) · touch-action/overscroll/tap-highlight/touch-callout 위생
+   - 불변식 유지: CSS 마스크 0건 · 무거운 backdrop-filter 없음 · pointer-events: none(장식)
+   ========================================================================== */
+
+/* ---------- 1) 날씨 목도리 — 자세별 목 위치 + 좌우 반전 미러 ---------- */
+/* 걷기·달리기·질주 스프라이트는 머리가 오른쪽(목 중심 ≈ 63%)에 있다 → 기본 left 45%·top 28% (위 기본 규칙) */
+/* 앉은 자세(pose-sit) — idle · 꾹꾹이 · 그루밍 · 기지개 · 하품 · 폴짝 · 빙글 · 식빵 */
+.world-cat-actor.state-idle .cat-wx-scarf,
+.world-cat-actor.state-knead .cat-wx-scarf,
+.world-cat-actor.state-groom .cat-wx-scarf,
+.world-cat-actor.state-stretch .cat-wx-scarf,
+.world-cat-actor.state-yawn .cat-wx-scarf,
+.world-cat-actor.state-pounce .cat-wx-scarf,
+.world-cat-actor.state-spin .cat-wx-scarf,
+.world-cat-actor.state-loaf .cat-wx-scarf {
+  left: 30%;
+  top: 33%;
+}
+/* 앞발 들고 인사하는 wink 포즈 — 윙크 · 부비적 · 뒹굴 · 기쁨 */
+.world-cat-actor.state-wink .cat-wx-scarf,
+.world-cat-actor.state-nuzzle .cat-wx-scarf,
+.world-cat-actor.state-roll .cat-wx-scarf,
+.room-cat-actor.is-happy .cat-wx-scarf { left: 36%; top: 30%; }
+.world-cat-actor.state-sleep .cat-wx-scarf { left: 40%; top: 33%; opacity: 0.9; }
+/* 왼쪽을 볼 때(face-left)는 고양이와 함께 목도리도 좌우 미러 — 위치도 대칭으로 뒤집는다 */
+.room-cat-actor:has(.room-cat-flip.face-left) .cat-wx-scarf { left: 19%; transform: scaleX(-1); }
+.world-cat-actor.state-idle:has(.room-cat-flip.face-left) .cat-wx-scarf,
+.world-cat-actor.state-knead:has(.room-cat-flip.face-left) .cat-wx-scarf,
+.world-cat-actor.state-groom:has(.room-cat-flip.face-left) .cat-wx-scarf,
+.world-cat-actor.state-stretch:has(.room-cat-flip.face-left) .cat-wx-scarf,
+.world-cat-actor.state-yawn:has(.room-cat-flip.face-left) .cat-wx-scarf,
+.world-cat-actor.state-pounce:has(.room-cat-flip.face-left) .cat-wx-scarf,
+.world-cat-actor.state-spin:has(.room-cat-flip.face-left) .cat-wx-scarf,
+.world-cat-actor.state-loaf:has(.room-cat-flip.face-left) .cat-wx-scarf { left: 34%; }
+.world-cat-actor.state-wink:has(.room-cat-flip.face-left) .cat-wx-scarf,
+.world-cat-actor.state-nuzzle:has(.room-cat-flip.face-left) .cat-wx-scarf,
+.world-cat-actor.state-roll:has(.room-cat-flip.face-left) .cat-wx-scarf,
+.room-cat-actor.is-happy:has(.room-cat-flip.face-left) .cat-wx-scarf { left: 26%; }
+.world-cat-actor.state-sleep:has(.room-cat-flip.face-left) .cat-wx-scarf { left: 24%; }
+
+/* ---------- 2) 상단 이벤트 배너 ↔ 좌측 할 일·선물 배지 분리 (모바일) ---------- */
+/* iOS 홈 화면 앱(상태 표시줄 아래까지 확장)에서도 배너가 헤더와 겹치지 않게 safe-area-top 을 더한다 */
+.wm-top-chips { top: calc(74px + env(safe-area-inset-top, 0px)); }
+@media (max-width: 520px) {
+  /* 좌측 44px 원형 배지 기둥(8~52px + 배지 5px)을 비워 두고 그 오른쪽에서 배너가 시작한다 */
+  .wm-top-chips {
+    left: calc(60px + env(safe-area-inset-left, 0px));
+    right: calc(6px + env(safe-area-inset-right, 0px));
+    width: auto;
+    margin: 0;
+  }
+  .wm-eb-ico { width: 26px; height: 26px; font-size: 15px; }
+  .wm-eb-sub { font-size: 10px; }
+}
+.village-hud-left { left: calc(8px + env(safe-area-inset-left, 0px)); }
+.village-hud-quick { right: calc(8px + env(safe-area-inset-right, 0px)); }
+.app-header.world-header {
+  width: min(560px, calc(100% - 16px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)));
+}
+.world-cam-controls { right: calc(12px + env(safe-area-inset-right, 0px)); }
+
+/* ---------- 3) 하단 HUD 스크림 — 이동 중 월드 간판·라벨이 선반/독 뒤로 잘려 보이지 않게 ---------- */
+/* 상단 .hud-top-scrim(z49)과 짝. 선반(z50)·독(z50)보다 한 겹 아래에서 월드를 부드럽게 어둠 속으로 잠근다 */
+.hud-bottom-scrim {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: calc(164px + env(safe-area-inset-bottom, 0px));
+  z-index: 49;
+  pointer-events: none;
+  background: linear-gradient(180deg,
+    rgba(40, 28, 20, 0) 0%,
+    rgba(40, 28, 20, 0.16) 12%,
+    rgba(40, 28, 20, 0.52) 30%,
+    rgba(40, 28, 20, 0.78) 55%,
+    rgba(40, 28, 20, 0.9) 100%);
+}
+@media (max-width: 420px) {
+  .hud-bottom-scrim { height: calc(156px + env(safe-area-inset-bottom, 0px)); }
+  .hud-bottom-scrim { background: linear-gradient(180deg,
+    rgba(40, 28, 20, 0) 0%,
+    rgba(40, 28, 20, 0.2) 14%,
+    rgba(40, 28, 20, 0.58) 32%,
+    rgba(40, 28, 20, 0.82) 56%,
+    rgba(40, 28, 20, 0.92) 100%); }
+}
+
+/* ---------- 4) 팬/줌 GPU 합성 위생 — 이동 레이어에 걸린 CSS filter 제거 ---------- */
+/* 월드 캔버스(.world-canvas)는 팬/줌마다 transform 이 바뀐다. 그 안의 거대 배경·존 안개에
+   filter(brightness·saturate·hue-rotate…)가 걸려 있으면 매 프레임 다시 래스터/필터링된다.
+   테마 색조는 .village-theme-tint / .village-night-glow 그라데이션, 밤빛은 .world-period-veil 이 맡는다. */
+.zone-fog,
+.world-viewport .village-bg-img,
+.world-viewport .world-backdrop-img,
+.world-viewport.period-night .village-bg-img,
+.world-viewport.period-night .world-backdrop-img,
+.world-viewport.period-night .house-window-glow,
+.world-viewport.period-night .village-night-glow,
+.world-viewport.period-night .wm-house-landmark::before {
+  filter: none !important;
+}
+.world-viewport .village-bg-img,
+.world-viewport .world-backdrop-img { transition: none; }
+/* 밤 배경 쿨다운(이전 filter brightness .92 saturate .86)을 베일로 대신 보정 */
+.world-viewport.period-night .world-period-veil.period-night {
+  background:
+    radial-gradient(118% 78% at 76% -6%, rgba(152, 198, 255, 0.30) 0%, rgba(112, 154, 234, 0.12) 34%, rgba(84, 116, 198, 0) 62%),
+    linear-gradient(180deg, rgba(16, 34, 88, 0.42) 0%, rgba(22, 46, 108, 0.27) 46%, rgba(28, 56, 122, 0.13) 100%);
+}
+.world-viewport.period-night .house-window-glow { opacity: 1; }
+.world-viewport.period-night .village-night-glow { opacity: 1; }
+
+/* 방 창문 빛줄기: v132 블록에서 filter blur·screen 블렌딩을 제거하고 정적 그라데이션 + opacity 스웨이만 남겼다 */
+.room-sunshafts .rs-beam { filter: none; mix-blend-mode: normal; }
+
+/* ---------- 5) iOS Safari · 홈 화면 앱(PWA) 터치·스크롤 위생 ---------- */
+html { touch-action: manipulation; -webkit-text-size-adjust: 100%; }
+body {
+  overscroll-behavior: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
+  user-select: none;
+}
+input, textarea, [contenteditable="true"] {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+}
+.world-viewport, .main-content.world-main, .app-shell.world-mode { overscroll-behavior: none; }
+img, .room-cat-img, .costume-png, .wm-village-prop-img, .zone-dock-img {
+  -webkit-touch-callout: none;
+  -webkit-user-drag: none;
+}
+@media (display-mode: standalone) {
+  /* 홈 화면 앱: 상태 표시줄(black-translucent) 아래까지 월드가 차므로 상단 스크림을 safe-area 만큼 늘린다 */
+  .hud-top-scrim { height: calc(84px + env(safe-area-inset-top, 0px)); }
 }

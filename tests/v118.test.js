@@ -12,7 +12,7 @@ import fs from 'node:fs';
 import {
   PIXI_VENDOR_SRC, PIXI_MOUNT_ID, PIXI_ACTIVE_CLASS, PIXI_PARALLAX, PIXI_EMITTERS,
   computePixiDpr, computePixiResolution, resolvePixiWeather, canStartPixi, computeLayerTransform, worldToScreen,
-  getPixiStatus, getPixiLayerSnapshot, attachPixiWorld, refreshPixiScene
+  getPixiStatus, getPixiLayerSnapshot, attachPixiWorld, refreshPixiScene, getPixiPerfSnapshot
 } from '../js/pixiWorld.js';
 import { getWeatherFxState, cycleWeatherPreview } from '../js/weatherSky.js';
 
@@ -130,8 +130,11 @@ test('v118 캔버스: #worldViewport #pixiWorldMount canvas · pointer-events no
   const vw = mount.clientWidth, vh = mount.clientHeight;
   const dpr = computePixiDpr(window.devicePixelRatio || 1);
   assert.ok(dpr <= 2, 'DPR 2 이하로 클램프');
-  assert.ok(Math.abs(canvas.width - Math.round(vw * dpr)) <= 2, '캔버스 백버퍼 폭 = 뷰포트 × 클램프 DPR');
-  assert.ok(Math.abs(canvas.height - Math.round(vh * dpr)) <= 2, '캔버스 백버퍼 높이 = 뷰포트 × 클램프 DPR');
+  // v133: 실행 해상도는 모바일 1.5 캡 + 적응형(1.0~1.5) — 캔버스 백버퍼는 실행 resolution 과 일치
+  const perf = getPixiPerfSnapshot();
+  assert.ok(perf.resolution <= 1.5 + 1e-6 && perf.resolution >= 1, 'v133: 실행 resolution 1.0~1.5 (' + perf.resolution + ')');
+  assert.ok(Math.abs(canvas.width - Math.round(vw * perf.resolution)) <= 2, '캔버스 백버퍼 폭 = 뷰포트 × 실행 resolution');
+  assert.ok(Math.abs(canvas.height - Math.round(vh * perf.resolution)) <= 2, '캔버스 백버퍼 높이 = 뷰포트 × 실행 resolution');
 
   assert.equal(getComputedStyle(canvas).pointerEvents, 'none', '캔버스 pointer-events none');
   assert.equal(getComputedStyle(mount).pointerEvents, 'none', '마운트 pointer-events none');
@@ -317,7 +320,7 @@ test('v118 카메라 동기화: #worldCanvas 변환과 픽셀 단위 일치 · �
 
   const readDomCamera = () => {
     const t = document.getElementById('worldCanvas').style.transform || '';
-    const m = t.match(/translate\(([-\d.]+)px,\s*([-\d.]+)px\)\s*scale\(([-\d.]+)\)/);
+    const m = t.match(/translate3d\(([-\d.]+)px,\s*([-\d.]+)px,\s*0(?:px)?\)\s*scale\(([-\d.]+)\)/) || t.match(/translate\(([-\d.]+)px,\s*([-\d.]+)px\)\s*scale\(([-\d.]+)\)/);
     if (!m) return null;
     const R = 0.84; // WORLD_RENDER_SCALE
     return { x: Number(m[1]) * R, y: Number(m[2]) * R, scale: Number(m[3]) * R };

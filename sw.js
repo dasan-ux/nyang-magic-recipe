@@ -1,4 +1,4 @@
-const CACHE_NAME = 'nyang-magic-recipe-v132';
+const CACHE_NAME = 'nyang-magic-recipe-v133';
 // v115: UI 리스킨 1차 — 192px WebP 썸네일(assets/thumbs/ 수백 장)은 프리캐시에 넣지 않고 런타임 캐시(cache-first)로만 받아 초기 설치 용량을 유지한다. 구버전 캐시는 activate에서 삭제된다.
 const ASSETS = [
   './',
@@ -7,6 +7,9 @@ const ASSETS = [
   './css/styles.css',
   './icons/icon.svg',
   './icons/apple-touch-icon.png',
+  './icons/icon-192.png',
+  // v133: 수채화 종이 결 정적 PNG 타일 (v132 의 SVG 필터 + soft-light 를 대체)
+  './assets/ui/paper-grain.png',
   // v130: 하단 메뉴탭 독립 일러스트 아이콘 5종 (투명 RGBA WebP 160×160)
   './assets/ui/dock-village.webp',
   './assets/ui/dock-lab.webp',

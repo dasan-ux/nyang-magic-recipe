@@ -103,12 +103,12 @@ async function waitFor(fn, timeout = 8000) {
 // ===== 1) 버전 · 프리캐시 · 불변식 =====
 test('v128 버전·프리캐시: APP_VERSION·CACHE_NAME v128 · 패치노트 1줄 · 프리캐시 누락/중복 0 · mask-image 0 · iOS 불변', async () => {
   const appSrc = await (await fetch('./js/app.js?cb=v128ver')).text();
-  assert.ok(appSrc.includes("const APP_VERSION = 'v132';"), 'APP_VERSION = v128');
+  assert.ok(appSrc.includes("const APP_VERSION = 'v133';"), 'APP_VERSION = v128');
   assert.match(appSrc, /const PATCH_NOTES = \[\s*\{ icon: '[^']+', text: '[^']+' \}\s*\];/, '패치노트 1줄');
-  assert.ok(appSrc.includes('수채화 종이 결'), 'v132 패치노트 문구');
+  assert.ok(appSrc.includes('목도리를 목에 두르고'), 'v132 패치노트 문구');
 
   const sw = await (await fetch('./sw.js?cb=v128ver')).text();
-  assert.ok(sw.includes("const CACHE_NAME = 'nyang-magic-recipe-v132';"), 'CACHE_NAME = v128');
+  assert.ok(sw.includes("const CACHE_NAME = 'nyang-magic-recipe-v133';"), 'CACHE_NAME = v128');
   const assets = [...sw.matchAll(/'\.\/([^']+)'/g)].map((m) => m[1]).filter((a) => a && !a.endsWith('/'));
   assert.equal(new Set(assets).size, assets.length, '프리캐시 중복 0');
   const missing = assets.filter((a) => !fs.existsSync('./' + a));

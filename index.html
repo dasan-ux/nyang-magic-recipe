@@ -9,14 +9,17 @@
   <meta property="og:description" content="귀여운 고양이들과 함께하는 마법 요리, 방 꾸미기, 힐링 오락실" />
   <meta property="og:image" content="https://nyang-magic-recipe.vercel.app/icons/apple-touch-icon.png" />
 
-  <!-- iOS / Android 홈 화면 앱(PWA) 설정 -->
+  <!-- iOS / Android 홈 화면 앱(PWA) 설정 (v133: iOS Safari 홈 화면 앱 — 상태 표시줄 아래까지 확장 + Safe Area) -->
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="마법의 레시피" />
   <meta name="theme-color" content="#FAF6F0" />
+  <meta name="color-scheme" content="light" />
 
   <link rel="manifest" href="./manifest.webmanifest" />
-  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" sizes="512x512" />
+  <link rel="apple-touch-icon-precomposed" href="./icons/apple-touch-icon.png" sizes="512x512" />
   <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
 
   <!-- 깔끔한 게임 타이포그래피 (오프라인 시 시스템 산세리프 폴백) -->
@@ -124,6 +127,9 @@
       <!-- 맵 건물 터치 시 열리는 기존 뷰 오버레이 시트 -->
       <div class="overlay-sheet-layer" id="overlayRoot" aria-hidden="true"></div>
     </main>
+
+    <!-- v133: 하단 HUD 스크림 — 선반·독 뒤로 월드 간판이 잘려 보이지 않게 (상단 스크림과 짝 · z49) -->
+    <div class="hud-bottom-scrim" aria-hidden="true"></div>
 
     <!-- v131: 마을 하단 원목 요리 선반 (완성 요리 접시·병 + 가격표 + 황금 표지판 「모두 판매」) -->
     <div class="dish-shelf-layer" id="dishShelfLayer"></div>

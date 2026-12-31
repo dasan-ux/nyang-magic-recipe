@@ -130,7 +130,7 @@ import { ribbonTitle } from './viewChrome.js';
 import { nicon, niconForEmoji, iconText, hasNicon, hasEmojiIconText, iconTextHtml } from './icons.js';
 
 // ===== 앱 버전 · 패치 노트 (새 버전 배포 시 APP_VERSION과 sw.js CACHE_NAME을 함께 올려요) =====
-const APP_VERSION = 'v132';
+const APP_VERSION = 'v133';
 const APP_VERSION_STORAGE_KEY = 'nyang_seen_version';
 const SW_RELOAD_GUARD_KEY = 'nyang_sw_reload_guard_v1';
 const SW_RELOAD_GUARD_MS = 15000;
@@ -140,7 +140,7 @@ const GUESTBOOK_CAT_KEY = 'nyang_guestbook_cat_v1';
 const PHOTO_FRAME_KEY = 'nyang_photo_frame_v1';
 const PHOTO_MEMO_KEY = 'nyang_photo_memo_v1';
 const PATCH_NOTES = [
-  { icon: '✨', text: '수채화 종이 결·푸른 밤빛 색온도에 발광·블룸·빛줄기·연못/온천 수면 반사·파티클 고도화(가마솥 마법 김·거품, 온천 수증기, 반딧불)와 피크닉 돗자리·빈백 이름표 정리까지 담았어요.' }
+  { icon: '🛠️', text: '목도리를 목에 두르고 화관은 투명 컷아웃으로! 할 일 배지·이벤트 배너 겹침 정리, 팬/줌 깜빡임·버벅임 개선(모바일 1.5배율·종이 결 경량 PNG), 아이폰 홈 화면 앱(PWA) Safe Area·터치 최적화까지 담았어요.' }
 ];
 
 const { state: initialState, offlineReward: initialOffline } = loadState();
@@ -441,7 +441,8 @@ function applyWorldCamera() {
   // (화면 좌표 = WORLD_RENDER_SCALE * (tx/scale + world * s/scale) = tx + (world - cam.x) * s)
   const inv = 1 / WORLD_RENDER_SCALE;
   canvasEl.style.transformOrigin = '0 0';
-  canvasEl.style.transform = `translate(${(tx * inv).toFixed(2)}px, ${(ty * inv).toFixed(2)}px) scale(${(worldCam.scale * inv).toFixed(5)})`;
+  // v133: translate3d 로 GPU 합성 레이어 승격(팬/줌 시 repaint 없이 transform 만 갱신)
+  canvasEl.style.transform = `translate3d(${(tx * inv).toFixed(2)}px, ${(ty * inv).toFixed(2)}px, 0) scale(${(worldCam.scale * inv).toFixed(5)})`;
   // v126: 잠긴 존 카드 역스케일 — 최소 배율에서도 본문 글자가 11 CSS px 이상 읽히도록
   // (월드 좌표 0.62배 기준 → 카드가 화면에서 가로 217px 안팎으로 유지, 과확대 상한 4.5배)
   // + 카드가 화면 밖으로 잘리지 않게 화면 안으로 밀어 넣는다(--lock-shift-x / --lock-shift-y).

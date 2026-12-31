@@ -195,31 +195,73 @@ export const PIXI_RESOLUTION_CAP_DEFAULT = 2;
 export const PIXI_RESOLUTION_CAP_IOS = 1.5;
 export const PIXI_PARTICLE_CAP_SMALL = 0.62;
 export const PIXI_PARTICLE_CAP_IOS = 0.68;
+// v133: 팬/줌 필레이트 최적화 — 모바일·소형 화면(터치·Android Mobile 포함)은 resolution 상한을 1.5 로 낮춘다
+// (v132 대비 필셰이더 픽셀 44% 감소 → 헤드리스 실측 낮 18→28fps · 밤 10→23fps).
+// 추가로 FPS 가 낮게 유지되면 tick 에서 adaptiveScale 을 0.17 씩 낮춰 해상도를 최소 1.0 까지 더 내린다.
+export const PIXI_RESOLUTION_CAP_MOBILE = 1.5;
+export const PIXI_ADAPTIVE_MIN_RES = 1;
+export const PIXI_ADAPTIVE_STEP = 0.17;
+export const PIXI_ADAPTIVE_LOW_FPS = 26;
+export const PIXI_ADAPTIVE_HIGH_FPS = 50;
+export const PIXI_ADAPTIVE_LOW_STREAK = 3;
+export const PIXI_ADAPTIVE_HIGH_STREAK = 10;
+// v133: 대형 가산 블룸(640·540·가로등 후광 등) 상한·모바일 축소 — 과도한 가산 오버드로 방지
+export const PIXI_GLOW_SIZE_CAP = 560;
+export const PIXI_GLOW_TRIM_THRESHOLD = 240;
+export const PIXI_GLOW_TRIM_SMALL = 0.72;
+
+// v133: 가산 글로우 렌더 크기 — 560px 로 상한을 두고, 240px 이상 대형 글로우는 모바일 trim 배율을 곱한다
+export function computeGlowRenderSize(size, trim = 1, cap = PIXI_GLOW_SIZE_CAP) {
+  const n = Number(size);
+  if (!Number.isFinite(n) || n <= 0) return 0;
+  const t = (Number.isFinite(trim) && trim > 0) ? Math.min(1, trim) : 1;
+  const c = (Number.isFinite(cap) && cap > 0) ? cap : PIXI_GLOW_SIZE_CAP;
+  const capped = Math.min(n, c);
+  return Math.round(n >= PIXI_GLOW_TRIM_THRESHOLD ? capped * t : capped);
+}
+
+// v133: 적응형 해상도 — 기본 resolution(baseRes) × adaptiveScale. 결과는 [1, baseRes] 로 클램프
+export function computeAdaptiveResolution(baseRes, adaptiveScale = 1) {
+  const base = Number(baseRes);
+  if (!Number.isFinite(base) || base <= 0) return 1;
+  const scale = (Number.isFinite(adaptiveScale) && adaptiveScale > 0) ? adaptiveScale : 1;
+  const minRes = Math.min(base, PIXI_ADAPTIVE_MIN_RES);
+  return Math.max(minRes, Math.min(base, +(base * scale).toFixed(3)));
+}
 // 클립 rect 캐시가 새로 읽은 횟수를 셀 때 쓰는 실제 DOM rect 읽기 횟수(프레임당 0회가 목표)
 
 // UA · 플랫폼 · 터치 포인트로 기기 성능 프로필을 판별 (테스트에서 값을 주입할 수 있게 순수 함수)
-export function detectPixiDevice({ ua = '', platform = '', maxTouchPoints = 0 } = {}) {
+export function detectPixiDevice({ ua = '', platform = '', maxTouchPoints = 0, small = false } = {}) {
   const u = String(ua || '');
   const p = String(platform || '');
   const touch = Number(maxTouchPoints) || 0;
   const isIOS = /iPad|iPhone|iPod/i.test(u) || (p === 'MacIntel' && touch > 1);
   const isSafari = /Safari/i.test(u) && !/Chrome|Chromium|CriOS|FxiOS|Edg|OPR|Android/i.test(u);
   const iosLike = isIOS || isSafari;
+  // v133: Android Mobile UA · 작은 화면도 1.5x 캡(터치 기기 필레이트 보호). 데스크톱은 2x 유지
+  const isAndroidMobile = /Android/i.test(u) && /Mobile/i.test(u);
+  const isMobileSmall = !!small || isAndroidMobile;
   return Object.freeze({
     isIOS,
     isSafari,
-    resolutionCap: iosLike ? PIXI_RESOLUTION_CAP_IOS : PIXI_RESOLUTION_CAP_DEFAULT,
+    isMobile: iosLike || isMobileSmall,
+    small: !!small,
+    resolutionCap: (iosLike || isMobileSmall) ? PIXI_RESOLUTION_CAP_MOBILE : PIXI_RESOLUTION_CAP_DEFAULT,
     particleScale: iosLike ? PIXI_PARTICLE_CAP_IOS : 1
   });
 }
 
-// 브라우저 환경(navigator)에서 기기 성능 프로필 읽기
+// 브라우저 환경(navigator)에서 기기 성능 프로필 읽기 (v133: 뷰포트가 작으면 small=true → 1.5x 캡)
 export function readPixiDevice(env = {}) {
   const nav = env.navigator || (typeof navigator !== 'undefined' ? navigator : null);
   const ua = env.userAgent != null ? env.userAgent : (nav ? nav.userAgent : '');
   const platform = env.platform != null ? env.platform : (nav ? nav.platform : '');
   const maxTouchPoints = env.maxTouchPoints != null ? env.maxTouchPoints : (nav ? nav.maxTouchPoints : 0);
-  return detectPixiDevice({ ua, platform, maxTouchPoints });
+  const win = (typeof window !== 'undefined') ? window : null;
+  const iw = env.innerWidth != null ? env.innerWidth : (win ? win.innerWidth : 0);
+  const ih = env.innerHeight != null ? env.innerHeight : (win ? win.innerHeight : 0);
+  const small = env.small != null ? !!env.small : ((iw > 0 && Math.min(iw, ih || iw) <= 480) || (iw > 0 && iw <= 640));
+  return detectPixiDevice({ ua, platform, maxTouchPoints, small });
 }
 
 // DPR 은 성능 보호를 위해 cap(기본 2, iOS/Safari 1.5) 으로 클램프 (최소 1)
@@ -600,6 +642,10 @@ const runtime = {
   clip: { active: false, rects: [], hits: 0, softHits: 0, rev: 0, signature: '', reads: 0, skippedFrames: 0, domReads: 0, observers: null },
   device: null,
   particleScale: 1,
+  fxTrim: 1,
+  adaptiveScale: 1,
+  fpsLowStreak: 0,
+  fpsHighStreak: 0,
   handlers: {}
 };
 
@@ -784,6 +830,8 @@ export function getPixiPerfSnapshot() {
     isSafari: dev.isSafari,
     particleScale: runtime.particleScale,
     small: runtime.small,
+    fxTrim: runtime.fxTrim,
+    adaptiveScale: runtime.adaptiveScale,
     clip: getPixiClipCacheStats()
   });
 }
@@ -1069,6 +1117,7 @@ function buildScene(PIXI, app, vw, vh) {
   const dev = runtime.device || readPixiDevice();
   const budget = { small, isIOS: dev.isIOS, isSafari: dev.isSafari };
   runtime.particleScale = computePixiParticleScale(budget);
+  runtime.fxTrim = small ? PIXI_GLOW_TRIM_SMALL : 1;
   const cnt = (n) => computePixiParticleCount(n, budget);
 
   const rand = makeRand(11826);
@@ -1316,7 +1365,9 @@ function buildScene(PIXI, app, vw, vh) {
     });
   };
   // 연못: 넓은 하늘빛 반사띠(은은한 큰 타원) + 잔물결 반사선
-  for (let i = 0; i < V132_REFLECTION.pondWide; i++) {
+  // v133: 넓은 반사띠·따뜻한 램프 반사는 모바일에서 개수를 줄여 가산 오버드로를 낮춘다(최소 2개 유지)
+  const wideN = Math.max(2, Math.round(V132_REFLECTION.pondWide * runtime.particleScale));
+  for (let i = 0; i < wideN; i++) {
     const pt = computePondPoint(rand, POND_WATER, 0.05, 0.55);
     addReflect('pondWide', pt.x, pt.y, rr(130, 210), rr(26, 40), 0xe6f6ff, rr(0.12, 0.18), { drift: rr(6, 14) });
   }
@@ -1326,11 +1377,13 @@ function buildScene(PIXI, app, vw, vh) {
     addReflect('pondShimmer', pt.x, pt.y, rr(30, 78), rr(4.5, 8.5), 0xe6f6ff, rr(0.28, 0.5));
   }
   // 연못가 가로등(마을 로컬 467,568) 불빛 반사 — 물 위로 노란 잔물결이 내려온다
-  for (let i = 0; i < V132_REFLECTION.pondLampWarm; i++) {
+  const lampWarmN = Math.max(2, Math.round(V132_REFLECTION.pondLampWarm * runtime.particleScale));
+  for (let i = 0; i < lampWarmN; i++) {
     addReflect('pondLampWarm', VILLAGE_X + 467 + rr(-16, 16), VILLAGE_Y + 502 + i * 13 + rr(-3, 3), rr(26, 46), rr(4, 6.5), 0xffcf7a, rr(0.3, 0.46), { drift: rr(3, 8), warm: true });
   }
   // 연못 낚시 데크 손랜턴 반사
-  for (let i = 0; i < V132_REFLECTION.pondDeckWarm; i++) {
+  const deckWarmN = Math.max(2, Math.round(V132_REFLECTION.pondDeckWarm * runtime.particleScale));
+  for (let i = 0; i < deckWarmN; i++) {
     addReflect('pondDeckWarm', VILLAGE_X + 305 + rr(-10, 10), VILLAGE_Y + 470 + i * 11 + rr(-2, 2), rr(18, 32), rr(3.5, 5.5), 0xffd489, rr(0.32, 0.46), { drift: rr(2, 6), warm: true });
   }
   // 온천 족욕탕: 물 표면 반사선 + 오른쪽 손랜턴 따뜻한 반사
@@ -2075,7 +2128,8 @@ function updateEffects(dt, t, cam, vw, vh) {
       if (!on || alpha <= 0.004) { sp.visible = false; sp.alpha = 0; return; }
       sp.visible = true;
       sp.alpha = Math.min(1, alpha);
-      const sz = def.size * (scale || 1);
+      // v133: 560px 상한 + 모바일 대형 가산 글로우 0.72배 — 가장 무거운 필레이트를 깎는다
+      const sz = computeGlowRenderSize(def.size, runtime.fxTrim) * (scale || 1);
       sp.width = sz; sp.height = sz;
     };
     for (const e of GL.cauldron) {
@@ -2127,10 +2181,11 @@ function updateEffects(dt, t, cam, vw, vh) {
       if (a <= 0.004) { sp.visible = false; sp.alpha = 0; continue; }
       sp.visible = true;
       const sway = Math.sin(t * 0.42 + def.phase);
+      const trim = runtime.fxTrim || 1;
       sp.x = def.x + sway * (def.lamp ? 3.5 : 6);
       sp.y = def.y;
-      sp.height = def.h * (0.96 + 0.05 * Math.sin(t * 0.5 + def.phase * 1.3));
-      sp.width = def.w * (0.97 + 0.04 * sway);
+      sp.height = def.h * trim * (0.96 + 0.05 * Math.sin(t * 0.5 + def.phase * 1.3));
+      sp.width = def.w * trim * (0.97 + 0.04 * sway);
       sp.alpha = Math.min(1, a * (0.82 + 0.18 * Math.sin(t * 0.62 + def.phase)));
     }
   }
@@ -2155,9 +2210,10 @@ function updateEffects(dt, t, cam, vw, vh) {
         if (isPointInClipRects(sc.x, sc.y, C, Rf.w * 0.35)) { sp.visible = false; clipSoft += 1; continue; }
       }
       sp.visible = true;
+      const trim = runtime.fxTrim || 1;
       sp.x = sx; sp.y = sy;
-      sp.width = Rf.w * (0.82 + 0.3 * wv);
-      sp.height = Rf.h * (0.85 + 0.3 * (1 - wv));
+      sp.width = Rf.w * trim * (0.82 + 0.3 * wv);
+      sp.height = Rf.h * trim * (0.85 + 0.3 * (1 - wv));
       sp.alpha = Math.min(0.9, a);
       sp.rotation = 0;
     }
@@ -2493,6 +2549,25 @@ function boundsOf(L, vw, vh) {
   return layerBounds({ x: L.c.x, y: L.c.y, scale: L.c.scale.x || 1 }, vw, vh);
 }
 
+// v133: 적응형 해상도 — 0.5초 FPS 창이 낮으면(3회 연속 <26fps) 해상도를 0.17 씩 낮추고(최소 1.0),
+// 오래 안정적으로 높으면(10회 연속 ≥50fps) 한 단계 되돌린다. 순수 계산은 computeAdaptiveResolution.
+function adaptPixiResolution(fps) {
+  if (!(fps > 0) || status.paused) return;
+  const dev = runtime.device || { resolutionCap: PIXI_RESOLUTION_CAP_DEFAULT };
+  const base = computePixiResolution(runtime.vw || 1, runtime.vh || 1, (typeof window !== 'undefined' ? window.devicePixelRatio : 1) || 1, dev.resolutionCap);
+  if (!(base > PIXI_ADAPTIVE_MIN_RES + 0.01)) { runtime.adaptiveScale = 1; return; }
+  if (fps < PIXI_ADAPTIVE_LOW_FPS) { runtime.fpsLowStreak += 1; runtime.fpsHighStreak = 0; }
+  else if (fps >= PIXI_ADAPTIVE_HIGH_FPS) { runtime.fpsHighStreak += 1; runtime.fpsLowStreak = 0; }
+  else { runtime.fpsLowStreak = 0; runtime.fpsHighStreak = 0; }
+  if (runtime.fpsLowStreak >= PIXI_ADAPTIVE_LOW_STREAK && runtime.adaptiveScale > 0.66) {
+    runtime.adaptiveScale = Math.max(0.66, +(runtime.adaptiveScale - PIXI_ADAPTIVE_STEP).toFixed(2));
+    runtime.fpsLowStreak = 0; runtime.fpsHighStreak = 0;
+  } else if (runtime.fpsHighStreak >= PIXI_ADAPTIVE_HIGH_STREAK && runtime.adaptiveScale < 1) {
+    runtime.adaptiveScale = Math.min(1, +(runtime.adaptiveScale + PIXI_ADAPTIVE_STEP).toFixed(2));
+    runtime.fpsLowStreak = 0; runtime.fpsHighStreak = 0;
+  }
+}
+
 // ===== 메인 틱 =====
 function tick(ticker) {
   if (!runtime.app || runtime.contextLost) return;
@@ -2509,11 +2584,13 @@ function tick(ticker) {
     status.fps = Math.round((runtime.fpsFrames * 1000) / runtime.fpsTime);
     runtime.fpsFrames = 0;
     runtime.fpsTime = 0;
+    adaptPixiResolution(status.fps);
   }
 
   const vp = normalizeViewport(runtime.opts.getViewport());
   const resCap = (runtime.device && runtime.device.resolutionCap) || PIXI_RESOLUTION_CAP_DEFAULT;
-  const dpr = computePixiResolution(vp.vw, vp.vh, window.devicePixelRatio || 1, resCap);
+  const baseDpr = computePixiResolution(vp.vw, vp.vh, window.devicePixelRatio || 1, resCap);
+  const dpr = computeAdaptiveResolution(baseDpr, runtime.adaptiveScale);
   if (vp.vw !== runtime.vw || vp.vh !== runtime.vh || dpr !== runtime.dpr) {
     runtime.vw = vp.vw;
     runtime.vh = vp.vh;
@@ -2669,6 +2746,10 @@ async function startPixiApp(PIXI) {
   const { vw, vh } = normalizeViewport(opts.getViewport());
   // v122: iOS/Safari 는 resolution 상한 1.5 (데스크톱·안드로이드 2 유지)
   runtime.device = readPixiDevice();
+  runtime.adaptiveScale = 1;
+  runtime.fpsLowStreak = 0;
+  runtime.fpsHighStreak = 0;
+  runtime.dpr = 0; // v133: 첫 tick 에서 resolution 을 확실히 적용
   const dpr = computePixiResolution(vw, vh, window.devicePixelRatio || 1, runtime.device.resolutionCap);
 
   const app = new PIXI.Application();

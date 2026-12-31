@@ -54,12 +54,12 @@ function intersect(a, b) {
 // ===== 1) 버전 · SW · CSS · 소스 불변식 =====
 test('v132 버전·SW·CSS: APP_VERSION/CACHE_NAME v132 · 패치노트 1줄 · 종이 결/빛줄기/밤빛 CSS · mask-image 0 · 무거운 blur 0', async () => {
   const appSrc = await (await fetch('./js/app.js?cb=v132ver')).text();
-  assert.ok(appSrc.includes("const APP_VERSION = 'v132';"), 'APP_VERSION = v132');
+  assert.ok(appSrc.includes("const APP_VERSION = 'v133';"), 'APP_VERSION = v132');
   assert.match(appSrc, /const PATCH_NOTES = \[\s*\{ icon: '[^']+', text: '[^']+' \}\s*\];/, '패치노트 1줄');
-  assert.ok(appSrc.includes('수채화 종이 결'), 'v132 패치노트 문구');
+  assert.ok(appSrc.includes('목도리를 목에 두르고'), 'v132 패치노트 문구');
 
   const sw = await (await fetch('./sw.js?cb=v132sw')).text();
-  assert.ok(sw.includes("const CACHE_NAME = 'nyang-magic-recipe-v132';"), 'CACHE_NAME = v132');
+  assert.ok(sw.includes("const CACHE_NAME = 'nyang-magic-recipe-v133';"), 'CACHE_NAME = v132');
   const assets = [...sw.matchAll(/'\.\/([^']+)'/g)].map((m) => m[1]).filter((a) => a && !a.endsWith('/'));
   assert.equal(new Set(assets).size, assets.length, '프리캐시 중복 0');
   assert.deepEqual(assets.filter((a) => !fs.existsSync('./' + a)), [], '프리캐시 누락 파일 0');
@@ -69,7 +69,7 @@ test('v132 버전·SW·CSS: APP_VERSION/CACHE_NAME v132 · 패치노트 1줄 · 
   assert.equal(css.includes('mask-image'), false, 'mask-image 0건 유지');
   assert.ok(css.includes('/* ==========================================================================\n   v132:'), 'v132 CSS 블록');
   for (const needle of [
-    'body::after {', 'mix-blend-mode: soft-light;', 'data:image/svg+xml,%3Csvg',
+    'body::after {', 'paper-grain.png', 'mix-blend-mode: normal;',
     '.room-sunshafts', '.room-sunshafts .rs-beam', '.rs-beam.b4', '@keyframes rsBeamSway',
     '.weather-fx:not(.fx-off).mood-night .room-sunshafts .rs-beam',
     '.world-viewport.period-night .world-period-veil.period-night',
@@ -78,10 +78,12 @@ test('v132 버전·SW·CSS: APP_VERSION/CACHE_NAME v132 · 패치노트 1줄 · 
   ]) {
     assert.ok(css.includes(needle), 'CSS ' + needle.slice(0, 48));
   }
-  // 종이 결 오버레이는 클릭을 막지 않는다
+  // 종이 결 오버레이는 클릭을 막지 않는다 (v133: 정적 PNG 타일 + normal 혼합 — feTurbulence/soft-light 제거)
   const grainBlock = css.slice(css.indexOf('body::after {'), css.indexOf('body::after {') + 520);
   assert.ok(grainBlock.includes('pointer-events: none;') && grainBlock.includes('position: fixed;'), '종이 결 fixed·pointer-events none');
   assert.ok(/z-index:\s*6500;/.test(grainBlock), '종이 결 최상층 z 6500');
+  assert.equal(css.includes('feTurbulence'), false, 'v133: feTurbulence 제거');
+  assert.equal(css.includes('mix-blend-mode: soft-light'), false, 'v133: soft-light 혼합 제거');
   // 신규 CSS(v132 블록)에서도 무거운 backdrop-filter/blur 금지 불변식
   assert.equal(/backdrop-filter\s*:\s*blur\((?:[89]|1\d)px/.test(css), false, '무거운 backdrop-filter blur 0건');
   const v132Css = css.slice(css.indexOf('   v132: 그래픽 고도화 6종'));
@@ -182,16 +184,16 @@ test('v132 라이브 종이 결·빛줄기·밤빛: body::after soft-light 오�
     while (s.mode !== 'clear' && n++ < 14) { ws.cycleWeatherPreview(); s = ws.getWeatherFxState(); }
   }
   await new Promise((r) => setTimeout(r, 450));
-  // 5) 수채화 종이 결 — 최상층 fixed, pointer-events none, soft-light, SVG 타일 2장
+  // 5) 수채화 종이 결 — 최상층 fixed, pointer-events none, v133: 정적 PNG 타일(normal 혼합)
   const after = getComputedStyle(document.body, '::after');
   assert.equal(after.content, '""', 'body::after 생성');
   assert.equal(after.position, 'fixed', 'fixed 오버레이');
   assert.equal(after.pointerEvents, 'none', '클릭 통과');
   assert.equal(Number(after.zIndex) >= 6001, true, '모달(1000)·최상위(6001) 위 (' + after.zIndex + ')');
-  assert.equal(after.mixBlendMode, 'soft-light', '저불투명 soft-light 블렌딩');
+  assert.equal(after.mixBlendMode, 'normal', 'v133: normal 알파 혼합(재합성 유발 soft-light 제거)');
   const op = parseFloat(after.opacity);
   assert.ok(op > 0.2 && op <= 0.6, '은은한 불투명도 (' + op + ')');
-  assert.ok(after.backgroundImage.includes('data:image/svg+xml') && after.backgroundImage.split('url(').length >= 3, 'SVG 타일 2장');
+  assert.ok(after.backgroundImage.includes('paper-grain.png'), 'v133: 정적 PNG 타일');
   // 화면 중앙의 요소는 그대로 클릭 가능 (오버레이가 가로채지 않음)
   const mid = document.elementFromPoint(window.innerWidth / 2, window.innerHeight / 2);
   assert.ok(mid && mid !== document.body && !mid.closest('.paper-grain'), '오버레이가 히트테스트를 가로채지 않음');

@@ -97,17 +97,15 @@
 
     <!-- v131: 우측 하단 퀵 버튼 그룹 (테마 전환 · 시설 일괄 강화 · 포토카드 카메라 · 방 빠른 이동 문) -->
     <div class="village-hud-quick" id="villageHudQuick" role="group" aria-label="빠른 메뉴">
-      <button type="button" class="vhq-btn vhq-theme" data-action="cycle-village-theme" title="마을 계절 테마 바꾸기" aria-label="마을 계절 테마 바꾸기">
-        <span class="vhq-ico" id="vhqThemeIco" data-nicon="leaf"></span><span class="vhq-lbl" id="vhqThemeLbl">기본 숲</span>
+      <!-- v134: 중복 '방으로' 삭제(왼쪽 위 집 아이콘이 이미 방으로 이동) · 테마 라벨은 3자 이내 짧은 이름 -->
+      <button type="button" class="vhq-btn vhq-theme" data-action="cycle-village-theme" title="마을 계절 테마 바꾸기 — 기본 숲" aria-label="마을 계절 테마 바꾸기 — 기본 숲">
+        <span class="vhq-ico" id="vhqThemeIco" data-nicon="leaf"></span><span class="vhq-lbl" id="vhqThemeLbl">기본</span>
       </button>
       <button type="button" class="vhq-btn vhq-upgrade" data-action="bulk-upgrade-facilities" title="지금 강화할 수 있는 시설을 한 번에" aria-label="시설 일괄 강화">
         <span class="vhq-ico" data-nicon="hammer"></span><span class="vhq-lbl">일괄강화</span>
       </button>
       <button type="button" class="vhq-btn vhq-photo" data-action="open-photo-card" title="포토카드 카메라" aria-label="포토카드 찍기">
         <span class="vhq-ico" data-nicon="camera"></span><span class="vhq-lbl">포토카드</span>
-      </button>
-      <button type="button" class="vhq-btn vhq-door" data-action="world-reset-cam" title="방으로 빠른 이동" aria-label="방으로 빠른 이동">
-        <span class="vhq-ico" data-nicon="door"></span><span class="vhq-lbl">방으로</span>
       </button>
     </div>
 
@@ -131,8 +129,7 @@
     <!-- v133: 하단 HUD 스크림 — 선반·독 뒤로 월드 간판이 잘려 보이지 않게 (상단 스크림과 짝 · z49) -->
     <div class="hud-bottom-scrim" aria-hidden="true"></div>
 
-    <!-- v131: 마을 하단 원목 요리 선반 (완성 요리 접시·병 + 가격표 + 황금 표지판 「모두 판매」) -->
-    <div class="dish-shelf-layer" id="dishShelfLayer"></div>
+    <!-- v134: 마을 하단 원목 요리 선반은 마법의 가마솥 모달 안 「요리 선반」 탭으로 이동 — 마을 앞마당이 넓게 열린다 -->
 
     <!-- 하단 자동 숨김 탭바 (v88): 마을·실험실·캠핑장·노래방·게임존 하나의 탭 그룹.
          가마솥·의상실·오락실·게시판은 마을 랜드마크를 눌러 들어간다. -->

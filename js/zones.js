@@ -228,8 +228,9 @@ export const ZONES = [
         ]
       },
       {
+        // v134: y 1010 → 960 — 겹침(980~) 밖으로 (부스 아래 30px이 마을 상단 페더로 비치지 않게)
         id: 'booth', name: '녹음 부스', icon: '🎧', img: 'assets/zones/icons/disco-ball.webp',
-        place: { x: 350, y: 1010, w: 225 },
+        place: { x: 350, y: 960, w: 225 },
         options: [
           { id: 'karaoke_booth_basic', name: '헤드폰 부스', icon: '🎧', img: 'assets/zones/icons/mic.webp', art: 'assets/zones/items/karaoke_booth_basic.webp', costJelly: 24000, jellyPerSec: 17.5, desc: '내 노래를 바로 들어볼 수 있어요' },
           { id: 'karaoke_booth_pro', name: '골든 레코드 부스', icon: '💿', img: 'assets/zones/icons/disco-ball.webp', art: 'assets/zones/items/karaoke_booth_pro.webp', costJelly: 72000, jellyPerSec: 47.0, desc: '명곡 앨범이 탄생하는 곳' }
@@ -246,8 +247,10 @@ export const ZONES = [
         ]
       },
       {
+        // v134: y 1012 → 795 — 무대 데크 위로 올렸다. 예전 좌표는 북쪽 존↔마을 280px 겹침(980~1260) 안이라
+        //       마을 위 지붕 너머 하늘(마을 배경 상단 페더)에 3×3 파스텔 LED 타일이 둥둥 떠 보였다
         id: 'floor', kind: 'floor', name: '바닥 장식', icon: '💃',
-        place: { x: 895, y: 1012, w: 220, anchor: 'center', z: 2 },
+        place: { x: 895, y: 795, w: 220, anchor: 'center', z: 2 },
         options: [
           { id: 'karaoke_floor_basic', name: '반짝 댄스 플로어', icon: '✨', img: 'assets/zones/icons/speaker.webp', art: 'assets/zones/items/karaoke_floor_basic.webp', costJelly: 9800, jellyPerSec: 1.1 },
           { id: 'karaoke_floor_pro', name: '무지개 LED 타일', icon: '🟪', img: 'assets/zones/icons/disco-ball.webp', art: 'assets/zones/items/karaoke_floor_pro.webp', artScale: 0.92, costJelly: 26000, jellyPerSec: 2.8 }

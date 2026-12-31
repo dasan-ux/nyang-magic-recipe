@@ -771,6 +771,8 @@ export function renderWorldMap(ctx) {
 
   // 각 구역 실시간 알림 수치
   const readyOrdersCount = (state.orders || []).filter(o => canFulfillOrder(state.mergeBoard, o)).length;
+  // v134: 요리 선반은 가마솥 모달 안으로 — 마을에는 선반에 팔 요리가 있을 때만 작은 점 배지만 조용히 띄운다
+  const readyDishesCount = (state.dishShelf && Array.isArray(state.dishShelf.items)) ? state.dishShelf.items.length : 0;
   const missionCounts = getReadyMissionCounts(state);
   const todayTask = getTodayTaskSummary(state);
   const dailyDoneCount = todayTask.doneQuests;
@@ -905,6 +907,7 @@ export function renderWorldMap(ctx) {
                 style="left:900px; top:945px;"
                 data-action="open-world-panel" data-panel="merge" aria-label="마법의 가마솥 요리 열기">
           ${readyOrdersCount > 0 ? `<span class="wm-alert-dot mint" title="배달 가능한 주문 ${readyOrdersCount}건" aria-label="배달 가능한 주문 ${readyOrdersCount}건"></span>` : ''}
+          <span class="wm-dish-dot" id="wmDishBadge" ${readyDishesCount > 0 ? '' : 'hidden'} title="선반에 판매할 요리 ${readyDishesCount}접시" aria-label="선반에 판매할 요리 ${readyDishesCount}접시">${nicon('stew')}<b class="wm-dish-dot-n">${readyDishesCount}</b></span>
           <div class="wm-spot-art cauldron-art">
             <img src="./assets/furniture/cauldron_main.webp" alt="마법의 가마솥" class="wm-cauldron-img" draggable="false"
                  onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';" />

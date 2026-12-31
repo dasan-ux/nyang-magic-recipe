@@ -130,7 +130,7 @@ import { ribbonTitle } from './viewChrome.js';
 import { nicon, niconForEmoji, iconText, hasNicon, hasEmojiIconText, iconTextHtml } from './icons.js';
 
 // ===== 앱 버전 · 패치 노트 (새 버전 배포 시 APP_VERSION과 sw.js CACHE_NAME을 함께 올려요) =====
-const APP_VERSION = 'v133';
+const APP_VERSION = 'v134';
 const APP_VERSION_STORAGE_KEY = 'nyang_seen_version';
 const SW_RELOAD_GUARD_KEY = 'nyang_sw_reload_guard_v1';
 const SW_RELOAD_GUARD_MS = 15000;
@@ -140,7 +140,7 @@ const GUESTBOOK_CAT_KEY = 'nyang_guestbook_cat_v1';
 const PHOTO_FRAME_KEY = 'nyang_photo_frame_v1';
 const PHOTO_MEMO_KEY = 'nyang_photo_memo_v1';
 const PATCH_NOTES = [
-  { icon: '🛠️', text: '목도리를 목에 두르고 화관은 투명 컷아웃으로! 할 일 배지·이벤트 배너 겹침 정리, 팬/줌 깜빡임·버벅임 개선(모바일 1.5배율·종이 결 경량 PNG), 아이폰 홈 화면 앱(PWA) Safe Area·터치 최적화까지 담았어요.' }
+  { icon: '🧹', text: 'HUD를 깔끔하게 다듬었어요! 굵은 갈색 테두리를 얇은 1px 따뜻한 선으로 바꾸고, 중복이던 방으로 버튼과 넘치던 긴 테마 이름을 정리했어요. 4초 동안 가만히 있으면 헤더·배너·배지·퀵 버튼·하단 독이 스르륵 사라져 고양이와 마을을 온전히 감상할 수 있고, 화면을 만지면 바로 돌아와요. 하단 요리 선반은 마법의 가마솥 안 요리 선반 탭으로 옮겼어요.' }
 ];
 
 const { state: initialState, offlineReward: initialOffline } = loadState();
@@ -223,6 +223,7 @@ const app = {
   lastMergeBurst: null,
   mergeMagicNote: null,
   magicNoteTimer: null,
+  mergeSubTab: 'merge',       // v134: 가마솥 모달 하위 탭 ('merge' 요리 합치기 | 'shelf' 요리 선반)
   autoCooking: false,
   autoCookTimer: null,
   dragInfo: null,
@@ -2672,7 +2673,13 @@ function updateVillageThemeHud() {
   const t = getVillageTheme(app.state.settings && app.state.settings.villageTheme);
   document.documentElement.dataset.villageTheme = t.id;
   const lbl = document.getElementById('vhqThemeLbl');
-  if (lbl) lbl.textContent = t.name;
+  // v134: 좁은 아이콘 버튼 안에는 3자 이내 짧은 이름만 — 전체 테마 이름은 title·aria-label·토스트·설정 탭에
+  if (lbl) lbl.textContent = t.short || t.name;
+  const themeBtn = document.querySelector('.vhq-theme');
+  if (themeBtn) {
+    themeBtn.title = `마을 계절 테마 바꾸기 — ${t.name}`;
+    themeBtn.setAttribute('aria-label', `마을 계절 테마 바꾸기 — ${t.name}`);
+  }
   const ico = document.getElementById('vhqThemeIco');
   if (ico) {
     const html = nicon(t.icon);
@@ -2690,11 +2697,30 @@ function applyVillageTheme(themeId, opts = {}) {
   return getVillageTheme(id);
 }
 
+// v134: 가마솥 랜드마크 위의 작은 '판매할 요리 n접시' 점 배지 — 선반이 비면 조용히 사라진다
+function updateDishBadgeDom() {
+  const n = (app.state.dishShelf && app.state.dishShelf.items) ? app.state.dishShelf.items.length : 0;
+  const badge = document.getElementById('wmDishBadge');
+  if (badge) {
+    badge.hidden = n <= 0;
+    const num = badge.querySelector('.wm-dish-dot-n');
+    if (num) num.textContent = String(n);
+    const label = `선반에 판매할 요리 ${n}접시`;
+    badge.setAttribute('aria-label', label);
+    badge.title = label;
+  }
+  const cnt = document.querySelector('.merge-subtab .mst-count');
+  if (cnt) cnt.textContent = String(n);
+}
+
 function renderDishShelfDom() {
-  const layer = document.getElementById('dishShelfLayer');
-  if (!layer) return;
-  layer.innerHTML = renderDishShelf(app.state);
-  if (typeof iconifyEmojiInDom === 'function') iconifyEmojiInDom(layer);
+  // v134: 원목 요리 선반은 마법의 가마솥 모달 안 「요리 선반」 탭으로 이동 — 열려 있으면 그 자리만 갱신
+  const slot = document.getElementById('mergeDishShelfSlot');
+  if (slot) {
+    slot.innerHTML = renderDishShelf(app.state);
+    if (typeof iconifyEmojiInDom === 'function') iconifyEmojiInDom(slot);
+  }
+  updateDishBadgeDom();
 }
 
 function updateVillagePropCooldownsDom() {
@@ -4246,6 +4272,7 @@ function switchTab(newTab, extra = {}) {
 
   app.activeTab = newTab;
   app.selectedCell = null;
+  if (newTab === 'merge') app.mergeSubTab = 'merge'; // v134: 가마솥을 열면 항상 '요리 합치기' 탭부터
   app.previewFurnId = null;
   app.previewCostumeId = null;
   if (newTab !== 'room') {
@@ -6966,6 +6993,16 @@ document.addEventListener('click', (e) => {
         sellMergeCell(Number(btn.dataset.cellIdx));
         return;
 
+      // v134: 가마솥 모달 하위 탭 — 요리 합치기 ↔ 요리 선반(최대 8접시 · 접시 탭 판매 · 모두 판매)
+      case 'set-merge-tab': {
+        audio.pop();
+        app.mergeSubTab = btn.dataset.tab === 'shelf' ? 'shelf' : 'merge';
+        updateMergeDOM();
+        const sc = document.getElementById('overlayScrollBody');
+        if (sc) sc.scrollTop = 0;
+        return;
+      }
+
       case 'pet-all':
         petAllCats();
         return;
@@ -8042,60 +8079,69 @@ document.addEventListener('keydown', (e) => {
   }
 });
 
-// ===== 하단 메뉴탭 스와이프/움직임 자동 노출 컨트롤 =====
+// ===== v134: 유휴(Idle) 제니 모드 — 4초 무입력이면 HUD·헤더·배너·퀵·하단 독이 스르륵 사라지고, 만지면 바로 돌아온다 =====
+//  · PC(마우스·휠·키보드)·모바일(터치) 모두: 입력이 IDLE_HIDE_MS 동안 없으면 body.hud-idle + 독 is-visible 해제
+//  · 모달·오버레이 패널(가마솥·의상실·오락실·기록)·꾸미기/간식 드로어·수다·오락실 게임 중에는 절대 숨기지 않는다
+//  · 어떤 입력이든 lastActivity 를 갱신하고 즉시 메뉴를 되살린 뒤 다시 유휴 타이머를 시작한다
+const HUD_IDLE_MS = 4000;
 (() => {
   const dockEl = document.getElementById('bottomNavDock');
-  if (!dockEl) return;
+  const body = document.body;
+  let lastActivity = performance.now();
+  let hudIdle = false;
 
-  let hideTimer = null;
-  let touchStartY = null;
-
-  function revealDock(durationMs = 2400) {
-    if (document.body.classList.contains('is-playing-arcade')) return; // ← 이 1줄만 추가!
-    if (document.body.classList.contains('panel-merge-open')) return; // v130: 가마솥 화면에서는 하단 메뉴탭 숨김
-    if (app.activeTab !== 'room') return; // v131: 오버레이 패널이 열려 있으면 하단 독·요리 선반·퀵 HUD를 띄우지 않는다
-    dockEl.classList.add('is-visible');
-    document.body.classList.add('dock-visible');
-    clearTimeout(hideTimer);
-    hideTimer = setTimeout(() => {
-      if (app.modal || app.showDecorPanel || app.showSnacks) return;
-      dockEl.classList.remove('is-visible');
-      document.body.classList.remove('dock-visible');
-    }, durationMs);
+  function isChromeLockedOpen() {
+    if (app.modal) return true;                                   // 패치노트·뉴스·수다·포토카드 등 모든 모달
+    if (document.querySelector('.modal-backdrop')) return true;
+    if (app.activeTab !== 'room') return true;                   // 가마솥·의상실·오락실·기록 오버레이 패널
+    if (app.showDecorPanel || app.showSnacks) return true;       // 꾸미기·간식 하프 드로어
+    if (body.classList.contains('panel-merge-open')) return true;
+    if (body.classList.contains('room-split-open')) return true;
+    if (body.classList.contains('is-playing-arcade')) return true;
+    if (overlayRoot && overlayRoot.classList.contains('open')) return true;
+    return false;
   }
 
-  document.addEventListener('touchstart', (e) => {
-    if (e.touches.length === 1) {
-      touchStartY = e.touches[0].clientY;
+  function setHudIdle(on) {
+    if (on === hudIdle) return;
+    hudIdle = on;
+    body.classList.toggle('hud-idle', on);
+    if (dockEl) dockEl.classList.toggle('is-visible', !on);
+    body.classList.toggle('dock-visible', !on);
+  }
+
+  function markActivity() {
+    lastActivity = performance.now();
+    if (hudIdle) setHudIdle(false);
+  }
+
+  function tickIdle() {
+    if (isChromeLockedOpen()) {
+      // 모달·드로어가 열려 있는 동안에는 유휴 숨김을 멈추고 항상 메뉴를 보여 준다
+      lastActivity = performance.now();
+      if (hudIdle) setHudIdle(false);
+      if (dockEl && !dockEl.classList.contains('is-visible') && app.activeTab === 'room') dockEl.classList.add('is-visible');
+      return;
     }
-    revealDock(2400);
-  }, { passive: true });
-
-  document.addEventListener('touchmove', (e) => {
-    if (touchStartY !== null && e.touches.length === 1) {
-      const deltaY = touchStartY - e.touches[0].clientY;
-      // 아래에서 위로 스와이프하거나 화면을 움직일 때 즉시 표시
-      if (Math.abs(deltaY) > 6) {
-        revealDock(2600);
-      }
+    const shouldIdle = performance.now() - lastActivity >= HUD_IDLE_MS;
+    if (shouldIdle !== hudIdle) setHudIdle(shouldIdle);
+    // 첫 진입·모달 닫힘 직후에는 독이 보이도록
+    if (!hudIdle && dockEl && !dockEl.classList.contains('is-visible')) {
+      dockEl.classList.add('is-visible');
+      body.classList.add('dock-visible');
     }
-  }, { passive: true });
+  }
 
-  document.addEventListener('touchend', () => {
-    touchStartY = null;
-  }, { passive: true });
+  for (const evt of ['pointerdown', 'pointermove', 'touchstart', 'touchmove', 'wheel', 'keydown', 'mousedown', 'click']) {
+    window.addEventListener(evt, markActivity, { passive: true });
+  }
+  // 스크롤·포커스도 활동으로 본다 (캡처 단계)
+  window.addEventListener('scroll', markActivity, { passive: true, capture: true });
+  window.addEventListener('focusin', markActivity, true);
 
-  document.addEventListener('pointermove', (e) => {
-    if (e.buttons > 0) {
-      revealDock(2200);
-    }
-  }, { passive: true });
-
-  document.addEventListener('wheel', () => {
-    revealDock(2200);
-  }, { passive: true });
-
-  dockEl.addEventListener('click', () => {
-    revealDock(2800);
-  });
+  // 첫 진입: 메뉴가 보인 상태에서 시작해 4초 뒤 유휴 모드로
+  setHudIdle(false);
+  if (dockEl) { dockEl.classList.add('is-visible'); body.classList.add('dock-visible'); }
+  lastActivity = performance.now();
+  setInterval(tickIdle, 200);
 })();

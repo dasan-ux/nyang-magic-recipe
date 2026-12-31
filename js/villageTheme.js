@@ -1,5 +1,6 @@
 // 냥이네 마법의 레시피 v131 — 계절·테마 숲 스킨 (5종 팔레트)
 //  · 기본 숲 / 벚꽃 분홍 / 가을 황금숲 / 비 오는 진녹 / 할로윈 보라·호박
+//  · v134: 퀵 버튼처럼 좁은 아이콘 버튼 안에서는 short(최대 3자) 라벨을 쓴다 — 전체 이름은 title·토스트·설정 탭
 //  · CSS 변수(--th-*) 로 색조·테두리·파티클 색을 갈아끼우고, 배경 색조·파티클(꽃잎/단풍/빗줄기/유령빛)을 함께 연동한다.
 //  · 순수 로직 모듈 — DOM 없이 동작하고, 상태 저장(settings.villageTheme) + localStorage 미러로 유지된다.
 
@@ -8,7 +9,7 @@ export const DEFAULT_VILLAGE_THEME = 'forest';
 
 export const VILLAGE_THEMES = Object.freeze([
   {
-    id: 'forest', name: '기본 숲', icon: 'leaf', particle: 'firefly',
+    id: 'forest', name: '기본 숲', short: '기본', icon: 'leaf', particle: 'firefly',
     desc: '초록 숲과 반딧불이의 포근한 기본 마을',
     // CSS 변수로 그대로 들어가는 팔레트 (따뜻한 갈색 잉크선은 모든 테마 공통)
     vars: {
@@ -23,7 +24,7 @@ export const VILLAGE_THEMES = Object.freeze([
     }
   },
   {
-    id: 'cherry', name: '벚꽃 분홍', icon: 'blossom', particle: 'petal',
+    id: 'cherry', name: '벚꽃 분홍', short: '벚꽃', icon: 'blossom', particle: 'petal',
     desc: '분홍 꽃잎이 흩날리는 봄날의 벚꽃 숲',
     vars: {
       '--th-tint-top': 'rgba(255, 184, 212, 0.42)',
@@ -37,7 +38,7 @@ export const VILLAGE_THEMES = Object.freeze([
     }
   },
   {
-    id: 'autumn', name: '가을 황금숲', icon: 'acorn', particle: 'leaf',
+    id: 'autumn', name: '가을 황금숲', short: '가을', icon: 'acorn', particle: 'leaf',
     desc: '주홍 단풍잎이 살랑이는 황금빛 가을 숲',
     vars: {
       '--th-tint-top': 'rgba(255, 170, 76, 0.40)',
@@ -51,7 +52,7 @@ export const VILLAGE_THEMES = Object.freeze([
     }
   },
   {
-    id: 'rainy', name: '비 오는 진녹', icon: 'rain', particle: 'rain',
+    id: 'rainy', name: '비 오는 진녹', short: '비', icon: 'rain', particle: 'rain',
     desc: '촉촉한 이끼 빛 진녹 숲에 내리는 가랑비',
     vars: {
       '--th-tint-top': 'rgba(62, 104, 86, 0.32)',
@@ -65,7 +66,7 @@ export const VILLAGE_THEMES = Object.freeze([
     }
   },
   {
-    id: 'halloween', name: '할로윈 보라·호박', icon: 'crystal', particle: 'ghost',
+    id: 'halloween', name: '할로윈 보라·호박', short: '할로윈', icon: 'crystal', particle: 'ghost',
     desc: '보랏빛 밤하늘과 호박등·유령 불빛의 할로윈 숲',
     vars: {
       '--th-tint-top': 'rgba(108, 70, 176, 0.44)',

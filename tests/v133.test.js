@@ -74,12 +74,12 @@ function pxAt(px, x, y) {
 // ===== 1) 버전 · SW · CSS · 에셋 · PWA 메타 불변식 =====
 test('v133 버전·SW·CSS·PWA: APP_VERSION/CACHE_NAME v133 · 종이 결 정적 PNG(normal) · feTurbulence/soft-light 0 · iOS PWA 메타·manifest·아이콘', async () => {
   const appSrc = await (await fetch('./js/app.js?cb=v133ver')).text();
-  assert.ok(appSrc.includes("const APP_VERSION = 'v133';"), 'APP_VERSION = v133');
+  assert.ok(appSrc.includes("const APP_VERSION = 'v134';"), 'APP_VERSION = v133');
   assert.match(appSrc, /const PATCH_NOTES = \[\s*\{ icon: '[^']+', text: '[^']+' \}\s*\];/, '패치노트 1줄');
-  assert.ok(appSrc.includes('목도리를 목에 두르고'), 'v133 패치노트 문구');
+  assert.ok(appSrc.includes('HUD를 깔끔하게 다듬었어요'), 'v134 패치노트 문구');
 
   const sw = await (await fetch('./sw.js?cb=v133sw')).text();
-  assert.ok(sw.includes("const CACHE_NAME = 'nyang-magic-recipe-v133';"), 'CACHE_NAME = v133');
+  assert.ok(sw.includes("const CACHE_NAME = 'nyang-magic-recipe-v134';"), 'CACHE_NAME = v133');
   const assets = [...sw.matchAll(/'\.\/([^']+)'/g)].map((m) => m[1]).filter((a) => a && !a.endsWith('/'));
   assert.equal(new Set(assets).size, assets.length, '프리캐시 중복 0');
   assert.deepEqual(assets.filter((a) => !fs.existsSync('./' + a)), [], '프리캐시 누락 파일 0');
@@ -133,7 +133,8 @@ test('v133 버전·SW·CSS·PWA: APP_VERSION/CACHE_NAME v133 · 종이 결 정�
   ]) {
     assert.ok(html.includes(needle), 'index.html ' + needle.slice(0, 52));
   }
-  assert.ok(html.indexOf('hud-bottom-scrim') < html.indexOf('dish-shelf-layer'), '하단 스크림은 선반보다 앞(아래 z)');
+  assert.equal(html.includes('dishShelfLayer'), false, 'v134: 마을 하단 상시 요리 선반 레이어 제거');
+  assert.ok(html.includes('hud-bottom-scrim'), 'v134: 요리 선반이 사라져도 하단 스크림 유지');
 
   // manifest — standalone · 따뜻한 색 · 192/512 아이콘 실재
   const manifest = JSON.parse(await (await fetch('./manifest.webmanifest?cb=v133mf')).text());
@@ -366,8 +367,8 @@ test('v133 라이브 상단 HUD: 모바일(390)에서 이벤트 배너가 좌측
   }
 });
 
-// ===== 6) 라이브: 하단 HUD 스크림 — 선반·독보다 낮은 z49에서 월드 간판을 가려 줌 =====
-test('v133 라이브 하단 스크림: z49(선반·독 z50 아래) · shelf~dock 전 구간 덮음 · 클릭 통과 · 상단 스크림과 짝', async () => {
+// ===== 6) 라이브: 하단 HUD 스크림 (v134: 요리 선반이 사라져 독 뒤만 살짝 덮는다) =====
+test('v133 라이브 하단 스크림: z49(독 z55 아래) · 독 뒤만 덮음 · 클릭 통과 · 상단 스크림과 짝', async () => {
   await closeAnyModal();
   await waitFor(() => document.querySelector('.wm-village-prop'), 5000);
   const scrim = document.querySelector('.hud-bottom-scrim');
@@ -376,31 +377,26 @@ test('v133 라이브 하단 스크림: z49(선반·독 z50 아래) · shelf~dock
   const cs = getComputedStyle(scrim);
   assert.equal(cs.position, 'fixed', 'fixed');
   assert.equal(cs.pointerEvents, 'none', '클릭 통과');
-  assert.equal(Number(cs.zIndex), 49, 'z49 (선반·독 50 아래, 월드·상단 칩 40 위)');
+  assert.equal(Number(cs.zIndex), 49, 'z49 (독·배지 50 아래, 월드·상단 칩 40 위)');
   const sr = rectOf(scrim);
   assert.ok(sr.b >= 844 - 1 && sr.w >= 390 - 1, '화면 하단 전폭 (' + Math.round(sr.w) + '×' + Math.round(sr.h) + ')');
-  assert.ok(sr.t <= 844 - 140, '높이 140px+ (' + Math.round(sr.h) + ')');
+  assert.ok(sr.h >= 80 && sr.h <= 120, 'v134: 요리 선반이 사라져 독 뒤만 덮는 높이 (' + Math.round(sr.h) + ')');
   assert.ok(cs.backgroundImage.includes('linear-gradient') && cs.backgroundImage.includes('rgba(40, 28, 20'), '어두운 워밍 그라데이션');
   // 아래로 갈수록 알파가 커진다 (0% → 100% stops)
   const stops = [...cs.backgroundImage.matchAll(/rgba\(40, 28, 20, ([\d.]+)\)/g)].map((m) => Number(m[1]));
   assert.ok(stops.length >= 3, '그라데이션 스톱 3개+');
   assert.equal(stops[0], 0, '맨 위 완전 투명');
-  assert.ok(stops[stops.length - 1] >= 0.85, '바닥은 0.85+ 어둡게 (' + stops[stops.length - 1] + ')');
+  assert.ok(stops[stops.length - 1] >= 0.6, '바닥은 0.6+ 어둡게 (' + stops[stops.length - 1] + ')');
   for (let i = 1; i < stops.length; i++) assert.ok(stops[i] >= stops[i - 1], '알파 단조 증가');
-  // 선반·독 위·아래를 모두 덮는다 (그 사이 틈으로 월드 간판 '무료 1회…'가 새어 보이지 않게)
-  const shelf = document.getElementById('dishShelf');
+  // v134: 마을 화면에 상시 요리 선반 없음 (가마솥 모달 안으로 이동)
+  assert.equal(document.getElementById('dishShelfLayer'), null, '마을 하단 상시 선반 레이어 없음');
   const dock = document.getElementById('bottomNavDock');
-  const shelfR = rectOf(shelf), dockR = rectOf(dock);
-  assert.ok(sr.t <= shelfR.t, `스크림 위 ≤ 선반 위 (${Math.round(sr.t)} ≤ ${Math.round(shelfR.t)})`);
+  const dockR = rectOf(dock);
   assert.ok(sr.b >= dockR.b - 1, '스크림 아래 ≥ 독 아래');
-  assert.equal(Number(getComputedStyle(document.getElementById('dishShelfLayer')).zIndex), 50, '선반 z50');
   assert.ok(Number(getComputedStyle(dock).zIndex) >= 50, '독 z50 이상 (' + getComputedStyle(dock).zIndex + ')');
-  // 독 아이콘·선반 판매 버튼은 스크림을 통과해 정상 클릭 가능
-  const sellBtn = shelf.querySelector('.dish-sell-all');
-  assert.ok(sellBtn, '모두 판매 버튼 존재');
-  const sb = sellBtn.getBoundingClientRect();
-  const hit = document.elementFromPoint(sb.left + sb.width / 2, sb.top + sb.height / 2);
-  assert.ok(hit && (hit === sellBtn || sellBtn.contains(hit)), '스크림이 선반 클릭을 가로채지 않음');
+  // 독 아이콘은 스크림을 통과해 정상 클릭 가능 (입력으로 메뉴를 깨운 뒤)
+  window.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+  await new Promise((r) => setTimeout(r, 500));
   const activeDock = dock.querySelector('.zone-dock-btn.active');
   const db = activeDock.getBoundingClientRect();
   const dhit = document.elementFromPoint(db.left + db.width / 2, db.top + db.height / 2);

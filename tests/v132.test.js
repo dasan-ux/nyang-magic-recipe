@@ -54,12 +54,12 @@ function intersect(a, b) {
 // ===== 1) 버전 · SW · CSS · 소스 불변식 =====
 test('v132 버전·SW·CSS: APP_VERSION/CACHE_NAME v132 · 패치노트 1줄 · 종이 결/빛줄기/밤빛 CSS · mask-image 0 · 무거운 blur 0', async () => {
   const appSrc = await (await fetch('./js/app.js?cb=v132ver')).text();
-  assert.ok(appSrc.includes("const APP_VERSION = 'v133';"), 'APP_VERSION = v132');
+  assert.ok(appSrc.includes("const APP_VERSION = 'v134';"), 'APP_VERSION = v132');
   assert.match(appSrc, /const PATCH_NOTES = \[\s*\{ icon: '[^']+', text: '[^']+' \}\s*\];/, '패치노트 1줄');
-  assert.ok(appSrc.includes('목도리를 목에 두르고'), 'v132 패치노트 문구');
+  assert.ok(appSrc.includes('HUD를 깔끔하게 다듬었어요'), 'v134 패치노트 문구');
 
   const sw = await (await fetch('./sw.js?cb=v132sw')).text();
-  assert.ok(sw.includes("const CACHE_NAME = 'nyang-magic-recipe-v133';"), 'CACHE_NAME = v132');
+  assert.ok(sw.includes("const CACHE_NAME = 'nyang-magic-recipe-v134';"), 'CACHE_NAME = v132');
   const assets = [...sw.matchAll(/'\.\/([^']+)'/g)].map((m) => m[1]).filter((a) => a && !a.endsWith('/'));
   assert.equal(new Set(assets).size, assets.length, '프리캐시 중복 0');
   assert.deepEqual(assets.filter((a) => !fs.existsSync('./' + a)), [], '프리캐시 누락 파일 0');
@@ -247,11 +247,12 @@ test('v132 라이브 종이 결·빛줄기·밤빛: body::after soft-light 오�
 });
 
 // ===== 4) 라이브: v131 폴리시 — 소품 라벨 가독성 · 선반/트리/랜드마크 겹침 0 =====
-test('v132 라이브 소품 폴리시: 라벨 14px·절대배치 · 빈백 이름표 위쪽 · 모든 이름표 선반/독과 겹침 0 · 피크닉↔크리스마스트리 0', async () => {
+test('v132 라이브 소품 폴리시: 라벨 14px·절대배치 · 빈백 이름표 위쪽 · 모든 이름표 독과 겹침 0(선반은 v134 가마솥 모달로) · 피크닉↔크리스마스트리 0', async () => {
   await closeAnyModal();
   await waitFor(() => document.querySelectorAll('.wm-village-prop').length === 8, 5000);
   await waitFor(() => [...document.querySelectorAll('.wm-village-prop img')].every((im) => im.complete && im.naturalWidth > 0), 9000);
-  const shelf = rectOf(document.getElementById('dishShelf'));
+  // v134: 요리 선반은 가마솥 모달 안으로 이동 — 마을 화면에는 상시 선반이 없다
+  assert.equal(document.getElementById('dishShelfLayer'), null, 'v134: 마을 하단 상시 선반 제거');
   const dock = rectOf(document.getElementById('bottomNavDock'));
   const xmasEl = document.querySelector('.wm-xmas-spot');
   const xmasRect = xmasEl ? rectOf(xmasEl) : null;
@@ -265,7 +266,6 @@ test('v132 라이브 소품 폴리시: 라벨 14px·절대배치 · 빈백 이�
     assert.ok(ls === 'normal' || parseFloat(ls) >= 0.1, p.dataset.prop + ' 자간 유지 (' + ls + ')');
     assert.ok(label.textContent.trim().length >= 2, p.dataset.prop + ' 이름표 문구');
     const lr = rectOf(label);
-    assert.equal(intersect(lr, shelf), 0, p.dataset.prop + ' 이름표 ↔ 요리 선반 겹침 0');
     assert.equal(intersect(lr, dock), 0, p.dataset.prop + ' 이름표 ↔ 하단 독 겹침 0');
     const pr = rectOf(p);
     for (const sel of landmarkSelectors) {

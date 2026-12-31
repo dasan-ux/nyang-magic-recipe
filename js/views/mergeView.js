@@ -9,6 +9,9 @@ import { getEnergyRecoverIntervalSec } from '../storage.js';
 import { getTodayKey } from '../art/hiddenStages.js';
 import { renderCatSVG } from '../art/cats.js';
 import { icon } from '../art/icons.js';
+// v134: 하단 요리 선반을 가마솥 모달 안 「요리 선반」 탭으로 이동
+import { nicon } from '../icons.js';
+import { renderDishShelf } from '../dishShelf.js';
 
 export function canFulfillOrder(board, order) {
   const counts = {};
@@ -170,8 +173,31 @@ export function renderMergeView(ctx) {
     `;
   }
 
+  // v134: 가마솥 모달 하위 탭 — '요리 합치기'(기존 5×5 머지 보드) | '요리 선반'(완성 요리 최대 8접시 판매)
+  const subTab = ctx.mergeSubTab === 'shelf' ? 'shelf' : 'merge';
+  const shelfCount = (state.dishShelf && Array.isArray(state.dishShelf.items)) ? state.dishShelf.items.length : 0;
+  const subTabsHtml = `
+    <div class="merge-subtabs" role="tablist" aria-label="마법의 가마솥 메뉴">
+      <button type="button" role="tab" aria-selected="${subTab === 'merge'}" class="merge-subtab ${subTab === 'merge' ? 'active' : ''}" data-action="set-merge-tab" data-tab="merge">
+        <span class="mst-ico">${nicon('pot')}</span><span>요리 합치기</span>
+      </button>
+      <button type="button" role="tab" aria-selected="${subTab === 'shelf'}" class="merge-subtab ${subTab === 'shelf' ? 'active' : ''}" data-action="set-merge-tab" data-tab="shelf">
+        <span class="mst-ico">${nicon('stew')}</span><span>요리 선반</span><span class="mst-count">${shelfCount}</span>
+      </button>
+    </div>`;
+
+  if (subTab === 'shelf') {
+    return `
+    <section class="view-merge is-shelf-tab" id="mergeViewRoot">
+      ${subTabsHtml}
+      <div class="merge-shelf-view" id="mergeDishShelfSlot">${renderDishShelf(state)}</div>
+      <p class="merge-shelf-hint">가마솥에서 완성한 요리가 선반에 올라와요 · 접시를 누르면 하나씩, 모두 판매를 누르면 한 번에 팔려요 · 45초마다 한 접시씩 자동으로 채워져요</p>
+    </section>`;
+  }
+
   return `
     <section class="view-merge ${autoCooking ? 'is-auto-cooking' : ''}" id="mergeViewRoot">
+      ${subTabsHtml}
       <div class="orders-strip">
         ${ordersHtml}
       </div>

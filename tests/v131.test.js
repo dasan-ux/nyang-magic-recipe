@@ -65,15 +65,15 @@ function intersect(a, b) {
 // ===== 1) 버전 · 서비스워커 · 프리캐시 · 자산 · CSS 불변식 =====
 test('v131 버전·SW·프리캐시: APP_VERSION/CACHE_NAME v131 · network-first·skipWaiting·clients.claim · 새 모듈/소품 8종 프리캐시 · mask-image 0', async () => {
   const appSrc = await (await fetch('./js/app.js?cb=v131ver')).text();
-  assert.ok(appSrc.includes("const APP_VERSION = 'v133';"), 'APP_VERSION = v131');
+  assert.ok(appSrc.includes("const APP_VERSION = 'v134';"), 'APP_VERSION = v131');
   assert.match(appSrc, /const PATCH_NOTES = \[\s*\{ icon: '[^']+', text: '[^']+' \}\s*\];/, '패치노트 1줄');
-  assert.ok(appSrc.includes('목도리를 목에 두르고'), 'v132 패치노트 문구');
+  assert.ok(appSrc.includes('HUD를 깔끔하게 다듬었어요'), 'v134 패치노트 문구');
   for (const needle of ['cleanupOldSwCaches', 'reloadOnceForUpdate', 'controllerchange', 'updateViaCache', 'reloadForUpdate', 'SW_RELOAD_GUARD_KEY']) {
     assert.ok(appSrc.includes(needle), 'app.js SW 자동복구 ' + needle);
   }
 
   const sw = await (await fetch('./sw.js?cb=v131sw')).text();
-  assert.ok(sw.includes("const CACHE_NAME = 'nyang-magic-recipe-v133';"), 'CACHE_NAME = v131');
+  assert.ok(sw.includes("const CACHE_NAME = 'nyang-magic-recipe-v134';"), 'CACHE_NAME = v131');
   for (const needle of ['self.skipWaiting()', 'self.clients.claim()', "event.data.type === 'SKIP_WAITING'", 'isMedia', 'network-first']) {
     assert.ok(sw.includes(needle), 'sw.js ' + needle);
   }
@@ -96,12 +96,15 @@ test('v131 버전·SW·프리캐시: APP_VERSION/CACHE_NAME v131 · network-firs
   }
 
   const html = await (await fetch('./index.html?cb=v131idx')).text();
-  for (const needle of ['village-hud-left', 'village-hud-quick', 'dishShelfLayer', 'data-action="bulk-upgrade-facilities"', 'data-action="cycle-village-theme"', 'data-action="open-photo-card"', 'data-action="world-reset-cam"']) {
+  // v134: dishShelfLayer 는 마법의 가마솥 모달 안으로 이동 · 중복 '방으로'(vhq-door) 삭제
+  for (const needle of ['village-hud-left', 'village-hud-quick', 'data-action="bulk-upgrade-facilities"', 'data-action="cycle-village-theme"', 'data-action="open-photo-card"', 'data-action="world-reset-cam"']) {
     assert.ok(html.includes(needle), 'index.html ' + needle);
   }
-  for (const n of ['clipboard', 'gift', 'leaf', 'hammer', 'camera', 'door']) {
+  for (const n of ['clipboard', 'gift', 'leaf', 'hammer', 'camera']) {
     assert.ok(html.includes(`data-nicon="${n}"`), 'HUD data-nicon ' + n);
   }
+  assert.equal(html.includes('vhq-door'), false, 'v134: 중복 방으로 퀵 버튼 삭제');
+  assert.equal(html.includes('dishShelfLayer'), false, 'v134: 마을 상시 요리 선반 레이어 삭제');
 
   const css = await (await fetch('./css/styles.css?cb=v131css')).text();
   assert.equal(css.includes('mask-image'), false, 'mask-image 0건 유지');
@@ -323,16 +326,16 @@ test('v131 순수 헬퍼: 계절 테마 5종 · 필드 소품 8종/쿨타임 · 
   assert.equal(avatarHtml.includes('alt="mochi"'), false, '영문 id alt 제거');
 });
 
-// ===== 3) 라이브: 하단 독 첫 진입 항상 표시 =====
-test('v131 라이브 하단 독: is-visible 없이도 첫 진입부터 opacity 1 · 버튼 클릭 가능 · 뷰포트 안 · 오버레이 열면 숨김', async () => {
+// ===== 3) 라이브: 하단 독 — 입력 직후엔 보이고, 오버레이 열면 숨김 (v134: 유휴 시 자동 숨김) =====
+test('v131 라이브 하단 독: 입력 직후 opacity 1 · 버튼 클릭 가능 · 뷰포트 안 · 오버레이 열면 숨김', async () => {
   await closeAnyModal();
   const dock = document.getElementById('bottomNavDock');
   assert.ok(dock, '하단 독 존재');
-  dock.classList.remove('is-visible');
-  document.body.classList.remove('dock-visible');
-  await new Promise((r) => setTimeout(r, 120));
+  // v134: 어떤 입력이든 메뉴를 깨운다
+  window.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+  await new Promise((r) => setTimeout(r, 160));
   const cs = getComputedStyle(dock);
-  assert.equal(parseFloat(cs.opacity) > 0.99, true, 'is-visible 없이 opacity 1 (' + cs.opacity + ')');
+  assert.equal(parseFloat(cs.opacity) > 0.99, true, '입력 직후 opacity 1 (' + cs.opacity + ')');
   assert.ok(cs.transform === 'none' || cs.transform.includes('matrix'), 'transform 적용');
   const dr = rectOf(dock);
   assert.ok(dr.t >= 0 && dr.b <= window.innerHeight + 0.5 && dr.l >= 0 && dr.r <= window.innerWidth + 0.5, '독이 뷰포트 안');
@@ -436,28 +439,42 @@ test('v131 라이브 마감: 날씨 위젯 밤 달 아이콘 · 가마솥/의상
   assert.ok(css.includes('.patch-migrate-note { word-break: keep-all; overflow-wrap: break-word; }'), '호감도 줄바꿈 방지 keep-all');
 });
 
-// ===== 6) 라이브: 하단 원목 요리 선반 =====
-test('v131 라이브 요리 선반: 8칸 · 접시/가격표 · 탭 판매 → 젤리 증가 · 모두 판매 → 빈 선반 · 하단 독과 겹침 0', async () => {
+// ===== 6) 라이브: 원목 요리 선반 — v134: 마법의 가마솥 모달 안 「요리 선반」 탭 =====
+test('v131 라이브 요리 선반(가마솥 모달): 마을엔 상시 선반 없음 · 가마솥 요리 선반 탭 8칸 · 접시/가격표 · 탭 판매 → 젤리 증가 · 모두 판매 → 빈 선반 · 가마솥 점 배지', async () => {
   await closeAnyModal();
-  await waitFor(() => document.querySelector('#dishShelfLayer .dish-shelf'), 5000);
+  // v134: 마을 화면 하단 상시 선반 제거 — 가마솥 모달 안으로 옮겼다
+  assert.equal(document.getElementById('dishShelfLayer'), null, '마을 하단 상시 선반 없음');
+  assert.equal(document.getElementById('dishShelf'), null, '마을 화면에 선반 DOM 없음');
+  // 가마솥 랜드마크에 작은 판매 대기 점 배지 (선반에 요리가 있으면)
+  const badge = document.getElementById('wmDishBadge');
+  assert.ok(badge, '가마솥 요리 점 배지 존재');
+
+  document.querySelector('.wm-cauldron-spot').click();
+  await waitFor(() => document.querySelector('.overlay-sheet.panel-merge .view-merge'), 4000);
+  const tabs = [...document.querySelectorAll('.merge-subtab')];
+  assert.equal(tabs.length, 2, '가마솥 하위 탭 2개(요리 합치기 · 요리 선반)');
+  const shelfTab = document.querySelector('[data-action="set-merge-tab"][data-tab="shelf"]');
+  assert.ok(shelfTab && shelfTab.textContent.includes('요리 선반'), '요리 선반 탭 버튼');
+  assert.ok(document.querySelector('.view-merge .merge-grid'), '기본 탭은 요리 합치기 보드');
+  shelfTab.click();
+  await waitFor(() => document.querySelector('#mergeDishShelfSlot #dishShelf'), 4000);
+
   const shelfEl = document.getElementById('dishShelf');
-  assert.ok(shelfEl, '요리 선반 DOM');
+  assert.ok(shelfEl, '모달 안 요리 선반 DOM');
   const slots = [...shelfEl.querySelectorAll('.dish-slot')];
   assert.equal(slots.length, 8, '8칸 선반');
   const filled = shelfEl.querySelectorAll('.dish-slot.is-filled');
   assert.ok(filled.length >= 1, '완성 요리가 올라가 있음 (' + filled.length + ')');
-  // 가격표 + 이미지
   const first = filled[0];
   await waitFor(() => [...shelfEl.querySelectorAll('.dish-img')].every((im) => im.complete && im.naturalWidth > 0), 6000);
   assert.ok(first.querySelector('.dish-price').textContent.trim().length > 0, '가격표 표시');
   assert.ok(shelfEl.querySelector('.dish-sell-all').textContent.includes('모두 판매'), '황금 표지판 모두 판매');
-  // 하단 독·HUD와 겹침 0
-  const sr = rectOf(shelfEl);
-  const dr = rectOf(document.getElementById('bottomNavDock'));
-  assert.equal(intersect(sr, dr), 0, '요리 선반 ↔ 하단 독 겹침 0');
-  const qr = rectOf(document.getElementById('villageHudQuick'));
-  assert.equal(intersect(sr, qr), 0, '요리 선반 ↔ 퀵 버튼 겹침 0');
-  assert.ok(sr.l >= 0 && sr.r <= window.innerWidth + 0.5 && sr.b <= window.innerHeight + 0.5, '선반이 뷰포트 안');
+  // 모달(오버레이 시트) 안에 자리 잡고 뷰포트/가로 넘침 없음
+  const sheet = document.querySelector('.overlay-sheet.panel-merge');
+  const sheetR = rectOf(sheet), sr = rectOf(shelfEl);
+  assert.ok(sr.l >= sheetR.l - 1 && sr.r <= sheetR.r + 1, '선반이 가마솥 시트 안');
+  assert.ok(sr.b <= window.innerHeight + 0.5, '선반이 뷰포트 안');
+  assert.equal(document.documentElement.scrollWidth - window.innerWidth, 0, '가로 넘침 0');
   // 접시 하나 판매
   const jellyBefore = parseInt(document.getElementById('headerJelly').textContent.replace(/[^0-9]/g, ''), 10) || 0;
   const countBefore = Number(shelfEl.dataset.dishCount);
@@ -478,6 +495,14 @@ test('v131 라이브 요리 선반: 8칸 · 접시/가격표 · 탭 판매 → �
   assert.ok(shelfEmpty.querySelector('.dish-sell-all').disabled, '빈 선반이면 모두 판매 비활성');
   assert.ok(document.getElementById('toastBox').textContent.includes('모두 판매'), '모두 판매 토스트');
   assert.ok(parseInt(document.getElementById('headerJelly').textContent.replace(/[^0-9]/g, ''), 10) >= jellyAfter, '모두 판매 젤리 증가');
+  // 선반이 비면 가마솥 점 배지 숨김
+  assert.equal(document.getElementById('wmDishBadge').hidden, true, '선반 비면 가마솥 점 배지 숨김');
+  // 요리 합치기 탭으로 복귀
+  document.querySelector('[data-action="set-merge-tab"][data-tab="merge"]').click();
+  await waitFor(() => document.querySelector('.view-merge .merge-grid'), 4000);
+  document.querySelector('#overlayRoot [data-action="close-overlay"]').click();
+  await waitFor(() => !document.getElementById('overlayRoot').classList.contains('open'), 3000);
+  await new Promise((r) => setTimeout(r, 200));
 });
 
 // ===== 7) 라이브: 필드 미니 소품 8종 =====
@@ -543,7 +568,7 @@ test('v131 라이브 테마: 퀵 버튼 순환(벚꽃→가을→비→할로윈
   assert.ok(vw().querySelector('.vth-particle.vth-ghost'), '할로윈 유령빛 파티클');
   assert.ok(document.getElementById('vhqThemeLbl').textContent.includes('할로윈'), '퀵 버튼 라벨 갱신');
   nextTheme(); await waitTheme('forest');
-  assert.equal(document.getElementById('vhqThemeLbl').textContent, '기본 숲', '한 바퀴 후 기본 숲 복귀');
+  assert.equal(document.getElementById('vhqThemeLbl').textContent, '기본', '한 바퀴 후 기본(짧은 라벨) 복귀');
 
   // 설정 탭에서 즉시 전환
   document.querySelector('.wm-board-spot').click();
@@ -582,28 +607,26 @@ test('v131 라이브 HUD·오버레이: 좌측 보상/선물 배지 · 우측 �
   }
   const dailyBadge = document.getElementById('hudDailyBadge');
   assert.ok(dailyBadge, '오늘의 할 일 보상 배지');
-  // 우측 퀵 4종
+  // 우측 퀵 3종 (v134: 중복 '방으로' 삭제 · 1px 얇은 테두리)
   const qbtns = [...quick.querySelectorAll('.vhq-btn')];
-  assert.equal(qbtns.length, 4, '퀵 버튼 4종(테마·일괄강화·포토카드·방으로)');
+  assert.equal(qbtns.length, 3, '퀵 버튼 3종(테마·일괄강화·포토카드)');
   for (const b of qbtns) {
     assert.ok(b.querySelector('.nyang-ico'), '퀵 버튼 커스텀 아이콘');
     const r = rectOf(b);
     assert.ok(r.w >= 44 && r.h >= 44, '퀵 버튼 터치 44px+');
     assert.ok(r.r <= window.innerWidth + 0.5 && r.b <= window.innerHeight + 0.5 && r.l >= window.innerWidth / 2, '우측 하단 + 뷰포트 안');
-    assert.equal(Number(getComputedStyle(b).borderTopWidth.replace('px', '')) >= 2, true, '갈색 잉크 테두리');
+    assert.equal(parseFloat(getComputedStyle(b).borderTopWidth), 1, 'v134: 1px 얇은 테두리');
   }
-  // 서로 겹침 0: 좌측 배지 / 우측 퀵 / 선반 / 하단 독 / 퀵바
+  // 서로 겹침 0: 좌측 배지 / 우측 퀵 / 하단 독 / 퀵바 (v134: 요리 선반은 마을에서 사라짐)
   const rects = {
     left: rectOf(left), quick: rectOf(quick),
     dock: rectOf(document.getElementById('bottomNavDock')),
-    shelf: rectOf(document.getElementById('dishShelfLayer')),
     quickbar: rectOf(document.querySelector('.wm-house-quickbar'))
   };
   assert.equal(intersect(rects.left, rects.quick), 0, '좌측 배지 ↔ 우측 퀵 겹침 0');
   assert.equal(intersect(rects.quick, rects.dock), 0, '우측 퀵 ↔ 하단 독 겹침 0');
-  assert.equal(intersect(rects.quick, rects.shelf), 0, '우측 퀵 ↔ 선반 겹침 0');
   assert.equal(intersect(rects.left, rects.dock), 0, '좌측 배지 ↔ 하단 독 겹침 0');
-  if (rects.quickbar.w > 0) assert.equal(intersect(rects.quick, rects.quickbar), 0, '우측 퀵 ↔ 하우스 퀵바 겹침 0');
+  if (rects.quickbar.w > 0) assert.equal(intersect(rects.quick, rects.quickbar), 0, '우측 퀵 ↔ 하우스 퀵바(쓰담·수다) 겹침 0');
   assert.equal(document.documentElement.scrollWidth - window.innerWidth, 0, '가로 넘침 0');
 
   // 일괄 강화 버튼: 클릭 시 토스트(성공 또는 여유 없음 안내) + 오류 없음
@@ -618,9 +641,8 @@ test('v131 라이브 HUD·오버레이: 좌측 보상/선물 배지 · 우측 �
   assert.ok(document.querySelector('.modal-backdrop').textContent.length > 10, '포토카드 모달 열림');
   await closeAnyModal();
 
-  // 방으로 버튼 → 방(하우스 중앙)으로 카메라 복귀 + 토스트 없음 오류
-  document.querySelector('.vhq-door').click();
-  await new Promise((r) => setTimeout(r, 200));
+  // v134: 중복 '방으로' 퀵 버튼 제거 — 왼쪽 위 집(브랜드) 아이콘이 이미 방으로 이동
+  assert.equal(document.querySelector('.vhq-door'), null, '중복 방으로 버튼 없음');
 
   // 날씨 반응 오버레이 — 각 산책 고양이에 우산·목도리·손랜턴 요소 존재 & 현재 날씨(밤 눈)에 맞게 표시
   const vw = document.getElementById('worldViewport');

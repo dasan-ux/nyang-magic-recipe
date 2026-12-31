@@ -23,6 +23,8 @@ import { renderSeasonPassBanner } from './seasonPassView.js';
 import { getActiveSeasonTitle } from '../seasonPass.js';
 // v131: 계절·테마 숲 스킨(5종)
 import { listVillageThemes, getVillageTheme } from '../villageTheme.js';
+// v137: ⚡ 그래픽 품질(고화질 / 쾌적 모드) 설정
+import { getGfxQuality, normalizeGfxQuality, GFX_QUALITY_ECO } from '../perfQuality.js';
 
 export function getReadyMissionCounts(state) {
   // v113: 「오늘의 할 일」 통합 — 출석·과제·올클리어·히든 상자 미수령 수 + 업적 미수령 수
@@ -476,6 +478,9 @@ function renderSettings(state, ctx = {}) {
   const curTheme = state.settings.soundTheme || 'cozy';
   const geoEnabled = ctx.geoEnabled !== false;
   const geoMessage = ctx.geoSettingMessage || '';
+  // v137: 그래픽 품질 — 저장된 값(html dataset 우선) · 기본 high
+  const gfxQuality = normalizeGfxQuality(ctx.gfxQuality || getGfxQuality());
+  const isEco = gfxQuality === GFX_QUALITY_ECO;
 
   return `
     <div class="card setting-card">
@@ -504,6 +509,22 @@ function renderSettings(state, ctx = {}) {
             </button>
           `).join('')}
         </div>
+      </div>
+
+      <div class="setting-col gfx-quality-setting-col">
+        <strong>그래픽 품질 <small>즉시 전환 · 저장됨</small></strong>
+        <div class="time-pills gfx-quality-pills" role="group" aria-label="그래픽 품질 선택">
+          <button type="button" class="time-chip gfx-quality-chip ${isEco ? '' : 'active'}" data-action="set-gfx-quality" data-quality="high" aria-pressed="${isEco ? 'false' : 'true'}">
+            ${nicon('sparkle')} 고화질
+          </button>
+          <button type="button" class="time-chip gfx-quality-chip ${isEco ? 'active' : ''}" data-action="set-gfx-quality" data-quality="eco" aria-pressed="${isEco ? 'true' : 'false'}">
+            ${nicon('leaf')} 쾌적 모드
+          </button>
+        </div>
+        <p class="setting-desc gfx-quality-desc">
+          고화질: 눈·비·반딧불·발광·수면 반사·종이 결까지 은은한 연출을 모두 보여요.
+          쾌적 모드: 종이 결·발광·빛줄기·수면 반사를 끄고 해상도를 1로 낮춰 화면 전환을 더 가볍게 해요.
+        </p>
       </div>
 
       <div class="setting-col asmr-setting-col">

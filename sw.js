@@ -1,4 +1,4 @@
-const CACHE_NAME = 'nyang-magic-recipe-v136';
+const CACHE_NAME = 'nyang-magic-recipe-v137';
 // v115: UI 리스킨 1차 — 192px WebP 썸네일(assets/thumbs/ 수백 장)은 프리캐시에 넣지 않고 런타임 캐시(cache-first)로만 받아 초기 설치 용량을 유지한다. 구버전 캐시는 activate에서 삭제된다.
 const ASSETS = [
   './',
@@ -40,6 +40,8 @@ const ASSETS = [
   './js/photoAlbum.js',
   './js/seasonPass.js',
   './js/weatherSky.js',
+  // v137: ⚡ 그래픽 품질(고화질 / 쾌적 모드) 설정 모듈
+  './js/perfQuality.js',
   './js/pixiWorld.js',
   './js/vendor/pixi.min.js',
   './js/catMotion.js',

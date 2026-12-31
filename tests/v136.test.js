@@ -104,12 +104,12 @@ function backgroundWeatherState(cond) {
 // ===== 1) 버전 · SW · CSS 레이어 계약 =====
 test('v136 버전·SW·CSS: APP_VERSION/CACHE_NAME v136 · 프리캐시 무결 · 날씨 < 스크림43 < 드로어44 < 기능시트46 < 모달120 < 헤더130 < 토스트140 토큰', async () => {
   const appSrc = await (await fetch('./js/app.js?cb=v136ver')).text();
-  assert.ok(appSrc.includes("const APP_VERSION = 'v136';"), 'APP_VERSION = v136');
+  assert.ok(appSrc.includes("const APP_VERSION = 'v137';"), 'APP_VERSION = v137');
   assert.match(appSrc, /const PATCH_NOTES = \[\s*\{ icon: '[^']+', text: '[^']+' \}\s*\];/, '패치노트 1줄');
-  assert.ok(appSrc.includes('기능 창(마법의 가마솥·의상실·오락실·기록 게시판)을 열면'), 'v136 패치노트 문구');
+  assert.ok(appSrc.includes('화면 전환이 느려지던 무거운 연출을 전부 가볍게 다듬었어요'), 'v137 패치노트 문구');
 
-  const sw = await (await fetch('./sw.js?cb=v136sw')).text();
-  assert.ok(sw.includes("const CACHE_NAME = 'nyang-magic-recipe-v136';"), 'CACHE_NAME = v136');
+  const sw = await (await fetch('./sw.js?cb=v137sw')).text();
+  assert.ok(sw.includes("const CACHE_NAME = 'nyang-magic-recipe-v137';"), 'CACHE_NAME = v137');
   const assets = [...sw.matchAll(/'\.\/([^']+)'/g)].map((m) => m[1]).filter((a) => a && !a.endsWith('/'));
   assert.equal(new Set(assets).size, assets.length, '프리캐시 중복 0');
   assert.deepEqual(assets.filter((a) => !fs.existsSync('./' + a)), [], '프리캐시 누락 파일 0');
@@ -185,7 +185,7 @@ test('v136 라이브 모바일: 눈 미리보기 + 마법의 가마솥 — 배�
     const before = backgroundWeatherState('snow');
     assert.ok(before.fxClass.includes('cond-snow'), '마을 날씨 레이어 cond-snow (' + before.fxClass + ')');
     assert.equal(before.fxClass.includes('fx-off'), false, '날씨 꺼짐 아님');
-    assert.ok(before.dom.flakes === 30, '마을 눈송이 DOM 30개 (' + before.dom.flakes + ')');
+    assert.ok(before.dom.flakes === 15, 'v137: 마을 눈송이 DOM 절반 15개 (' + before.dom.flakes + ')');
     if (before.pixi && before.pixi.active) {
       assert.equal(before.pixi.weather, 'snow', 'Pixi 날씨 snow');
       assert.ok(before.pixi.particles > 0, 'Pixi 파티클 > 0 (' + before.pixi.particles + ')');
@@ -193,7 +193,7 @@ test('v136 라이브 모바일: 눈 미리보기 + 마법의 가마솥 — 배�
       assert.equal(before.dom.snowDisplay, 'block', 'Pixi 폴백: 마을 DOM 눈 레이어 표시');
     }
     assert.equal(before.roomSnow.display, 'block', '방 창문 눈 레이어 표시');
-    assert.equal(before.roomSnow.flakes, 30, '방 창문 눈송이 30개');
+    assert.equal(before.roomSnow.flakes, 15, 'v137: 방 창문 눈송이 절반 15개');
     assert.equal(before.roomSnow.running, true, '방 창문 눈 애니메이션 동작');
 
     const zWeatherWorld = zNum('#worldWeatherFx');
@@ -235,9 +235,10 @@ test('v136 라이브 모바일: 눈 미리보기 + 마법의 가마솥 — 배�
       assert.equal(after.dom.snowDisplay, 'block', '창 열림 중에도 마을 DOM 눈 레이어 표시');
     }
     assert.equal(after.roomSnow.display, 'block', '창 열림 중에도 방 창문 눈 표시');
-    assert.equal(after.roomSnow.running, true, '창 열림 중에도 방 창문 눈 애니메이션 동작');
+    // v137: 기능 창이 열려 있는 동안 배경 월드 애니메이션은 일시정지(닫으면 즉시 재개) — 눈송이 요소·키프레임은 그대로
     const flake = document.querySelector('#roomWeatherFx .wfx-flake');
-    assert.ok(flake && getComputedStyle(flake).animationName.includes('wfxSnowFall'), '눈송이 애니메이션 살아 있음');
+    assert.ok(flake && getComputedStyle(flake).animationName.includes('wfxSnowFall'), '눈송이 키프레임 유지');
+    assert.equal(getComputedStyle(flake).animationPlayState, 'paused', 'v137: 창 열림 동안 배경 눈송이 일시정지');
     // 배경 날씨 레이어는 화면 전체(모달 뒤·위 여백 포함)를 덮는다
     const fxR = rectOf(document.getElementById('worldWeatherFx'));
     assert.ok(fxR.w >= 390 - 1 && fxR.h >= 844 - 1, '마을 날씨 레이어가 화면 전체를 덮음 (' + Math.round(fxR.w) + '×' + Math.round(fxR.h) + ')');
@@ -290,7 +291,7 @@ test('v136 라이브 모달: 비 미리보기 + 날씨 안내 모달 — 모달(
 
     const before = backgroundWeatherState('rain');
     assert.ok(before.fxClass.includes('cond-rain'), '마을 날씨 cond-rain');
-    assert.equal(before.dom.drops, 40, '마을 빗줄기 DOM 40개 (' + before.dom.drops + ')');
+    assert.equal(before.dom.drops, 20, 'v137: 마을 빗줄기 DOM 절반 20개 (' + before.dom.drops + ')');
     if (before.pixi && before.pixi.active) assert.equal(before.pixi.weather, 'rain', 'Pixi 날씨 rain');
     else assert.equal(before.dom.rainDisplay, 'block', 'Pixi 폴백: 마을 DOM 비 레이어 표시');
 

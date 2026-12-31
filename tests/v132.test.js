@@ -54,12 +54,12 @@ function intersect(a, b) {
 // ===== 1) 버전 · SW · CSS · 소스 불변식 =====
 test('v132 버전·SW·CSS: APP_VERSION/CACHE_NAME v132 · 패치노트 1줄 · 종이 결/빛줄기/밤빛 CSS · mask-image 0 · 무거운 blur 0', async () => {
   const appSrc = await (await fetch('./js/app.js?cb=v132ver')).text();
-  assert.ok(appSrc.includes("const APP_VERSION = 'v136';"), 'APP_VERSION = v132');
+  assert.ok(appSrc.includes("const APP_VERSION = 'v137';"), 'APP_VERSION = v132');
   assert.match(appSrc, /const PATCH_NOTES = \[\s*\{ icon: '[^']+', text: '[^']+' \}\s*\];/, '패치노트 1줄');
-  assert.ok(appSrc.includes('기능 창(마법의 가마솥·의상실·오락실·기록 게시판)을 열면'), 'v136 패치노트 문구');
+  assert.ok(appSrc.includes('화면 전환이 느려지던 무거운 연출을 전부 가볍게 다듬었어요'), 'v137 패치노트 문구');
 
   const sw = await (await fetch('./sw.js?cb=v132sw')).text();
-  assert.ok(sw.includes("const CACHE_NAME = 'nyang-magic-recipe-v136';"), 'CACHE_NAME = v132');
+  assert.ok(sw.includes("const CACHE_NAME = 'nyang-magic-recipe-v137';"), 'CACHE_NAME = v132');
   const assets = [...sw.matchAll(/'\.\/([^']+)'/g)].map((m) => m[1]).filter((a) => a && !a.endsWith('/'));
   assert.equal(new Set(assets).size, assets.length, '프리캐시 중복 0');
   assert.deepEqual(assets.filter((a) => !fs.existsSync('./' + a)), [], '프리캐시 누락 파일 0');
@@ -299,6 +299,14 @@ test('v132 라이브 Pixi: 밤 발광 4그룹·빛기둥 9·연못/온천 반사
   await closeAnyModal();
   const ws = await import('/js/weatherSky.js');
   const pixi = await import('/js/pixiWorld.js');
+  // v137: 실행 시각과 무관하게 '맑음(낮)'을 검증하도록 new Date() 만 14시 KST 로 고정(v118 테스트와 같은 방식)
+  //  — 밤·노을 시간대에는 preview 'clear' 가 mood night/sunset 으로 해석돼 pixi weather 'clear' 대기가 타임아웃되던 시간대 의존 제거
+  const RealDate = window.Date;
+  const dayMs = Date.UTC(2026, 11, 26, 5, 0, 0);
+  window.Date = class extends RealDate {
+    constructor(...a) { if (a.length === 0) super(dayMs); else super(...a); }
+    static now() { return RealDate.now(); }
+  };
   const setMode = async (mode) => {
     let s = ws.getWeatherFxState(); let n = 0;
     while (s.mode !== mode && n++ < 14) { ws.cycleWeatherPreview(); s = ws.getWeatherFxState(); }
@@ -318,7 +326,7 @@ test('v132 라이브 Pixi: 밤 발광 4그룹·빛기둥 9·연못/온천 반사
     assert.ok(fx.mistPillars >= 9, '빛기둥 9개 (' + fx.mistPillars + ')');
     assert.ok(fx.pondShimmer >= 12, '연못 수면 반사 (' + fx.pondShimmer + ')');
     assert.ok(fx.footbathShimmer >= 3, '온천 수면 반사 (' + fx.footbathShimmer + ')');
-    assert.ok(fx.pondGlints >= 6, '연못 윤슬 (' + fx.pondGlints + ')');
+    assert.ok(fx.pondGlints >= 4, 'v137: 연못 윤슬 절반 기준 (' + fx.pondGlints + ')');
     assert.ok(fx.fireflyCores >= 4, '반딧불 코어 (' + fx.fireflyCores + ')');
     // 반사·기둥 스프라이트는 전부 fxLayer 가산 혼합(무거운 필터 없음)
     assert.equal(window.__nyangPixi.layers.fx, true, 'fx 레이어 활성');
@@ -368,6 +376,7 @@ test('v132 라이브 Pixi: 밤 발광 4그룹·빛기둥 9·연못/온천 반사
     await waitFor(() => window.__nyangPixi.paused === false, 4000);
     assert.equal(window.__nyangPixi.paused, false, '복귀 → 재개');
   } finally {
+    window.Date = RealDate;
     // 미리보기 → 자동으로 복귀
     let s = ws.getWeatherFxState(); let n = 0;
     while (s.mode !== 'auto' && n++ < 14) { ws.cycleWeatherPreview(); s = ws.getWeatherFxState(); }

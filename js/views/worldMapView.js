@@ -730,7 +730,8 @@ function renderVillageThemeFx(themeDef) {
     if (kind === 'leaf') return nicon('leaf');
     return '';
   };
-  const parts = getVillageThemeParticles(themeDef.id, 12).map((pt) =>
+  // v137: 테마 입자 12 → 6개(절반 다이어트) · 크기(--sz)는 살짝 키워 빈 느낌 방지
+  const parts = getVillageThemeParticles(themeDef.id, 6).map((pt) =>
     `<span class="vth-particle vth-${pt.kind}" style="left:${pt.x}%;top:${pt.y}%;--dur:${pt.dur}s;--delay:${pt.delay}s;--drift:${pt.drift}px;--sz:${pt.size};">${glyphFor(pt.kind)}</span>`).join('');
   return `
     <div class="village-theme-fx" data-theme-fx="${themeDef.id}" aria-hidden="true">

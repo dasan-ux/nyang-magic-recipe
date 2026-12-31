@@ -90,12 +90,12 @@ const NIGHT_MS = Date.UTC(2026, 11, 26, 13, 30, 0); // 22:30 KST — 밤
 // ===== 1) 버전 · 프리캐시 · 소스 불변식 =====
 test('v129 버전·프리캐시: APP_VERSION·CACHE_NAME v129 · 패치노트 · 프리캐시 누락/중복 0 · mask-image 0 · GPU 소스 불변식', async () => {
   const appSrc = await (await fetch('./js/app.js?cb=v129ver')).text();
-  assert.ok(appSrc.includes("const APP_VERSION = 'v136';"), 'APP_VERSION = v129');
+  assert.ok(appSrc.includes("const APP_VERSION = 'v137';"), 'APP_VERSION = v129');
   assert.match(appSrc, /const PATCH_NOTES = \[\s*\{ icon: '[^']+', text: '[^']+' \}\s*\];/, '패치노트 1줄');
-  assert.ok(appSrc.includes('기능 창(마법의 가마솥·의상실·오락실·기록 게시판)을 열면'), 'v136 패치노트 문구');
+  assert.ok(appSrc.includes('화면 전환이 느려지던 무거운 연출을 전부 가볍게 다듬었어요'), 'v137 패치노트 문구');
 
   const sw = await (await fetch('./sw.js?cb=v129ver')).text();
-  assert.ok(sw.includes("const CACHE_NAME = 'nyang-magic-recipe-v136';"), 'CACHE_NAME = v129');
+  assert.ok(sw.includes("const CACHE_NAME = 'nyang-magic-recipe-v137';"), 'CACHE_NAME = v129');
   const assets = [...sw.matchAll(/'\.\/([^']+)'/g)].map((m) => m[1]).filter((a) => a && !a.endsWith('/'));
   assert.equal(new Set(assets).size, assets.length, '프리캐시 중복 0');
   const missing = assets.filter((a) => !fs.existsSync('./' + a));
@@ -456,6 +456,9 @@ test('v129 worldCats AI: 속도 상향 · 상태 클래스 매핑 · 줌미즈 �
 // ===== 6) 라이브: 5단 GPU 레이어 · ParticleContainer 풀 · 고정 경계 =====
 test('v129 라이브 레이어: 5단 참조 · ParticleContainer 풀 2종(add/normal) · boundsArea/filterArea 고정 · fxNear 패럴랙스 일치', async () => {
   await waitFor(() => window.__nyangPixi && window.__nyangPixi.active === true, 9000);
+  // v137: 모달·기능 시트가 열려 있으면 배경(Pixi 티커)이 일시정지하므로 닫고 진행
+  await closeAnyModal();
+  await new Promise((r) => setTimeout(r, 600));
   const st = window.__nyangPixi;
   assert.deepEqual([...st.layers.names], [...PIXI_LAYER_NAMES], '__nyangPixi.layers.names 5단');
   assert.deepEqual([...st.layers.active], [...PIXI_LAYER_NAMES], '5단 전부 활성');
@@ -504,7 +507,7 @@ test('v129 라이브 레이어: 5단 참조 · ParticleContainer 풀 2종(add/no
 
   const fxStats = st.fxStats;
   assert.deepEqual([...fxStats.layerNames], [...PIXI_LAYER_NAMES], 'fxStats.layerNames');
-  assert.ok(fxStats.pondGlints >= 8, '연못 윤슬 스프라이트 배치');
+  assert.ok(fxStats.pondGlints >= 4, 'v137: 연못 윤슬 스프라이트 절반(8개 기준) 배치');
   assert.equal(st.particleCount > 0, true, '파티클 수 > 0');
   const clip = getPixiClipCacheStats();
   assert.ok(clip.signature && clip.signature.includes('|'), '클립 rect 캐시 시그니처 유지');
@@ -534,7 +537,7 @@ test('v129 라이브 FX: 낮 꽃잎·연못 파문/윤슬·가마솥 마법 불�
     await goWeather('clear');
     await waitFor(() => st().fxStats.windPetals >= 1, 6000);
     assert.ok(st().fxStats.windPetals >= 1, '낮 맑음 바람 꽃잎 방출');
-    assert.ok(st().fxStats.pondGlints >= 8, '연못 윤슬');
+    assert.ok(st().fxStats.pondGlints >= 4, 'v137: 연못 윤슬 절반 기준');
     assert.equal(st().fxStats.lanternGlows, 0, '맑은 낮 랜턴 꺼짐');
     await waitFor(() => st().fxStats.pondRings >= 1, 5000);
     assert.ok(st().fxStats.pondRings >= 1, '연못 수면 파문 진행');

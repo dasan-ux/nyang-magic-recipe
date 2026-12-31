@@ -238,7 +238,7 @@ function renderMotes({ count, seed, xMin, xMax, yMin, yMax }) {
   for (let i = 0; i < count; i++) {
     const x = rnd(r, xMin, xMax);
     const y = rnd(r, yMin, yMax);
-    const s = rnd(r, 3, 5);
+    const s = rnd(r, 3.6, 5.8);
     const dur = rnd(r, 8, 14);
     const delay = rnd(r, -14, 0);
     const op = rnd(r, 0.45, 0.78);
@@ -279,20 +279,26 @@ function renderFlakes({ count, seed, sizeMin, sizeMax, durMin, durMax }) {
   return out;
 }
 
+// v137: ⚡ DOM 날씨 입자 절반 다이어트 — 방 창문 눈·비 30 → 15개, 마을 40/30 → 20/15개, 먼지·별도 절반.
+//  빈 느낌이 들지 않게 크기(입자 지름·빗줄기 길이)를 살짝 키워 포근한 밀도를 지킨다.
+export const V137_DOM_FX_COUNTS = Object.freeze({
+  roomStars: 8, worldStars: 9, roomMotes: 5, worldMotes: 5,
+  roomDrops: 15, worldDrops: 20, roomFlakes: 15, worldFlakes: 15
+});
 function weatherFxInnerHtml(scope) {
   const isRoom = scope === 'room';
   const stars = isRoom
-    ? renderStars({ count: 16, seed: 7801, xMin: 23, xMax: 79, yMin: 6, yMax: 46, sMin: 2.6, sMax: 4.4 }) + renderStarGlyphs([[29, 14], [69, 12], [61, 41], [37, 36]])
-    : renderStars({ count: 18, seed: 7802, xMin: 3, xMax: 97, yMin: 2, yMax: 20, sMin: 2.4, sMax: 4.2 });
+    ? renderStars({ count: V137_DOM_FX_COUNTS.roomStars, seed: 7801, xMin: 23, xMax: 79, yMin: 6, yMax: 46, sMin: 3.0, sMax: 5.0 }) + renderStarGlyphs([[29, 14], [61, 41]])
+    : renderStars({ count: V137_DOM_FX_COUNTS.worldStars, seed: 7802, xMin: 3, xMax: 97, yMin: 2, yMax: 20, sMin: 2.8, sMax: 4.8 });
   const motes = isRoom
-    ? renderMotes({ count: 10, seed: 7803, xMin: 24, xMax: 78, yMin: 14, yMax: 56 })
-    : renderMotes({ count: 10, seed: 7804, xMin: 4, xMax: 96, yMin: 4, yMax: 40 });
+    ? renderMotes({ count: V137_DOM_FX_COUNTS.roomMotes, seed: 7803, xMin: 24, xMax: 78, yMin: 14, yMax: 56 })
+    : renderMotes({ count: V137_DOM_FX_COUNTS.worldMotes, seed: 7804, xMin: 4, xMax: 96, yMin: 4, yMax: 40 });
   const drops = isRoom
-    ? renderDrops({ count: 30, seed: 7805, lenMin: 17, lenMax: 34, durMin: 0.75, durMax: 1.25, driftMin: 26, driftMax: 46 })
-    : renderDrops({ count: 40, seed: 7806, lenMin: 22, lenMax: 44, durMin: 0.85, durMax: 1.4, driftMin: 34, driftMax: 58 });
+    ? renderDrops({ count: V137_DOM_FX_COUNTS.roomDrops, seed: 7805, lenMin: 20, lenMax: 38, durMin: 0.75, durMax: 1.25, driftMin: 26, driftMax: 46 })
+    : renderDrops({ count: V137_DOM_FX_COUNTS.worldDrops, seed: 7806, lenMin: 25, lenMax: 48, durMin: 0.85, durMax: 1.4, driftMin: 34, driftMax: 58 });
   const flakes = isRoom
-    ? renderFlakes({ count: 30, seed: 7807, sizeMin: 4.5, sizeMax: 10, durMin: 7, durMax: 12 })
-    : renderFlakes({ count: 30, seed: 7808, sizeMin: 4.5, sizeMax: 10.5, durMin: 8.5, durMax: 14 });
+    ? renderFlakes({ count: V137_DOM_FX_COUNTS.roomFlakes, seed: 7807, sizeMin: 5.5, sizeMax: 11.5, durMin: 7, durMax: 12 })
+    : renderFlakes({ count: V137_DOM_FX_COUNTS.worldFlakes, seed: 7808, sizeMin: 5.5, sizeMax: 12, durMin: 8.5, durMax: 14 });
   // v132: 1층 부엌 창문(유리)에서 실내로 사선으로 스며드는 햇살(낮)·달빛(밤) 빛줄기 + 창문 발광
   const sunshafts = isRoom
     ? '<div class="room-sunshafts" aria-hidden="true"><span class="rs-glow"></span><span class="rs-beam b1"></span><span class="rs-beam b2"></span><span class="rs-beam b3"></span><span class="rs-beam b4"></span></div>'

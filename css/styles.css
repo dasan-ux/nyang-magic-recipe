@@ -4164,8 +4164,8 @@ button {
 .modal-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(32, 24, 19, 0.52);
-  backdrop-filter: blur(4px);
+  /* v137: 배경 흐림 제거 — 가벼운 반투명 딤만 남긴다(모달 뒤 마을 렌더의 GPU 합성 비용 절감) */
+  background: rgba(30, 22, 17, 0.46);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -5984,9 +5984,8 @@ body.world-body {
 .overlay-backdrop {
   position: absolute;
   inset: 0;
-  background: rgba(38, 28, 20, 0.42);
-  backdrop-filter: blur(3px);
-  -webkit-backdrop-filter: blur(3px);
+  /* v137: 배경 흐림 제거 — 가벼운 반투명 딤만 남겨 기능 창을 여닫을 때 GPU 합성 비용을 줄인다 */
+  background: rgba(36, 27, 19, 0.38);
 }
 
 .overlay-sheet {
@@ -8449,12 +8448,10 @@ body.room-split-open .world-canvas .wm-secret-star {
   background: #FFFBF5 url('../assets/world/bg-parchment.webp') center center / cover no-repeat;
 }
 
-/* 시트 헤더는 반투명 크림으로 수채화 테두리가 은은하게 비치도록 (제목·닫기 버튼 가독성 유지) */
+/* 시트 헤더는 크림으로 (제목·닫기 버튼 가독성 유지) — v137: 스크롤 중 흐림 재합성을 없애기 위해 살짝 더 불투명하게 */
 .overlay-sheet .overlay-sheet-head,
 #overlayRoot.panel-is-merge .overlay-sheet-head {
-  background: rgba(255, 251, 244, 0.78);
-  backdrop-filter: blur(4px);
-  -webkit-backdrop-filter: blur(4px);
+  background: rgba(255, 251, 244, 0.97);
 }
 
 /* 3) 하단 드로어 시트(꾸미기·간식) — 크림 양피지 수채화 */
@@ -18020,3 +18017,63 @@ body.is-playing-arcade .hud-quick-row { display: none !important; }
 .overlay-sheet.panel-album {
   background-color: #FFF7E9;
 }
+
+/* ==========================================================================
+   v137: ⚡ 완전 쾌적 최적화 (1+2+3+4안)
+   - 1안: 모달·기능 시트가 열려 있는 동안 배경 월드 애니메이션 정지 + 모달/시트 배경 흐림 제거(가벼운 딤만)
+   - 2안: 평상시 파티클 절반 다이어트 (JS: pixiWorld V137_PARTICLES · weatherSky V137_DOM_FX_COUNTS · 테마 입자 6개)
+   - 3안: 설정 [그래픽 품질: 고화질 / 쾌적 모드] — body.perf-eco 즉시 전환(종이 결 OFF · 장식 애니메이션/필터 완화)
+   - 4안: 수채화 종이 결 레이어 고정(contain·합성 레이어) — 불필요한 리페인트 방지
+   이 블록에는 흐림(blur) 필터 선언을 넣지 않는다(v122~v136 불변식).
+   ========================================================================== */
+
+/* ---------- 1안: 모달·기능 시트가 열려 있는 동안 배경 월드 정지 ----------
+   body.ui-perf-paused 는 app.js(syncWorldPerfPause)가 #modalRoot·#overlayRoot 상태를 보고 토글하며,
+   같은 순간 PixiJS 티커도 setPixiUiPaused() 로 멈춘다. 닫히면 즉시 이어서 재생된다. */
+body.ui-perf-paused #worldViewport,
+body.ui-perf-paused #worldViewport * {
+  animation-play-state: paused !important;
+}
+/* 기능 시트 열림/닫힘 전환은 opacity 위주로 가볍게 */
+.overlay-sheet-layer { transition: opacity 0.16s ease; }
+
+/* ---------- 4안: 수채화 종이 결 레이어 고정 ----------
+   화면 전체를 덮는 고정 레이어가 매 프레임 주변을 다시 칠하지 않도록 페인트 경계를 격리하고
+   자체 합성 레이어로 고정한다(모달/시트가 열려 있는 동안에도 이 레이어는 정지 상태 그대로). */
+body::after {
+  contain: layout paint style;
+  transform: translateZ(0);
+  backface-visibility: hidden;
+}
+
+/* ---------- 3안: 쾌적 모드 (body.perf-eco · html[data-gfx-quality="eco"]) ---------- */
+body.perf-eco::after { display: none !important; }   /* 종이 결 비표시 */
+/* 장식 잔광·빛줄기·안개 구름·별글자·방 창문 빛줄기·테마 입자 OFF */
+body.perf-eco .weather-fx .wfx-rays,
+body.perf-eco .weather-fx .wfx-clouds,
+body.perf-eco .weather-fx .wfx-star-glyph,
+body.perf-eco .room-sunshafts,
+body.perf-eco .village-theme-particles { display: none !important; }
+/* 부유 먼지·별은 정적인 은은한 점으로만 (애니메이션 정지) */
+body.perf-eco .weather-fx .wfx-mote,
+body.perf-eco .weather-fx .wfx-star { animation: none !important; opacity: 0.5; }
+/* 눈·비 DOM 입자도 앞의 8개만 남김(쾌적 모드 추가 감쇠) */
+body.perf-eco .weather-fx .wfx-drop:nth-child(n+9),
+body.perf-eco .weather-fx .wfx-flake:nth-child(n+9) { display: none !important; }
+/* 장식용 상시 애니메이션(구름·반딧불·창호 숨쉬기·방 빛줄기) 정지 */
+body.perf-eco .wa-cloud,
+body.perf-eco .wa-firefly,
+body.perf-eco .village-night-glow span,
+body.perf-eco .room-sunshafts .rs-beam,
+body.perf-eco .room-sunshafts .rs-glow { animation: none !important; }
+/* 무거운 will-change 승격 해제 */
+body.perf-eco #worldViewport * { will-change: auto !important; }
+/* 큰 배경 이미지·글로우의 CSS filter(팬/줌 때 재합성) 제거 */
+body.perf-eco .world-viewport .village-bg-img,
+body.perf-eco .world-viewport .world-backdrop-img,
+body.perf-eco .world-viewport .house-window-glow,
+body.perf-eco .world-viewport .village-night-glow { filter: none !important; }
+
+/* ---------- 설정: 그래픽 품질 토글 (기존 time-pills 스타일 재사용 + 설명 여백) ---------- */
+.gfx-quality-setting-col strong small { font-size: 10.5px; font-weight: 600; color: #8D6A52; margin-left: 4px; }
+.gfx-quality-setting-col .gfx-quality-desc { margin-top: 6px; }

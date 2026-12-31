@@ -217,6 +217,8 @@ test('v119 실내 클리핑 순수 헬퍼: 뷰포트 클램프 · 점 포함 판
 // ===== 4) 라이브 상태 노출 =====
 test('v119 라이브: __nyangCatMotion 읽기 전용 6키 · __nyangClipMask 읽기 전용 · html.cat-motion-active · 액터 추적', async () => {
   await waitFor(() => window.__nyangCatMotion && window.__nyangCatMotion.active === true, 9000);
+  // v137: 모달·기능 시트가 열려 있으면 배경(Pixi 티커)이 일시정지하므로 닫고 진행
+  await closeAnyModal();
   const st = window.__nyangCatMotion;
   assert.deepEqual(Object.keys(st).sort(), [...CAT_MOTION_STATUS_KEYS].sort(), '__nyangCatMotion 상태 키 6종');
   assert.equal(Object.isFrozen(st), true, '읽기 전용(동결 사본)');

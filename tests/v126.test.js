@@ -83,10 +83,10 @@ async function waitFor(fn, timeout = 7000) {
 // ===== 1) 버전 · 프리캐시 · 낮/밤 풍경 이미지 =====
 test('v126 버전·프리캐시: APP_VERSION·CACHE_NAME v126 · 패치노트 1줄 · viewport-day 프리캐시 · viewport-day/dusk 1024×1536 · iOS 불변', async () => {
   const appSrc = await (await fetch('./js/app.js?cb=v126ver')).text();
-  assert.ok(appSrc.includes("const APP_VERSION = 'v136';"), 'APP_VERSION = v127');
-  assert.ok(appSrc.includes('기능 창(마법의 가마솥·의상실·오락실·기록 게시판)을 열면'), 'v136 패치노트 문구');
+  assert.ok(appSrc.includes("const APP_VERSION = 'v137';"), 'APP_VERSION = v127');
+  assert.ok(appSrc.includes('화면 전환이 느려지던 무거운 연출을 전부 가볍게 다듬었어요'), 'v137 패치노트 문구');
   const sw = await (await fetch('./sw.js?cb=v126ver')).text();
-  assert.ok(sw.includes("const CACHE_NAME = 'nyang-magic-recipe-v136';"), 'CACHE_NAME = v127');
+  assert.ok(sw.includes("const CACHE_NAME = 'nyang-magic-recipe-v137';"), 'CACHE_NAME = v127');
   for (const a of ['./assets/world/viewport-day.webp', './assets/world/viewport-dusk.webp']) {
     assert.ok(sw.includes(`'${a}'`), `${a} 프리캐시`);
   }

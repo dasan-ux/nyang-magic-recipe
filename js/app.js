@@ -99,7 +99,9 @@ import {
 import { renderSeasonPassModal, summarizeSeasonClaimResult } from './views/seasonPassView.js';
 import { initWeatherSkyFx, setWeatherSnapshot, cycleWeatherPreview, syncWeatherFxDom, confineRoomWeatherFx, getWeatherFxState, resolveWeatherWidgetIcon } from './weatherSky.js';
 // v118: PixiJS WebGL 월드 환경 레이어 (1단계) — 실패·미지원 시 기존 DOM/CSS 연출로 폴백
-import { initPixiWorld, attachPixiWorld, refreshPixiScene } from './pixiWorld.js';
+import { initPixiWorld, attachPixiWorld, refreshPixiScene, setPixiUiPaused } from './pixiWorld.js';
+// v137: ⚡ 그래픽 품질(고화질 / 쾌적 모드) 설정 — localStorage 저장 · 즉시 전환
+import { initGfxQuality, setGfxQuality, GFX_QUALITY_ECO } from './perfQuality.js';
 // v119: 고양이 액터 60fps 절차적 모션 (Pixi ticker 연동 · 폴백 시 rAF) + 쓰다듬기 젤리 바운스
 import { initCatMotion, bounceCat, bounceAllCats } from './catMotion.js';
 import { mountWorldCats, syncWorldCatsPaused, stepWorldCats, stepZoneMascots, reactWorldCat, lureCatsToPoint } from './worldCats.js';
@@ -130,7 +132,7 @@ import { ribbonTitle } from './viewChrome.js';
 import { nicon, niconForEmoji, iconText, hasNicon, hasEmojiIconText, iconTextHtml } from './icons.js';
 
 // ===== 앱 버전 · 패치 노트 (새 버전 배포 시 APP_VERSION과 sw.js CACHE_NAME을 함께 올려요) =====
-const APP_VERSION = 'v136';
+const APP_VERSION = 'v137';
 const APP_VERSION_STORAGE_KEY = 'nyang_seen_version';
 const SW_RELOAD_GUARD_KEY = 'nyang_sw_reload_guard_v1';
 const SW_RELOAD_GUARD_MS = 15000;
@@ -140,7 +142,7 @@ const GUESTBOOK_CAT_KEY = 'nyang_guestbook_cat_v1';
 const PHOTO_FRAME_KEY = 'nyang_photo_frame_v1';
 const PHOTO_MEMO_KEY = 'nyang_photo_memo_v1';
 const PATCH_NOTES = [
-  { icon: '🌧️', text: '기능 창(마법의 가마솥·의상실·오락실·기록 게시판)을 열면 아래쪽을 덮던 어두운 안개 효과가 창 위로 올라오지 않게 레이어 순서를 정리했어요! 마을 배경에서는 눈·비·별·반딧불 날씨 효과가 그대로 보이고, 기능 창 안쪽은 날씨가 비치지 않아 깨끗해요.' }
+  { icon: '⚡', text: '화면 전환이 느려지던 무거운 연출을 전부 가볍게 다듬었어요! 기능 창·모달이 열려 있는 동안엔 배경 마을이 잠시 멈추고(닫으면 바로 이어져요), 흐림(blur) 배경 필터를 걷어냈어요. 눈·비·반딧불 같은 파티클은 절반으로 줄이되 크기를 살짝 키워 포근한 느낌은 그대로! 설정의 [그래픽 품질]에서 고화질 ↔ 쾌적 모드(종이 결·발광·해상도 1)를 언제든 바꿀 수 있어요.' }
 ];
 
 const { state: initialState, offlineReward: initialOffline } = loadState();
@@ -4494,6 +4496,31 @@ function renderOverlay() {
   lastOverlayScrollCtx = nextCtx;
 }
 
+// ===== v137: ⚡ 모달·기능 시트가 열려 있는 동안 배경 월드(PixiJS·DOM 날씨·테마 입자) 일시정지 =====
+//  · #modalRoot(모달) 또는 #overlayRoot(기능 시트)가 열려 있으면 body.ui-perf-paused + Pixi 티커 정지
+//  · 닫히면 즉시 끊김 없이 재개(마지막 상태 그대로 이어서)
+let lastPerfPaused = null;
+function isBackdropPerfPaused() {
+  if (app.modal) return true;
+  if (overlayRoot && overlayRoot.classList.contains('open')) return true;
+  if (modalRoot && modalRoot.classList.contains('open')) return true;
+  if (document.querySelector('.modal-backdrop')) return true;
+  return false;
+}
+function syncWorldPerfPause() {
+  const paused = isBackdropPerfPaused();
+  if (paused === lastPerfPaused) return paused;
+  lastPerfPaused = paused;
+  document.body.classList.toggle('ui-perf-paused', paused);
+  try { setPixiUiPaused(paused); } catch { /* ignore */ }
+  return paused;
+}
+// 모달/시트 DOM 이 render() 를 거치지 않고 바뀌는 경로(직접 innerHTML 등)도 즉시 잡도록 옵저버
+try {
+  const perfObs = new MutationObserver(() => { syncWorldPerfPause(); });
+  [modalRoot, overlayRoot].forEach((el) => { if (el) perfObs.observe(el, { attributes: true, attributeFilter: ['class'], childList: true, subtree: false }); });
+} catch { /* ignore */ }
+
 function render() {
   ensureDailyState(app.state);
   ensureDailyBoardState(app.state);
@@ -4526,6 +4553,7 @@ function render() {
   renderModal();
   mountArcadeIfNeeded();
   syncWorldCatsPaused(app);
+  syncWorldPerfPause(); // v137: 모달·기능 시트 열림/닫힘에 맞춰 배경 렌더 일시정지·재개
   // v131: 하단 원목 요리 선반 · 테마 HUD
   renderDishShelfDom();
   updateVillageThemeHud();
@@ -7618,6 +7646,20 @@ document.addEventListener('click', (e) => {
         render();
         return;
 
+      // ===== v137: ⚡ 그래픽 품질 — 고화질 ↔ 쾌적 모드 (즉시 전환 · localStorage 저장) =====
+      case 'set-gfx-quality': {
+        const nextQ = setGfxQuality(btn.dataset.quality || 'high');
+        if (nextQ === GFX_QUALITY_ECO) {
+          audio.pop();
+          showToast('쾌적 모드를 켰어요 — 종이 결·발광·수면 반사를 끄고 해상도를 낮춰 화면 전환을 가볍게 해요.');
+        } else {
+          audio.chime();
+          showToast('고화질 모드로 바꿨어요 — 모든 연출을 다시 켰어요.');
+        }
+        if (app.activeTab === 'album') renderOverlay();
+        return;
+      }
+
       case 'set-sound-theme': {
         const theme = btn.dataset.soundTheme || 'cozy';
         app.state.settings.soundTheme = theme;
@@ -8006,6 +8048,7 @@ bindWorldCameraGestures();
 bindFurnitureDrag();
 bindFurnitureTouchGestures();
 bindFurniturePcControls();
+initGfxQuality(); // v137: 저장된 그래픽 품질(고화질/쾌적 모드) 복원 — body.perf-eco · html[data-gfx-quality]
 initWeatherSkyFx(); // v78: 캐시된 실시간 날씨로 첫 렌더부터 연출 적용
 hydrateStaticNicons(); // v127: 상단 HUD·하단 독 내비의 커스텀 아이콘을 채운다
 preloadPeriodDayAssets(); // v127: 낮 시간대엔 낮 배경 자산을 앞당겨 요청

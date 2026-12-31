@@ -18,7 +18,8 @@ import { getWeatherFxState, cycleWeatherPreview } from '../js/weatherSky.js';
 
 const STATUS_KEYS = ['active', 'backend', 'fps', 'particleCount', 'paused', 'weather'];
 // v129: 읽기 전용 확장 필드(layers · particlePool · fxStats)가 추가돼도 기존 6키는 그대로 유지된다
-const STATUS_EXTRA_KEYS = ['layers', 'particlePool', 'fxStats'];
+// v137: 모달/시트 열림 정지(uiPaused · tickerStarted) · 그래픽 품질(quality) 확장 필드 추가
+const STATUS_EXTRA_KEYS = ['layers', 'particlePool', 'fxStats', 'uiPaused', 'tickerStarted', 'quality'];
 
 async function waitFor(fn, timeout = 6000) {
   const start = performance.now();
@@ -84,6 +85,8 @@ test('v118 버전: APP_VERSION 최신 · CACHE_NAME 최신 · 패치노트 · �
 // ===== 2) PixiJS 로드 · 읽기 전용 상태 노출 =====
 test('v118 PixiJS 로드: window.PIXI 8.x · vendor 스크립트 1개 · window.__nyangPixi 읽기 전용 6키', async () => {
   await waitFor(() => window.__nyangPixi && window.__nyangPixi.active === true, 9000);
+  // v137: 모달·기능 시트가 열려 있으면 배경(Pixi 티커)이 일시정지하므로 닫고 진행
+  await closeAnyModal();
   assert.ok(window.PIXI && typeof window.PIXI.Application === 'function', 'window.PIXI.Application');
   assert.ok(/^8\./.test(String(window.PIXI.VERSION)), 'PixiJS v8');
 
@@ -253,6 +256,8 @@ test('v118 폴백 가드: reduced-motion · WebGL 미지원 · 로드 실패 · 
 // ===== 6) 날씨별 파티클 전환 =====
 test('v118 날씨별 파티클 전환: clear/cloudy/rain/snow/sunset/night/off — __nyangPixi.weather · particleCount', async () => {
   await waitFor(() => window.__nyangPixi && window.__nyangPixi.active === true, 9000);
+  // v137: 모달·기능 시트가 열려 있으면 배경(Pixi 티커)이 일시정지하므로 닫고 진행
+  await closeAnyModal();
   const RealDate = window.Date;
   // 실행 시각과 무관하게 '맑음(낮)'을 검증하기 위해 new Date() 만 14시 KST 로 고정
   // (Date.now() 는 하네스가 고정한 값을 그대로 둔다 — 앱의 일일 키/모달이 날짜 넘김을 일으키지 않게)

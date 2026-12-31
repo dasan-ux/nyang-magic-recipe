@@ -16648,20 +16648,33 @@ body.is-playing-arcade .dish-shelf-layer { display: none !important; }
 .wm-village-prop.is-cooling .wm-village-prop-img {
   filter: saturate(0.72) brightness(0.9) drop-shadow(0 4px 5px rgba(50, 32, 16, 0.24));
 }
+/* v132: 이름표를 절대 배치(소품 상자 = 그림 높이)로 바꿔 --lbl-lift 만큼 위로 올리고,
+   12px→14px·자간 보정으로 월드 0.84배 축소 후에도 '딸기밭' 글자 사이가 붙지 않게 다듬었다.
+   .label-top 은 그림 위쪽에 이름표를 띄운다(하단 선반에 이름표가 걸리는 소품용). */
 .wm-village-prop-label {
-  margin-top: -8px;
+  position: absolute;
+  left: 50%;
+  top: calc(100% - 14px - var(--lbl-lift, 0px));
+  transform: translateX(-50%);
   display: inline-block;
-  padding: 2px 9px 3px;
+  padding: 1px 10px 3px;
   border-radius: 999px;
-  background: rgba(255, 250, 241, 0.94);
+  background: rgba(255, 250, 241, 0.95);
   border: 1.5px solid #C69B72;
   box-shadow: 0 3px 8px rgba(58, 40, 24, 0.18);
   color: #5F4334;
-  font-family: 'Jua', 'Noto Sans KR', sans-serif;
-  font-size: 12px;
-  line-height: 1.15;
+  font-family: 'Jua', 'Noto Sans KR', 'Noto Sans CJK KR', sans-serif;
+  font-size: 14px;
+  font-weight: 400;
+  letter-spacing: 0.015em;
+  line-height: 1.12;
+  text-shadow: none;
   white-space: nowrap;
   pointer-events: none;
+}
+.wm-village-prop.label-top .wm-village-prop-label {
+  top: auto;
+  bottom: calc(100% - 2px + var(--lbl-lift, 0px));
 }
 .wm-village-prop-cd {
   position: absolute;
@@ -17095,4 +17108,121 @@ body.is-playing-arcade .dish-shelf-layer { display: none !important; }
 }
 @media (max-height: 700px) {
   .village-hud-quick { bottom: calc(146px + env(safe-area-inset-bottom, 0px)); gap: 5px; }
+}
+
+/* ==========================================================================
+   v132: 그래픽 고도화 6종 — (1) 발광·블룸 (2) 빛줄기 (3) 수면 반사 (4) 파티클 고도화
+        (5) 수채화 종이 결 텍스처 매핑 (6) 푸른 밤빛 색온도 그라데이션
+   - PixiJS 레이어(pixiWorld.js)가 1~4 를, 이 CSS 블록이 2(방 창문 빛줄기)·5·6 을 맡는다.
+   - 전부 pointer-events: none · 은은한 저불투명도 · 무거운 backdrop-filter/마스크 0건.
+   ========================================================================== */
+
+/* ---------- 5) 수채화 종이 결(paper grain) 전 화면 오버레이 ----------
+   타일형 procedural SVG(고주파 종이 섬유 결 + 저주파 물빛 번짐)를 한 장으로 겹쳐
+   모든 배경·소품·UI 가 한 권의 수채화 그림책 위에 놓인 듯한 질감으로 통일한다.
+   화면 최상층(z 6500, 모달·토스트 위)이지만 pointer-events: none 로 클릭을 막지 않는다. */
+body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 6500;
+  pointer-events: none;
+  background-image:
+    url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%27220%27%20height%3D%27220%27%3E%3Cfilter%20id%3D%27g%27%20x%3D%270%27%20y%3D%270%27%20width%3D%27100%25%27%20height%3D%27100%25%27%3E%3CfeTurbulence%20type%3D%27fractalNoise%27%20baseFrequency%3D%270.82%27%20numOctaves%3D%273%27%20seed%3D%2711%27%20stitchTiles%3D%27stitch%27%2F%3E%3CfeColorMatrix%20type%3D%27matrix%27%20values%3D%270%200%200%200%200.30%20%200%200%200%200%200.24%20%200%200%200%200%200.16%20%200%200%200%200.62%200%27%2F%3E%3C%2Ffilter%3E%3Crect%20width%3D%27220%27%20height%3D%27220%27%20filter%3D%27url%28%23g%29%27%2F%3E%3C%2Fsvg%3E"),
+    url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20width%3D%27320%27%20height%3D%27320%27%3E%3Cfilter%20id%3D%27w%27%20x%3D%270%27%20y%3D%270%27%20width%3D%27100%25%27%20height%3D%27100%25%27%3E%3CfeTurbulence%20type%3D%27fractalNoise%27%20baseFrequency%3D%270.012%200.018%27%20numOctaves%3D%272%27%20seed%3D%274%27%20stitchTiles%3D%27stitch%27%2F%3E%3CfeColorMatrix%20type%3D%27matrix%27%20values%3D%270%200%200%200%200.98%20%200%200%200%200%200.93%20%200%200%200%200%200.82%20%200%200%200%200.55%20-0.08%27%2F%3E%3C%2Ffilter%3E%3Crect%20width%3D%27320%27%20height%3D%27320%27%20filter%3D%27url%28%23w%29%27%2F%3E%3C%2Fsvg%3E");
+  background-size: 220px 220px, 340px 340px;
+  background-repeat: repeat, repeat;
+  background-position: 0 0, 43px 67px;
+  mix-blend-mode: soft-light;
+  opacity: 0.5;
+}
+@media (prefers-reduced-motion: reduce) {
+  body::after { opacity: 0.44; }
+}
+
+/* ---------- 2) 1층 부엌 창문 → 실내로 스며드는 사선 빛줄기 ----------
+   낮에는 따뜻한 햇살(아침·오후), 노을엔 주황빛, 밤에는 차분한 푸른 달빛이
+   창문 유리(방 폭 46~54%, 높이 17~42%)에서 아래쪽으로 비스듬히 퍼진다.
+   비·끄기 상태에서는 숨김. 고양이(z10) 아래 레이어라 고양이는 가리지 않는다. */
+.room-sunshafts {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  overflow: hidden;
+}
+.room-sunshafts .rs-glow {
+  position: absolute;
+  left: 38%;
+  top: 11%;
+  width: 24%;
+  height: 34%;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at 50% 42%, rgba(255, 248, 222, 0.42) 0%, rgba(255, 244, 210, 0.14) 48%, rgba(255, 244, 210, 0) 74%);
+  opacity: 0;
+  transition: opacity 0.5s ease;
+}
+.room-sunshafts .rs-beam {
+  position: absolute;
+  left: 50%;
+  top: 16.5%;
+  width: 9%;
+  height: 86%;
+  transform-origin: 50% 0%;
+  border-radius: 50% 50% 46% 46% / 12% 12% 46% 46%;
+  filter: blur(4.5px);
+  mix-blend-mode: screen;
+  opacity: 0;
+  transition: opacity 0.55s ease;
+  background: linear-gradient(180deg, rgba(255, 248, 220, 0.92) 0%, rgba(255, 243, 204, 0.4) 42%, rgba(255, 240, 198, 0) 92%);
+  animation: rsBeamSway 9.5s ease-in-out infinite;
+}
+.room-sunshafts .rs-beam.b1 { left: 44%; width: 7%; transform: rotate(-27deg); animation-delay: -2.1s; }
+.room-sunshafts .rs-beam.b2 { left: 46.5%; width: 9%; transform: rotate(-9deg); animation-delay: -5.2s; }
+.room-sunshafts .rs-beam.b3 { left: 50%; width: 8%; transform: rotate(10deg); animation-delay: -3.4s; }
+.room-sunshafts .rs-beam.b4 { left: 53%; width: 6%; transform: rotate(28deg); animation-delay: -7.1s; }
+@keyframes rsBeamSway {
+  0%, 100% { opacity: var(--rs-op, 0.62); filter: blur(4.5px) brightness(0.96); }
+  50% { opacity: calc(var(--rs-op, 0.62) * 1.2); filter: blur(4.5px) brightness(1.08); }
+}
+.weather-fx:not(.fx-off):not(.cond-rain) .room-sunshafts .rs-glow { opacity: 0.9; }
+.weather-fx:not(.fx-off):not(.cond-rain) .room-sunshafts .rs-beam { --rs-op: 0.62; }
+.weather-fx:not(.fx-off).cond-cloudy .room-sunshafts .rs-beam { --rs-op: 0.36; }
+.weather-fx:not(.fx-off).cond-snow .room-sunshafts .rs-beam { --rs-op: 0.3; }
+.weather-fx:not(.fx-off).mood-sunset .room-sunshafts .rs-beam {
+  background: linear-gradient(180deg, rgba(255, 216, 162, 0.92) 0%, rgba(255, 190, 128, 0.4) 44%, rgba(255, 178, 114, 0) 92%);
+  --rs-op: 0.66;
+}
+.weather-fx:not(.fx-off).mood-night .room-sunshafts .rs-beam {
+  background: linear-gradient(180deg, rgba(206, 226, 255, 0.88) 0%, rgba(176, 204, 255, 0.34) 46%, rgba(160, 192, 255, 0) 92%);
+  --rs-op: 0.54;
+}
+.weather-fx:not(.fx-off).mood-night .room-sunshafts .rs-glow {
+  background: radial-gradient(ellipse at 50% 42%, rgba(214, 230, 255, 0.5) 0%, rgba(186, 210, 255, 0.16) 48%, rgba(186, 210, 255, 0) 74%);
+}
+@media (prefers-reduced-motion: reduce) {
+  .room-sunshafts .rs-beam { animation: none; opacity: var(--rs-op, 0.72); }
+}
+
+/* ---------- 6) 푸른 밤빛 색온도 그라데이션 ----------
+   밤 = 그냥 어두운 화면이 아니라 차분하고 맑은 푸른 달빛(위쪽 푸른 기 + 배경 쿨 다운)과
+   따뜻한 노란 창문·랜턴(글로우 보강)의 대비가 살아나게 색온도를 보정한다.
+   테마 5종의 색조 베일은 밤에 0.72 로 낮춰 푸른 밤빛과 충돌하지 않게 조화시킨다. */
+.world-viewport.period-night .world-period-veil.period-night {
+  background:
+    radial-gradient(118% 78% at 76% -6%, rgba(152, 198, 255, 0.30) 0%, rgba(112, 154, 234, 0.12) 34%, rgba(84, 116, 198, 0) 62%),
+    linear-gradient(180deg, rgba(16, 34, 88, 0.36) 0%, rgba(22, 46, 108, 0.2) 46%, rgba(28, 56, 122, 0.06) 100%);
+}
+.world-viewport.period-night .village-bg-img,
+.world-viewport.period-night .world-backdrop-img {
+  filter: var(--th-bg-filter, none) brightness(0.92) saturate(0.86);
+}
+.world-viewport.period-night .village-theme-tint { opacity: 0.72; }
+.world-viewport.period-night .house-window-glow { opacity: 1; filter: brightness(1.1) saturate(1.08); }
+.world-viewport.period-night .village-night-glow { opacity: 1; filter: brightness(1.06); }
+/* 노을은 따뜻한 주황·복숭아 톤을 살짝만 정돈해 밤빛과 이어지게 */
+.world-viewport.period-sunset .world-period-veil.period-sunset {
+  background:
+    radial-gradient(96% 62% at 70% 0%, rgba(255, 190, 130, 0.26) 0%, rgba(255, 172, 116, 0.08) 40%, rgba(255, 172, 116, 0) 70%),
+    linear-gradient(180deg, rgba(255, 152, 94, 0.22) 0%, rgba(255, 156, 100, 0.1) 52%, rgba(126, 92, 156, 0.08) 100%);
 }

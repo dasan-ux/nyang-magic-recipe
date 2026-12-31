@@ -404,14 +404,14 @@ function renderWorldAmbient() {
 // v126: 밤 마을 랜턴 글로우 — 마을 배경의 랜턴·등불 자리에 따뜻한 금빛 워시.
 // 낮에는 opacity 0(CSS), 노을 45% · 밤 100%. 월드 좌표(1800×1260) 안이라 카메라와 같이 움직인다.
 const VILLAGE_LANTERN_GLOWS = [
-  { x: 260,  y: 244,  g: 190, d: 0.0 },
-  { x: 619,  y: 156,  g: 130, d: 0.7 },
+  { x: 255,  y: 252,  g: 190, d: 0.0 },
+  { x: 619,  y: 165,  g: 130, d: 0.7 },
   { x: 1169, y: 165,  g: 130, d: 1.3 },
-  { x: 1570, y: 244,  g: 190, d: 0.4 },
-  { x: 537,  y: 481,  g: 150, d: 1.0 },
-  { x: 314,  y: 630,  g: 160, d: 0.2 },
-  { x: 1492, y: 620,  g: 160, d: 0.9 },
-  { x: 663,  y: 818,  g: 160, d: 1.5 }
+  { x: 1580, y: 246,  g: 190, d: 0.4 },
+  { x: 462,  y: 566,  g: 150, d: 1.0 },
+  { x: 312,  y: 675,  g: 160, d: 0.2 },
+  { x: 1492, y: 626,  g: 160, d: 0.9 },
+  { x: 662,  y: 830,  g: 160, d: 1.5 }
 ];
 function renderVillageNightGlow() {
   const spans = VILLAGE_LANTERN_GLOWS.map(g =>
@@ -712,8 +712,8 @@ function renderVillageProps(state, now = Date.now()) {
     const remain = getPropCooldownRemainingMs(state, p.id, now);
     const ready = remain <= 0;
     return `
-      <button type="button" class="wm-village-prop${ready ? '' : ' is-cooling'}" data-action="tap-village-prop" data-prop="${p.id}"
-              style="left:${p.x}px; top:${p.y}px; width:${p.w}px; z-index:${p.z};"
+      <button type="button" class="wm-village-prop${ready ? '' : ' is-cooling'}${p.labelPos === 'top' ? ' label-top' : ''}" data-action="tap-village-prop" data-prop="${p.id}"
+              style="left:${p.x}px; top:${p.y}px; width:${p.w}px; z-index:${p.z};--lbl-lift:${p.labelLift || 0}px;"
               aria-label="${p.name}${ready ? ' — 탭해서 놀아주기' : ' — 곧 다시 놀 수 있어요'}">
         <img class="wm-village-prop-img" src="./${p.img}" alt="${p.name}" draggable="false" decoding="async" />
         <span class="wm-village-prop-label">${p.name}</span>

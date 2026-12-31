@@ -293,6 +293,10 @@ function weatherFxInnerHtml(scope) {
   const flakes = isRoom
     ? renderFlakes({ count: 30, seed: 7807, sizeMin: 4.5, sizeMax: 10, durMin: 7, durMax: 12 })
     : renderFlakes({ count: 30, seed: 7808, sizeMin: 4.5, sizeMax: 10.5, durMin: 8.5, durMax: 14 });
+  // v132: 1층 부엌 창문(유리)에서 실내로 사선으로 스며드는 햇살(낮)·달빛(밤) 빛줄기 + 창문 발광
+  const sunshafts = isRoom
+    ? '<div class="room-sunshafts" aria-hidden="true"><span class="rs-glow"></span><span class="rs-beam b1"></span><span class="rs-beam b2"></span><span class="rs-beam b3"></span><span class="rs-beam b4"></span></div>'
+    : '';
   return `
     <div class="wfx-light"></div>
     <div class="wfx-veil"></div>
@@ -302,6 +306,7 @@ function weatherFxInnerHtml(scope) {
     <div class="wfx-clouds"><span></span><span></span><span></span></div>
     <div class="wfx-rain">${drops}</div>
     <div class="wfx-snow">${flakes}</div>
+    ${sunshafts}
   `;
 }
 

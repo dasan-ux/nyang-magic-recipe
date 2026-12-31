@@ -29,13 +29,15 @@ export const VILLAGE_PROPS = Object.freeze([
     reward: 5, line: '탐스러운 딸기가 주렁주렁 열렸어요!', fx: 'heart'
   },
   {
+    // v132: 크리스마스 트리(XMAS_SPOT 602~750, 785~993)와 겹치던 자리에서 왼쪽 아래 빈 잔디(딸기밭 아래·게시판 왼쪽)로 이동
     id: 'picnic', name: '피크닉 돗자리', img: 'assets/world/props/prop-picnic.webp',
-    x: 675, y: 865, w: 150, h: 92, z: 11, lure: { x: 675, y: 905 },
+    x: 250, y: 1000, w: 150, h: 92, z: 11, lure: { x: 250, y: 930 },
     reward: 7, line: '냠냠~ 돗자리 위 피크닉이 준비됐어요!', fx: 'heart'
   },
   {
+    // v132: 하단 원목 요리 선반에 이름표가 걸리지 않게 9px 위로 + 이름표를 소품 위쪽에 띄운다
     id: 'beanbag', name: '빈백 커피 쉼터', img: 'assets/world/props/prop-beanbag.webp',
-    x: 1125, y: 875, w: 130, h: 102, z: 11, lure: { x: 1125, y: 905 },
+    x: 1125, y: 866, w: 130, h: 102, z: 11, lure: { x: 1125, y: 905 }, labelPos: 'top',
     reward: 6, line: '호로록~ 빈백에 푹 빠져 커피 한 모금!', fx: 'sparkle'
   },
   {

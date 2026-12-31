@@ -130,7 +130,7 @@ import { ribbonTitle } from './viewChrome.js';
 import { nicon, niconForEmoji, iconText, hasNicon, hasEmojiIconText, iconTextHtml } from './icons.js';
 
 // ===== 앱 버전 · 패치 노트 (새 버전 배포 시 APP_VERSION과 sw.js CACHE_NAME을 함께 올려요) =====
-const APP_VERSION = 'v131';
+const APP_VERSION = 'v132';
 const APP_VERSION_STORAGE_KEY = 'nyang_seen_version';
 const SW_RELOAD_GUARD_KEY = 'nyang_sw_reload_guard_v1';
 const SW_RELOAD_GUARD_MS = 15000;
@@ -140,7 +140,7 @@ const GUESTBOOK_CAT_KEY = 'nyang_guestbook_cat_v1';
 const PHOTO_FRAME_KEY = 'nyang_photo_frame_v1';
 const PHOTO_MEMO_KEY = 'nyang_photo_memo_v1';
 const PATCH_NOTES = [
-  { icon: '✨', text: '서비스워커 구버전 캐시 고착 해결·하단 독 항상 표시·밤 달 아이콘·실내 눈 차단·레이스 커튼 수평 고정에, 필드 미니 소품 8종·원목 요리 선반·5종 계절 숲 테마·날씨 반응 오버레이·HUD 퀵 버튼 정리까지 담았어요.' }
+  { icon: '✨', text: '수채화 종이 결·푸른 밤빛 색온도에 발광·블룸·빛줄기·연못/온천 수면 반사·파티클 고도화(가마솥 마법 김·거품, 온천 수증기, 반딧불)와 피크닉 돗자리·빈백 이름표 정리까지 담았어요.' }
 ];
 
 const { state: initialState, offlineReward: initialOffline } = loadState();

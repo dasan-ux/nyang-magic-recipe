@@ -115,6 +115,74 @@ export const PIXI_FX_GLOWS = Object.freeze({
 export const PIXI_CLIP_LAYERS_V129 = Object.freeze(['weather', 'mid', 'near', 'ripples', 'windPetals', 'pondGlints', 'fireflies', 'fx', 'particle']);
 // 힐링 연못 — 마을 로컬 (300, 405) + VILLAGE_X/Y 오프셋, 타원 수면 rx·ry (월드 좌표)
 export const POND = Object.freeze({ x: VILLAGE_X + 300, y: VILLAGE_Y + 405, rx: 116, ry: 86 });
+
+// ===== v132: 그래픽 고도화 6종 — 발광·블룸 / 빛줄기 / 수면 반사 / 파티클 =====
+// 실제 연못 물결(마을 배경 아트 실측: 물빛 픽셀 bbox x 150~640, y 460~625, 중심 393·548) — v129 의 POND(상수 호환)와 별개로
+// 반사·파문·윤슬은 이 실제 수면 타원(POND_WATER) 위에만 그린다.
+export const POND_WATER = Object.freeze({ x: VILLAGE_X + 393, y: VILLAGE_Y + 548, rx: 245, ry: 74 });
+// 온천 족욕탕 통 물 표면(prop-footbath.webp 288×258 실측: 물 타원 중심 152·120, rx 95, ry 42 → 마을 로컬 140×125 배치 기준)
+export const FOOTBATH_WATER = Object.freeze({ x: VILLAGE_X + 486, y: VILLAGE_Y + 319, rx: 45, ry: 20 });
+// 마을 가로등(마을 로컬) — worldMapView 의 VILLAGE_LANTERN_GLOWS 와 같은 8곳(배경 아트의 랜턴 유리 실측 위치)
+const V132_LAMPS = Object.freeze([[255, 252], [619, 165], [1169, 165], [1580, 246], [462, 566], [312, 675], [1492, 626], [662, 830]]);
+// v132 발광·블룸: 가마솥 초광폭 보라 후광 · 셰어하우스 창문 4곳(지붕 다락창 3 + 1층 방 창문) · 회전목마 · 가로등 넓은 후광
+//  (v129 PIXI_FX_GLOWS 는 그대로 두고 새 그룹만 추가 — cauldronGlows 2 유지)
+const _winLocal = [[730, 226], [901, 232], [1077, 226], [900, 480]];
+export const PIXI_GLOWS_V132 = Object.freeze({
+  bloom: Object.freeze([
+    Object.freeze({ id: 'cauldron-halo-wide', x: VILLAGE_X + 900, y: VILLAGE_Y + 921, size: 640, tint: 0x9d7bff, alpha: 0.16, speed: 1.05, phase: 0.5 }),
+    Object.freeze({ id: 'cauldron-halo-mid', x: VILLAGE_X + 900, y: VILLAGE_Y + 912, size: 360, tint: 0xb58cff, alpha: 0.2, speed: 1.7, phase: 2.2 })
+  ]),
+  windows: Object.freeze(_winLocal.map(([x, y], i) => Object.freeze({
+    id: i < 3 ? 'window-roof-' + (i + 1) : 'window-room', x: VILLAGE_X + x, y: VILLAGE_Y + y,
+    size: i === 3 ? 250 : 170, tint: i === 3 ? 0xffe2a0 : 0xffd98a, alpha: i === 3 ? 0.24 : 0.3, speed: 1.15 + i * 0.17, phase: i * 1.3
+  }))),
+  carousel: Object.freeze([
+    Object.freeze({ id: 'carousel-warm', x: VILLAGE_X + 1505, y: VILLAGE_Y + 356, size: 176, tint: 0xffd98a, alpha: 0.3, speed: 2.6, phase: 0.4 }),
+    Object.freeze({ id: 'carousel-core', x: VILLAGE_X + 1505, y: VILLAGE_Y + 384, size: 92, tint: 0xffe9b8, alpha: 0.3, speed: 3.4, phase: 1.7 })
+  ]),
+  // 가로등 넓은 후광 — v129 lanterns 8개 자리 그대로 두 배 크기·낮은 알파로 블룸 확산
+  lampHalos: Object.freeze(PIXI_FX_GLOWS.lanterns.map((l, i) => Object.freeze({
+    id: 'halo-' + l.id, x: l.x, y: l.y, size: Math.round(l.size * 2.05), tint: l.tint, alpha: l.alpha * 0.42, speed: l.speed * 0.8, phase: l.phase + 0.6 + i * 0.2
+  })))
+});
+// v132 빛줄기(안개 빛기둥): 가로등 8곳 아래로 내려꽂히는 옅은 빛기둥 + 마법 가마솥 위 보랏빛 기둥
+const _pillarLamps = V132_LAMPS.map(([x, y], i) => Object.freeze({ id: 'lamp-pillar-' + (i + 1), lamp: true, x: VILLAGE_X + x, y: VILLAGE_Y + y + 4, w: i % 3 === 0 ? 96 : 78, h: i % 2 === 0 ? 205 : 172, tint: 0xffd9a0, alpha: 0.2, phase: i * 0.9 }));
+export const PIXI_MIST_PILLARS = Object.freeze([
+  ..._pillarLamps,
+  Object.freeze({ id: 'cauldron-pillar', lamp: false, x: VILLAGE_X + 900, y: VILLAGE_Y + 918, w: 168, h: 290, tint: 0xb392ff, alpha: 0.24, phase: 1.1 })
+]);
+// v132 수면 반사: 연못·온천 물빛 반사선 스펙(개수·크기 범위) — 실제 배치는 buildScene 에서 시드 난수로 고정
+export const V132_REFLECTION = Object.freeze({
+  pondShimmer: 15, pondWide: 4, pondLampWarm: 4, pondDeckWarm: 3, footbathShimmer: 5, footbathWarm: 2
+});
+// v132 파티클: 가마솥 보랏빛 마법 김·거품, 온천 수증기, 반딧불 코어(개수)
+export const V132_PARTICLES = Object.freeze({ magicSteam: 14, magicBubbles: 10, onsenSteam: 12 });
+// 수면 반사 색 — 낮 하늘빛 · 아침 크림 · 노을 금빛 · 밤 달빛(푸른빛)
+export function computeReflectionTint(mood = 'day', weather = 'clear') {
+  const w = weather || 'clear';
+  const m = mood || 'day';
+  if (w === 'rain' || w === 'snow' || w === 'cloudy') return 0xdce9ff;
+  if (w === 'night' || m === 'night') return 0x9cc4ff;
+  if (w === 'sunset' || m === 'sunset') return 0xffc27a;
+  if (m === 'morning') return 0xfff0c8;
+  return 0xe6f6ff;
+}
+// 빛줄기 세기 — 가로등 기둥은 밤 1 · 노을 0.8 · 흐림/비/눈 0.42 · 아침 0.22 · 낮 0, 가마솥 기둥은 항상 1(날씨 off 제외)
+export function computeMistPillarAlpha(pillar, mood = 'day', weather = 'clear', lanternF = 0) {
+  if (!pillar) return 0;
+  const base = pillar.lamp ? lanternF * 1.0 : 1;
+  if (weather === 'off') return 0;
+  return Math.max(0, Math.min(1, (pillar.alpha || 0) * base));
+}
+// 수면 반사 계수 — 비에는 잔물결로 약화, 눈·흐림은 조금만, 밤·노을은 또렷하게
+export function computeReflectionFactor(mood = 'day', weather = 'clear') {
+  const w = weather || 'clear';
+  if (w === 'off') return 0;
+  if (w === 'rain') return 0.45;
+  if (w === 'snow' || w === 'cloudy') return 0.7;
+  if (w === 'night' || w === 'sunset' || mood === 'night' || mood === 'sunset') return 1;
+  return 0.9;
+}
 // 탭 복귀 시 dt 스파이크 방지 상한 (초)
 export const PIXI_MAX_FRAME_DT = 0.05;
 
@@ -524,7 +592,7 @@ const runtime = {
   fpsTime: 0,
   countTimer: 0,
   scriptPromise: null,
-  spawn: { steam: 0, spark: 0, smoke: 0, ember: 0, ripple: 0, magic: 0, petal: 0, pondRing: 0 },
+  spawn: { steam: 0, spark: 0, smoke: 0, ember: 0, ripple: 0, magic: 0, petal: 0, pondRing: 0, magicSteam: 0, magicBubble: 0, onsenSteam: 0 },
   // v129: GPU 파티클 풀(glow=add / soft=normal) · 잔디/연못 잔디 통계
   gpu: { glow: null, soft: null },
   resumeGuard: false,
@@ -562,15 +630,14 @@ function snapshotFxStats() {
   const G = runtime.gpu;
   const layerNames = L ? PIXI_LAYER_NAMES.filter((n) => !!L[n]) : [];
   if (!S) {
-    return Object.freeze({ layerNames: Object.freeze(layerNames), glows: 0, pondRings: 0, pondGlints: 0, windPetals: 0, paws: 0, gpuGlow: 0, gpuSoft: 0 });
+    return Object.freeze({ layerNames: Object.freeze(layerNames), glows: 0, pondRings: 0, pondGlints: 0, windPetals: 0, paws: 0, gpuGlow: 0, gpuSoft: 0, windowsGlows: 0, carouselGlows: 0, bloomGlows: 0, lampHaloGlows: 0, mistPillars: 0, pondShimmer: 0, footbathShimmer: 0, magicSteam: 0, magicBubbles: 0, onsenSteam: 0, fireflyCores: 0 });
   }
   const glows = S.glows || {};
-  let glowCount = 0;
-  for (const k of ['cauldron', 'campfire', 'neon', 'lanterns']) {
-    for (const e of (glows[k] || [])) if (e.sp && e.sp.visible && e.sp.alpha > 0) glowCount += 1;
-  }
+  const visGlow = (k) => (glows[k] || []).filter((e) => e.sp && e.sp.visible && e.sp.alpha > 0).length;
+  const glowCount = visGlow('cauldron') + visGlow('campfire') + visGlow('neon') + visGlow('lanterns') + visGlow('bloom') + visGlow('windows') + visGlow('carousel') + visGlow('lampHalos');
   let glints = 0;
   for (const g of (S.pondGlints || [])) if (g.sp && g.sp.visible && g.sp.alpha > 0) glints += 1;
+  const reflVis = (kind) => (S.reflections || []).filter((r) => r.kind === kind && r.sp && r.sp.visible && r.sp.alpha > 0.02).length;
   return Object.freeze({
     layerNames: Object.freeze(layerNames),
     glows: glowCount,
@@ -583,7 +650,19 @@ function snapshotFxStats() {
     windPetals: countAlive(S.windPetals),
     paws: countAlive(S.paws),
     gpuGlow: G && G.glow ? G.glow.activeCount : 0,
-    gpuSoft: G && G.soft ? G.soft.activeCount : 0
+    gpuSoft: G && G.soft ? G.soft.activeCount : 0,
+    // v132: 발광·빛줄기·수면 반사·파티클 통계
+    windowsGlows: visGlow('windows'),
+    carouselGlows: visGlow('carousel'),
+    bloomGlows: visGlow('bloom'),
+    lampHaloGlows: visGlow('lampHalos'),
+    mistPillars: (S.pillars || []).filter((p) => p.sp && p.sp.visible && p.sp.alpha > 0.02).length,
+    pondShimmer: reflVis('pondShimmer') + reflVis('pondWide') + reflVis('pondLampWarm') + reflVis('pondDeckWarm'),
+    footbathShimmer: reflVis('footbath'),
+    magicSteam: countAlive(S.magicSteam),
+    magicBubbles: countAlive(S.magicBubbles),
+    onsenSteam: countAlive(S.onsenSteam),
+    fireflyCores: (S.fireflyCores || []).filter((c) => c && c.visible && c.alpha > 0.02).length
   });
 }
 
@@ -801,6 +880,26 @@ function buildTextures(PIXI) {
     g.fillStyle = gy;
     g.fillRect(0, 0, w, h);
   }));
+  // v132: 수직 안개 빛기둥 — 가로등 아래·가마솥 위 빛줄기. 위쪽은 부드럽게 시작해 아래로 사라지고 좌우는 가운데가 밝은 가우시안
+  const pillar = PIXI.Texture.from(makeCanvas(128, 256, (g, w, h) => {
+    const gx = g.createLinearGradient(0, 0, w, 0);
+    gx.addColorStop(0, 'rgba(255,255,255,0)');
+    gx.addColorStop(0.28, 'rgba(255,255,255,0.16)');
+    gx.addColorStop(0.5, 'rgba(255,255,255,0.88)');
+    gx.addColorStop(0.72, 'rgba(255,255,255,0.16)');
+    gx.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = gx;
+    g.fillRect(0, 0, w, h);
+    const gy = g.createLinearGradient(0, 0, 0, h);
+    gy.addColorStop(0, 'rgba(0,0,0,0)');
+    gy.addColorStop(0.08, 'rgba(0,0,0,0.92)');
+    gy.addColorStop(0.3, 'rgba(0,0,0,0.58)');
+    gy.addColorStop(0.68, 'rgba(0,0,0,0.2)');
+    gy.addColorStop(1, 'rgba(0,0,0,0)');
+    g.globalCompositeOperation = 'destination-in';
+    g.fillStyle = gy;
+    g.fillRect(0, 0, w, h);
+  }));
   // 빗줄기 (세로 가는 선, 위아래 투명 페이드)
   const streak = PIXI.Texture.from(makeCanvas(8, 64, (g, w, h) => {
     const gy = g.createLinearGradient(0, 0, 0, h);
@@ -876,7 +975,7 @@ function buildTextures(PIXI) {
       g.fill();
     }
   }));
-  return { soft, ray, streak, ring, sparkle, petal, paw };
+  return { soft, ray, pillar, streak, ring, sparkle, petal, paw };
 }
 
 function mkSprite(PIXI, tex, parent, opts = {}) {
@@ -982,11 +1081,13 @@ function buildScene(PIXI, app, vw, vh) {
   runtime.bounds = { far: bFar, mid: bMid, near: bNear, world: null };
 
   const scene = {
-    clouds: [], rays: [], motes: [], fireflies: [], stars: [], rain: [], snow: [],
+    clouds: [], rays: [], motes: [], fireflies: [], fireflyCores: [], stars: [], rain: [], snow: [],
     puffs: [], smoke: [], embers: [], sparkles: [], ripples: [], dust: [], bursts: [],
     // v129: 배경 디테일 — 가짜 블룸 글로우 · 연못 파문/윤슬 · 바람 꽃잎 · 발자국
-    glows: { cauldron: [], campfire: [], neon: [], lanterns: [] },
-    pondRings: [], pondGlints: [], windPetals: [], paws: []
+    glows: { cauldron: [], campfire: [], neon: [], lanterns: [], bloom: [], windows: [], carousel: [], lampHalos: [] },
+    pondRings: [], pondGlints: [], windPetals: [], paws: [],
+    // v132: 빛줄기 기등 · 수면 반사(연못·온천) · 마법 김/거품 · 온천 수증기
+    pillars: [], reflections: [], magicSteam: [], magicBubbles: [], onsenSteam: []
   };
   runtime.scene = scene;
 
@@ -1055,6 +1156,11 @@ function buildScene(PIXI, app, vw, vh) {
       const size = rr(12, 22);
       sp.width = size; sp.height = size;
       sprites.push(sp);
+      // v132: 반딧불 고도화 — 부드러운 후광(soft) 안에 밝은 점코어(soft 작은 알파) 하나를 더 둔다
+      const core = mkSprite(PIXI, T.soft, fxNearC, { tint: 0xfffde6, blend: 'add' });
+      const coreSize = size * 0.4;
+      core.width = coreSize; core.height = coreSize;
+      scene.fireflyCores.push(core);
       scene.fireflies.push({
         x: bNear.x0 + rand() * bNear.w, y: bNear.y0 + rand() * bNear.h,
         vx: rr(-9, 9), vy: rr(-6, 6),
@@ -1169,17 +1275,78 @@ function buildScene(PIXI, app, vw, vh) {
   for (const def of PIXI_FX_GLOWS.arcadeNeon) addGlow('neon', def);
   for (const def of PIXI_FX_GLOWS.lanterns) addGlow('lanterns', def);
 
-  // v129: 연못 윤슬 반짝임 — 연못 타원 안의 고정 위치에서 반짝(낮 은빛·노을 금빛·밤 달빛)
+  // v129: 연못 윤슬 반짝임 — 실제 수면(POND_WATER) 타원 안의 고정 위치에서 반짝(낮 은빛·노을 금빛·밤 달빛)
   const glintN = cnt(16);
   for (let i = 0; i < glintN; i++) {
-    const pt = computePondPoint(rand, POND, 0.12, 0.86);
+    const pt = computePondPoint(rand, POND_WATER, 0.12, 0.88);
     const size = rr(9, 17);
     const sp = mkSprite(PIXI, T.sparkle, fxC, { tint: 0xf2fbff, blend: 'add' });
     sp.width = size; sp.height = size;
     sp.x = pt.x + rr(-5, 5); sp.y = pt.y + rr(-4, 4);
     sp.rotation = rr(0, 1.57);
-    scene.pondGlints.push({ sp, x: sp.x, y: sp.y, size, phase: rr(0, 6.283), speed: rr(1.8, 4.4), drift: rr(3, 9), driftPh: rr(0, 6.283) });
+    scene.pondGlints.push({ sp, x: sp.x, y: sp.y, size, phase: rr(0, 6.283), speed: rr(1.8, 4.4), drift: rr(3, 9), driftPh: rr(0, 6.283), aspect: 0.62 });
   }
+
+  // ---- v132 1) 발광·블룸: 가마솥 보라 후광·셰어하우스 창문·회전목마·가로등 후광 (전부 fxC 가산 혼합) ----
+  for (const def of PIXI_GLOWS_V132.bloom) addGlow('bloom', def);
+  for (const def of PIXI_GLOWS_V132.windows) addGlow('windows', def);
+  for (const def of PIXI_GLOWS_V132.carousel) addGlow('carousel', def);
+  for (const def of PIXI_GLOWS_V132.lampHalos) addGlow('lampHalos', def);
+
+  // ---- v132 2) 빛줄기: 가로등 아래·가마솥 위 옅은 안개 빛기둥 (위가 밝고 아래로 사라지는 수직 기둥) ----
+  for (const def of PIXI_MIST_PILLARS) {
+    const sp = mkSprite(PIXI, T.pillar, fxC, { tint: def.tint, blend: 'add' });
+    sp.anchor.set(0.5, 0.06);
+    sp.x = def.x; sp.y = def.y;
+    sp.width = def.w; sp.height = def.h;
+    sp.visible = false; sp.alpha = 0;
+    scene.pillars.push({ sp, def });
+  }
+
+  // ---- v132 3) 수면 반사: 연못·온천 물빛이 잔잔하게 일렁이는 가로 반사선(가산 혼합) ----
+  const addReflect = (kind, x, y, w, h, tint, alpha, opt = {}) => {
+    const sp = mkSprite(PIXI, T.soft, fxC, { tint, blend: 'add' });
+    sp.width = w; sp.height = h;
+    sp.x = x; sp.y = y;
+    sp.visible = false; sp.alpha = 0;
+    scene.reflections.push({
+      sp, kind, x, y, w, h, tint, baseTint: tint, alpha,
+      phase: rr(0, 6.283), speed: rr(0.5, 1.25), drift: opt.drift != null ? opt.drift : rr(8, 22), driftPh: rr(0, 6.283),
+      wobble: rr(0.08, 0.2), warm: !!opt.warm
+    });
+  };
+  // 연못: 넓은 하늘빛 반사띠(은은한 큰 타원) + 잔물결 반사선
+  for (let i = 0; i < V132_REFLECTION.pondWide; i++) {
+    const pt = computePondPoint(rand, POND_WATER, 0.05, 0.55);
+    addReflect('pondWide', pt.x, pt.y, rr(130, 210), rr(26, 40), 0xe6f6ff, rr(0.12, 0.18), { drift: rr(6, 14) });
+  }
+  const pondShimmerN = Math.max(6, Math.round(V132_REFLECTION.pondShimmer * runtime.particleScale));
+  for (let i = 0; i < pondShimmerN; i++) {
+    const pt = computePondPoint(rand, POND_WATER, 0.08, 0.92);
+    addReflect('pondShimmer', pt.x, pt.y, rr(30, 78), rr(4.5, 8.5), 0xe6f6ff, rr(0.28, 0.5));
+  }
+  // 연못가 가로등(마을 로컬 467,568) 불빛 반사 — 물 위로 노란 잔물결이 내려온다
+  for (let i = 0; i < V132_REFLECTION.pondLampWarm; i++) {
+    addReflect('pondLampWarm', VILLAGE_X + 467 + rr(-16, 16), VILLAGE_Y + 502 + i * 13 + rr(-3, 3), rr(26, 46), rr(4, 6.5), 0xffcf7a, rr(0.3, 0.46), { drift: rr(3, 8), warm: true });
+  }
+  // 연못 낚시 데크 손랜턴 반사
+  for (let i = 0; i < V132_REFLECTION.pondDeckWarm; i++) {
+    addReflect('pondDeckWarm', VILLAGE_X + 305 + rr(-10, 10), VILLAGE_Y + 470 + i * 11 + rr(-2, 2), rr(18, 32), rr(3.5, 5.5), 0xffd489, rr(0.32, 0.46), { drift: rr(2, 6), warm: true });
+  }
+  // 온천 족욕탕: 물 표면 반사선 + 오른쪽 손랜턴 따뜻한 반사
+  const fbCount = Math.max(3, Math.round(V132_REFLECTION.footbathShimmer * runtime.particleScale));
+  for (let i = 0; i < fbCount; i++) {
+    const a = (i / fbCount) * 6.283 + rr(-0.4, 0.4), r = rr(0.15, 0.8);
+    addReflect('footbath', FOOTBATH_WATER.x + Math.cos(a) * FOOTBATH_WATER.rx * r, FOOTBATH_WATER.y + Math.sin(a) * FOOTBATH_WATER.ry * r, rr(14, 26), rr(2.2, 3.6), 0xf2fbff, rr(0.34, 0.5), { drift: rr(2, 5) });
+  }
+  for (let i = 0; i < V132_REFLECTION.footbathWarm; i++) {
+    addReflect('footbath', FOOTBATH_WATER.x + 22 + rr(-5, 5), FOOTBATH_WATER.y - 4 + i * 7, rr(10, 18), rr(2.2, 3.2), 0xffd98a, rr(0.34, 0.46), { drift: rr(1, 3), warm: true });
+  }
+
+  // ---- v132 4) 파티클 고도화: 가마솥 보랏빛 마법 김·거품(링이 톡 터짐) · 온천 수증기 ----
+  scene.magicSteam = mkPool('soft', 0xc7a3ff, cnt(V132_PARTICLES.magicSteam));
+  scene.onsenSteam = mkPool('soft', 0xfff8ee, cnt(V132_PARTICLES.onsenSteam));
+  scene.magicBubbles = mkPool('ring', 0xe2c8ff, cnt(V132_PARTICLES.magicBubbles), fxo);
 
   // ---- v129 particleLayer: PixiJS v8 ParticleContainer + Particle 오브젝트 풀 2종 ----
   //  · gpuGlow(add 가산 혼합): 가마솥 마법 불티·모닥불 불티·쓰담/하트 반짝이·질주 스파크
@@ -1231,17 +1398,20 @@ const WEATHER_VIS = {
 function resetDynamic() {
   const S = runtime.scene;
   if (!S) return;
-  for (const key of ['puffs', 'smoke', 'embers', 'sparkles', 'ripples', 'dust', 'bursts', 'paws', 'pondRings', 'windPetals']) {
+  for (const key of ['puffs', 'smoke', 'embers', 'sparkles', 'ripples', 'dust', 'bursts', 'paws', 'pondRings', 'windPetals', 'magicSteam', 'magicBubbles', 'onsenSteam']) {
     for (const p of S[key]) { p.alive = false; p.sp.visible = false; p.sp.alpha = 0; }
   }
   if (runtime.gpu) {
     try { if (runtime.gpu.glow) runtime.gpu.glow.clear(); } catch { /* ignore */ }
     try { if (runtime.gpu.soft) runtime.gpu.soft.clear(); } catch { /* ignore */ }
   }
-  for (const k of ['cauldron', 'campfire', 'neon', 'lanterns']) {
+  for (const k of ['cauldron', 'campfire', 'neon', 'lanterns', 'bloom', 'windows', 'carousel', 'lampHalos']) {
     for (const e of (S.glows && S.glows[k] ? S.glows[k] : [])) { if (e.sp) { e.sp.visible = false; e.sp.alpha = 0; } }
   }
   for (const g of (S.pondGlints || [])) { if (g.sp) { g.sp.visible = false; g.sp.alpha = 0; } }
+  for (const p of (S.pillars || [])) { if (p.sp) { p.sp.visible = false; p.sp.alpha = 0; } }
+  for (const r of (S.reflections || [])) { if (r.sp) { r.sp.visible = false; r.sp.alpha = 0; } }
+  for (const c of (S.fireflyCores || [])) { if (c) { c.visible = false; c.alpha = 0; } }
 }
 
 function applyWeather(w, fx) {
@@ -1274,6 +1444,9 @@ function applyWeather(w, fx) {
     for (const g of (S.pondGlints || [])) { if (g.sp) g.sp.tint = glintTint; }
     const ringTint = w === 'sunset' ? 0xffe1b0 : (w === 'night' || runtime.mood === 'night') ? 0xbcd4ff : 0xdff0ff;
     for (const p of (S.pondRings || [])) { if (p.sp) p.sp.tint = ringTint; }
+    // v132: 수면 반사 색조 — 낮 하늘빛 · 노을 금빛 · 밤 푸른 달빛(따뜻한 램프 반사는 warm 색 유지)
+    const reflTint = computeReflectionTint(runtime.mood, w);
+    for (const r of (S.reflections || [])) { if (r.sp) r.sp.tint = r.warm ? r.baseTint : reflTint; }
     // 바람 꽃잎·잎사귀가 불가능한 날씨(비·눈·밤)면 즉시 숨김
     if (!isWindPetalWeather(w)) {
       for (const p of (S.windPetals || [])) { if (p.alive) { p.alive = false; p.sp.visible = false; p.sp.alpha = 0; } }
@@ -1294,13 +1467,16 @@ function computeParticleCount() {
   if (!G || !S) return 0;
   let n = 0;
   n += G.motes.active + G.fireflies.active + G.stars.active + G.rain.active + G.snow.active;
-  for (const key of ['puffs', 'smoke', 'embers', 'sparkles', 'ripples', 'dust', 'bursts', 'paws', 'pondRings', 'windPetals']) {
+  for (const key of ['puffs', 'smoke', 'embers', 'sparkles', 'ripples', 'dust', 'bursts', 'paws', 'pondRings', 'windPetals', 'magicSteam', 'magicBubbles', 'onsenSteam']) {
     for (const p of S[key]) if (p.alive) n += 1;
   }
   for (const g of (S.pondGlints || [])) if (g.sp && g.sp.visible && g.sp.alpha > 0) n += 1;
-  for (const k of ['cauldron', 'campfire', 'neon', 'lanterns']) {
+  for (const k of ['cauldron', 'campfire', 'neon', 'lanterns', 'bloom', 'windows', 'carousel', 'lampHalos']) {
     for (const e of (S.glows && S.glows[k] ? S.glows[k] : [])) if (e.sp && e.sp.visible && e.sp.alpha > 0.02) n += 1;
   }
+  for (const p of (S.pillars || [])) if (p.sp && p.sp.visible && p.sp.alpha > 0.02) n += 1;
+  for (const r of (S.reflections || [])) if (r.sp && r.sp.visible && r.sp.alpha > 0.02) n += 1;
+  for (const c of (S.fireflyCores || [])) if (c && c.visible && c.alpha > 0.02) n += 1;
   const gpu = runtime.gpu;
   if (gpu) {
     if (gpu.glow) n += gpu.glow.activeCount;
@@ -1777,7 +1953,10 @@ function updateEffects(dt, t, cam, vw, vh) {
     const subSc = subC.scale ? (subC.scale.x || 1) : 1;
     for (let i = 0; i < S.fireflies.length; i++) {
       const p = S.fireflies[i], sp = G.fireflies.sprites[i];
-      if (i >= G.fireflies.active) { sp.visible = false; continue; }
+      // v132: 같은 자리의 반짝 코어(sparkle) — 후광 위에 또렷한 별빛 한 점
+      const core = S.fireflyCores ? S.fireflyCores[i] : null;
+      const hide = () => { sp.visible = false; if (core) { core.visible = false; core.alpha = 0; } };
+      if (i >= G.fireflies.active) { hide(); continue; }
       // 살랑살랑 제자리 주변을 떠도는 유영
       p.x += (p.vx + Math.sin(t * 0.7 + p.ph) * 8) * dt;
       p.y += (p.vy + Math.cos(t * 0.6 + p.ph) * 6) * dt;
@@ -1785,7 +1964,7 @@ function updateEffects(dt, t, cam, vw, vh) {
       if (hasClip) {
         const scx = rootC.x + (subC.x + p.x * subSc) * rootSc;
         const scy = rootC.y + (subC.y + p.y * subSc) * rootSc;
-        if (isPointInClipRects(scx, scy, C, p.size * 0.5)) { sp.visible = false; clipSoft += 1; continue; }
+        if (isPointInClipRects(scx, scy, C, p.size * 0.5)) { hide(); clipSoft += 1; continue; }
       }
       sp.visible = true;
       sp.x = p.x;
@@ -1795,6 +1974,16 @@ function updateEffects(dt, t, cam, vw, vh) {
       sp.alpha = Math.min(1, p.alpha * G.fireflies.boost * pulse * 1.08);
       const fs = p.size * (0.9 + 0.22 * pulse);
       sp.width = fs; sp.height = fs;
+      if (core) {
+        // v132: 은은하게 깜빡이는 고도화 — 빠른 반짝임을 살짝 섞어 더 살아 있는 반딧불이
+        const tw = Math.pow(0.5 + 0.5 * Math.sin(t * p.spd * 1.9 + p.ph * 1.7), 2.4);
+        core.visible = true;
+        core.x = p.x; core.y = p.y;
+        core.rotation = t * 0.35 + p.ph;
+        const cs = fs * (0.34 + 0.3 * tw);
+        core.width = cs; core.height = cs;
+        core.alpha = Math.min(1, p.alpha * G.fireflies.boost * (0.35 + 0.65 * pulse) * (0.5 + 0.5 * tw));
+      }
     }
   }
 
@@ -1907,6 +2096,71 @@ function updateEffects(dt, t, cam, vw, vh) {
       if (lanternF <= 0.02) { apply(e, 0); continue; }
       apply(e, e.def.alpha * lanternF * (0.9 + 0.1 * Math.sin(t * e.def.speed + e.def.phase)), 1);
     }
+    // v132 1) 발광·블룸 — 가마솥 보랏빛 후광(항상) · 셰어하우스 창문 4곳(밤·노을) · 회전목마 조명(약해도 항상) · 가로등 넓은 후광
+    for (const e of GL.bloom) {
+      const pulse = computeGlowPulse(t, e.def);
+      apply(e, pulse.alpha, pulse.scale);
+    }
+    for (const e of GL.windows) {
+      if (lanternF <= 0.02) { apply(e, 0); continue; }
+      apply(e, e.def.alpha * lanternF * (0.9 + 0.1 * Math.sin(t * e.def.speed + e.def.phase)), 1);
+    }
+    for (const e of GL.carousel) {
+      // 회전목마 전구 — 낮에는 은은(0.55), 밤·노을에는 또렷하게 반짝
+      const wv = 0.5 + 0.5 * Math.sin(t * e.def.speed + e.def.phase);
+      const f = 0.5 + 0.5 * lanternF;
+      apply(e, e.def.alpha * (0.4 + 0.6 * wv * wv) * f, 0.95 + 0.06 * wv);
+    }
+    for (const e of GL.lampHalos) {
+      if (lanternF <= 0.02) { apply(e, 0); continue; }
+      apply(e, e.def.alpha * lanternF * (0.88 + 0.12 * Math.sin(t * e.def.speed + e.def.phase)), 0.98 + 0.04 * Math.sin(t * e.def.speed * 0.7 + e.def.phase));
+    }
+  }
+
+  // ---- v132 2) 빛줄기: 가로등 아래·마법 가마솥 위 옅은 안개 빛기둥(add, 위가 밝고 아래로 사라짐) ----
+  {
+    const on = runtime.emittersOn;
+    const lanternF = computeLanternFactor(runtime.mood, status.weather);
+    for (const P of (S.pillars || [])) {
+      const sp = P.sp, def = P.def;
+      const a = on ? computeMistPillarAlpha(def, runtime.mood, status.weather, lanternF) : 0;
+      if (a <= 0.004) { sp.visible = false; sp.alpha = 0; continue; }
+      sp.visible = true;
+      const sway = Math.sin(t * 0.42 + def.phase);
+      sp.x = def.x + sway * (def.lamp ? 3.5 : 6);
+      sp.y = def.y;
+      sp.height = def.h * (0.96 + 0.05 * Math.sin(t * 0.5 + def.phase * 1.3));
+      sp.width = def.w * (0.97 + 0.04 * sway);
+      sp.alpha = Math.min(1, a * (0.82 + 0.18 * Math.sin(t * 0.62 + def.phase)));
+    }
+  }
+
+  // ---- v132 3) 수면 반사: 연못·온천 물결 위로 일렁이는 하늘빛·가로등·랜턴 불빛 반사선(add) ----
+  {
+    const on = runtime.emittersOn;
+    const lanternF = computeLanternFactor(runtime.mood, status.weather);
+    const reflF = computeReflectionFactor(runtime.mood, status.weather);
+    for (const Rf of (S.reflections || [])) {
+      const sp = Rf.sp;
+      if (!on || reflF <= 0.01) { sp.visible = false; sp.alpha = 0; continue; }
+      // 따뜻한 램프 반사는 밤·노을·어둑한 날씨에만(낮엔 0.12 정도의 약한 잔상)
+      const warmF = Rf.warm ? Math.max(0.12, lanternF) : 1;
+      const wv = 0.5 + 0.5 * Math.sin(t * Rf.speed + Rf.phase);
+      const a = Rf.alpha * reflF * warmF * (0.35 + 0.65 * wv * wv);
+      if (a < 0.02) { sp.visible = false; sp.alpha = 0; continue; }
+      const sx = Rf.x + Math.sin(t * 0.31 + Rf.driftPh) * Rf.drift;
+      const sy = Rf.y + Math.cos(t * 0.26 + Rf.driftPh * 1.3) * Rf.drift * 0.16;
+      if (hasClip) {
+        const sc = layerPointToScreen(runtime.layers.fxLayer, sx, sy);
+        if (isPointInClipRects(sc.x, sc.y, C, Rf.w * 0.35)) { sp.visible = false; clipSoft += 1; continue; }
+      }
+      sp.visible = true;
+      sp.x = sx; sp.y = sy;
+      sp.width = Rf.w * (0.82 + 0.3 * wv);
+      sp.height = Rf.h * (0.85 + 0.3 * (1 - wv));
+      sp.alpha = Math.min(0.9, a);
+      sp.rotation = 0;
+    }
   }
 
   // ---- v129: 힐링 연못 — 윤슬 반짝임(add) + 수면 파문(world) ----
@@ -1935,13 +2189,13 @@ function updateEffects(dt, t, cam, vw, vh) {
       sp.alpha = Math.min(0.95, a);
       sp.rotation = 0.6 + Math.sin(t * 0.5 + g.phase) * 0.4;
       const sz = g.size * (0.75 + 0.45 * tw);
-      sp.width = sz; sp.height = sz;
+      sp.width = sz; sp.height = sz * (g.aspect || 1);
     }
     if (on && runtime.openZones.some((z) => z.id === 'village')) {
       Sp.pondRing -= dt;
       if (Sp.pondRing <= 0) {
-        Sp.pondRing = status.weather === 'rain' ? rr2(0.4, 0.75) : rr2(0.7, 1.25);
-        const pt = computePondPoint(rand2, POND, 0, 0.72);
+        Sp.pondRing = status.weather === 'rain' ? rr2(0.35, 0.65) : rr2(0.55, 0.95);
+        const pt = computePondPoint(rand2, POND_WATER, 0.04, 0.78);
         let blocked = false;
         if (hasClip) {
           const sc = layerPointToScreen(Lw, pt.x, pt.y);
@@ -1949,8 +2203,8 @@ function updateEffects(dt, t, cam, vw, vh) {
         }
         if (!blocked) {
           spawnFrom(S.pondRings, {
-            x: pt.x, y: pt.y, vx: 0, vy: 0, life: rr2(2.0, 3.0),
-            size: rr2(20, 30), alpha: rr2(0.34, 0.54), sway: 0, swf: 1, ph: rand2() * 6.283, rot: 0
+            x: pt.x, y: pt.y, vx: 0, vy: 0, life: rr2(2.1, 3.2),
+            size: rr2(28, 46), alpha: rr2(0.4, 0.62), sway: 0, swf: 1, ph: rand2() * 6.283, rot: 0, aspect: 0.36
           });
         }
       }
@@ -2016,6 +2270,37 @@ function updateEffects(dt, t, cam, vw, vh) {
 
   // 가마솥 김
   if (emitters && B.world !== undefined) {
+    // v132 4) 가마솥 보랏빛 마법 김(보라 톤 소프트) + 표면에서 톡톡 터지는 마법 거품(링)
+    Sp.magicSteam -= dt;
+    if (Sp.magicSteam <= 0) {
+      Sp.magicSteam = rr2(0.26, 0.44);
+      const e = PIXI_EMITTERS.cauldron;
+      spawnFrom(S.magicSteam, {
+        x: e.x + rr2(-26, 26), y: e.y + rr2(-12, 6),
+        vx: rr2(-7, 7), vy: rr2(-30, -18), life: rr2(2.6, 4.4),
+        size: rr2(24, 42), alpha: rr2(0.16, 0.28), sway: rr2(6, 16), swf: rr2(0.6, 1.3), ph: rand2() * 6.283, rot: rr2(-0.3, 0.3)
+      });
+    }
+    Sp.magicBubble -= dt;
+    if (Sp.magicBubble <= 0) {
+      Sp.magicBubble = rr2(0.16, 0.34);
+      const e = PIXI_EMITTERS.cauldron;
+      spawnFrom(S.magicBubbles, {
+        x: e.x + rr2(-34, 34), y: e.y + rr2(-6, 10),
+        vx: rr2(-4, 4), vy: rr2(-16, -5), life: rr2(0.5, 1.05),
+        size: rr2(8, 20), alpha: rr2(0.5, 0.82), sway: 0, swf: 1, ph: rand2() * 6.283, rot: rand2() * 3.14
+      });
+    }
+    // v132 4) 온천 족욕탕 피어오르는 수증기 (물 표면 FOOTBATH_WATER)
+    Sp.onsenSteam -= dt;
+    if (Sp.onsenSteam <= 0) {
+      Sp.onsenSteam = rr2(0.36, 0.58);
+      spawnFrom(S.onsenSteam, {
+        x: FOOTBATH_WATER.x + rr2(-26, 26), y: FOOTBATH_WATER.y + rr2(-8, 6),
+        vx: rr2(-6, 6), vy: rr2(-28, -17), life: rr2(2.4, 4.0),
+        size: rr2(15, 30), alpha: rr2(0.14, 0.26), sway: rr2(6, 14), swf: rr2(0.6, 1.3), ph: rand2() * 6.283, rot: rr2(-0.3, 0.3)
+      });
+    }
     Sp.steam -= dt;
     if (Sp.steam <= 0) {
       Sp.steam = rr2(0.24, 0.4);
@@ -2108,6 +2393,9 @@ function updateEffects(dt, t, cam, vw, vh) {
   updatePool(S.bursts, dt, { grow: 0.2, twinkle: true });
   updatePool(S.pondRings, dt, { grow: 1.9 });
   updatePool(S.paws, dt, { grow: 0.08, fadeIn: false });
+  updatePool(S.magicSteam, dt, { rise: true, grow: 1.55 });
+  updatePool(S.onsenSteam, dt, { rise: true, grow: 1.7 });
+  updatePool(S.magicBubbles, dt, { grow: 1.35 });
 
   // ---- v129: PixiJS v8 ParticleContainer 풀 갱신 (실내 클립 시 alpha 0) ----
   const gpu = runtime.gpu;
@@ -2147,7 +2435,7 @@ function updatePool(pool, dt, opt) {
     sp.y = p.y;
     const size = p.size * (0.42 + (opt.grow || 1) * k);
     sp.width = size;
-    sp.height = size;
+    sp.height = size * (p.aspect || 1);
     sp.rotation = (p.rot || 0) + (opt.rise ? k * 0.5 : 0);
     let fade;
     if (opt.fadeIn === false) {

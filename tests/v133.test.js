@@ -74,12 +74,12 @@ function pxAt(px, x, y) {
 // ===== 1) 버전 · SW · CSS · 에셋 · PWA 메타 불변식 =====
 test('v133 버전·SW·CSS·PWA: APP_VERSION/CACHE_NAME v133 · 종이 결 정적 PNG(normal) · feTurbulence/soft-light 0 · iOS PWA 메타·manifest·아이콘', async () => {
   const appSrc = await (await fetch('./js/app.js?cb=v133ver')).text();
-  assert.ok(appSrc.includes("const APP_VERSION = 'v138';"), 'APP_VERSION = v133');
+  assert.ok(appSrc.includes("const APP_VERSION = 'v139';"), 'APP_VERSION = v133');
   assert.match(appSrc, /const PATCH_NOTES = \[\s*\{ icon: '[^']+', text: '[^']+' \}\s*\];/, '패치노트 1줄');
-  assert.ok(appSrc.includes('상단 메뉴를 깔끔하게 정리했어요'), 'v138 패치노트 문구');
+  assert.ok(appSrc.includes('상단 레이아웃을 정리했어요'), 'v138 패치노트 문구');
 
   const sw = await (await fetch('./sw.js?cb=v133sw')).text();
-  assert.ok(sw.includes("const CACHE_NAME = 'nyang-magic-recipe-v138';"), 'CACHE_NAME = v133');
+  assert.ok(sw.includes("const CACHE_NAME = 'nyang-magic-recipe-v139';"), 'CACHE_NAME = v133');
   const assets = [...sw.matchAll(/'\.\/([^']+)'/g)].map((m) => m[1]).filter((a) => a && !a.endsWith('/'));
   assert.equal(new Set(assets).size, assets.length, '프리캐시 중복 0');
   assert.deepEqual(assets.filter((a) => !fs.existsSync('./' + a)), [], '프리캐시 누락 파일 0');
@@ -324,39 +324,64 @@ test('v133 라이브 상단 HUD: 모바일(390) 이벤트 배너가 5버튼 줄 
       </div>
     </div>`;
   document.body.appendChild(probe);
+  let realSlotRestore = null;
   try {
     const chips = probe.querySelector('.wm-top-chips');
     const banner = probe.querySelector('.wm-event-banner');
     const cs = getComputedStyle(chips);
-    // v135: 좌측 배지 기둥이 사라지고 5버튼이 헤더 아래 한 줄로 모여 — 배너는 그 줄 아래 전폭(6px 여백)
+    // v139: 실제 배너 슬롯이 비어 있으면 같은 배너를 끼워 넣어 '배너가 있을 때' 레이아웃을 실제로 만든다
+    //  (syncHudTopLayout + rAF 은 resize 이벤트로 깨운다)
+    const realSlot0 = document.getElementById('wmEventBannerSlot');
+    if (realSlot0 && realSlot0.getBoundingClientRect().height < 0.5) {
+      realSlotRestore = realSlot0.innerHTML;
+      realSlot0.innerHTML = probe.querySelector('.wm-event-banner-slot').innerHTML;
+      window.dispatchEvent(new Event('resize'));
+      await new Promise((r) => setTimeout(r, 250));
+    }
+    // v139: 깜짝 이벤트 배너는 최상단 헤더 바로 아래(기존 4버튼 줄 자리)로 올라온다 — 전폭(6px 여백)
     assert.equal(Math.round(parseFloat(cs.left)), 6, '배너 트랙 왼쪽 6px (v135: 전폭)');
     assert.equal(Math.round(parseFloat(cs.right)), 6, '오른쪽 여백 6px');
     assert.ok(Math.abs(parseFloat(cs.width) - 378) <= 2, '남은 폭 378px (' + cs.width + ')');
-    assert.equal(Math.round(parseFloat(cs.top)), 120, 'top 120px = 5버튼 줄(66~114) 아래 (+safe-area-top 0)');
+    assert.equal(Math.round(parseFloat(cs.top)), 66, 'v139: top 66px = 헤더(8~60) 바로 아래 (+safe-area-top 0)');
     assert.ok(Math.abs(parseFloat(cs.marginLeft)) < 0.01, 'margin 0 (중앙 정렬 해제)');
     const cr = rectOf(chips), br = rectOf(banner);
     assert.ok(br.l >= 5 && br.r <= 385, `배너가 화면 안 (${Math.round(br.l)}~${Math.round(br.r)})`);
     assert.ok(br.w >= 300, '배너 폭 ≥300 (' + Math.round(br.w) + ')');
-    // v135: 헤더 아래 5버튼 줄(#hudQuickRow)과 이벤트 배너가 겹치지 않는다
+    const headerR = rectOf(document.querySelector('.app-header.world-header'));
+    assert.ok(br.t >= headerR.b - 0.5 && br.t - headerR.b <= 12, 'v139: 이벤트 배너는 헤더 바로 아래 (' + Math.round(br.t) + ' vs ' + Math.round(headerR.b) + ')');
+    // v139: 4버튼 줄(#hudQuickRow)은 배너 바로 아래 — 실제 배너가 있을 때는 배너 아래, 없을 때는 헤더 바로 아래
     const row = document.getElementById('hudQuickRow');
     assert.ok(row, '#hudQuickRow 존재');
     const rr = rectOf(row);
-    assert.equal(intersect(rr, br), 0, '5버튼 줄 ↔ 이벤트 배너 겹침 0');
-    assert.ok(br.t >= rr.b + 4, `배너 위 ≥ 5버튼 줄 아래+4 (${Math.round(br.t)} ≥ ${Math.round(rr.b)}+4)`);
-    // 5버튼 모두 배너와 분리
+    const realBannerSlot = document.getElementById('wmEventBannerSlot');
+    const realBannerOn = !!(realBannerSlot && realBannerSlot.getBoundingClientRect().height > 0.5);
+    if (realBannerOn) {
+      const rb = rectOf(realBannerSlot);
+      assert.ok(rr.t >= rb.b + 1, 'v139: 4버튼 줄은 이벤트 배너 아래 (' + Math.round(rr.t) + ' ≥ ' + Math.round(rb.b) + ')');
+    } else {
+      assert.ok(rr.t >= headerR.b - 0.5 && rr.t - headerR.b <= 12, 'v139: 배너 없으면 4버튼 줄은 헤더 바로 아래 (' + Math.round(rr.t) + ')');
+    }
+    assert.ok(rr.t >= br.b + 1, 'v139: 4버튼 줄은 배너 영역 아래 (' + Math.round(rr.t) + ' ≥ ' + Math.round(br.b) + ')');
+    // 4버튼 모두 배너와 분리
     const btns = [...row.querySelectorAll('.vhud-btn, .vhq-btn')];
     assert.equal(btns.length, 4, 'v138: 상단 4버튼');
     for (const b of btns) assert.equal(intersect(rectOf(b), br), 0, 'HUD 버튼 ↔ 배너 겹침 0');
     // 배너 내부 텍스트(주제목)가 잘리지 않고 보인다
     const main = banner.querySelector('.wm-eb-main');
     assert.ok(main.getBoundingClientRect().width > 60 && main.getBoundingClientRect().right <= br.r, '배너 주제목 온전히 표시');
-    // Safe Area: CSS 규칙에 env(safe-area-inset) 포함
+    // Safe Area: CSS 규칙에 env(safe-area-inset) 포함 · v139 헤더 아래 기준 토큰
     const css = await (await fetch('./css/styles.css?cb=v133hud')).text();
-    assert.ok(css.includes('top: calc(120px + env(safe-area-inset-top, 0px)) !important;'), '배너 top safe-area');
+    assert.ok(css.includes('top: calc(var(--v139-hud-bottom, 60px) + 6px) !important;'), 'v139: 배너 top = 헤더 아래 기준');
     assert.ok(css.includes('left: calc(6px + env(safe-area-inset-left, 0px)) !important;'), '배너 safe-left');
     assert.ok(css.includes('right: calc(6px + env(safe-area-inset-right, 0px)) !important;'), '배너 safe-right');
   } finally {
     probe.remove();
+    if (realSlotRestore !== null) {
+      const realSlot0 = document.getElementById('wmEventBannerSlot');
+      if (realSlot0) realSlot0.innerHTML = realSlotRestore;
+      window.dispatchEvent(new Event('resize'));
+      await new Promise((r) => setTimeout(r, 200));
+    }
   }
 });
 

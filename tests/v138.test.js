@@ -77,14 +77,14 @@ async function setWeatherPreview(mode) {
 // ===== 1) 버전 · SW · CSS · 프리캐시 계약 (정적) =====
 test('v138 버전·SW·CSS: APP_VERSION/CACHE_NAME v138 · 패치노트 1줄 · 프리캐시 무결 · v138 CSS 블록(z42·ui-perf-paused 숨김) · v136 레이어 계약 유지', async () => {
   const appSrc = await (await fetch('./js/app.js?cb=v138ver')).text();
-  assert.ok(appSrc.includes("const APP_VERSION = 'v138';"), 'APP_VERSION = v138');
+  assert.ok(appSrc.includes("const APP_VERSION = 'v139';"), 'APP_VERSION = v138');
   assert.match(appSrc, /const PATCH_NOTES = \[\s*\{ icon: '[^']+', text: '[^']+' \}\s*\];/, '패치노트 1줄');
-  assert.ok(appSrc.includes('상단 메뉴를 깔끔하게 정리했어요'), 'v138 패치노트 문구');
-  assert.ok(appSrc.includes('고양이 본연의 모습'), 'v138 패치노트에 고양이 날씨 소품 OFF 안내');
+  assert.ok(appSrc.includes('상단 레이아웃을 정리했어요'), '최신(v139) 패치노트 문구');
+  assert.ok(appSrc.includes('스르륵 사라졌다가'), 'v139 패치노트에 유휴 시 숨김 안내');
   assert.ok(appSrc.includes('syncWorldPerfPause'), 'v137 모달/시트 열림 감지 유지');
 
   const sw = await (await fetch('./sw.js?cb=v138sw')).text();
-  assert.ok(sw.includes("const CACHE_NAME = 'nyang-magic-recipe-v138';"), 'CACHE_NAME = v138');
+  assert.ok(sw.includes("const CACHE_NAME = 'nyang-magic-recipe-v139';"), 'CACHE_NAME = v138');
   const assets = [...sw.matchAll(/\.\/([^']+)'/g)].map((m) => m[1]).filter((a) => a && !a.endsWith('/'));
   assert.equal(new Set(assets).size, assets.length, '프리캐시 중복 0');
   assert.deepEqual(assets.filter((a) => !fs.existsSync('./' + a)), [], '프리캐시 누락 파일 0');
@@ -120,9 +120,10 @@ test('v138 index.html: #hudQuickRow 에서 중복 할 일 버튼·배지 삭제(
   assert.ok(headerHtml.includes('class="hud-icon-btn" data-action="open-daily-quests"'), '최상단 헤더 할 일 버튼 유지');
   assert.ok(headerHtml.includes('id="headerQuestBadge"'), '최상단 헤더 할 일 배지 유지');
 
-  const rowStart = headerHtml.indexOf('id="hudQuickRow"');
+  // v139: #hudQuickRow 는 헤더 바로 뒤 고정 레이어로 이동 (헤더 블록 바깥)
+  const rowStart = html.indexOf('id="hudQuickRow"', headerEnd);
   assert.ok(rowStart > 0, '#hudQuickRow 존재');
-  const rowBlock = headerHtml.slice(rowStart);
+  const rowBlock = html.slice(rowStart, html.indexOf('<!-- 풀스크린 2D 자유 탐색 맵 영역 -->'));
   const btns = [...rowBlock.matchAll(/class="(vh(?:u)?d?-btn[^"]*|vhq-btn[^"]*)"/g)].map((m) => m[1]);
   assert.equal(btns.length, 4, 'v138: 4버튼 (선물·테마·일괄강화·포토카드)');
   assert.deepEqual(btns, ['vhud-btn', 'vhq-btn vhq-theme', 'vhq-btn vhq-upgrade', 'vhq-btn vhq-photo'], '4버튼 순서');
@@ -178,7 +179,12 @@ test('v138 라이브: #hudQuickRow 4버튼(할 일 없음) · 시설 강화 모�
   }
   for (let i = 1; i < rects.length; i++) {
     const gap = rects[i].l - rects[i - 1].r;
-    assert.ok(gap >= -0.2 && gap <= 4.5, '4버튼 간격 0~4px (' + gap.toFixed(1) + ')');
+    if (i === 2) {
+      // v139: 왼쪽 2버튼(선물·기본)과 오른쪽 2버튼(일괄강화·포토카드) 사이는 가운데를 비운다
+      assert.ok(gap >= 40, 'v139: 좌우 그룹 사이 가운데 공간 (' + gap.toFixed(1) + 'px)');
+    } else {
+      assert.ok(gap >= -0.2 && gap <= 4.5, '같은 그룹 버튼 간격 0~4px (' + gap.toFixed(1) + ')');
+    }
   }
   assert.equal(document.documentElement.scrollWidth - window.innerWidth, 0, '가로 넘침 0');
 

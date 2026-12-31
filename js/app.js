@@ -132,7 +132,7 @@ import { ribbonTitle } from './viewChrome.js';
 import { nicon, niconForEmoji, iconText, hasNicon, hasEmojiIconText, iconTextHtml } from './icons.js';
 
 // ===== 앱 버전 · 패치 노트 (새 버전 배포 시 APP_VERSION과 sw.js CACHE_NAME을 함께 올려요) =====
-const APP_VERSION = 'v138';
+const APP_VERSION = 'v139';
 const APP_VERSION_STORAGE_KEY = 'nyang_seen_version';
 const SW_RELOAD_GUARD_KEY = 'nyang_sw_reload_guard_v1';
 const SW_RELOAD_GUARD_MS = 15000;
@@ -142,7 +142,7 @@ const GUESTBOOK_CAT_KEY = 'nyang_guestbook_cat_v1';
 const PHOTO_FRAME_KEY = 'nyang_photo_frame_v1';
 const PHOTO_MEMO_KEY = 'nyang_photo_memo_v1';
 const PATCH_NOTES = [
-  { icon: '🧹', text: '상단 메뉴를 깔끔하게 정리했어요! 맨 위 클립보드(할 일) 버튼과 겹치던 바로 아래 "할 일" 버튼을 지워 선물·테마·일괄강화·포토카드 4버튼만 한 줄에 남겼고, 시설 강화·마법의 가마솥 같은 기능 창을 열면 이 버튼 줄이 창 제목 위에 겹쳐 보이던 문제를 고쳤어요. 또 고양이들이 돌아다닐 때 자동으로 붙던 목도리·손랜턴 같은 날씨 소품을 꺼서 고양이 본연의 모습으로 깔끔하게 보여요.' }
+  { icon: '✨', text: '상단 레이아웃을 정리했어요! 깜짝 이벤트 배너를 맨 위 헤더 바로 아래로 올리고, 선물·기본 / 일괄강화·포토카드 4버튼은 좌우 상단에 2개씩 나눠 가운데를 시원하게 비웠어요. 이 버튼들은 마을 배경화면에서만 보이고, 가만히 있으면 스르륵 사라졌다가 화면을 만지면 바로 돌아와요.' }
 ];
 
 const { state: initialState, offlineReward: initialOffline } = loadState();
@@ -4428,6 +4428,7 @@ function renderWorld() {
   syncAllCatsDOM();
   predecodeImages(worldRoot);
   syncFurnitureGizmo();
+  syncHudTopLayout(); // v139: 배너가 새로 그려진 뒤 4버튼 줄 위치를 배너 바로 아래로 맞춘다
 }
 
 // 말풍선 표시 시간이 끝나면 월드맵 전체를 다시 그리지 않고 말풍선 요소만 제자리에서 제거한다
@@ -4519,6 +4520,43 @@ function syncWorldPerfPause() {
 try {
   const perfObs = new MutationObserver(() => { syncWorldPerfPause(); });
   [modalRoot, overlayRoot].forEach((el) => { if (el) perfObs.observe(el, { attributes: true, attributeFilter: ['class'], childList: true, subtree: false }); });
+} catch { /* ignore */ }
+
+// ===== v139: 상단 레이아웃 동기화 — 깜짝 이벤트 배너를 헤더 바로 아래로, 4버튼 줄(좌 2·우 2)은 그 배너 바로 아래로 =====
+//  · --v139-hud-bottom : 헤더(position:fixed)의 실제 아래 끝(px) — .wm-top-chips(깜짝 이벤트 배너)의 top 기준
+//  · --v139-banner-space : 배너가 실제로 보일 때만 (배너 높이 + 4px). 없으면 0 → 4버튼 줄은 헤더 바로 아래
+//  · rAF 루프 안에서 측정하지 않는다 — 렌더·이벤트 배너 변경·리사이즈·폰트 로드 같은 레이아웃 변경 시점에만 1회
+let hudTopSyncRaf = 0;
+function syncHudTopLayout() {
+  hudTopSyncRaf = 0;
+  const header = document.querySelector('.app-header.world-header');
+  const root = document.documentElement;
+  if (!header || !root) return;
+  try {
+    const hb = header.getBoundingClientRect().bottom;
+    if (hb > 0) root.style.setProperty('--v139-hud-bottom', (Math.round(hb * 10) / 10) + 'px');
+    const chips = document.getElementById('wmTopChips');
+    let bh = 0;
+    if (chips) {
+      const cs = getComputedStyle(chips);
+      if (cs.display !== 'none' && cs.visibility !== 'hidden') bh = chips.getBoundingClientRect().height;
+    }
+    const space = bh > 0.5 ? Math.round((bh + 4) * 10) / 10 : 0;
+    root.style.setProperty('--v139-banner-space', space + 'px');
+  } catch { /* ignore */ }
+}
+function scheduleHudTopLayout() {
+  if (hudTopSyncRaf) return;
+  if (typeof requestAnimationFrame === 'function') hudTopSyncRaf = requestAnimationFrame(syncHudTopLayout);
+  else setTimeout(syncHudTopLayout, 0);
+}
+try {
+  window.addEventListener('resize', scheduleHudTopLayout, { passive: true });
+  window.addEventListener('orientationchange', scheduleHudTopLayout, { passive: true });
+  window.addEventListener('load', () => { syncHudTopLayout(); setTimeout(syncHudTopLayout, 400); }, { once: true });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => syncHudTopLayout()).catch(() => {});
+  const hudTopHeaderEl = document.querySelector('.app-header.world-header');
+  if (hudTopHeaderEl && typeof ResizeObserver === 'function') new ResizeObserver(scheduleHudTopLayout).observe(hudTopHeaderEl);
 } catch { /* ignore */ }
 
 function render() {
@@ -5744,6 +5782,8 @@ function syncZoneEventUI(now = Date.now()) {
     if (slot.dataset.sig !== sig) {
       slot.innerHTML = renderVillageEventBanner(app.state, now);
       slot.dataset.sig = sig;
+      // v139: 배너가 나타나거나 사라지면 4버튼 줄 위치를 배너 바로 아래(또는 헤더 바로 아래)로 다시 맞춘다
+      syncHudTopLayout();
     }
   }
   syncZoneEventCountdowns(now);

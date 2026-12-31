@@ -90,12 +90,12 @@ const NIGHT_MS = Date.UTC(2026, 11, 26, 13, 30, 0); // 22:30 KST — 밤
 // ===== 1) 버전 · 프리캐시 · 소스 불변식 =====
 test('v129 버전·프리캐시: APP_VERSION·CACHE_NAME v129 · 패치노트 · 프리캐시 누락/중복 0 · mask-image 0 · GPU 소스 불변식', async () => {
   const appSrc = await (await fetch('./js/app.js?cb=v129ver')).text();
-  assert.ok(appSrc.includes("const APP_VERSION = 'v138';"), 'APP_VERSION = v129');
+  assert.ok(appSrc.includes("const APP_VERSION = 'v139';"), 'APP_VERSION = v129');
   assert.match(appSrc, /const PATCH_NOTES = \[\s*\{ icon: '[^']+', text: '[^']+' \}\s*\];/, '패치노트 1줄');
-  assert.ok(appSrc.includes('상단 메뉴를 깔끔하게 정리했어요'), 'v138 패치노트 문구');
+  assert.ok(appSrc.includes('상단 레이아웃을 정리했어요'), 'v138 패치노트 문구');
 
   const sw = await (await fetch('./sw.js?cb=v129ver')).text();
-  assert.ok(sw.includes("const CACHE_NAME = 'nyang-magic-recipe-v138';"), 'CACHE_NAME = v129');
+  assert.ok(sw.includes("const CACHE_NAME = 'nyang-magic-recipe-v139';"), 'CACHE_NAME = v129');
   const assets = [...sw.matchAll(/'\.\/([^']+)'/g)].map((m) => m[1]).filter((a) => a && !a.endsWith('/'));
   assert.equal(new Set(assets).size, assets.length, '프리캐시 중복 0');
   const missing = assets.filter((a) => !fs.existsSync('./' + a));

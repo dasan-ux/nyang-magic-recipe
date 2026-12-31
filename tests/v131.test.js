@@ -65,15 +65,15 @@ function intersect(a, b) {
 // ===== 1) 버전 · 서비스워커 · 프리캐시 · 자산 · CSS 불변식 =====
 test('v131 버전·SW·프리캐시: APP_VERSION/CACHE_NAME v131 · network-first·skipWaiting·clients.claim · 새 모듈/소품 8종 프리캐시 · mask-image 0', async () => {
   const appSrc = await (await fetch('./js/app.js?cb=v131ver')).text();
-  assert.ok(appSrc.includes("const APP_VERSION = 'v138';"), 'APP_VERSION = v131');
+  assert.ok(appSrc.includes("const APP_VERSION = 'v139';"), 'APP_VERSION = v131');
   assert.match(appSrc, /const PATCH_NOTES = \[\s*\{ icon: '[^']+', text: '[^']+' \}\s*\];/, '패치노트 1줄');
-  assert.ok(appSrc.includes('상단 메뉴를 깔끔하게 정리했어요'), 'v138 패치노트 문구');
+  assert.ok(appSrc.includes('상단 레이아웃을 정리했어요'), 'v138 패치노트 문구');
   for (const needle of ['cleanupOldSwCaches', 'reloadOnceForUpdate', 'controllerchange', 'updateViaCache', 'reloadForUpdate', 'SW_RELOAD_GUARD_KEY']) {
     assert.ok(appSrc.includes(needle), 'app.js SW 자동복구 ' + needle);
   }
 
   const sw = await (await fetch('./sw.js?cb=v131sw')).text();
-  assert.ok(sw.includes("const CACHE_NAME = 'nyang-magic-recipe-v138';"), 'CACHE_NAME = v131');
+  assert.ok(sw.includes("const CACHE_NAME = 'nyang-magic-recipe-v139';"), 'CACHE_NAME = v131');
   for (const needle of ['self.skipWaiting()', 'self.clients.claim()', "event.data.type === 'SKIP_WAITING'", 'isMedia', 'network-first']) {
     assert.ok(sw.includes(needle), 'sw.js ' + needle);
   }
@@ -613,9 +613,9 @@ test('v131 라이브 HUD·오버레이: 할 일·선물·테마·일괄강화·�
   assert.equal(document.getElementById('hudDailyBadge'), null, 'v138: 퀵 줄 할 일 배지 삭제');
   assert.ok(document.getElementById('headerQuestBadge'), 'v138: 최상단 헤더 할 일 배지 유지');
   assert.ok(document.querySelector('.app-header .hud-icon-btn[data-action="open-daily-quests"]'), 'v138: 최상단 헤더 할 일 버튼 유지');
-  // 테마·일괄강화·포토카드 3종 (v135: 5버튼 줄 오른쪽 3칸 · 투명 · 44px+)
+  // v139: 우측 그룹은 일괄강화·포토카드 2종 (테마(기본)는 왼쪽 그룹으로 이동)
   const qbtns = [...quick.querySelectorAll('.vhq-btn')];
-  assert.equal(qbtns.length, 3, '퀵 버튼 3종(테마·일괄강화·포토카드)');
+  assert.equal(qbtns.length, 2, 'v139: 퀵 버튼 2종(일괄강화·포토카드)');
   for (const b of qbtns) {
     assert.ok(b.querySelector('.nyang-ico'), '퀵 버튼 커스텀 아이콘');
     const r = rectOf(b);

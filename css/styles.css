@@ -18097,3 +18097,73 @@ body.perf-eco .world-viewport .village-night-glow { filter: none !important; }
 body.ui-perf-paused .hud-quick-row {
   display: none !important;
 }
+
+/* ==========================================================================
+   v139: 상단 레이아웃 — 깜짝 이벤트 배너를 위로 · 4버튼은 좌우 2+2 · 배경화면에서만/유휴 시 숨김
+   - (1) 깜짝 이벤트 배너(.wm-top-chips)를 최상단 헤더 바로 아래(기존 4버튼 줄 자리)로 올린다
+         · top = --v139-hud-bottom(헤더의 실제 아래 끝, app.js syncHudTopLayout 이 렌더·리사이즈 때 측정) + 6px
+         · 모바일(≤520px)은 left/right 6px 전폭, 그 외(PC)는 v135 그대로 가운데 376px
+   - (2) #hudQuickRow — 왼쪽 상단 2버튼(선물·기본) / 오른쪽 상단 2버튼(일괄강화·포토카드)로 좌우 분리, 가운데 비움
+         · v139: 헤더 바로 뒤의 고정 레이어(position:fixed · left/right 0 · z-index 42)로 옮겨
+           헤더의 넘침(scrollWidth)을 건드리지 않고, z42 < 스크림 43 < 드로어 44 < 시트 46 < 모달 120 레이어 계약을 그대로 지킨다
+         · top = --v139-hud-bottom(헤더 아래 끝) + 6px + --v139-banner-space(배너 높이 + 4px, 배너가 없으면 0)
+           → 배너가 있으면 배너 바로 아래, 없으면 헤더 바로 아래에 깔끔하게 붙는다
+         · 좌우 6px 여백(safe-area 반영) · justify-content: space-between 으로 좌우 끝에 2+2
+         · 투명 아이콘 스타일(배경·테두리·그림자 없음)·44px+ 터치 규격은 v135/v138 그대로
+   - (3) 배경화면(마을)에서만: 모달·기능 시트·드로어가 열리면
+         (ui-perf-paused · overlay-panel-open · room-split-open · is-playing-arcade) display:none
+         4초 가만히 있으면(body.hud-idle) 스르륵 opacity 0 + 클릭 통과, 만지면(입력) 즉시 복귀
+   ========================================================================== */
+:root {
+  --v139-hud-bottom: 60px;
+  --v139-banner-space: 0px;
+}
+
+.wm-top-chips {
+  top: calc(var(--v139-hud-bottom, 60px) + 6px) !important;
+}
+
+.hud-quick-row {
+  position: fixed !important;
+  top: calc(var(--v139-hud-bottom, 60px) + 6px + var(--v139-banner-space, 0px)) !important;
+  left: 0 !important;
+  right: 0 !important;
+  transform: none !important;
+  width: auto !important;
+  max-width: none !important;
+  box-sizing: border-box !important;
+  padding: 0 calc(6px + env(safe-area-inset-right, 0px)) 0 calc(6px + env(safe-area-inset-left, 0px)) !important;
+  flex-direction: row !important;
+  flex-wrap: nowrap !important;
+  align-items: flex-start !important;
+  justify-content: space-between !important;
+  gap: 0 !important;
+  pointer-events: none !important;
+}
+.hud-quick-row .village-hud-left,
+.hud-quick-row .village-hud-quick {
+  flex: 0 0 auto !important;
+  flex-direction: row !important;
+  flex-wrap: nowrap !important;
+  justify-content: flex-start !important;
+  gap: 2px !important;
+}
+.hud-quick-row .village-hud-quick {
+  justify-content: flex-end !important;
+}
+
+/* 배경화면에서만: 기능 창·모달·드로어가 열려 있으면 4버튼 완전 숨김 */
+body.ui-perf-paused .hud-quick-row,
+body.overlay-panel-open .hud-quick-row,
+body.room-split-open .hud-quick-row,
+body.is-playing-arcade .hud-quick-row {
+  display: none !important;
+}
+/* 가만히 있으면(4초 유휴) 스르륵 사라지고, 입력이 들어오면 즉시 다시 나타난다 */
+body.hud-idle .hud-quick-row {
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
+body.hud-idle .hud-quick-row * {
+  pointer-events: none !important;
+}

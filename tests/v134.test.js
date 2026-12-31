@@ -85,12 +85,12 @@ async function loadImage(url) {
 // ===== 1) 버전 · SW · 정적 불변식 =====
 test('v134 버전·SW: APP_VERSION/CACHE_NAME v134 · 패치노트 1줄 · 프리캐시 무결 · v134 CSS 블록', async () => {
   const appSrc = await (await fetch('./js/app.js?cb=v134ver')).text();
-  assert.ok(appSrc.includes("const APP_VERSION = 'v138';"), 'APP_VERSION = v134');
+  assert.ok(appSrc.includes("const APP_VERSION = 'v139';"), 'APP_VERSION = v134');
   assert.match(appSrc, /const PATCH_NOTES = \[\s*\{ icon: '[^']+', text: '[^']+' \}\s*\];/, '패치노트 1줄');
-  assert.ok(appSrc.includes('상단 메뉴를 깔끔하게 정리했어요'), 'v138 패치노트 문구');
+  assert.ok(appSrc.includes('상단 레이아웃을 정리했어요'), 'v138 패치노트 문구');
 
   const sw = await (await fetch('./sw.js?cb=v134sw')).text();
-  assert.ok(sw.includes("const CACHE_NAME = 'nyang-magic-recipe-v138';"), 'CACHE_NAME = v134');
+  assert.ok(sw.includes("const CACHE_NAME = 'nyang-magic-recipe-v139';"), 'CACHE_NAME = v134');
   const assets = [...sw.matchAll(/'\.\/([^']+)'/g)].map((m) => m[1]).filter((a) => a && !a.endsWith('/'));
   assert.equal(new Set(assets).size, assets.length, '프리캐시 중복 0');
   assert.deepEqual(assets.filter((a) => !fs.existsSync('./' + a)), [], '프리캐시 누락 파일 0');
@@ -127,11 +127,16 @@ test('v134 index.html: 중복 방으로 삭제 · 상시 요리 선반 레이어
   assert.ok(html.includes('id="villageHudQuick"'), '우측 퀵 그룹 유지');
   const quickBlock = html.slice(html.indexOf('id="villageHudQuick"'), html.indexOf('<!-- 풀스크린 2D 자유 탐색 맵 영역 -->'));
   const btns = [...quickBlock.matchAll(/class="vhq-btn ([^"]+)"/g)].map((m) => m[1]);
-  assert.deepEqual(btns, ['vhq-theme', 'vhq-upgrade', 'vhq-photo'], '퀵 버튼 3종(테마·일괄강화·포토카드)');
-  for (const act of ['cycle-village-theme', 'bulk-upgrade-facilities', 'open-photo-card']) {
+  // v139: 우측 그룹(#villageHudQuick)은 일괄강화·포토카드 2종 — 테마(기본)는 왼쪽 그룹(#villageHudLeft)으로 이동
+  assert.deepEqual(btns, ['vhq-upgrade', 'vhq-photo'], '우측 퀵 2종(일괄강화·포토카드)');
+  for (const act of ['bulk-upgrade-facilities', 'open-photo-card']) {
     assert.ok(quickBlock.includes(`data-action="${act}"`), '퀵 data-action ' + act);
   }
-  assert.ok(quickBlock.includes('<span class="vhq-lbl" id="vhqThemeLbl">기본</span>'), '테마 라벨 짧은 이름');
+  const leftBlock = html.slice(html.indexOf('id="villageHudLeft"'), html.indexOf('id="villageHudQuick"'));
+  for (const act of ['open-weather-guide', 'cycle-village-theme']) {
+    assert.ok(leftBlock.includes(`data-action="${act}"`), '좌측 그룹 data-action ' + act);
+  }
+  assert.ok(leftBlock.includes('<span class="vhq-lbl" id="vhqThemeLbl">기본</span>'), '테마 라벨 짧은 이름');
   assert.ok(html.includes('class="brand-title"') && html.includes('data-action="go-home"'), '좌측 상단 집 아이콘 → 방으로 가기는 유지');
 });
 
@@ -217,23 +222,30 @@ test('v134 라이브 깔끔 HUD: 1px 얇은 테두리 · 퀵 3종 44px 한 줄 �
   const row = document.getElementById('hudQuickRow');
   assert.ok(row && row.contains(leftGroup) && row.contains(quick), 'v135: 5버튼이 한 줄(#hudQuickRow)로 모임');
   const qbtns = [...quick.querySelectorAll('.vhq-btn')];
-  assert.equal(qbtns.length, 3, '퀵 3종');
+  assert.equal(qbtns.length, 2, 'v139: 우측 그룹 퀵 2종(일괄강화·포토카드)');
   const lbtns = [...leftGroup.querySelectorAll('.vhud-btn')];
   assert.equal(lbtns.length, 1, 'v138: 선물 1종 (할 일 버튼 삭제)');
+  const lqbtns = [...leftGroup.querySelectorAll('.vhq-btn')];
+  assert.equal(lqbtns.length, 1, 'v139: 왼쪽 그룹 테마(기본) 1종');
   const rowBtns = [...row.querySelectorAll('.vhud-btn, .vhq-btn')];
   assert.equal(rowBtns.length, 4, 'v138: 상단 4버튼');
   const rRects = rowBtns.map(rectOf);
   const headerR = rectOf(document.querySelector('.app-header.world-header'));
+  const chipsEl = document.querySelector('.wm-top-chips');
+  const chipsRect = chipsEl ? rectOf(chipsEl) : null;
+  const bannerUp = !!(chipsRect && chipsRect.h > 0.5);
   for (const r of rRects) {
     assert.ok(r.w >= 44 && r.h >= 44, `터치 44px+ (${Math.round(r.w)}×${Math.round(r.h)})`);
     assert.ok(Math.abs(r.t - rRects[0].t) < 0.6, 'v135: 5버튼 한 줄 정렬 (top 동일)');
     assert.ok(r.t >= headerR.b - 0.5, 'v135: 헤더 아래에 위치 (header bottom ' + headerR.b.toFixed(1) + ', row top ' + r.t.toFixed(1) + ')');
-    assert.ok(r.t - headerR.b <= 12, 'v135: 헤더 바로 아래 (' + (r.t - headerR.b).toFixed(1) + 'px)');
+    if (bannerUp) assert.ok(r.t >= chipsRect.b + 1, 'v139: 배너 바로 아래 (' + r.t.toFixed(1) + ' ≥ ' + chipsRect.b.toFixed(1) + ')');
+    else assert.ok(r.t - headerR.b <= 12, 'v135: 헤더 바로 아래 (' + (r.t - headerR.b).toFixed(1) + 'px)');
     assert.ok(r.l >= 0 && r.r <= window.innerWidth + 0.5 && r.b <= window.innerHeight + 0.5, '뷰포트 안');
   }
   for (let i = 1; i < rRects.length; i++) {
     const gap = rRects[i].l - rRects[i - 1].r;
-    assert.ok(gap >= -0.2 && gap <= 4.5, 'v135: 5버튼 간격 0~4px (' + gap.toFixed(1) + ')');
+    if (i === 2) assert.ok(gap >= 40, 'v139: 좌측 2버튼 ↔ 우측 2버튼 가운데 공간 (' + gap.toFixed(1) + 'px)');
+    else assert.ok(gap >= -0.2 && gap <= 4.5, 'v135: 같은 그룹 버튼 간격 0~4px (' + gap.toFixed(1) + ')');
   }
   // 중심 정렬 (모바일) — 한 덩어리로 모여 있다
   const rowR = rectOf(row);
@@ -259,7 +271,7 @@ test('v134 라이브 깔끔 HUD: 1px 얇은 테두리 · 퀵 3종 44px 한 줄 �
   const beanbagR = beanbag ? rectOf(beanbag) : null;
   assert.equal(intersect(qr, quickbarR), 0, '5버튼 줄 ↔ 쓰담·간식·꾸미기·수다 겹침 0');
   assert.equal(intersect(qr, dockR), 0, '5버튼 줄 ↔ 하단 독 겹침 0');
-  assert.equal(intersect(qr, houseR), 0, '5버튼 줄 ↔ 하우스 카드 겹침 0');
+  for (const b of rowBtns) assert.equal(intersect(rectOf(b), houseR), 0, 'v139: 4버튼 각각 ↔ 하우스 카드 겹침 0');
   if (beanbagR) assert.equal(intersect(qr, beanbagR), 0, '5버튼 줄 ↔ 빈백 소품 겹침 0');
   assert.equal(intersect(qr, headerR), 0, '5버튼 줄 ↔ 헤더 겹침 0');
   const bannerSlot = document.querySelector('.wm-event-banner-slot');

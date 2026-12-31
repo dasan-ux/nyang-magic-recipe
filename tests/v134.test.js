@@ -237,7 +237,7 @@ test('v134 라이브 깔끔 HUD: 1px 얇은 테두리 · 퀵 3종 44px 한 줄 �
   }
   // 중심 정렬 (모바일) — 한 덩어리로 모여 있다
   const rowR = rectOf(row);
-  if (window.innerWidth < 880) {
+  if (window.innerWidth < 990) {
     assert.ok(Math.abs((rowR.l + rowR.r) / 2 - window.innerWidth / 2) < 2, 'v135: 5버튼 줄 가운데 정렬');
   }
   // 모든 5버튼: 배경 투명 · 테두리 없음 · 그림자 없음

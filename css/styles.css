@@ -17900,10 +17900,11 @@ body.is-playing-arcade .hud-quick-row { display: none !important; }
     margin: 0 !important;
   }
 }
-/* 넓은 PC(≥880px): 5버튼 줄을 이벤트 배너 오른쪽 옆에 나란히 — 배너는 원래 자리(74px) 그대로 */
-@media (min-width: 880px) {
+/* 넓은 PC(≥990px): 5버튼 줄을 이벤트 배너 오른쪽 옆에 나란히 — 배너는 원래 자리(74px) 그대로
+   (left 50%+256px: 배너 오른쪽 끝 50%+188 + 여유 68 · 방 카드 오른쪽 끝(50%+255) 밖으로 완전히 비켜서 겹침 0) */
+@media (min-width: 990px) {
   .hud-quick-row {
-    left: calc(50% + 198px);
+    left: calc(50% + 256px);
     top: calc(100% + 12px);
     transform: none;
   }

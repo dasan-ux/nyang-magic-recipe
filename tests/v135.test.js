@@ -97,7 +97,7 @@ test('v135 버전·SW: APP_VERSION/CACHE_NAME v135 · 패치노트 1줄 · 프�
     'body.hud-idle .hud-quick-row { opacity: 0 !important; }',
     'body.overlay-panel-open .hud-quick-row,',
     'top: calc(120px + env(safe-area-inset-top, 0px)) !important;',
-    '@media (min-width: 880px) {', 'left: calc(50% + 198px);', 'top: calc(100% + 12px);',
+    '@media (min-width: 990px) {', 'left: calc(50% + 256px);', 'top: calc(100% + 12px);',
     '--v135-hud-pill-h: 34px;', '--v135-hud-pill-h: 30px;', '--v135-hud-pill-h: 28px;',
     'height: var(--v135-hud-pill-h) !important;', 'line-height: 1.02 !important;'
   ]) {
@@ -258,7 +258,7 @@ test('v135 라이브 PC(1440×900): 5버튼 투명 한 줄 헤더 아래(배너 
     w.dispatchEvent(new w.PointerEvent('pointerdown', { bubbles: true }));
     await new Promise((r) => setTimeout(r, 500));
     const R = (el) => { const b = el.getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom, w: b.width, h: b.height }; };
-    assert.equal(w.matchMedia('(min-width: 880px)').matches, true, 'PC 미디어쿼리 활성');
+    assert.equal(w.matchMedia('(min-width: 990px)').matches, true, 'PC 미디어쿼리 활성');
 
     // 상단 스크림 0
     assert.equal(d.querySelector('.hud-top-scrim'), null, 'PC: 상단 스크림 요소 없음');
@@ -290,6 +290,7 @@ test('v135 라이브 PC(1440×900): 5버튼 투명 한 줄 헤더 아래(배너 
     assert.equal(intersect(rowR, headerR), 0, 'PC: 5버튼 줄 ↔ 헤더 겹침 0');
     assert.equal(intersect(rowR, R(d.getElementById('bottomNavDock'))), 0, 'PC: 5버튼 줄 ↔ 하단 독 겹침 0');
     assert.equal(intersect(rowR, R(d.querySelector('.wm-house-quickbar'))), 0, 'PC: 5버튼 줄 ↔ 방 퀵바 겹침 0');
+    assert.equal(intersect(rowR, R(d.querySelector('.wm-house-landmark'))), 0, 'PC: 5버튼 줄 ↔ 방 카드(roof 포함) 겹침 0');
     assert.equal(d.documentElement.scrollWidth - w.innerWidth, 0, 'PC 가로 넘침 0');
 
     // 날짜/날씨 높이 = 재화 캡슐

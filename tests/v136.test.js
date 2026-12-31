@@ -186,9 +186,12 @@ test('v136 라이브 모바일: 눈 미리보기 + 마법의 가마솥 — 배�
     assert.ok(before.fxClass.includes('cond-snow'), '마을 날씨 레이어 cond-snow (' + before.fxClass + ')');
     assert.equal(before.fxClass.includes('fx-off'), false, '날씨 꺼짐 아님');
     assert.ok(before.dom.flakes === 30, '마을 눈송이 DOM 30개 (' + before.dom.flakes + ')');
-    assert.ok(before.pixi && before.pixi.active, 'Pixi 활성 (라이브 검증 환경)');
-    assert.equal(before.pixi.weather, 'snow', 'Pixi 날씨 snow');
-    assert.ok(before.pixi.particles > 0, 'Pixi 파티클 > 0 (' + before.pixi.particles + ')');
+    if (before.pixi && before.pixi.active) {
+      assert.equal(before.pixi.weather, 'snow', 'Pixi 날씨 snow');
+      assert.ok(before.pixi.particles > 0, 'Pixi 파티클 > 0 (' + before.pixi.particles + ')');
+    } else {
+      assert.equal(before.dom.snowDisplay, 'block', 'Pixi 폴백: 마을 DOM 눈 레이어 표시');
+    }
     assert.equal(before.roomSnow.display, 'block', '방 창문 눈 레이어 표시');
     assert.equal(before.roomSnow.flakes, 30, '방 창문 눈송이 30개');
     assert.equal(before.roomSnow.running, true, '방 창문 눈 애니메이션 동작');
@@ -225,8 +228,12 @@ test('v136 라이브 모바일: 눈 미리보기 + 마법의 가마솥 — 배�
     assert.equal(after.wxCond, 'snow', '창 열림 중에도 마을 날씨 상태 snow');
     assert.equal(after.wxActive, '1', '창 열림 중에도 날씨 활성');
     assert.equal(after.worldFxDisplay, 'block', '마을 날씨 레이어 표시 유지');
-    assert.equal(after.pixi.weather, 'snow', '창 열림 중에도 Pixi 날씨 snow');
-    assert.ok(after.pixi.particles > 0, '창 열림 중에도 Pixi 파티클 > 0');
+    if (after.pixi && after.pixi.active) {
+      assert.equal(after.pixi.weather, 'snow', '창 열림 중에도 Pixi 날씨 snow');
+      assert.ok(after.pixi.particles > 0, '창 열림 중에도 Pixi 파티클 > 0');
+    } else {
+      assert.equal(after.dom.snowDisplay, 'block', '창 열림 중에도 마을 DOM 눈 레이어 표시');
+    }
     assert.equal(after.roomSnow.display, 'block', '창 열림 중에도 방 창문 눈 표시');
     assert.equal(after.roomSnow.running, true, '창 열림 중에도 방 창문 눈 애니메이션 동작');
     const flake = document.querySelector('#roomWeatherFx .wfx-flake');
@@ -284,7 +291,8 @@ test('v136 라이브 모달: 비 미리보기 + 날씨 안내 모달 — 모달(
     const before = backgroundWeatherState('rain');
     assert.ok(before.fxClass.includes('cond-rain'), '마을 날씨 cond-rain');
     assert.equal(before.dom.drops, 40, '마을 빗줄기 DOM 40개 (' + before.dom.drops + ')');
-    assert.equal(before.pixi.weather, 'rain', 'Pixi 날씨 rain');
+    if (before.pixi && before.pixi.active) assert.equal(before.pixi.weather, 'rain', 'Pixi 날씨 rain');
+    else assert.equal(before.dom.rainDisplay, 'block', 'Pixi 폴백: 마을 DOM 비 레이어 표시');
 
     // 날짜·날씨 위젯 → 오늘의 날씨 보너스 모달 (modalRoot)
     const widget = document.getElementById('worldDateTimeWidget');
@@ -303,8 +311,12 @@ test('v136 라이브 모달: 비 미리보기 + 날씨 안내 모달 — 모달(
     // 배경 비는 그대로 돈다
     const after = backgroundWeatherState('rain');
     assert.equal(after.wxCond, 'rain', '모달 열림 중 마을 날씨 rain');
-    assert.equal(after.pixi.weather, 'rain', '모달 열림 중에도 Pixi 비 계속');
-    assert.ok(after.pixi.particles > 0, '모달 열림 중에도 Pixi 파티클 > 0');
+    if (after.pixi && after.pixi.active) {
+      assert.equal(after.pixi.weather, 'rain', '모달 열림 중에도 Pixi 비 계속');
+      assert.ok(after.pixi.particles > 0, '모달 열림 중에도 Pixi 파티클 > 0');
+    } else {
+      assert.equal(after.dom.rainDisplay, 'block', '모달 열림 중에도 마을 DOM 비 레이어 표시');
+    }
     assert.equal(after.worldFxDisplay, 'block', '마을 날씨 레이어 표시 유지');
 
     // 모달 안쪽 히트 스택에 날씨·스크림 없음

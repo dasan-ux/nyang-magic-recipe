@@ -55,12 +55,12 @@ function loadImage(src) {
 // ===== 1) 버전 · 프리캐시 · 프리로드 =====
 test('v124→v126 버전·프리캐시: APP_VERSION·CACHE_NAME v126 · 패치노트 1줄 · world-backdrop·viewport-day·viewport-dusk 프리캐시/프리로드 · corner 타일 참조 0건', async () => {
   const appSrc = await (await fetch('./js/app.js?cb=v126ver')).text();
-  assert.ok(appSrc.includes("const APP_VERSION = 'v139';"), 'APP_VERSION = v127');
+  assert.ok(appSrc.includes("const APP_VERSION = 'v140';"), 'APP_VERSION = v127');
   assert.match(appSrc, /const PATCH_NOTES = \[\s*\{ icon: '[^']+', text: '[^']+' \}\s*\];/, '패치노트 1줄');
-  assert.ok(appSrc.includes('상단 레이아웃을 정리했어요'), 'v138 패치노트 문구');
+  assert.ok(appSrc.includes('미니게임을 하다가 화면을 끄거나 뒤로가기를 눌러도'), 'v138 패치노트 문구');
 
   const sw = await (await fetch('./sw.js?cb=v126ver')).text();
-  assert.ok(sw.includes("const CACHE_NAME = 'nyang-magic-recipe-v139';"), 'CACHE_NAME = v127');
+  assert.ok(sw.includes("const CACHE_NAME = 'nyang-magic-recipe-v140';"), 'CACHE_NAME = v127');
   for (const a of ['./assets/world/world-backdrop.webp', './assets/world/viewport-day.webp', './assets/world/viewport-dusk.webp']) {
     assert.ok(sw.includes(`'${a}'`), `${a} 프리캐시`);
   }

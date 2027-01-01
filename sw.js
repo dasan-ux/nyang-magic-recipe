@@ -1,4 +1,4 @@
-const CACHE_NAME = 'nyang-magic-recipe-v139';
+const CACHE_NAME = 'nyang-magic-recipe-v140';
 // v115: UI 리스킨 1차 — 192px WebP 썸네일(assets/thumbs/ 수백 장)은 프리캐시에 넣지 않고 런타임 캐시(cache-first)로만 받아 초기 설치 용량을 유지한다. 구버전 캐시는 activate에서 삭제된다.
 const ASSETS = [
   './',
@@ -66,6 +66,8 @@ const ASSETS = [
   './js/games/arcadeCatalog.js',
   './js/games/arcadeArt.js',
   './js/games/arcadeEngine.js',
+  // v140: 미니게임 자동 저장 · 이어하기 슬롯
+  './js/games/arcadeResume.js',
   './js/games/gamesAction.js',
   './js/games/gamesPuzzle.js',
   './js/games/gamesSpotDiff.js',

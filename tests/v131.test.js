@@ -65,15 +65,15 @@ function intersect(a, b) {
 // ===== 1) 버전 · 서비스워커 · 프리캐시 · 자산 · CSS 불변식 =====
 test('v131 버전·SW·프리캐시: APP_VERSION/CACHE_NAME v131 · network-first·skipWaiting·clients.claim · 새 모듈/소품 8종 프리캐시 · mask-image 0', async () => {
   const appSrc = await (await fetch('./js/app.js?cb=v131ver')).text();
-  assert.ok(appSrc.includes("const APP_VERSION = 'v139';"), 'APP_VERSION = v131');
+  assert.ok(appSrc.includes("const APP_VERSION = 'v140';"), 'APP_VERSION = v131');
   assert.match(appSrc, /const PATCH_NOTES = \[\s*\{ icon: '[^']+', text: '[^']+' \}\s*\];/, '패치노트 1줄');
-  assert.ok(appSrc.includes('상단 레이아웃을 정리했어요'), 'v138 패치노트 문구');
+  assert.ok(appSrc.includes('미니게임을 하다가 화면을 끄거나 뒤로가기를 눌러도'), 'v138 패치노트 문구');
   for (const needle of ['cleanupOldSwCaches', 'reloadOnceForUpdate', 'controllerchange', 'updateViaCache', 'reloadForUpdate', 'SW_RELOAD_GUARD_KEY']) {
     assert.ok(appSrc.includes(needle), 'app.js SW 자동복구 ' + needle);
   }
 
   const sw = await (await fetch('./sw.js?cb=v131sw')).text();
-  assert.ok(sw.includes("const CACHE_NAME = 'nyang-magic-recipe-v139';"), 'CACHE_NAME = v131');
+  assert.ok(sw.includes("const CACHE_NAME = 'nyang-magic-recipe-v140';"), 'CACHE_NAME = v131');
   for (const needle of ['self.skipWaiting()', 'self.clients.claim()', "event.data.type === 'SKIP_WAITING'", 'isMedia', 'network-first']) {
     assert.ok(sw.includes(needle), 'sw.js ' + needle);
   }
@@ -384,11 +384,16 @@ test('v131 라이브 실내 눈 차단: #roomWeatherFx 비·눈 레이어가 창
   assert.ok(parseFloat(snow.style.width) > 0 && parseFloat(snow.style.width) <= 75, '폭 % 제한 재적용');
   computedDisplay = getComputedStyle(snow).display;
   assert.ok(computedDisplay === 'block' || computedDisplay === 'none', 'display 유효값');
-  // 현재 KST 12/31 → 크리스마스 기간 눈 자동 연출 → roomHomeBox 에 눈이 보이더라도 창문 안쪽에만 머문다
+  // 크리스마스 기간(12/24~12/31 KST)에는 눈 자동 연출 → roomHomeBox 에 눈이 보이더라도 창문 안쪽에만 머문다
+  // 비시즌(1/1~)에는 눈 레이어가 숨겨지므로(표시 0) 그때는 숨김만 확인한다
   const lr = rectOf(snow);
-  const winImg = room.querySelector('.room-furn-item[data-furn-cat="window"] img.room-furn-png');
-  const wr = rectOf(winImg);
-  assert.ok(lr.l >= wr.l - 2 && lr.r <= wr.r + 2 && lr.t >= wr.t - 2 && lr.b <= wr.b + 2, '낙하 레이어가 창문 그림 안');
+  if (computedDisplay === 'none') {
+    assert.equal(lr.w * lr.h, 0, '비시즌에는 눈 레이어가 방 안에 보이지 않는다');
+  } else {
+    const winImg = room.querySelector('.room-furn-item[data-furn-cat="window"] img.room-furn-png');
+    const wr = rectOf(winImg);
+    assert.ok(lr.l >= wr.l - 2 && lr.r <= wr.r + 2 && lr.t >= wr.t - 2 && lr.b <= wr.b + 2, '낙하 레이어가 창문 그림 안');
+  }
 });
 
 // ===== 5) 라이브: 밤 달 아이콘(위젯) · alt 한글 · 패치노트 keep-all =====

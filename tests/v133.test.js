@@ -74,12 +74,12 @@ function pxAt(px, x, y) {
 // ===== 1) 버전 · SW · CSS · 에셋 · PWA 메타 불변식 =====
 test('v133 버전·SW·CSS·PWA: APP_VERSION/CACHE_NAME v133 · 종이 결 정적 PNG(normal) · feTurbulence/soft-light 0 · iOS PWA 메타·manifest·아이콘', async () => {
   const appSrc = await (await fetch('./js/app.js?cb=v133ver')).text();
-  assert.ok(appSrc.includes("const APP_VERSION = 'v139';"), 'APP_VERSION = v133');
+  assert.ok(appSrc.includes("const APP_VERSION = 'v140';"), 'APP_VERSION = v133');
   assert.match(appSrc, /const PATCH_NOTES = \[\s*\{ icon: '[^']+', text: '[^']+' \}\s*\];/, '패치노트 1줄');
-  assert.ok(appSrc.includes('상단 레이아웃을 정리했어요'), 'v138 패치노트 문구');
+  assert.ok(appSrc.includes('미니게임을 하다가 화면을 끄거나 뒤로가기를 눌러도'), 'v138 패치노트 문구');
 
   const sw = await (await fetch('./sw.js?cb=v133sw')).text();
-  assert.ok(sw.includes("const CACHE_NAME = 'nyang-magic-recipe-v139';"), 'CACHE_NAME = v133');
+  assert.ok(sw.includes("const CACHE_NAME = 'nyang-magic-recipe-v140';"), 'CACHE_NAME = v133');
   const assets = [...sw.matchAll(/'\.\/([^']+)'/g)].map((m) => m[1]).filter((a) => a && !a.endsWith('/'));
   assert.equal(new Set(assets).size, assets.length, '프리캐시 중복 0');
   assert.deepEqual(assets.filter((a) => !fs.existsSync('./' + a)), [], '프리캐시 누락 파일 0');

@@ -1733,6 +1733,49 @@ export function createSpotDiffGame(env) {
   }
 
   return {
+    // v140: 현재 그림·찾은 곳·하트·콤보·남은 시간·힌트·힌트 마커까지 그대로 복원
+    snapshot() {
+      return {
+        difficultyKey, stage, sceneId: scene ? scene.id : null,
+        diffIds: diffs.map((d) => d.id), found: [...found],
+        hearts, combo, timeLeft, timeMax, hintsLeft,
+        hint: hint ? { id: hint.id, t: hint.t } : null,
+        stageClearTimer, lastFoundLabel, lastSceneId, clock,
+        wrongMarks: wrongMarks.map((m) => ({ ...m })),
+        flashRings: flashRings.map((f) => ({ ...f })),
+        sceneDeck: sceneDeck.map((sc) => sc.id)
+      };
+    },
+    restore(s) {
+      if (!s || typeof s !== 'object') return;
+      const num = (v, d) => (Number.isFinite(Number(v)) ? Number(v) : d);
+      if (SPOT_DIFF_LEVELS[s.difficultyKey]) difficultyKey = s.difficultyKey;
+      const sc = SCENES.find((x) => x.id === s.sceneId);
+      if (!sc) return;
+      scene = sc;
+      stage = Math.max(1, Math.floor(num(s.stage, 1)));
+      const wantIds = Array.isArray(s.diffIds) ? s.diffIds : [];
+      const rebuilt = wantIds.map((id) => sc.diffs.find((d) => d.id === id)).filter(Boolean);
+      if (rebuilt.length) diffs = rebuilt;
+      const okIds = new Set(diffs.map((d) => d.id));
+      found = new Set(Array.isArray(s.found) ? s.found.filter((id) => okIds.has(id)) : []);
+      hearts = Math.max(1, Math.floor(num(s.hearts, maxHearts)));
+      combo = Math.max(0, Math.floor(num(s.combo, 0)));
+      timeMax = Math.max(1, num(s.timeMax, lv().time));
+      timeLeft = Math.max(0.5, num(s.timeLeft, timeMax));
+      hintsLeft = Math.max(0, Math.floor(num(s.hintsLeft, maxHints)));
+      hint = (s.hint && Number.isFinite(Number(s.hint.id))) ? { id: s.hint.id, t: Math.max(0, num(s.hint.t, 0)) } : null;
+      stageClearTimer = Math.max(0, num(s.stageClearTimer, 0));
+      wrongMarks = Array.isArray(s.wrongMarks) ? s.wrongMarks.filter((m) => m && typeof m === 'object').map((m) => ({ ...m })) : [];
+      flashRings = Array.isArray(s.flashRings) ? s.flashRings.filter((f) => f && typeof f === 'object').map((f) => ({ ...f })) : [];
+      lastFoundLabel = typeof s.lastFoundLabel === 'string' ? s.lastFoundLabel : '';
+      lastSceneId = typeof s.lastSceneId === 'string' ? s.lastSceneId : sc.id;
+      sceneDeck = Array.isArray(s.sceneDeck) ? s.sceneDeck.map((id) => SCENES.find((x) => x.id === id)).filter(Boolean) : [];
+      clock = num(s.clock, 0);
+      gameEnded = false;
+      panelA = renderSceneCanvas(scene, EMPTY_SET);
+      panelB = renderSceneCanvas(scene, new Set(diffs.map((d) => d.id)));
+    },
     controls: {
       mode: 'buttons',
       cols: 4,

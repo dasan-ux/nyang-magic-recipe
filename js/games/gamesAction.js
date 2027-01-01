@@ -17,6 +17,10 @@ function getDifficultyTier(score) {
   return 4;
 }
 
+// v140: 저장된 스냅샷 값을 안전하게 되돌리기 위한 숫자 가드
+const numOr = (v, d) => (Number.isFinite(Number(v)) ? Number(v) : d);
+const arrCopy = (v) => (Array.isArray(v) ? v.map((x) => (x && typeof x === 'object' ? { ...x } : x)) : []);
+
 export function createActionGame(id, env) {
   const { CW, CH, catImg, audio } = env;
 
@@ -166,6 +170,30 @@ export function createActionGame(id, env) {
     }
 
     return {
+      // v140: 일시정지·화면 꺼짐·새로고침 이어하기용 전체 상태
+      snapshot() {
+        return {
+          px, py, vx, vy, targetX, camY, maxH, stretchTimer, crowSpawnCooldown,
+          plats: plats.map((p) => ({ ...p })),
+          crows: crows.map((c) => ({ ...c })),
+          farClouds: farClouds.map((c) => ({ x: c.x }))
+        };
+      },
+      restore(s) {
+        if (!s || typeof s !== 'object') return;
+        px = numOr(s.px, px); py = numOr(s.py, py); vx = numOr(s.vx, 0); vy = numOr(s.vy, 0);
+        targetX = numOr(s.targetX, px); camY = numOr(s.camY, 0); maxH = numOr(s.maxH, 0);
+        stretchTimer = numOr(s.stretchTimer, 0); crowSpawnCooldown = numOr(s.crowSpawnCooldown, 2.2);
+        if (Array.isArray(s.plats) && s.plats.length) {
+          plats.length = 0;
+          for (const p of s.plats) plats.push({ ...p });
+        }
+        crows.length = 0;
+        for (const c of arrCopy(s.crows)) crows.push(c);
+        if (Array.isArray(s.farClouds) && s.farClouds.length === farClouds.length) {
+          for (let i = 0; i < farClouds.length; i++) farClouds[i].x = numOr(s.farClouds[i] && s.farClouds[i].x, farClouds[i].x);
+        }
+      },
       controls: {
         mode: 'slider',
         label: '좌우로 밀거나 ◀ ▶ 버튼으로 구름 점프 조향',
@@ -814,6 +842,28 @@ export function createActionGame(id, env) {
     }
 
     return {
+      // v140: 노트 배열·콤보·남은 시간·목숨까지 그대로 복원
+      snapshot() {
+        return {
+          time, timeLeft, lives, nextHitAt, lastLane, lastWasGold,
+          combo, maxCombo, hits, feverTimer, winkTimer, catBounce, judgeText, judgeColor, judgeLife,
+          notes: notes.map((n) => ({ ...n }))
+        };
+      },
+      restore(s) {
+        if (!s || typeof s !== 'object') return;
+        time = numOr(s.time, 0); timeLeft = Math.max(0, numOr(s.timeLeft, SESSION_TIME));
+        lives = Math.max(1, Math.floor(numOr(s.lives, 3)));
+        nextHitAt = numOr(s.nextHitAt, 2); lastLane = s.lastLane === 1 ? 1 : 0; lastWasGold = !!s.lastWasGold;
+        combo = numOr(s.combo, 0); maxCombo = numOr(s.maxCombo, 0); hits = numOr(s.hits, 0);
+        feverTimer = numOr(s.feverTimer, 0); winkTimer = numOr(s.winkTimer, 0); catBounce = numOr(s.catBounce, 0);
+        judgeText = typeof s.judgeText === 'string' ? s.judgeText : '';
+        judgeColor = typeof s.judgeColor === 'string' ? s.judgeColor : '#FF5E88';
+        judgeLife = numOr(s.judgeLife, 0);
+        notes.length = 0;
+        for (const n of arrCopy(s.notes)) notes.push({ ...n, resolved: !!n.resolved, missed: !!n.missed });
+        ended = false;
+      },
       controls: {
         mode: 'dual',
         leftIcon: '🐾',
@@ -1174,6 +1224,17 @@ export function createActionGame(id, env) {
     }
 
     return {
+      // v140: 새 높이·속도·기둥 배열 그대로 복원
+      snapshot() {
+        return { py, vy, scroll, flapAnim, spawnT, gates: gates.map((g) => ({ ...g })) };
+      },
+      restore(s) {
+        if (!s || typeof s !== 'object') return;
+        py = numOr(s.py, py); vy = numOr(s.vy, vy); scroll = numOr(s.scroll, 0);
+        flapAnim = numOr(s.flapAnim, 0); spawnT = numOr(s.spawnT, 0.4);
+        gates.length = 0;
+        for (const g of arrCopy(s.gates)) gates.push({ ...g, passed: !!g.passed });
+      },
       controls: {
         mode: 'single',
         icon: '🪽',
@@ -1365,6 +1426,18 @@ export function createActionGame(id, env) {
     const BALLOON_COLS = ['#FF85A1', '#FFA852', '#5CC89C', '#70A8F8'];
 
     return {
+      // v140: 낙하 거리·목숨·별풍선/먹구름 배열 복원
+      snapshot() {
+        return { px, targetX, fallDist, distScoreAcc, lives, hitFlash, spawnT, objs: objs.map((o) => ({ ...o })) };
+      },
+      restore(s) {
+        if (!s || typeof s !== 'object') return;
+        px = numOr(s.px, px); targetX = numOr(s.targetX, px); fallDist = numOr(s.fallDist, 0);
+        distScoreAcc = numOr(s.distScoreAcc, 0); lives = Math.max(1, Math.floor(numOr(s.lives, 3)));
+        hitFlash = numOr(s.hitFlash, 0); spawnT = numOr(s.spawnT, 0.3);
+        objs.length = 0;
+        for (const o of arrCopy(s.objs)) objs.push(o);
+      },
       controls: {
         mode: 'slider',
         label: '좌우로 밀거나 ◀ ▶ 버튼으로 낙하산 조종',
@@ -1519,6 +1592,27 @@ export function createActionGame(id, env) {
     }
 
     return {
+      // v140: 바구니 위치·목숨·떨어지는 음식/폭탄 배열 복원 (이미지 객체는 카탈로그 인덱스로 저장)
+      snapshot() {
+        return {
+          px, targetX, lives, elapsed, catchAnim, spawnT,
+          drops: drops.map((d) => ({
+            x: d.x, y: d.y, vy: d.vy, rot: d.rot, bad: !!d.bad, lv: d.lv, pts: d.pts,
+            ci: foodCatalog.findIndex((f) => f.img === d.img)
+          }))
+        };
+      },
+      restore(s) {
+        if (!s || typeof s !== 'object') return;
+        px = numOr(s.px, px); targetX = numOr(s.targetX, px);
+        lives = Math.max(1, Math.floor(numOr(s.lives, 3))); elapsed = numOr(s.elapsed, 0);
+        catchAnim = numOr(s.catchAnim, 0); spawnT = numOr(s.spawnT, 0.3);
+        drops.length = 0;
+        for (const d of arrCopy(s.drops)) {
+          const pick = foodCatalog[d.ci >= 0 && d.ci < foodCatalog.length ? d.ci : 0];
+          drops.push({ x: numOr(d.x, CW / 2), y: numOr(d.y, -20), vy: numOr(d.vy, 160), rot: numOr(d.rot, 0), bad: !!d.bad, lv: numOr(d.lv, 1), pts: numOr(d.pts, 12), img: pick.img });
+        }
+      },
       controls: {
         mode: 'slider',
         label: '좌우로 밀거나 ◀ ▶ 버튼으로 바구니 이동',
@@ -1688,6 +1782,22 @@ export function createActionGame(id, env) {
     }
 
     return {
+      // v140: 레인 위치·달린 거리·목숨·울타리/간식 배열 복원
+      snapshot() {
+        return { lane, curX, prevX, lives, scrollY, distScoreAcc, spawnT, items: items.map((it) => ({ ...it })) };
+      },
+      restore(s) {
+        if (!s || typeof s !== 'object') return;
+        lane = Math.max(0, Math.min(2, Math.floor(numOr(s.lane, 1))));
+        curX = numOr(s.curX, lanes[lane]); prevX = numOr(s.prevX, curX);
+        lives = Math.max(1, Math.floor(numOr(s.lives, 3))); scrollY = numOr(s.scrollY, 0);
+        distScoreAcc = numOr(s.distScoreAcc, 0); spawnT = numOr(s.spawnT, 0.3);
+        items.length = 0;
+        for (const it of arrCopy(s.items)) {
+          const l = Math.max(0, Math.min(2, Math.floor(numOr(it.lane, 1))));
+          items.push({ lane: l, x: numOr(it.x, lanes[l]), y: numOr(it.y, -26), bad: !!it.bad, gold: !!it.gold });
+        }
+      },
       controls: {
         mode: 'lanes',
         getLane: () => lane,
@@ -1886,6 +1996,30 @@ export function createActionGame(id, env) {
     }
 
     return {
+      // v140: 목숨·날아오는 간식/폭탄 배열 복원 (이미지 객체는 카탈로그 인덱스로 저장)
+      snapshot() {
+        return {
+          spawnT, lives, elapsed,
+          items: items.map((it) => ({
+            x: it.x, y: it.y, vx: it.vx, vy: it.vy, rot: it.rot, vrot: it.vrot,
+            bomb: !!it.bomb, lv: it.lv, pts: it.pts, color: it.color, sliced: !!it.sliced,
+            ti: treatCatalog.findIndex((t) => t.img === it.img)
+          }))
+        };
+      },
+      restore(s) {
+        if (!s || typeof s !== 'object') return;
+        spawnT = numOr(s.spawnT, 0.4); lives = Math.max(1, Math.floor(numOr(s.lives, 3))); elapsed = numOr(s.elapsed, 0);
+        items.length = 0; halves.length = 0; trail.length = 0;
+        bladeCursor = { x: CW / 2, y: CH / 2, active: false };
+        for (const it of arrCopy(s.items)) {
+          const pick = treatCatalog[it.ti >= 0 && it.ti < treatCatalog.length ? it.ti : 0];
+          items.push({
+            x: numOr(it.x, CW / 2), y: numOr(it.y, CH + 22), vx: numOr(it.vx, 0), vy: numOr(it.vy, -430), rot: numOr(it.rot, 0), vrot: numOr(it.vrot, 0),
+            bomb: !!it.bomb, lv: numOr(it.lv, pick.lv), pts: numOr(it.pts, pick.pts), color: pick.color, img: pick.img, sliced: !!it.sliced
+          });
+        }
+      },
       controls: {
         mode: 'trackpad',
         label: '하단 패드를 슥슥 그어 간식을 슬라이스!',
@@ -2207,6 +2341,27 @@ export function createActionGame(id, env) {
     buildStage(stageNum);
 
     return {
+      // v140: 패들·공·스테이지·벽돌·파워업·목숨 전부 복원
+      snapshot() {
+        return {
+          padX, padHalfW, wideTimer, stageNum, loopCount, lives,
+          balls: balls.map((b) => ({ ...b })),
+          bricks: bricks.map((b) => ({ ...b })),
+          powerups: powerups.map((p) => ({ ...p }))
+        };
+      },
+      restore(s) {
+        if (!s || typeof s !== 'object') return;
+        padX = numOr(s.padX, padX); wideTimer = numOr(s.wideTimer, 0);
+        padHalfW = wideTimer > 0 ? 58 : 40;
+        stageNum = Math.max(1, Math.floor(numOr(s.stageNum, 1))); loopCount = Math.max(1, Math.floor(numOr(s.loopCount, 1)));
+        lives = Math.max(1, Math.floor(numOr(s.lives, 3)));
+        balls = arrCopy(s.balls).filter((b) => Number.isFinite(Number(b.x))).map((b) => ({ x: numOr(b.x, padX), y: numOr(b.y, CH - 75), vx: numOr(b.vx, 155), vy: numOr(b.vy, -240) }));
+        if (!balls.length) balls = [{ x: padX, y: CH - 72, vx: 155, vy: -240 }];
+        bricks = arrCopy(s.bricks);
+        powerups = arrCopy(s.powerups);
+        ballTrail.length = 0;
+      },
       controls: {
         mode: 'slider',
         label: '좌우로 밀거나 ◀ ▶ 버튼으로 별빛 패들 이동',
@@ -2437,6 +2592,23 @@ export function createActionGame(id, env) {
     }
 
     return {
+      // v140: 뱀 몸통·방향·먹이·스텝 타이머 복원
+      snapshot() {
+        return { stepT, snake: snake.map((p) => ({ ...p })), dir: { ...dir }, nextDir: { ...nextDir }, food: { ...food } };
+      },
+      restore(s) {
+        if (!s || typeof s !== 'object') return;
+        stepT = numOr(s.stepT, 0);
+        const valid = (p) => p && Number.isFinite(Number(p.x)) && Number.isFinite(Number(p.y));
+        const savedSnake = arrCopy(s.snake).filter(valid).map((p) => ({ x: Math.floor(numOr(p.x, 7)), y: Math.floor(numOr(p.y, 7)) }));
+        if (savedSnake.length) {
+          snake = savedSnake;
+          snake.forEach((p) => { p.x = ((p.x % cols) + cols) % cols; p.y = ((p.y % rows) + rows) % rows; });
+        }
+        if (valid(s.dir)) { const dx = Math.round(numOr(s.dir.x, 1)), dy = Math.round(numOr(s.dir.y, 0)); dir = (dx || dy) ? { x: dx, y: dy } : { x: 1, y: 0 }; }
+        if (valid(s.nextDir)) nextDir = { x: Math.round(numOr(s.nextDir.x, dir.x)), y: Math.round(numOr(s.nextDir.y, dir.y)) };
+        if (valid(s.food)) food = { x: Math.floor(numOr(s.food.x, 0)), y: Math.floor(numOr(s.food.y, 0)) };
+      },
       controls: {
         mode: 'dpad',
         onDir(d) {

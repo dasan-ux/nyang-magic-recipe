@@ -18167,3 +18167,302 @@ body.hud-idle .hud-quick-row {
 body.hud-idle .hud-quick-row * {
   pointer-events: none !important;
 }
+
+/* ==========================================================================
+   v140: ⏸ 미니게임 일시정지 · 자동 저장 · 이어하기
+   - 플레이 화면 위 [⏸] 버튼(TIP 줄 오른쪽) → 일시정지 오버레이(캔버스 카드 위에 덮음)
+     [계속하기] [처음부터] [목록으로 나가기 = 저장 유지] · [저장 지우고 나가기]
+   - 뒤로가기·닫기(×) 가드 · 화면 꺼짐 자동 멈춤 · 오락실 로비 [이어하기] 배너
+   - 오버레이는 게임을 다시 그리지 않고 이 층만 토글한다 (render() 미호출 → 리셋 없음)
+   ========================================================================== */
+.arcade-canvas-card {
+  position: relative;
+}
+
+.arc-guide-pause-btn {
+  flex-shrink: 0;
+  align-self: center;
+  width: 30px;
+  height: 26px;
+  padding: 0;
+  border-radius: 9px;
+  border: 1.5px solid #C9963A;
+  background: #FFE499;
+  box-shadow: 0 1.5px 0 #C78512;
+  color: #472E22;
+  font-size: 12px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  touch-action: manipulation;
+}
+.arc-guide-pause-btn:active {
+  transform: translateY(1px);
+  box-shadow: 0 1px 0 #C78512;
+}
+body.arc-paused .arc-guide-pause-btn {
+  opacity: 0.45;
+}
+
+.arc-pause-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px;
+  border-radius: 12px;
+  background: rgba(58, 40, 35, 0.58);
+  box-sizing: border-box;
+}
+.arc-pause-layer[hidden] {
+  display: none !important;
+}
+
+body.arc-paused .arcade-control-deck {
+  opacity: 0.4;
+  pointer-events: none;
+}
+
+.arc-pause-card {
+  width: min(100%, 270px);
+  max-height: 100%;
+  box-sizing: border-box;
+  padding: 11px 12px 9px;
+  border-radius: 16px;
+  background: #FFF8EC;
+  border: 2px solid #7D5E47;
+  box-shadow: 0 4px 0 rgba(60, 40, 30, 0.3);
+  color: #472E22;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  overflow: auto;
+}
+.arc-pause-emoji {
+  font-size: 21px;
+  line-height: 1;
+}
+.arc-pause-title {
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 400;
+  line-height: 1.2;
+  color: #472E22;
+}
+.arc-pause-sub {
+  margin: 0;
+  font-size: 10.5px;
+  line-height: 1.4;
+  font-weight: 700;
+  color: #6B5140;
+  word-break: keep-all;
+}
+.arc-pause-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+.arc-pause-score {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  padding: 2px 9px;
+  border-radius: 8px;
+  background: #472E22;
+  color: #FFF5C2;
+  font-variant-numeric: tabular-nums;
+}
+.arc-pause-score small {
+  font-size: 7.5px;
+  font-weight: 700;
+  opacity: 0.75;
+}
+.arc-pause-score b {
+  font-size: 13px;
+  font-weight: 800;
+}
+.arc-pause-saved {
+  font-size: 9px;
+  font-weight: 700;
+  color: #8A6A52;
+}
+.arc-pause-actions {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 2px;
+}
+.arc-pause-primary {
+  width: 100%;
+  height: 40px;
+  border-radius: 12px;
+  border: 2px solid #2E7D57;
+  background: #56C794;
+  box-shadow: 0 3px 0 #2E8C62;
+  color: #FFFFFF;
+  font-family: var(--font-display);
+  font-size: 15px;
+  line-height: 1;
+  touch-action: manipulation;
+}
+.arc-pause-primary:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 #2E8C62;
+}
+.arc-pause-row {
+  display: flex;
+  gap: 6px;
+}
+.arc-pause-btn {
+  flex: 1 1 0;
+  min-height: 34px;
+  padding: 4px 5px;
+  border-radius: 10px;
+  border: 1.5px solid #B79A7C;
+  background: #FFFDF8;
+  color: #472E22;
+  font-size: 10.5px;
+  font-weight: 800;
+  white-space: nowrap;
+  touch-action: manipulation;
+}
+.arc-pause-btn.keep {
+  border-color: #C9963A;
+  background: #FFE499;
+  box-shadow: 0 2px 0 #C78512;
+}
+.arc-pause-btn:active {
+  transform: translateY(1px);
+}
+.arc-pause-note {
+  font-size: 8.5px;
+  line-height: 1.4;
+  font-weight: 600;
+  color: #8A6A52;
+  word-break: keep-all;
+}
+.arc-pause-note b {
+  color: #2E7D57;
+  font-weight: 800;
+}
+.arc-pause-discard {
+  border: 0;
+  background: none;
+  padding: 0;
+  color: #B5483B;
+  font-size: 8.5px;
+  font-weight: 800;
+  text-decoration: underline;
+  touch-action: manipulation;
+}
+.arc-pause-offer .arc-pause-actions {
+  gap: 6px;
+}
+.arc-pause-offer .arc-pause-btn {
+  flex: none;
+  width: 100%;
+  height: 36px;
+  font-size: 12px;
+}
+
+/* 오락실 로비: 저장된 판 이어하기 배너 · 게임 카드 이어하기 태그 */
+.arcade-resume-banner {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 8px;
+  border-radius: 13px;
+  background: #FFF4D6;
+  border: 1.5px solid #E0B04A;
+  box-shadow: 0 2px 0 rgba(199, 133, 18, 0.25);
+}
+.arres-emblem {
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+  border-radius: 9px;
+  border: 1.5px solid #7D5E47;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.arres-emblem svg {
+  width: 24px;
+  height: 24px;
+}
+.arres-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  line-height: 1.2;
+  text-align: left;
+}
+.arres-title {
+  font-family: var(--font-display);
+  font-size: 12px;
+  font-weight: 400;
+  color: #472E22;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.arres-sub {
+  font-size: 9.5px;
+  font-weight: 700;
+  color: #8A6A52;
+  white-space: nowrap;
+}
+.arres-go {
+  flex-shrink: 0;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 10px;
+  border: 1.5px solid #2E7D57;
+  background: #56C794;
+  box-shadow: 0 2px 0 #2E8C62;
+  color: #FFFFFF;
+  font-family: var(--font-display);
+  font-size: 12px;
+  line-height: 1;
+  white-space: nowrap;
+  touch-action: manipulation;
+}
+.arres-go:active {
+  transform: translateY(1px);
+  box-shadow: 0 1px 0 #2E8C62;
+}
+.arres-x {
+  flex-shrink: 0;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border-radius: 8px;
+  border: 1.5px solid #D9C4AA;
+  background: #FFFDF8;
+  color: #8A6A52;
+  font-size: 10px;
+  line-height: 1;
+  touch-action: manipulation;
+}
+.ac-resume-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: #FFE499;
+  border: 1px solid #C9963A;
+  color: #7A4A10;
+  font-size: 8px;
+  font-weight: 800;
+  line-height: 1.5;
+  white-space: nowrap;
+}

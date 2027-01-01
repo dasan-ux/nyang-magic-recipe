@@ -19,6 +19,11 @@ export function createPuzzleGame(id, env) {
   const { CW, CH, catImg, audio } = env;
   const PIXEL_INK = '#3A2838';
 
+  // v140: 저장된 스냅샷 값을 안전하게 되돌리기 위한 가드
+  const numOr = (v, d) => (Number.isFinite(Number(v)) ? Number(v) : d);
+  const arrCopy = (v) => (Array.isArray(v) ? v.map((x) => (x && typeof x === 'object' ? { ...x } : x)) : []);
+  const gridCopy = (v) => (Array.isArray(v) ? v.map((row) => (Array.isArray(row) ? row.map((n) => numOr(n, 0)) : row)) : null);
+
   function triggerShake(power = 7) {
     if (typeof env.shake === 'function') env.shake(power);
   }
@@ -199,6 +204,28 @@ export function createPuzzleGame(id, env) {
     }
 
     return {
+      // v140: 쌓은 층·콤보·카메라·움직이는 시트 복원
+      snapshot() {
+        return { level, combo, camY, targetCamY, placeAnim, stack: stack.map((t) => ({ ...t })), mover: { ...mover } };
+      },
+      restore(s) {
+        if (!s || typeof s !== 'object') return;
+        level = Math.max(1, Math.floor(numOr(s.level, 1))); combo = numOr(s.combo, 0);
+        camY = numOr(s.camY, 0); targetCamY = numOr(s.targetCamY, 0); placeAnim = numOr(s.placeAnim, 0);
+        const savedStack = arrCopy(s.stack).filter((t) => t && Number.isFinite(Number(t.w)) && Number(t.w) > 0);
+        if (savedStack.length) {
+          stack.length = 0;
+          for (const t of savedStack) {
+            const layer = { x: numOr(t.x, 0), w: numOr(t.w, 40), colorIdx: Math.floor(numOr(t.colorIdx, 0)) };
+            if ('perfect' in t) layer.perfect = !!t.perfect;
+            stack.push(layer);
+          }
+        }
+        if (s.mover && Number.isFinite(Number(s.mover.x))) {
+          mover = { x: numOr(s.mover.x, mover.x), w: numOr(s.mover.w, mover.w), vx: numOr(s.mover.vx, mover.vx), colorIdx: Math.floor(numOr(s.mover.colorIdx, 0)) };
+        }
+        debris.length = 0;
+      },
       controls: {
         mode: 'single',
         icon: '🍰',
@@ -413,6 +440,20 @@ export function createPuzzleGame(id, env) {
     }
 
     return {
+      // v140: 7×7 젤리 판·남은 시간 복원
+      snapshot() {
+        return { timeLeft, grid: grid.map((row) => row.slice()) };
+      },
+      restore(s) {
+        if (!s || typeof s !== 'object') return;
+        timeLeft = Math.max(0.1, numOr(s.timeLeft, 45));
+        const g = gridCopy(s.grid);
+        if (g && g.length === N && g.every((row) => Array.isArray(row) && row.length === N)) {
+          grid = g.map((row) => row.map((v) => (v >= 0 && v < COLORS.length ? v : Math.floor(Math.random() * COLORS.length))));
+          ensurePlayable();
+        }
+        hoverCell = null;
+      },
       controls: {
         mode: 'trackpad',
         label: '드래그해 젤리 뭉치 조준 → 손 떼면 팡!',
@@ -650,6 +691,25 @@ export function createPuzzleGame(id, env) {
     }
 
     return {
+      // v140: 6×6 보석 판·남은 시간·선택/교환 애니메이션 상태까지 복원
+      snapshot() {
+        return {
+          timeLeft, grid: grid.map((row) => row.slice()),
+          sel: sel ? { r: sel.r, c: sel.c } : null,
+          swapAnim: swapAnim ? { ...swapAnim } : null
+        };
+      },
+      restore(s) {
+        if (!s || typeof s !== 'object') return;
+        timeLeft = Math.max(0.1, numOr(s.timeLeft, 36));
+        const g = gridCopy(s.grid);
+        if (g && g.length === N && g.every((row) => Array.isArray(row) && row.length === N)) {
+          grid = g.map((row) => row.map((v) => (v >= 0 && v < 5 ? v : 0)));
+        }
+        sel = (s.sel && Number.isFinite(Number(s.sel.r)) && Number.isFinite(Number(s.sel.c))) ? { r: Math.floor(s.sel.r), c: Math.floor(s.sel.c) } : null;
+        swapAnim = (s.swapAnim && Number.isFinite(Number(s.swapAnim.r1))) ? { ...s.swapAnim, progress: Math.max(0, Math.min(0.99, numOr(s.swapAnim.progress, 0))), revert: !!s.swapAnim.revert } : null;
+        padDrag = null;
+      },
       controls: {
         mode: 'trackpad',
         label: '패드에서 보석 위치를 짚고 상·하·좌·우로 밀어 교환!',
@@ -950,6 +1010,25 @@ export function createPuzzleGame(id, env) {
     }
 
     return {
+      // v140: 4×4 디저트 판·타일 표현·슬라이드 진행도 복원
+      snapshot() {
+        return {
+          nextTileId, slideProgress, popPulse,
+          board: board.map((row) => row.slice()),
+          visualTiles: visualTiles.map((t) => ({ ...t }))
+        };
+      },
+      restore(s) {
+        if (!s || typeof s !== 'object') return;
+        const b = gridCopy(s.board);
+        if (b && b.length === N && b.every((row) => Array.isArray(row) && row.length === N)) {
+          for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) board[r][c] = Math.max(0, numOr(b[r][c], 0));
+        }
+        nextTileId = Math.max(1, Math.floor(numOr(s.nextTileId, 1)));
+        slideProgress = Math.max(0, Math.min(1, numOr(s.slideProgress, 1)));
+        popPulse = numOr(s.popPulse, 0);
+        visualTiles = arrCopy(s.visualTiles).filter((t) => t && Number.isFinite(Number(t.val)));
+      },
       controls: {
         mode: 'dpad',
         onDir(dir) { move(dir); }
@@ -1264,6 +1343,20 @@ export function createPuzzleGame(id, env) {
     }
 
     return {
+      // v140: 사목 판·턴·라운드·목숨·낙하 애니메이션·상태 문구 복원
+      snapshot() {
+        return { turn, round, lives, waitTimer, statusMsg, winCells: winCells.map((c) => c.slice()), board: board.map((row) => row.slice()), dropAnim: dropAnim ? { ...dropAnim } : null };
+      },
+      restore(s) {
+        if (!s || typeof s !== 'object') return;
+        const b = gridCopy(s.board);
+        if (b && b.length === ROWS && b.every((row) => Array.isArray(row) && row.length === COLS)) board = b;
+        turn = Math.floor(numOr(s.turn, 1)); round = Math.max(1, Math.floor(numOr(s.round, 1)));
+        lives = Math.max(1, Math.floor(numOr(s.lives, 2))); waitTimer = numOr(s.waitTimer, 0);
+        statusMsg = typeof s.statusMsg === 'string' ? s.statusMsg : statusMsg;
+        winCells = Array.isArray(s.winCells) ? s.winCells.filter((c) => Array.isArray(c) && c.length === 2).map((c) => [Math.floor(numOr(c[0], 0)), Math.floor(numOr(c[1], 0))]) : [];
+        dropAnim = (s.dropAnim && Number.isFinite(Number(s.dropAnim.col))) ? { ...s.dropAnim } : null;
+      },
       controls: {
         mode: 'buttons',
         getState: () => ({
@@ -1468,6 +1561,22 @@ export function createPuzzleGame(id, env) {
     }
 
     return {
+      // v140: 뒤집힌 카드 판·스테이지·남은 시간·미리보기/잠금 타이머 복원
+      snapshot() {
+        return { stage, timeLeft, cols, rows, lockTimer, previewTimer, picked: picked.slice(), cards: cards.map((c) => ({ sym: c.sym, open: !!c.open, done: !!c.done })) };
+      },
+      restore(s) {
+        if (!s || typeof s !== 'object') return;
+        stage = Math.max(1, Math.floor(numOr(s.stage, 1)));
+        timeLeft = Math.max(0.1, numOr(s.timeLeft, 50));
+        const c = Math.floor(numOr(s.cols, 3)), r = Math.floor(numOr(s.rows, 2));
+        if (c >= 2 && c <= 6 && r >= 1 && r <= 6) { cols = c; rows = r; }
+        lockTimer = numOr(s.lockTimer, 0); previewTimer = numOr(s.previewTimer, 0);
+        const savedCards = arrCopy(s.cards).filter((cd) => cd && Number.isFinite(Number(cd.sym)))
+          .map((cd) => ({ sym: Math.max(0, Math.floor(cd.sym)) % CARD_ITEMS.length, open: !!cd.open, done: !!cd.done }));
+        if (savedCards.length) cards = savedCards;
+        picked = Array.isArray(s.picked) ? s.picked.filter((i) => Number.isFinite(Number(i)) && Number(i) >= 0 && Number(i) < cards.length).map((i) => Math.floor(i)) : [];
+      },
       controls: {
         mode: 'buttons',
         getState: () => ({
@@ -1726,6 +1835,29 @@ export function createPuzzleGame(id, env) {
     }
 
     return {
+      // v140: 컵 위치·페이즈·교체 진행 상태·목숨·라운드 복원
+      snapshot() {
+        return {
+          round, streak, lives, cupCount, phase, timer, swapsLeft, swapProgress, swapSpeed,
+          cups: cups.map((c) => ({ ...c })),
+          swapPair: swapPair ? { ...swapPair } : null
+        };
+      },
+      restore(s) {
+        if (!s || typeof s !== 'object') return;
+        round = Math.max(1, Math.floor(numOr(s.round, 1))); streak = Math.max(0, Math.floor(numOr(s.streak, 0)));
+        lives = Math.max(1, Math.floor(numOr(s.lives, 3)));
+        const savedCups = arrCopy(s.cups).filter((c) => c && Number.isFinite(Number(c.x)) && Number.isFinite(Number(c.y)));
+        if (savedCups.length === 3 || savedCups.length === 4 || savedCups.length === 5) {
+          cupCount = savedCups.length;
+          cups = savedCups.map((c, i) => ({ slot: Math.floor(numOr(c.slot, i)), x: numOr(c.x, CW / 2), y: numOr(c.y, 256), hasCat: !!c.hasCat, lift: numOr(c.lift, 0) }));
+        }
+        phase = ['reveal', 'shuffle', 'guess', 'result'].includes(s.phase) ? s.phase : 'reveal';
+        timer = numOr(s.timer, 1); swapsLeft = Math.max(0, Math.floor(numOr(s.swapsLeft, 0)));
+        swapProgress = numOr(s.swapProgress, 0); swapSpeed = numOr(s.swapSpeed, 2.6);
+        swapPair = (s.swapPair && Number.isFinite(Number(s.swapPair.a)) && Number.isFinite(Number(s.swapPair.b))) ? { a: Math.floor(s.swapPair.a), b: Math.floor(s.swapPair.b), ax: numOr(s.swapPair.ax, 0), bx: numOr(s.swapPair.bx, 0) } : null;
+        if (phase === 'shuffle' && !swapPair) { phase = 'guess'; }
+      },
       controls: {
         mode: 'buttons',
         getState: () => {
@@ -1925,6 +2057,22 @@ export function createPuzzleGame(id, env) {
     }
 
     return {
+      // v140: 음계 시퀀스·진행 위치·페이즈·목숨·입력 제한시간 복원
+      snapshot() {
+        return { seq: seq.slice(), stepIdx, phase, playCursor, timer, activePad, flashTimer, lives, inputLimit };
+      },
+      restore(s) {
+        if (!s || typeof s !== 'object') return;
+        const savedSeq = Array.isArray(s.seq) ? s.seq.filter((n) => Number.isFinite(Number(n))).map((n) => Math.max(0, Math.min(3, Math.floor(n)))) : [];
+        if (savedSeq.length) { seq.length = 0; for (const n of savedSeq) seq.push(n); }
+        stepIdx = Math.max(0, Math.floor(numOr(s.stepIdx, 0)));
+        phase = (s.phase === 'input' || s.phase === 'watch') ? s.phase : 'watch';
+        playCursor = Math.max(0, Math.floor(numOr(s.playCursor, 0)));
+        timer = Math.max(0, numOr(s.timer, 0.6));
+        activePad = Number.isFinite(Number(s.activePad)) ? Math.floor(Number(s.activePad)) : -1;
+        flashTimer = Math.max(0, numOr(s.flashTimer, 0));
+        lives = Math.max(1, Math.floor(numOr(s.lives, 2))); inputLimit = Math.max(0.5, numOr(s.inputLimit, 7));
+      },
       controls: {
         mode: 'buttons',
         getState: () => ({
@@ -2119,6 +2267,21 @@ export function createPuzzleGame(id, env) {
     }
 
     return {
+      // v140: 현재 문제(글자·잉크·질문 종류·버튼 순서)·남은 시간·목숨 복원
+      snapshot() {
+        return { lives, round, qMaxTime, qTime, wordIdx, inkIdx, askInk, btnOrder: btnOrder.slice() };
+      },
+      restore(s) {
+        if (!s || typeof s !== 'object') return;
+        lives = Math.max(1, Math.floor(numOr(s.lives, 3))); round = Math.max(0, Math.floor(numOr(s.round, 0)));
+        qMaxTime = Math.max(0.5, numOr(s.qMaxTime, 4)); qTime = Math.max(0.05, numOr(s.qTime, qMaxTime));
+        wordIdx = Math.max(0, Math.min(3, Math.floor(numOr(s.wordIdx, 0))));
+        inkIdx = Math.max(0, Math.min(3, Math.floor(numOr(s.inkIdx, 1))));
+        askInk = s.askInk !== false;
+        const order = Array.isArray(s.btnOrder) ? s.btnOrder.map((n) => Math.floor(numOr(n, 0))) : null;
+        if (order && order.length === 4 && new Set(order).size === 4 && order.every((n) => n >= 0 && n <= 3)) btnOrder = order;
+        else btnOrder = [0, 1, 2, 3];
+      },
       controls: {
         mode: 'buttons',
         getState: () => ({
@@ -2327,6 +2490,23 @@ export function createPuzzleGame(id, env) {
     }
 
     return {
+      // v140: 9개 굴의 쥐·황금쥐·아기냥 상태·남은 시간·목숨·스폰 타이머 복원
+      snapshot() {
+        return { timeLeft, lives, spawnTimer, elapsed, holes: holes.map((h) => ({ ...h })) };
+      },
+      restore(s) {
+        if (!s || typeof s !== 'object') return;
+        timeLeft = Math.max(0.1, numOr(s.timeLeft, 35)); lives = Math.max(1, Math.floor(numOr(s.lives, 3)));
+        spawnTimer = numOr(s.spawnTimer, 0.35); elapsed = numOr(s.elapsed, 0);
+        const saved = arrCopy(s.holes);
+        if (saved.length === holes.length) {
+          for (let i = 0; i < holes.length; i++) {
+            const h = saved[i];
+            holes[i].type = (h.type === 'mouse' || h.type === 'gold' || h.type === 'cat') ? h.type : null;
+            holes[i].stay = numOr(h.stay, 0); holes[i].maxStay = Math.max(0.2, numOr(h.maxStay, 1)); holes[i].hit = !!h.hit;
+          }
+        }
+      },
       controls: {
         mode: 'buttons',
         getState: () => ({
@@ -2640,6 +2820,32 @@ export function createPuzzleGame(id, env) {
     setupStage(1);
 
     return {
+      // v140: 냥도쿠 판·구역·정답·충돌 표시·힌트·남은 시간·스테이지 복원
+      snapshot() {
+        return {
+          stage, N, hintsLeft, timeLeft, clearDelay,
+          solution: solution.slice(),
+          regions: regions.map((row) => row.slice()),
+          board: board.map((row) => row.slice()),
+          conflicts: [...conflicts]
+        };
+      },
+      restore(s) {
+        if (!s || typeof s !== 'object') return;
+        const size = Math.floor(numOr(s.N, 4));
+        const savedBoard = gridCopy(s.board), savedRegions = gridCopy(s.regions);
+        const savedSol = Array.isArray(s.solution) ? s.solution.map((n) => Math.floor(numOr(n, 0))) : null;
+        if (size >= 4 && size <= 7 && savedBoard && savedBoard.length === size && savedBoard.every((r) => r.length === size)
+          && savedRegions && savedRegions.length === size && savedRegions.every((r) => r.length === size)
+          && savedSol && savedSol.length === size) {
+          N = size; board = savedBoard; regions = savedRegions; solution = savedSol;
+          stage = Math.max(1, Math.floor(numOr(s.stage, 1)));
+          hintsLeft = Math.max(0, Math.floor(numOr(s.hintsLeft, 3)));
+          timeLeft = Math.max(0.5, numOr(s.timeLeft, 90));
+          clearDelay = Math.max(0, numOr(s.clearDelay, 0));
+          conflicts = new Set(Array.isArray(s.conflicts) ? s.conflicts.filter((k) => typeof k === 'string') : []);
+        }
+      },
       onDown(x, y) {
         if (clearDelay > 0) return;
 

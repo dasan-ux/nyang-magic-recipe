@@ -649,13 +649,20 @@ export function stopArcadeGame() {
   }
 }
 
+// v140: 현재 실행 중인 미니게임 세션 (일시정지·스냅샷 훅) — 없으면 null
+export function getArcadeSession() {
+  return activeSession;
+}
+
 export function finishArcadeGame(reason = '게임을 마치고 현재 점수를 정산했어요!') {
   if (activeSession && activeSession.finish) {
     activeSession.finish(reason);
   }
 }
 
-export function startArcadeGame({ canvas, controlEl, gameId, catId, onScore, onGameOver }) {
+// v140: restore 를 넘기면 저장된 스냅샷(점수 + 게임 전체 상태)에서 그대로 이어서 시작한다.
+//       { score, state } 형태이며 state 가 없으면 체크포인트(점수만) 복원으로 동작한다.
+export function startArcadeGame({ canvas, controlEl, gameId, catId, onScore, onGameOver, restore = null }) {
   stopArcadeGame();
   if (!canvas) return;
 
@@ -672,6 +679,8 @@ export function startArcadeGame({ canvas, controlEl, gameId, catId, onScore, onG
   let score = 0;
   let ended = false;
   let destroyed = false;
+  let paused = false;        // v140: 일시정지 — rAF 루프·입력·타이머를 멈춘다
+  let elapsed = 0;           // v140: 실제 플레이 누적 시간(초) — 0점 새 판 저장 방지용
   let rafId = null;
   let gameOverTimer = null;
   let lastTime = performance.now();
@@ -742,14 +751,26 @@ export function startArcadeGame({ canvas, controlEl, gameId, catId, onScore, onG
     || createPuzzleGame(gameId, env)
     || (gameId === 'spot_diff' ? createSpotDiffGame(env) : null);
   if (!game) return;
-  if (onScore) onScore(0);
+
+  // v140: 저장해 둔 판 이어하기 — 점수를 먼저 복원한 뒤(난이도 계산에 쓰임) 게임 내부 상태를 되돌린다
+  if (restore && Number.isFinite(Number(restore.score))) {
+    score = Math.max(0, Math.floor(Number(restore.score)));
+  }
+  if (restore && restore.state && typeof game.restore === 'function') {
+    try {
+      game.restore(restore.state);
+    } catch (e) {
+      if (typeof console !== 'undefined' && console.warn) console.warn('[arcade] restore failed', gameId, e && e.message);
+    }
+  }
+  if (onScore) onScore(score);
 
   const deckController = mountBottomControlDeck(
     controlEl || document.getElementById('arcadeControlDeck'),
     game.controls,
     env,
     game,
-    () => ended || destroyed
+    () => ended || destroyed || paused
   );
 
   // 캔버스 직접 터치도 보조 호환 유지
@@ -765,7 +786,7 @@ export function startArcadeGame({ canvas, controlEl, gameId, catId, onScore, onG
   };
 
   const handleDown = (e) => {
-    if (ended) return;
+    if (ended || paused) return;
     e.preventDefault();
     if (canvas.setPointerCapture) {
       try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
@@ -779,7 +800,7 @@ export function startArcadeGame({ canvas, controlEl, gameId, catId, onScore, onG
   };
 
   const handleMove = (e) => {
-    if (ended) return;
+    if (ended || paused) return;
     const p = toCanvasPt(e);
     const dx = p.x - env.pointer.x;
     const dy = p.y - env.pointer.y;
@@ -789,7 +810,7 @@ export function startArcadeGame({ canvas, controlEl, gameId, catId, onScore, onG
   };
 
   const handleUp = (e) => {
-    if (ended) return;
+    if (ended || paused) return;
     const p = toCanvasPt(e);
     env.pointer.down = false;
     if (startPt) {
@@ -807,7 +828,7 @@ export function startArcadeGame({ canvas, controlEl, gameId, catId, onScore, onG
   };
 
   const handleKey = (e) => {
-    if (ended || !game.onKey) return;
+    if (ended || paused || !game.onKey) return;
     if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', ' '].includes(e.key)) {
       e.preventDefault();
       game.onKey(e.key);
@@ -821,9 +842,10 @@ export function startArcadeGame({ canvas, controlEl, gameId, catId, onScore, onG
   window.addEventListener('keydown', handleKey);
 
   const loop = (now) => {
-    if (ended) return;
+    if (ended || paused) return;
     const dt = Math.min(0.04, Math.max(0.001, (now - lastTime) / 1000));
     lastTime = now;
+    elapsed += dt;
 
     if (deckController && deckController.tick) deckController.tick(dt);
 
@@ -931,10 +953,53 @@ export function startArcadeGame({ canvas, controlEl, gameId, catId, onScore, onG
 
   rafId = requestAnimationFrame(loop);
 
+  // v140: 일시정지 — 루프를 멈추고(cancelAnimationFrame) 입력을 막는다. 게임 내부 상태는 그대로 유지된다.
+  function pause() {
+    if (ended || destroyed || paused) return false;
+    paused = true;
+    if (rafId) {
+      cancelAnimationFrame(rafId);
+      rafId = null;
+    }
+    env.pointer.down = false; // 누르고 있던 조작이 풀린 상태로 멈춘다
+    return true;
+  }
+
+  function resume() {
+    if (ended || destroyed || !paused) return false;
+    paused = false;
+    lastTime = performance.now(); // 멈춰 있던 시간만큼 dt 가 튀지 않게
+    rafId = requestAnimationFrame(loop);
+    return true;
+  }
+
+  // v140: 직렬화 가능한 스냅샷 — 게임별 snapshot() 이 없으면 체크포인트(점수)만 남긴다
+  function buildSnapshot() {
+    if (typeof game.snapshot !== 'function') {
+      return { score, elapsed, gameState: null, checkpoint: true };
+    }
+    let st = null;
+    try {
+      st = game.snapshot();
+    } catch (e) {
+      st = null;
+    }
+    const ok = st && typeof st === 'object';
+    return { score, elapsed, gameState: ok ? st : null, checkpoint: !ok };
+  }
+
   activeSession = {
+    gameId,
     finish(reason) {
       env.gameOver(reason);
     },
+    pause,
+    resume,
+    isPaused: () => paused,
+    isEnded: () => ended || destroyed,
+    getScore: () => score,
+    getElapsed: () => elapsed,
+    snapshot: buildSnapshot,
     destroy() {
       destroyed = true;
       ended = true;

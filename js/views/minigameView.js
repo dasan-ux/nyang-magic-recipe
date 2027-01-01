@@ -8,6 +8,71 @@ import { icon } from '../art/icons.js';
 import { nicon } from '../icons.js';
 import { getCatImgPath } from '../art/cats.js';
 import { pickDefaultRankingGameId } from '../arcadeRanking.js';
+// v140: 미니게임 자동 저장 · 이어하기 슬롯
+import { readArcadeResume, formatResumeAge, formatResumeClock } from '../games/arcadeResume.js';
+
+function escHtml(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+// v140: 미니게임 일시정지 · 뒤로가기 가드 · 이어하기 선택 오버레이 (캔버스 카드 위에 덮어 그리는 카드 HTML)
+//   overlay: { mode: 'pause'|'back'|'resume', reason, score, savedAt }  info: { gameTitle, now }
+export function arcadePauseOverlayHtml(overlay, info = {}) {
+  const mode = (overlay && overlay.mode) || 'pause';
+  const reason = (overlay && overlay.reason) || 'pause';
+  const rawScore = overlay && overlay.score != null ? overlay.score : (info.score || 0);
+  const score = Math.max(0, Math.floor(Number(rawScore) || 0));
+  const gameTitle = info.gameTitle || '';
+  const savedAt = overlay && overlay.savedAt ? overlay.savedAt : 0;
+  const now = info.now || Date.now();
+  const ago = savedAt ? formatResumeAge(savedAt, now) : '';
+  const clock = savedAt ? formatResumeClock(savedAt) : '';
+
+  if (mode === 'resume') {
+    return `
+      <div class="arc-pause-card arc-pause-offer" role="dialog" aria-modal="true" aria-label="이어하기 선택">
+        <span class="arc-pause-emoji" aria-hidden="true">💾</span>
+        <strong class="arc-pause-title">하던 판이 저장돼 있어요</strong>
+        <p class="arc-pause-sub"><b>${escHtml(gameTitle)}</b> · ${formatNum(score)}점<br>${escHtml(ago)}${clock ? ` (${clock})` : ''}에 멈춘 곳부터 이어서 할 수 있어요.</p>
+        <div class="arc-pause-actions">
+          <button type="button" class="arc-pause-primary" data-action="resume-arcade">▶ 이어하기</button>
+          <button type="button" class="arc-pause-btn" data-action="restart-arcade">새로 시작</button>
+        </div>
+        <small class="arc-pause-note">새로 시작하면 저장된 판은 지워져요</small>
+      </div>`;
+  }
+
+  const isBack = mode === 'back';
+  const isHidden = reason === 'hidden';
+  const savedOk = overlay ? overlay.saved !== false : true; // 막 시작한 0점 판은 저장하지 않는다
+  const headTitle = isBack ? '뒤로가기를 눌렀어요' : (isHidden ? '화면이 꺼져서 멈췄어요' : '일시정지');
+  const sub = !savedOk
+    ? '아직 저장할 점수가 없어요. 계속하기를 눌러 이어서 플레이하세요!'
+    : (isBack
+      ? '나가기 전에 진행 상황을 자동 저장했어요. 계속 이어서 할 수 있어요!'
+      : (isHidden
+        ? '자동으로 멈추고 진행 상황을 저장했어요. 다시 켜도 이어서 할 수 있어요!'
+        : '진행 상황을 자동 저장했어요. 언제 다시 와도 이어서 할 수 있어요!'));
+
+  return `
+    <div class="arc-pause-card" role="dialog" aria-modal="true" aria-label="미니게임 일시정지">
+      <span class="arc-pause-emoji" aria-hidden="true">⏸</span>
+      <strong class="arc-pause-title">${headTitle}</strong>
+      <p class="arc-pause-sub">${sub}</p>
+      <div class="arc-pause-meta">
+        <span class="arc-pause-score"><small>SCORE</small><b>${formatNum(score)}</b></span>
+        <span class="arc-pause-saved">${savedOk ? `💾 ${escHtml(gameTitle)} · ${escHtml(ago)} 저장${clock ? ` (${clock})` : ''}` : '💾 저장된 기록 없음'}</span>
+      </div>
+      <div class="arc-pause-actions">
+        <button type="button" class="arc-pause-primary" data-action="resume-arcade">▶ 계속하기</button>
+        <div class="arc-pause-row">
+          <button type="button" class="arc-pause-btn" data-action="restart-arcade">처음부터</button>
+          <button type="button" class="arc-pause-btn keep" data-action="pause-exit-arcade">목록으로 나가기</button>
+        </div>
+      </div>
+      <small class="arc-pause-note">‘목록으로 나가기’는 저장을 <b>유지</b>해요 · <button type="button" class="arc-pause-discard" data-action="pause-discard-exit">저장 지우고 나가기</button></small>
+    </div>`;
+}
 
 export function renderMinigameView(ctx) {
   const { state, activeArcadeId, arcadeCatFilter = 'all' } = ctx;
@@ -23,6 +88,8 @@ export function renderMinigameView(ctx) {
     const game = ARCADE_GAMES.find(g => g.id === activeArcadeId) || ARCADE_GAMES[0];
     const isBonus = bonusIds.includes(game.id);
     const best = state.arcadeHighScores?.[game.id] || 0;
+    // v140: 일시정지 · 이어하기 오버레이 상태 (DOM 토글로 바로 갱신되며, 여기서는 첫 렌더용)
+    const overlay = ctx.arcadeOverlay || null;
 
     return `
       <section class="view-arcade-play">
@@ -59,10 +126,15 @@ export function renderMinigameView(ctx) {
           <span class="arc-guide-badge">TIP</span>
           <span class="arc-guide-text">${game.sub} <b>· ${game.control}</b></span>
           <button type="button" class="arc-guide-rank-btn" data-action="open-arcade-ranking" data-game-id="${game.id}" aria-label="${game.title} TOP 10 랭킹 보기">${nicon('trophy')} 랭킹</button>
+          <button type="button" class="arc-guide-pause-btn" data-action="pause-arcade" aria-label="일시정지 (진행 상황 자동 저장)" title="일시정지 · 자동 저장">⏸</button>
         </div>
   
         <div class="arcade-canvas-card">
           <canvas id="arcadeCanvas" width="340" height="400"></canvas>
+          <!-- v140: 일시정지 · 뒤로가기 가드 · 이어하기 선택 오버레이 (게임을 리셋하지 않고 이 층만 토글) -->
+          <div class="arc-pause-layer" id="arcadePauseLayer" aria-label="일시정지 오버레이"${overlay ? '' : ' hidden'}>
+            ${overlay ? arcadePauseOverlayHtml(overlay, { gameTitle: game.title }) : ''}
+          </div>
         </div>
 
         <!-- 게임별 맞춤형 하단 조작부 (엄지손가락이 게임 화면을 가리지 않는 전용 패드) -->
@@ -83,8 +155,23 @@ export function renderMinigameView(ctx) {
     .map(id => ARCADE_GAMES.find(g => g.id === id))
     .filter(Boolean);
 
+  // v140: 저장된 미니게임 판이 있으면 로비 맨 위에 이어하기 배너를 띄운다
+  const savedRun = readArcadeResume();
+  const savedGame = savedRun ? ARCADE_GAMES.find(g => g.id === savedRun.gameId) : null;
+
   return `
     <section class="view-arcade">
+      ${savedGame ? `
+        <div class="arcade-resume-banner" role="status" aria-label="저장된 미니게임 이어하기">
+          <span class="arres-emblem" style="background:${savedGame.bg}"><svg viewBox="0 0 36 36" aria-hidden="true">${savedGame.svg}</svg></span>
+          <div class="arres-text">
+            <strong class="arres-title">${savedGame.title} 하던 판이 있어요</strong>
+            <small class="arres-sub">${formatNum(savedRun.score)}점 · ${formatResumeAge(savedRun.savedAt)} 저장</small>
+          </div>
+          <button type="button" class="arres-go" data-action="resume-arcade-saved">▶ 이어하기</button>
+          <button type="button" class="arres-x" data-action="discard-arcade-save" aria-label="저장된 판 지우기" title="저장된 판 지우기">✕</button>
+        </div>` : ''}
+
       <!-- 상단 플레이어 냥이 선택 & 랜덤 플레이 바 -->
       <div class="arcade-top-row">
         <button type="button" class="arcade-cat-picker" data-action="cycle-arcade-player-cat" title="터치하여 출전 고양이 변경">
@@ -156,6 +243,7 @@ export function renderMinigameView(ctx) {
                 </div>
                 <div class="ac-badges">
                   ${isBonus ? '<span class="arc-2x-tag">2×</span>' : ''}
+                  ${savedRun && savedRun.gameId === g.id ? '<span class="ac-resume-tag">⏸ 이어하기</span>' : ''}
                   ${isPlayedToday ? `<span class="ac-done-dot" title="오늘 플레이 완료">${nicon('check')}</span>` : ''}
                 </div>
               </div>

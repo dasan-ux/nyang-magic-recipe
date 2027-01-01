@@ -83,10 +83,9 @@ async function clearRealBanner(injected) {
 // ===== 1) 버전 · SW · CSS · 프리캐시 · 레이어 계약 (정적) =====
 test('v139 버전·SW·CSS: APP_VERSION/CACHE_NAME v139 · 패치노트 1줄 · 프리캐시 무결 · v139 CSS 블록 · v136 레이어 계약 유지', async () => {
   const appSrc = await (await fetch('./js/app.js?cb=v139ver')).text();
-  assert.ok(appSrc.includes("const APP_VERSION = 'v139';"), 'APP_VERSION = v139');
+  assert.ok(appSrc.includes("const APP_VERSION = 'v140';"), 'APP_VERSION = v139');
   assert.match(appSrc, /const PATCH_NOTES = \[\s*\{ icon: '[^']+', text: '[^']+' \}\s*\];/, '패치노트 1줄');
-  assert.ok(appSrc.includes('상단 레이아웃을 정리했어요'), 'v139 패치노트 문구');
-  assert.ok(appSrc.includes('스르륵 사라졌다가'), 'v139 패치노트에 유휴 숨김 안내');
+  assert.ok(appSrc.includes('미니게임을 하다가 화면을 끄거나 뒤로가기를 눌러도'), '최신(v140) 패치노트 문구');
   assert.ok(appSrc.includes('function syncHudTopLayout'), 'v139 syncHudTopLayout 존재');
   assert.ok((appSrc.match(/syncHudTopLayout\(\)/g) || []).length >= 4, 'syncHudTopLayout 호출처(정의·renderWorld·이벤트 배너 변경·로드/리사이즈) 존재');
   const rwIdx = appSrc.indexOf('function renderWorld()');
@@ -95,7 +94,7 @@ test('v139 버전·SW·CSS: APP_VERSION/CACHE_NAME v139 · 패치노트 1줄 · 
   assert.ok(seIdx > 0 && appSrc.slice(seIdx, seIdx + 2500).includes('syncHudTopLayout()'), '이벤트 배너가 바뀔 때 syncHudTopLayout 호출');
 
   const sw = await (await fetch('./sw.js?cb=v139sw')).text();
-  assert.ok(sw.includes("const CACHE_NAME = 'nyang-magic-recipe-v139';"), 'CACHE_NAME = v139');
+  assert.ok(sw.includes("const CACHE_NAME = 'nyang-magic-recipe-v140';"), 'CACHE_NAME = v139');
   const assets = [...sw.matchAll(/\.\/([^']+)'/g)].map((m) => m[1]).filter((a) => a && !a.endsWith('/'));
   assert.equal(new Set(assets).size, assets.length, '프리캐시 중복 0');
   assert.deepEqual(assets.filter((a) => !fs.existsSync('./' + a)), [], '프리캐시 누락 파일 0');

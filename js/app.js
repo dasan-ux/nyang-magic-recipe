@@ -37,7 +37,9 @@ import { FLOOR_SPOTS, FURN_BOXES, getTimePeriod, clampFurniturePos, clampFurnitu
 import { getTodayKey, getTodayDisplayLabel } from './art/hiddenStages.js';
 import { icon } from './art/icons.js';
 import { ARCADE_GAMES, getTodayBonusGameIds, calcArcadeRewards } from './games/arcadeCatalog.js';
-import { startArcadeGame, stopArcadeGame, finishArcadeGame } from './games/arcadeEngine.js';
+import { startArcadeGame, stopArcadeGame, finishArcadeGame, getArcadeSession } from './games/arcadeEngine.js';
+// v140: 미니게임 자동 저장 · 이어하기 슬롯
+import { readArcadeResume, writeArcadeResume, clearArcadeResume } from './games/arcadeResume.js';
 import {
   renderWorldMap, renderWorldDrawer, renderZonePanelModal, renderChristmasModal,
   isDayPeriod, WORLD_WIDTH, WORLD_HEIGHT, WORLD_LANDMARKS
@@ -72,7 +74,7 @@ import {
 } from './zoneQuests.js';
 import { renderMergeView, canFulfillOrder } from './views/mergeView.js';
 import { renderCatsView } from './views/catsView.js';
-import { renderMinigameView } from './views/minigameView.js';
+import { renderMinigameView, arcadePauseOverlayHtml } from './views/minigameView.js';
 // v123: 오락실 미니게임 TOP 10 랭킹 (Google 시트 웹훅 · 게임 종료 시 백그라운드 자동 제출)
 import { submitArcadeScore, fetchArcadeRanking, pickDefaultRankingGameId, getRankingNickname } from './arcadeRanking.js';
 import { renderArcadeRankingModal } from './views/arcadeRankingView.js';
@@ -132,7 +134,7 @@ import { ribbonTitle } from './viewChrome.js';
 import { nicon, niconForEmoji, iconText, hasNicon, hasEmojiIconText, iconTextHtml } from './icons.js';
 
 // ===== 앱 버전 · 패치 노트 (새 버전 배포 시 APP_VERSION과 sw.js CACHE_NAME을 함께 올려요) =====
-const APP_VERSION = 'v139';
+const APP_VERSION = 'v140';
 const APP_VERSION_STORAGE_KEY = 'nyang_seen_version';
 const SW_RELOAD_GUARD_KEY = 'nyang_sw_reload_guard_v1';
 const SW_RELOAD_GUARD_MS = 15000;
@@ -142,7 +144,7 @@ const GUESTBOOK_CAT_KEY = 'nyang_guestbook_cat_v1';
 const PHOTO_FRAME_KEY = 'nyang_photo_frame_v1';
 const PHOTO_MEMO_KEY = 'nyang_photo_memo_v1';
 const PATCH_NOTES = [
-  { icon: '✨', text: '상단 레이아웃을 정리했어요! 깜짝 이벤트 배너를 맨 위 헤더 바로 아래로 올리고, 선물·기본 / 일괄강화·포토카드 4버튼은 좌우 상단에 2개씩 나눠 가운데를 시원하게 비웠어요. 이 버튼들은 마을 배경화면에서만 보이고, 가만히 있으면 스르륵 사라졌다가 화면을 만지면 바로 돌아와요.' }
+  { icon: '⏸️', text: '미니게임을 하다가 화면을 끄거나 뒤로가기를 눌러도 진행 상황이 그대로 남아요! 플레이 화면 위 ⏸ 버튼을 누르면 언제든 멈춰서 [계속하기 · 처음부터 · 목록으로 나가기] 를 고를 수 있고, 1.5초마다 그리고 화면이 꺼지거나 뒤로가기·새로고침·앱 종료 순간에 진행 상황을 자동 저장해요. 오락실에 들어가면 이어하기 배너가 떠서 그 판을 그대로 이어서 할 수 있어요.' }
 ];
 
 const { state: initialState, offlineReward: initialOffline } = loadState();
@@ -200,6 +202,13 @@ const app = {
   arcadeCatFilter: 'all',
   arcadeLastGameId: null,    // v123: 마지막으로 플레이한 미니게임 (랭킹 모달 기본 선택)
   arcadeRankingReq: 0,       // v123: 랭킹 조회 요청 번호 (늦게 온 이전 응답 무시)
+  // v140: 미니게임 일시정지 · 자동 저장 · 이어하기
+  arcadeOverlay: null,           // { mode: 'pause'|'back'|'resume', reason, score, savedAt } — 캔버스 위 오버레이
+  arcadeRestoreNext: false,      // 다음 마운트에서 저장된 판을 복원할지
+  arcadeSaveTimer: null,         // 1.5초 주기 자동 저장 인터벌
+  arcadeHistoryPushed: false,    // 뒤로가기 가드용 history 엔트리를 넣어 두었는지
+  arcadeHistorySkipPop: false,   // 우리가 history.back() 으로 뺀 popstate 는 무시
+  arcadeModalPaused: false,      // v140: 랭킹 모달을 보느라 잠시 멈춰 둔 상태
   // 미션·도감 탭 상태
   albumSubTab: 'daily',      // 'daily' | 'achievements' | 'stamps' | 'settings'
   dailyBoardStampFx: null,   // v80: 방금 찍은 출석 도장 팝 애니메이션 { day, at }
@@ -4053,6 +4062,14 @@ function renderArcadeRankInfo(m) {
 // v123: 오락실 TOP 10 랭킹 모달 열기 (로딩 상태를 먼저 보여 주고 GET /api/arcade-ranking)
 function openArcadeRanking(gameId) {
   const gid = ARCADE_GAMES.some(g => g.id === gameId) ? gameId : pickDefaultRankingGameId(app.state, app.arcadeLastGameId);
+  // v140: 플레이 중 랭킹만 살짝 볼 때는 게임을 멈춰 두고(모달을 닫으면 그 자리에서 계속)
+  if (isArcadeRunActive()) {
+    const sess = getArcadeSession();
+    if (sess && !sess.isPaused()) {
+      sess.pause();
+      app.arcadeModalPaused = true;
+    }
+  }
   app.modal = {
     type: 'arcade-ranking',
     gameId: gid,
@@ -4105,6 +4122,13 @@ function centerActiveArcadeRankPill() {
 }
 
 function handleArcadeGameOver(gameId, { score, reason }) {
+  // v140: 정상 종료(게임오버·클리어·정산) → 자동 저장 슬롯을 깨끗이 삭제하고 가드도 해제
+  stopArcadeAutosave();
+  clearArcadeResume();
+  app.arcadeOverlay = null;
+  app.arcadeRestoreNext = false;
+  popArcadeHistoryGuard();
+  syncArcadePauseUI();
   const game = ARCADE_GAMES.find(g => g.id === gameId) || ARCADE_GAMES[0];
   const dateKey = app.state.daily?.dateKey || getTodayKey();
   const isBonus = getTodayBonusGameIds(dateKey).includes(gameId);
@@ -4205,15 +4229,142 @@ function handleArcadeGameOver(gameId, { score, reason }) {
   renderModal();
 }
 
+// ===== v140: 미니게임 일시정지 · 자동 저장 · 이어하기 =====
+function getArcadePlayerCatId() {
+  const ownedIds = app.state.ownedCats?.length ? app.state.ownedCats : ['mochi'];
+  return ownedIds.includes(app.state.arcadeSelectedCat) ? app.state.arcadeSelectedCat : ownedIds[0];
+}
+
+function stopArcadeAutosave() {
+  if (app.arcadeSaveTimer) {
+    clearInterval(app.arcadeSaveTimer);
+    app.arcadeSaveTimer = null;
+  }
+}
+
+// 진행 중 1.5초마다 자동 저장 (일시정지·결과 모달 중에는 저장하지 않는다)
+function startArcadeAutosave() {
+  stopArcadeAutosave();
+  app.arcadeSaveTimer = setInterval(() => {
+    if (app.activeTab !== 'minigame' || !app.activeArcadeId) return;
+    if (app.arcadeOverlay) return;
+    if (app.modal && app.modal.type === 'arcade-result') return;
+    saveArcadeProgress('auto');
+  }, 1500);
+}
+
+// 현재 판을 직렬화 가능한 스냅샷으로 localStorage 슬롯에 저장한다
+function saveArcadeProgress(reason = 'auto') {
+  if (app.activeTab !== 'minigame' || !app.activeArcadeId) return null;
+  if (app.modal && app.modal.type === 'arcade-result') return null;
+  const sess = getArcadeSession();
+  if (!sess || sess.isEnded()) return null;
+  const snap = sess.snapshot();
+  if (!snap) return null;
+  // 막 시작한 0점 판은 저장하지 않는다 (이어하기 배너가 쓸데없이 뜨지 않게)
+  if ((snap.score || 0) <= 0 && (snap.elapsed || 0) < 2) return null;
+  return writeArcadeResume({
+    gameId: app.activeArcadeId,
+    catId: getArcadePlayerCatId(),
+    score: snap.score,
+    elapsed: snap.elapsed,
+    savedAt: Date.now(),
+    reason,
+    checkpoint: !!snap.checkpoint,
+    state: snap.gameState || null
+  });
+}
+
+// 오버레이 돔을 현재 상태에 맞춰 바로 반영한다 (render() 를 부르지 않아 게임이 리셋되지 않음)
+function syncArcadePauseUI() {
+  const ov = app.arcadeOverlay;
+  const layer = document.getElementById('arcadePauseLayer');
+  document.body.classList.toggle('arc-paused', !!ov && app.activeTab === 'minigame' && !!app.activeArcadeId);
+  if (!layer) return;
+  if (!ov) {
+    layer.hidden = true;
+    layer.innerHTML = '';
+    return;
+  }
+  const game = ARCADE_GAMES.find(g => g.id === app.activeArcadeId);
+  layer.innerHTML = arcadePauseOverlayHtml(ov, { gameTitle: game ? game.title : '' });
+  layer.hidden = false;
+}
+
+// 지금 "살아 있는 미니게임 판"이 돌고 있는지 (결과 모달·종료된 판은 가드 대상이 아니다)
+function isArcadeRunActive() {
+  if (app.activeTab !== 'minigame' || !app.activeArcadeId) return false;
+  if (app.modal && app.modal.type === 'arcade-result') return false;
+  const sess = getArcadeSession();
+  return !!(sess && !sess.isEnded());
+}
+
+// 일시정지 진입: 지금 판을 저장 → 엔진 정지 → 오버레이 표시
+//   mode: 'pause'(⏸ 수동 · 화면 꺼짐) | 'back'(뒤로가기 · 닫기 가드)
+function enterArcadePause(mode = 'pause', reason = mode) {
+  if (!isArcadeRunActive()) return false;
+  const sess = getArcadeSession();
+  const rec = saveArcadeProgress(reason);
+  const score = sess ? sess.getScore() : (rec ? rec.score : 0);
+  if (sess) sess.pause();
+  app.arcadeOverlay = { mode, reason, score, savedAt: rec ? rec.savedAt : Date.now(), saved: !!rec };
+  syncArcadePauseUI();
+  return true;
+}
+
+function resumeArcadeFromPause() {
+  const sess = getArcadeSession();
+  if (sess) sess.resume();
+  app.arcadeOverlay = null;
+  syncArcadePauseUI();
+}
+
+// 일시정지 오버레이에서 목록으로 나가기 (keepSave=true 면 저장 유지)
+function leaveArcadeToList(keepSave) {
+  if (keepSave) saveArcadeProgress('exit');
+  else clearArcadeResume();
+  stopArcadeAutosave();
+  app.arcadeOverlay = null;
+  app.arcadeRestoreNext = false;
+  app.activeArcadeId = null;
+  stopArcadeGame();
+  popArcadeHistoryGuard();
+  render();
+}
+
+// 뒤로가기 가드용 history 엔트리 (게임 진입마다 1개)
+function pushArcadeHistoryGuard(gameId) {
+  if (app.arcadeHistoryPushed) return;
+  try {
+    const prev = history.state && typeof history.state === 'object' ? history.state : {};
+    history.pushState({ ...prev, nyangArcade: gameId }, '', location.href);
+    app.arcadeHistoryPushed = true;
+  } catch (e) { /* ignore */ }
+}
+
+function popArcadeHistoryGuard() {
+  if (!app.arcadeHistoryPushed) return;
+  app.arcadeHistoryPushed = false;
+  try {
+    if (history.state && history.state.nyangArcade) {
+      app.arcadeHistorySkipPop = true;
+      history.back();
+    }
+  } catch (e) { /* ignore */ }
+}
+
 function mountArcadeIfNeeded() {
   if (app.activeTab !== 'minigame' || !app.activeArcadeId) {
-    document.body.classList.remove('is-playing-arcade'); // ← 추가 1: 게임 나가면 원복
+    document.body.classList.remove('is-playing-arcade', 'arc-paused'); // ← 추가 1: 게임 나가면 원복
+    stopArcadeAutosave();
+    app.arcadeOverlay = null;
     stopArcadeGame();
     return;
   }
   document.body.classList.add('is-playing-arcade'); // ← 추가 2: 게임 중 집중 모드 ON
   document.getElementById('bottomNavDock')?.classList.remove('is-visible'); document.body.classList.remove('dock-visible'); // ← 추가 3: 떠 있던 하단 메뉴 즉시 숨김
   if (app.modal && app.modal.type === 'arcade-result') {
+    syncArcadePauseUI();
     return;
   }
   const canvas = document.getElementById('arcadeCanvas');
@@ -4223,11 +4374,23 @@ function mountArcadeIfNeeded() {
   const playerCatId = ownedIds.includes(app.state.arcadeSelectedCat) ? app.state.arcadeSelectedCat : ownedIds[0];
   const gameId = app.activeArcadeId;
 
+  // v140: 저장된 판이 있고 이어하기로 들어왔으면 스냅샷을 넘겨 그대로 복원한다
+  const savedRec = readArcadeResume();
+  const wantRestore = app.arcadeRestoreNext || (app.arcadeOverlay && app.arcadeOverlay.mode === 'resume');
+  const restoreRec = (savedRec && savedRec.gameId === gameId && wantRestore) ? savedRec : null;
+  app.arcadeRestoreNext = false;
+  app.arcadeModalPaused = false;
+  if (app.arcadeOverlay && app.arcadeOverlay.mode === 'resume' && !restoreRec) {
+    // 저장이 만료·소실된 경우 — 빈 이어하기 창을 띄우지 않고 새 판으로 바로 시작
+    app.arcadeOverlay = null;
+  }
+
   startArcadeGame({
     canvas,
     controlEl,
     gameId,
     catId: playerCatId,
+    restore: restoreRec ? { score: restoreRec.score, state: restoreRec.state } : null,
     onScore(val) {
       const el = document.getElementById('arcadeLiveScore');
       if (el) el.textContent = formatNum(val);
@@ -4241,14 +4404,26 @@ function mountArcadeIfNeeded() {
       handleArcadeGameOver(gameId, res);
     }
   });
+
+  // 이어하기 선택 창: 복원된 판을 멈춘 채로 띄워 두고 [이어하기] / [새로 시작] 을 고르게 한다
+  if (app.arcadeOverlay && app.arcadeOverlay.mode === 'resume') {
+    const sess = getArcadeSession();
+    if (sess) sess.pause();
+    app.arcadeOverlay.score = restoreRec ? restoreRec.score : 0;
+  }
+  syncArcadePauseUI();
+  startArcadeAutosave();
 }
 
 function switchTab(newTab, extra = {}) {
   if (!TAB_ORDER.includes(newTab)) return;
 
   if (newTab !== 'minigame' && app.activeArcadeId) {
+    stopArcadeAutosave();
     stopArcadeGame();
     app.activeArcadeId = null;
+    app.arcadeOverlay = null;
+    popArcadeHistoryGuard();
   }
   if (newTab !== 'merge' && app.autoCooking) {
     stopAutoCooking();
@@ -4316,8 +4491,13 @@ function goHomeScreen() {
   }
 
   // 오락실 게임 플레이 중이면 루프·타이머·입력 리스너를 기존 정리 함수로 안전하게 해제
+  stopArcadeAutosave();
   stopArcadeGame();
   app.activeArcadeId = null;
+  app.arcadeOverlay = null;
+  app.arcadeRestoreNext = false;
+  document.body.classList.remove('arc-paused');
+  popArcadeHistoryGuard();
   if (app.autoCooking) stopAutoCooking();
 
   app.activeTab = 'room';
@@ -5469,6 +5649,18 @@ function closeActiveModal() {
     stopArcadeGame();
     app.activeArcadeId = null;
   } else if (app.activeTab === 'minigame' && app.activeArcadeId) {
+    // v140: 플레이 중 연 랭킹 모달만 닫은 것 — 게임을 유지하고 멈춰 둔 루프를 그 자리에서 다시 돌린다
+    if (isArcadeRunActive()) {
+      renderModal();
+      if (app.arcadeModalPaused) {
+        app.arcadeModalPaused = false;
+        const sess = getArcadeSession();
+        if (sess && !app.arcadeOverlay) sess.resume();
+      } else if (app.arcadeOverlay) {
+        syncArcadePauseUI();
+      }
+      return;
+    }
     stopArcadeGame();
     app.activeArcadeId = null;
   }
@@ -5819,6 +6011,11 @@ document.addEventListener('click', (e) => {
   }
 
   if (e.target && e.target.dataset && e.target.dataset.overlayBackdrop === 'true') {
+    // v140: 미니게임 플레이 중 배경을 누르면 바로 닫지 않고 자동 저장 + 일시정지 오버레이
+    if (isArcadeRunActive()) {
+      enterArcadePause('back', 'back');
+      return;
+    }
     audio.pop();
     switchTab('room');
     return;
@@ -5853,6 +6050,11 @@ document.addEventListener('click', (e) => {
       }
 
       case 'close-overlay':
+        // v140: 미니게임 플레이 중 닫기(×) → 바로 리셋·이탈하지 않고 자동 저장 + 일시정지 오버레이
+        if (isArcadeRunActive()) {
+          enterArcadePause('back', 'back');
+          return;
+        }
         audio.pop();
         switchTab('room');
         return;
@@ -7267,17 +7469,27 @@ document.addEventListener('click', (e) => {
         return;
       }
 
-      case 'start-arcade':
+      case 'start-arcade': {
         audio.pop();
-        app.activeArcadeId = btn.dataset.gameId;
-        app.arcadeLastGameId = btn.dataset.gameId;
+        const gid = btn.dataset.gameId;
+        app.activeArcadeId = gid;
+        app.arcadeLastGameId = gid;
         app.modal = null;
-        render();
-        {
-          const sb = document.getElementById('overlayScrollBody');
-          if (sb) sb.scrollTop = 0;
+        // v140: 저장된 판이 있으면 [이어하기 / 새로 시작] 선택 창을 띄운다 (복원된 판을 멈춘 채로)
+        const savedRun = readArcadeResume();
+        if (savedRun && savedRun.gameId === gid) {
+          app.arcadeRestoreNext = true;
+          app.arcadeOverlay = { mode: 'resume', reason: 'resume', score: savedRun.score, savedAt: savedRun.savedAt, saved: true };
+        } else {
+          app.arcadeRestoreNext = false;
+          app.arcadeOverlay = null;
         }
+        pushArcadeHistoryGuard(gid);
+        render();
+        const sb = document.getElementById('overlayScrollBody');
+        if (sb) sb.scrollTop = 0;
         return;
+      }
 
       case 'random-arcade': {
         audio.chime();
@@ -7285,9 +7497,74 @@ document.addEventListener('click', (e) => {
         app.activeArcadeId = pick.id;
         app.arcadeLastGameId = pick.id;
         app.modal = null;
+        const savedRun = readArcadeResume();
+        if (savedRun && savedRun.gameId === pick.id) {
+          app.arcadeRestoreNext = true;
+          app.arcadeOverlay = { mode: 'resume', reason: 'resume', score: savedRun.score, savedAt: savedRun.savedAt, saved: true };
+        } else {
+          app.arcadeRestoreNext = false;
+          app.arcadeOverlay = null;
+        }
+        pushArcadeHistoryGuard(pick.id);
         render();
         const sb = document.getElementById('overlayScrollBody');
         if (sb) sb.scrollTop = 0;
+        return;
+      }
+
+      // v140: 저장된 판 이어하기 (로비 배너 · 랭킹 등에서 바로 진입)
+      case 'resume-arcade-saved': {
+        const savedRun = readArcadeResume();
+        if (!savedRun) {
+          render();
+          return;
+        }
+        audio.pop();
+        app.activeArcadeId = savedRun.gameId;
+        app.arcadeLastGameId = savedRun.gameId;
+        app.modal = null;
+        app.arcadeRestoreNext = true;
+        app.arcadeOverlay = null;
+        pushArcadeHistoryGuard(savedRun.gameId);
+        render();
+        const sb = document.getElementById('overlayScrollBody');
+        if (sb) sb.scrollTop = 0;
+        return;
+      }
+
+      case 'discard-arcade-save': {
+        audio.pop();
+        clearArcadeResume();
+        showToast('저장된 판을 지웠어요');
+        render();
+        return;
+      }
+
+      // v140: ⏸ 일시정지 버튼 → 자동 저장 + 일시정지 오버레이
+      case 'pause-arcade': {
+        if (isArcadeRunActive() && !app.arcadeOverlay) {
+          audio.pop();
+          enterArcadePause('pause', 'pause');
+        }
+        return;
+      }
+
+      case 'resume-arcade': {
+        if (!app.arcadeOverlay) return;
+        audio.pop();
+        resumeArcadeFromPause();
+        return;
+      }
+
+      case 'pause-exit-arcade': {
+        audio.pop();
+        leaveArcadeToList(true);
+        return;
+      }
+
+      case 'pause-discard-exit': {
+        audio.pop();
+        leaveArcadeToList(false);
         return;
       }
 
@@ -7313,20 +7590,34 @@ document.addEventListener('click', (e) => {
         return;
       }
 
-      case 'exit-arcade':
+      case 'exit-arcade': {
+        // v140: 플레이 중 [오락실] 버튼 = 닫기 가드 — 바로 리셋하지 않고 자동 저장 + 일시정지 오버레이
+        if (isArcadeRunActive()) {
+          enterArcadePause('back', 'back');
+          return;
+        }
         audio.pop();
+        stopArcadeAutosave();
+        app.arcadeOverlay = null;
         stopArcadeGame();
         app.activeArcadeId = null;
         app.modal = null;
+        popArcadeHistoryGuard();
         render();
         return;
+      }
 
-      case 'restart-arcade':
+      case 'restart-arcade': {
         audio.pop();
+        clearArcadeResume(); // v140: 처음부터 = 저장된 판도 지우고 새 판
+        stopArcadeAutosave();
+        app.arcadeOverlay = null;
+        app.arcadeRestoreNext = false;
         stopArcadeGame();
         app.modal = null;
         render();
         return;
+      }
 
       case 'finish-arcade':
         audio.pop();
@@ -8030,6 +8321,34 @@ document.addEventListener('visibilitychange', () => {
 });
 
 window.addEventListener('beforeunload', () => saveState(app.state));
+
+// ===== v140: 미니게임을 플레이 중에 화면을 끄거나 앱을 전환해도 진행 상황을 저장하고 멈춘다 =====
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) return; // 다시 켜졌을 때: 자동 일시정지 상태(계속하기 대기) 그대로 — 리셋 없음
+  if (!app.arcadeOverlay && isArcadeRunActive()) {
+    enterArcadePause('pause', 'hidden');
+  }
+});
+
+// 페이지가 덮어지거나 새로고침될 때 마지막 상태를 한 번 더 저장 (화면은 그대로)
+window.addEventListener('pagehide', () => {
+  if (isArcadeRunActive()) {
+    saveArcadeProgress('pagehide');
+  }
+});
+
+// 브라우저 · 안드로이드 하드웨어 뒤로가기: 바로 나가지 않고 자동 저장 + 일시정지 오버레이
+window.addEventListener('popstate', () => {
+  if (app.arcadeHistorySkipPop) {
+    app.arcadeHistorySkipPop = false;
+    return;
+  }
+  if (isArcadeRunActive()) {
+    app.arcadeHistoryPushed = false; // 방금 pop 으로 빠졌으니 다시 깔아 둔다
+    pushArcadeHistoryGuard(app.activeArcadeId);
+    enterArcadePause('back', 'back');
+  }
+});
 
 // v113: 기존 세이브 재화 조정(economyVersion)이 일어났으면 첫 로드에서 바로 저장해 1회성 플래그를 확정한다
 if (initialState.economyVersion && initialState.economyRebalanced && initialState.economyRebalanced.changed) {

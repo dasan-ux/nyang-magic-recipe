@@ -77,14 +77,13 @@ async function setWeatherPreview(mode) {
 // ===== 1) 버전 · SW · CSS · 프리캐시 계약 (정적) =====
 test('v138 버전·SW·CSS: APP_VERSION/CACHE_NAME v138 · 패치노트 1줄 · 프리캐시 무결 · v138 CSS 블록(z42·ui-perf-paused 숨김) · v136 레이어 계약 유지', async () => {
   const appSrc = await (await fetch('./js/app.js?cb=v138ver')).text();
-  assert.ok(appSrc.includes("const APP_VERSION = 'v139';"), 'APP_VERSION = v138');
+  assert.ok(appSrc.includes("const APP_VERSION = 'v140';"), 'APP_VERSION = v138');
   assert.match(appSrc, /const PATCH_NOTES = \[\s*\{ icon: '[^']+', text: '[^']+' \}\s*\];/, '패치노트 1줄');
-  assert.ok(appSrc.includes('상단 레이아웃을 정리했어요'), '최신(v139) 패치노트 문구');
-  assert.ok(appSrc.includes('스르륵 사라졌다가'), 'v139 패치노트에 유휴 시 숨김 안내');
+  assert.ok(appSrc.includes('미니게임을 하다가 화면을 끄거나 뒤로가기를 눌러도'), '최신(v140) 패치노트 문구');
   assert.ok(appSrc.includes('syncWorldPerfPause'), 'v137 모달/시트 열림 감지 유지');
 
   const sw = await (await fetch('./sw.js?cb=v138sw')).text();
-  assert.ok(sw.includes("const CACHE_NAME = 'nyang-magic-recipe-v139';"), 'CACHE_NAME = v138');
+  assert.ok(sw.includes("const CACHE_NAME = 'nyang-magic-recipe-v140';"), 'CACHE_NAME = v138');
   const assets = [...sw.matchAll(/\.\/([^']+)'/g)].map((m) => m[1]).filter((a) => a && !a.endsWith('/'));
   assert.equal(new Set(assets).size, assets.length, '프리캐시 중복 0');
   assert.deepEqual(assets.filter((a) => !fs.existsSync('./' + a)), [], '프리캐시 누락 파일 0');

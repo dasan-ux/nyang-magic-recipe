@@ -1,7 +1,7 @@
 // 냥이네 마법의 레시피 — v141 PREVIEW: '요리 모험' (Cooking Adventure) 독립 모드
 //  · 라이브 v140(main)은 건드리지 않고 preview/v141-adventure 브랜치에서만 도는 프리뷰 모드
 //  · 실제 수채화 에셋 재사용: 고양이 스프라이트(assets/cats) · 4개 존 배경(assets/zones) ·
-//    마법 가마솥(assets/world/spot-cauldron.webp) · 262종 의상 PNG·썸네일(assets/costumes, assets/thumbs/costumes)
+//    마법 가마솥(assets/world/spot-cauldron.webp, 뽑기 상자) · 신규 수채화 몬스터·보스 6종(assets/adventure) · 262종 의상 PNG·썸네일
 //  · 프리뷰 전용 세이브(nyang_adventure_preview_v1)만 사용 — 라이브 세이브(nyang_attic_save_v1)는 읽지도 쓰지도 않는다.
 //  · 컨셉: '고양이와 스프' 수채화 감성 × '메이플 키우기' 성장 루프 (요리력 CP · 크리 · 스킬 · AUTO · 장비 262종 · 뽑기 · 오늘 주문)
 import { COSTUMES } from '../catalog.js';
@@ -83,6 +83,19 @@ const BOSS_DISHES = [
   { img: './assets/items/gen_tea.png',    name: '별의 눈물 황금 티파티' }
 ];
 
+// 실제 수채화 몬스터·보스 스프라이트 6종 (assets/adventure/*.webp — 투명 배경으로 컷아웃된 신규 수채화)
+//  일반 스테이지: 3종 순환 / BOSS 스테이지(매 5번째): 챕터별 3종 거대 보스 순환
+const MOB_SPRITES = [
+  { id: 'jelly',  name: '딸기 젤리 슬라임', img: './assets/adventure/mob-jelly-slime.webp' },
+  { id: 'butter', name: '버터 큐브 골렘',   img: './assets/adventure/mob-butter-golem.webp' },
+  { id: 'pepper', name: '매운 고추 버섯',   img: './assets/adventure/mob-pepper-mushroom.webp' }
+];
+const BOSS_SPRITES = [
+  { id: 'bear',   name: '대왕 미식가 곰',     img: './assets/adventure/boss-gourmet-bear.webp' },
+  { id: 'dragon', name: '황금 트러플 드래곤', img: './assets/adventure/boss-truffle-dragon.webp' },
+  { id: 'teapot', name: '마법 심판관 주전자', img: './assets/adventure/boss-teapot-guardian.webp' }
+];
+
 // 실제 수채화 고양이 8종 (assets/cats/*.webp)
 const MAIN_CAT = 'mochi';
 const HELPER_CAT = 'bori';
@@ -96,7 +109,7 @@ const STAT_DEFS = [
     fmt: (lv) => `${(Math.min(0.75, 0.05 + (lv - 1) * 0.015) * 100).toFixed(1)}%` },
   { id: 'critMult', name: '크리 배율', icon: 'bolt',    base: 110, growth: 1.17, sub: '+0.12배',              maxLv: 999,
     fmt: (lv) => `×${(1.5 + (lv - 1) * 0.12).toFixed(2)}` },
-  { id: 'speed',    name: '조리 속도', icon: 'hourglass', base: 80, growth: 1.16, sub: '+0.07회/초 (최대 4.0)', maxLv: 43,
+  { id: 'speed',    name: '공격 속도', icon: 'hourglass', base: 80, growth: 1.16, sub: '+0.07회/초 (최대 4.0)', maxLv: 43,
     fmt: (lv) => `${Math.min(4.0, 1.1 + (lv - 1) * 0.07).toFixed(2)}/s` }
 ];
 
@@ -109,9 +122,9 @@ const SKILLS = [
 
 // 오늘 주문(일일 미니 퀘스트)
 const QUESTS = [
-  { id: 'cook',    icon: 'fire',    label: '가마솥 젓기 30번',      target: 30, stars: 30, jelly: 600 },
-  { id: 'crit',    icon: 'sparkle', label: '크리티컬 조리 8번',      target: 8,  stars: 25, jelly: 500 },
-  { id: 'boss',    icon: 'crown',   label: 'BOSS 주문 완료 1번',    target: 1,  stars: 40, jelly: 900 },
+  { id: 'cook',    icon: 'fire',    label: '몬스터 공격 30번',      target: 30, stars: 30, jelly: 600 },
+  { id: 'crit',    icon: 'sparkle', label: '크리티컬 공격 8번',      target: 8,  stars: 25, jelly: 500 },
+  { id: 'boss',    icon: 'crown',   label: 'BOSS 격파 1번',        target: 1,  stars: 40, jelly: 900 },
   { id: 'pull',    icon: 'gift',    label: '장비 상자 뽑기 1번',     target: 1,  stars: 20, jelly: 300 },
   { id: 'enhance', icon: 'hammer',  label: '장비 강화 1번',         target: 1,  stars: 20, jelly: 400 }
 ];
@@ -149,7 +162,7 @@ let ui = {
   cooldowns: [0, 0, 0], fever: 0, feverShown: -1, feverOn: false,
   gacha: { busy: false, results: [], revealedCount: 0, showBeam: false },
   gachaTimers: [], lastMerge: [], lastCpShown: -1, lastJellyShown: -1, lastStarShown: -1,
-  lastBuffDom: 0, lastSkillDom: 0
+  lastBuffDom: 0, lastSkillDom: 0, atkCursor: 0, enemyKey: '', floatLane: 0
 };
 let battle = null;
 let root = null;
@@ -158,7 +171,10 @@ let running = false, rafId = 0, lastTs = 0, lastUiSync = 0;
 let saveTimer = 0, bannerTimer = 0, toastTimer = 0;
 let sceneW = 360, sceneH = 300;
 const particles = [];
+const bolts = [];
+const rings = [];
 let audioCtx = null;
+let enemyReactTimer = 0, enemyEnterTimer = 0, enemyDownTimer = 0;
 
 function defaultState() {
   const inv = {};
@@ -556,8 +572,9 @@ function stageInfo(n) {
   const zone = ZONES[(chapter - 1) % ZONES.length];
   const boss = pos === STAGES_PER_CHAPTER;
   const dish = boss ? BOSS_DISHES[(chapter - 1) % BOSS_DISHES.length] : DISHES[(n - 1) % DISHES.length];
+  const enemy = boss ? BOSS_SPRITES[(chapter - 1) % BOSS_SPRITES.length] : MOB_SPRITES[(n - 1) % MOB_SPRITES.length];
   const hp = Math.round(320 * Math.pow(1.343, n - 1) * (boss ? 2.6 : 1));
-  return { n, chapter, pos, zone, boss, dish, bg: boss ? zone.bgNight : zone.bgDay, hp };
+  return { n, chapter, pos, zone, boss, dish, enemy, bg: boss ? zone.bgNight : zone.bgDay, hp };
 }
 function jellyPerHit() { return 1 + Math.floor(battle.stage / 5); }
 function attacksPerSec() {
@@ -576,6 +593,9 @@ function startStage(n) {
     timeLeft: info.boss ? BOSS_TIME_LIMIT : 0, inBattle: true,
     pendingAt: 0, pendingKind: null, atkAcc: 0, lastTimerUi: 0
   };
+  ui.atkCursor = 0;
+  bolts.length = 0;
+  rings.length = 0;
   if (els.bgImg && els.bgImg.dataset.src !== info.bg) {
     els.bgImg.src = info.bg;
     els.bgImg.dataset.src = info.bg;
@@ -585,13 +605,32 @@ function startStage(n) {
   if (els.bossChip) els.bossChip.hidden = !info.boss;
   if (els.bossTimer) els.bossTimer.hidden = !info.boss;
   if (els.bossTimer) els.bossTimer.classList.remove('is-low');
-  if (els.orderName) els.orderName.textContent = info.dish.name;
+  if (els.enemyTitle) els.enemyTitle.textContent = info.enemy.name;
   if (els.orderCardName) els.orderCardName.textContent = info.dish.name;
   if (els.orderImg) { els.orderImg.src = info.dish.img; els.orderImg.alt = info.dish.name; }
   if (els.orderCard) els.orderCard.classList.toggle('is-boss', info.boss);
   if (els.scene) els.scene.classList.toggle('is-boss', info.boss);
-  if (els.tapHint) els.tapHint.textContent = info.boss ? 'BOSS! 가마솥을 힘껏 탭!' : '탭해서 조리!';
+  if (els.tapHint) els.tapHint.textContent = info.boss ? 'BOSS! 탭해서 공격!' : '탭해서 공격!';
+  // 몬스터 / 보스 스프라이트 교체 (보스는 더 크게 + 황금·진홍 오라 + 왕관 + 머리 위 HP 바)
+  if (els.enemy) els.enemy.classList.toggle('is-boss', !!info.boss);
+  if (els.enemyCrown) els.enemyCrown.hidden = !info.boss;
+  if (els.enemyName) els.enemyName.textContent = info.enemy.name;
+  if (els.enemyImg) {
+    if (els.enemyImg.dataset.src !== info.enemy.img) {
+      els.enemyImg.src = info.enemy.img;
+      els.enemyImg.dataset.src = info.enemy.img;
+    }
+    els.enemyImg.alt = info.enemy.name;
+  }
+  if (els.enemyBody) {
+    els.enemyBody.classList.remove('is-hit', 'is-crit', 'is-powered', 'is-down');
+    void els.enemyBody.offsetWidth;
+    els.enemyBody.classList.add('is-enter');
+    clearTimeout(enemyEnterTimer);
+    enemyEnterTimer = setTimeout(() => { if (els.enemyBody) els.enemyBody.classList.remove('is-enter'); }, 420);
+  }
   if (els.stageBar) {
+    els.stageBar.classList.toggle('is-boss', !!info.boss);
     els.stageBar.classList.remove('is-enter');
     void els.stageBar.offsetWidth;
     els.stageBar.classList.add('is-enter');
@@ -600,13 +639,15 @@ function startStage(n) {
   updateSkillDom();
   updateBuffDom();
   renderCats();
-  if (info.boss) { sfx('boss'); showBanner('BOSS 주문 등장!', 'danger', 1100); }
+  if (info.boss) { sfx('boss'); showBanner(`BOSS ${info.enemy.name} 등장!`, 'danger', 1300); }
+  else { sfx('pop'); showBanner(`${info.enemy.name} 등장!`, 'cream', 900); }
 }
 
 function updateHpDom(force = false) {
   if (!battle || !battle.info) return;
   const pct = battle.hpMax ? clamp((battle.hp / battle.hpMax) * 100, 0, 100) : 0;
   if (els.hpFill) els.hpFill.style.width = pct.toFixed(1) + '%';
+  if (els.enemyHpFill) els.enemyHpFill.style.width = pct.toFixed(1) + '%';
   if (els.hpText) els.hpText.textContent = `${fmt(Math.ceil(battle.hp))} / ${fmt(battle.hpMax)}`;
   if (battle.boss) {
     const now = performance.now();
@@ -641,16 +682,19 @@ function doHit(opts = {}) {
   }
   battle.hp = Math.max(0, battle.hp - dmg);
 
-  // 좌표: 탭 지점이 있으면 그곳, 아니면 가마솥 위 부근
-  let x = opts.x, y = opts.y;
-  if (x == null || y == null) {
-    x = sceneW * (0.5 + (Math.random() - 0.5) * 0.34);
-    y = sceneH * (battle.boss ? 0.44 : 0.50);
+  // 좌표: 항상 몬스터/보스 몸통 위로 (탭 지점과 무관하게 일관된 타격감)
+  const pt = enemyHitPoint(1);
+  const fpt = enemyFloatPoint();
+  addFloat(dmg, crit, fpt.x, fpt.y);
+  spawnHitParticles(pt.x, pt.y, crit, fever, gold);
+  spawnImpactRing(pt.x, pt.y, crit, fever || gold);
+  reactEnemy(crit, fever || gold);
+  const catEl = nextCatEl();
+  if (catEl) {
+    const from = catCastPoint(catEl);
+    spawnBolt(from.x, from.y, pt.x, pt.y, crit, fever || gold);
+    lungeCat(catEl);
   }
-  addFloat(dmg, crit, x, y);
-  spawnHitParticles(x, y, crit, fever, gold);
-  wobbleCauldron();
-  if (crit) cheerCat();
   sfx(crit ? 'crit' : 'hit');
   if (crit) vibrate(6);
   updateHpDom();
@@ -661,11 +705,11 @@ function doHit(opts = {}) {
 function startFever() {
   ui.fever = 100;
   ui.buffs.feverUntil = performance.now() + FEVER_MS;
-  showBanner('FEVER! 요리 폭주!', 'fever', 1300);
+  showBanner('FEVER! 냥이 폭주!', 'fever', 1300);
   sfx('fever');
   vibrate([16, 30, 16]);
   if (els.fever) els.fever.classList.add('is-active');
-  burstAtCenter({ count: 26, colors: ['#FFE066', '#FFB347', '#FFF3B0', '#FF8A5C'], speed: 220, size: 4.5, life: 1.0, star: true });
+  burstAtEnemy({ count: 26, colors: ['#FFE066', '#FFB347', '#FFF3B0', '#FF8A5C'], speed: 220, size: 4.5, life: 1.0, star: true });
 }
 
 function onStageClear() {
@@ -683,8 +727,13 @@ function onStageClear() {
   state.stage = n + 1;
   sfx(info.boss ? 'bossWin' : 'clear');
   vibrate(info.boss ? [22, 40, 22] : 14);
-  burstAtCenter({ count: info.boss ? 42 : 18, colors: info.boss ? ['#FFE066', '#FFD15C', '#FFF3B0', '#FFB347', '#FF9BB5'] : ['#FFE9A8', '#FFF6D8', '#FFD15C'], speed: info.boss ? 260 : 180, size: 4.5, life: 1.0, star: true });
-  showBanner(info.boss ? `BOSS 클리어! 별 +${stars}` : `주문 완료! 별 +${stars}`, info.boss ? 'gold' : 'cream', 1200);
+  if (els.enemyBody) {
+    els.enemyBody.classList.add('is-down');
+    clearTimeout(enemyDownTimer);
+    enemyDownTimer = setTimeout(() => { if (els.enemyBody) els.enemyBody.classList.remove('is-down'); }, 1000);
+  }
+  burstAtEnemy({ count: info.boss ? 42 : 18, colors: info.boss ? ['#FFE066', '#FFD15C', '#FFF3B0', '#FFB347', '#FF9BB5'] : ['#FFE9A8', '#FFF6D8', '#FFD15C'], speed: info.boss ? 260 : 180, size: 4.5, life: 1.0, star: true });
+  showBanner(info.boss ? `BOSS 클리어! 별 +${stars}` : `전투 승리! 별 +${stars}`, info.boss ? 'gold' : 'cream', 1200);
   toast(`젤리 +${fmt(jelly)} · 별 +${stars}`);
   battle.pendingAt = performance.now() + 1150;
   battle.pendingKind = 'advance';
@@ -696,7 +745,7 @@ function onStageClear() {
 function onBossFail() {
   if (!battle.inBattle) return;
   battle.inBattle = false;
-  showBanner('시간 초과! 주문을 다시 받을게요', 'danger', 1300);
+  showBanner('시간 초과! 다시 도전할게요', 'danger', 1300);
   sfx('fail');
   vibrate([30, 60, 30]);
   battle.pendingAt = performance.now() + 1400;
@@ -714,21 +763,21 @@ function useSkill(i) {
     sfx('stir');
     vibrate(18);
     showBanner('불꽃 저어주기!', 'fire', 1000);
-    burstAtCenter({ count: 20, colors: ['#FF8A4C', '#FFB347', '#FFE066', '#FF5E3A'], speed: 200, size: 4.5, life: 0.8 });
+    burstAtEnemy({ count: 20, colors: ['#FF8A4C', '#FFB347', '#FFE066', '#FF5E3A'], speed: 200, size: 4.5, life: 0.8 });
     for (let k = 0; k < 6; k++) setTimeout(() => doHit({ mult: 1.25 }), k * 70);
   } else if (i === 1) {
     ui.buffs.goldUntil = now + GOLD_MS;
     sfx('gold');
     vibrate(12);
     showBanner('황금 양념 — 100% 크리 + 젤리 2배!', 'gold', 1200);
-    burstAtCenter({ count: 22, colors: ['#FFE066', '#FFD15C', '#FFF3B0'], speed: 200, size: 4.5, life: 0.9, star: true });
+    burstAtEnemy({ count: 22, colors: ['#FFE066', '#FFD15C', '#FFF3B0'], speed: 200, size: 4.5, life: 0.9, star: true });
   } else {
     ui.buffs.rallyUntil = now + RALLY_MS;
     sfx('rally');
     vibrate([10, 30, 10]);
     showBanner('냥이 총출동 — 3배 속도!', 'rally', 1200);
     renderCats();
-    burstAtCenter({ count: 18, colors: ['#CDB8FF', '#FFD6EE', '#B8E4FF'], speed: 190, size: 4.5, life: 0.9 });
+    burstAtEnemy({ count: 18, colors: ['#CDB8FF', '#FFD6EE', '#B8E4FF'], speed: 190, size: 4.5, life: 0.9 });
   }
   updateSkillDom();
   updateBuffDom();
@@ -743,13 +792,17 @@ function addFloat(dmg, crit, x, y) {
   const el = document.createElement('div');
   el.className = 'adv-float ' + (crit ? 'is-crit' : 'is-hit') + (battle && battle.boss ? ' is-boss' : '');
   el.textContent = crit ? `CRIT +${fmt(dmg)}!` : `+${fmt(dmg)}`;
-  el.style.left = Math.round(x) + 'px';
-  el.style.top = Math.round(y) + 'px';
   layer.appendChild(el);
+  // 같은 순간에 여러 숫자가 뜨여도 서로 겹치거나 화면 밖으로 잘리지 않게: 3개 레인으로 엇갈려 배치하고 장면 안으로 클램프
+  const w = el.offsetWidth || 80, h = el.offsetHeight || 30;
+  const cx = clamp(x, w / 2 + 4, Math.max(w / 2 + 4, sceneW - w / 2 - 4));
+  const cy = clamp(y, h / 2 + 6, Math.max(h / 2 + 6, sceneH - h));
+  el.style.left = Math.round(cx) + 'px';
+  el.style.top = Math.round(cy) + 'px';
   const remove = () => { if (el.parentNode) el.remove(); };
   el.addEventListener('animationend', remove, { once: true });
   setTimeout(remove, 1400);
-  while (layer.children.length > 26) layer.firstChild.remove();
+  while (layer.children.length > 12) layer.firstChild.remove();
 }
 
 function resizeCanvas() {
@@ -791,6 +844,106 @@ function spawnHitParticles(x, y, crit, fever, gold) {
     spawnParticles(x, y, { count: 5, colors: ['#FFF6E0', '#FFE0A8', '#FFC27A', '#FFE9C8'], speed: 110, size: 3.2, life: 0.55 });
   }
 }
+function enemyHitPoint(spread = 1) {
+  const scene = els.scene, body = els.enemyBody;
+  if (scene && body) {
+    const sr = scene.getBoundingClientRect();
+    const er = body.getBoundingClientRect();
+    if (er.width > 0 && er.height > 0) {
+      return {
+        x: (er.left - sr.left) + er.width * (0.5 + (Math.random() - 0.5) * 0.36 * spread),
+        y: (er.top - sr.top) + er.height * (0.46 + (Math.random() - 0.5) * 0.24 * spread)
+      };
+    }
+  }
+  return { x: sceneW * 0.74, y: sceneH * 0.52 };
+}
+function enemyFloatPoint() {
+  const lane = (ui.floatLane = ((ui.floatLane || 0) + 1) % 3);
+  const scene = els.scene, body = els.enemyBody;
+  if (scene && body) {
+    const sr = scene.getBoundingClientRect(), er = body.getBoundingClientRect();
+    if (er.width > 0 && er.height > 0) {
+      const jx = (Math.random() - 0.5) * er.width * 0.14;
+      const jy = (Math.random() - 0.5) * er.height * 0.08;
+      return {
+        x: (er.left - sr.left) + er.width * (0.34 + lane * 0.16) + jx,
+        y: (er.top - sr.top) + er.height * (0.30 + lane * 0.16) + jy
+      };
+    }
+  }
+  return { x: sceneW * (0.66 + lane * 0.08), y: sceneH * 0.46 };
+}
+function enemyCenterPoint() {
+  const scene = els.scene, body = els.enemyBody;
+  if (scene && body) {
+    const sr = scene.getBoundingClientRect(), er = body.getBoundingClientRect();
+    if (er.width > 0) return { x: (er.left - sr.left) + er.width * 0.5, y: (er.top - sr.top) + er.height * 0.46 };
+  }
+  return { x: sceneW * 0.74, y: sceneH * 0.52 };
+}
+function burstAtEnemy(opts) {
+  const p = enemyCenterPoint();
+  spawnParticles(p.x, p.y, opts);
+}
+function activePartyCats() {
+  const arr = [els.catMain, els.catHelper];
+  if (els.catExtra1 && !els.catExtra1.hidden) arr.push(els.catExtra1);
+  if (els.catExtra2 && !els.catExtra2.hidden) arr.push(els.catExtra2);
+  return arr.filter(Boolean);
+}
+function nextCatEl() {
+  const party = activePartyCats();
+  if (!party.length) return null;
+  const el = party[(ui.atkCursor || 0) % party.length];
+  ui.atkCursor = ((ui.atkCursor || 0) + 1) % 4;
+  return el;
+}
+function catCastPoint(catEl) {
+  const scene = els.scene;
+  if (!scene || !catEl) return { x: sceneW * 0.18, y: sceneH * 0.55 };
+  const sr = scene.getBoundingClientRect(), cr = catEl.getBoundingClientRect();
+  return { x: (cr.left - sr.left) + cr.width * 0.74, y: (cr.top - sr.top) + cr.height * 0.46 };
+}
+function lungeCat(el) {
+  if (!el) return;
+  el.classList.remove('is-lunge');
+  void el.offsetWidth;
+  el.classList.add('is-lunge');
+  clearTimeout(el._lungeT);
+  el._lungeT = setTimeout(() => { if (el) el.classList.remove('is-lunge'); }, 300);
+}
+function reactEnemy(crit, powered) {
+  const b = els.enemyBody;
+  if (!b) return;
+  b.classList.remove('is-hit', 'is-crit', 'is-powered');
+  void b.offsetWidth;
+  b.classList.add(crit ? 'is-crit' : 'is-hit');
+  if (powered) b.classList.add('is-powered');
+  clearTimeout(enemyReactTimer);
+  enemyReactTimer = setTimeout(() => { if (b) b.classList.remove('is-hit', 'is-crit', 'is-powered'); }, 320);
+}
+function spawnBolt(x1, y1, x2, y2, crit, powered) {
+  if (bolts.length > 40) bolts.shift();
+  bolts.push({
+    x1, y1, x2, y2, t: 0, dur: crit ? 0.22 : 0.18,
+    crit: !!crit, powered: !!powered,
+    colors: crit
+      ? ['#FFF8D8', '#FFE066', '#FFC23C']
+      : powered
+        ? ['#FFF3C4', '#FFC24E', '#FF8A4C']
+        : ['#FFFDF2', '#FFE7A8', '#BFE4FF']
+  });
+}
+function spawnImpactRing(x, y, crit, powered) {
+  if (rings.length > 24) rings.shift();
+  rings.push({
+    x, y, life: crit ? 0.32 : 0.24, max: crit ? 0.32 : 0.24,
+    r0: crit ? 10 : 7, r1: crit ? 44 : 28,
+    color: crit ? '#FFE066' : (powered ? '#FFF3B0' : '#FFF8E8'),
+    width: crit ? 4 : 2.6
+  });
+}
 function burstAtCenter(opts) {
   spawnParticles(sceneW * 0.5, sceneH * 0.55, opts);
 }
@@ -816,13 +969,73 @@ function drawParticles(dt) {
   if (!cv) return;
   const ctx = cv.getContext('2d');
   if (!ctx) return;
-  if (!particles.length) {
+  if (!particles.length && !bolts.length && !rings.length) {
     if (cv._dirty) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height); cv._dirty = false; }
     return;
   }
   cv._dirty = true;
   ctx.setTransform(cv._dpr, 0, 0, cv._dpr, 0, 0);
   ctx.clearRect(0, 0, cv._w, cv._h);
+
+  // 1) 타격 임팩트 링
+  for (let i = rings.length - 1; i >= 0; i--) {
+    const r = rings[i];
+    r.life -= dt;
+    if (r.life <= 0) { rings.splice(i, 1); continue; }
+    const k = 1 - r.life / r.max;
+    const rad = r.r0 + (r.r1 - r.r0) * (1 - Math.pow(1 - k, 2));
+    ctx.globalAlpha = clamp(r.life / r.max, 0, 1) * 0.9;
+    ctx.strokeStyle = r.color;
+    ctx.lineWidth = Math.max(1, r.width * (1 - k * 0.6));
+    ctx.beginPath();
+    ctx.ellipse(r.x, r.y, rad, rad * 0.86, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
+  // 2) 고양이 → 몬스터 마법 탄환
+  for (let i = bolts.length - 1; i >= 0; i--) {
+    const b = bolts[i];
+    b.t += dt;
+    const p = clamp(b.t / b.dur, 0, 1);
+    const e = p * p * (3 - 2 * p);
+    if (p >= 1) { bolts.splice(i, 1); continue; }
+    const hx = b.x1 + (b.x2 - b.x1) * e, hy = b.y1 + (b.y2 - b.y1) * e;
+    const ang = Math.atan2(b.y2 - b.y1, b.x2 - b.x1);
+    const len = b.crit ? 54 : 34;
+    const tx = hx - Math.cos(ang) * len, ty = hy - Math.sin(ang) * len;
+    const grad = ctx.createLinearGradient(tx, ty, hx, hy);
+    grad.addColorStop(0, 'rgba(255,255,255,0)');
+    grad.addColorStop(0.5, b.colors[1]);
+    grad.addColorStop(1, b.colors[0]);
+    // 바깥 광채(넓고 흐린 선) → 가운데 밝은 선 → 머리 알갱이
+    ctx.lineCap = 'round';
+    ctx.globalAlpha = 0.42;
+    ctx.strokeStyle = b.colors[2];
+    ctx.lineWidth = b.crit ? 13 : 10;
+    ctx.beginPath();
+    ctx.moveTo(tx, ty);
+    ctx.lineTo(hx, hy);
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+    ctx.strokeStyle = grad;
+    ctx.lineWidth = b.crit ? 6.5 : 5;
+    ctx.beginPath();
+    ctx.moveTo(tx, ty);
+    ctx.lineTo(hx, hy);
+    ctx.stroke();
+    ctx.globalAlpha = 0.8;
+    ctx.fillStyle = b.colors[2];
+    ctx.beginPath();
+    ctx.arc(hx, hy, b.crit ? 10 : 8, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = b.colors[0];
+    ctx.beginPath();
+    ctx.arc(hx, hy, b.crit ? 6 : 4.6, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // 3) 반짝 파티클
   for (let i = particles.length - 1; i >= 0; i--) {
     const p = particles[i];
     p.life -= dt;
@@ -851,23 +1064,6 @@ function drawParticles(dt) {
   ctx.globalAlpha = 1;
 }
 
-function wobbleCauldron() {
-  const c = els.cauldronWrap;
-  if (!c) return;
-  c.classList.remove('is-hit');
-  void c.offsetWidth;
-  c.classList.add('is-hit');
-}
-let cheerTimer = 0;
-function cheerCat() {
-  const c = els.catMain;
-  if (!c) return;
-  c.classList.remove('is-cheer');
-  void c.offsetWidth;
-  c.classList.add('is-cheer');
-  clearTimeout(cheerTimer);
-  cheerTimer = setTimeout(() => { if (c) c.classList.remove('is-cheer'); }, 320);
-}
 function showBanner(text, kind = 'cream', ms = 1200) {
   if (!els.banner) return;
   els.banner.textContent = text;
@@ -1030,7 +1226,7 @@ function buildRoot() {
               <span class="adv-zone-name" id="advZoneName">반짝 실험실</span>
               <span class="adv-preview-tag">PREVIEW</span>
               <span class="adv-boss-chip" id="advBossChip" hidden>BOSS</span>
-              <span class="adv-order-name" id="advOrderName">새싹 허브 수프</span>
+              <span class="adv-order-name" id="advEnemyTitle">딸기 젤리 슬라임</span>
             </div>
             <div class="adv-hpbar"><div class="adv-hpfill" id="advHpFill"></div><span class="adv-hptext" id="advHpText">0 / 0</span></div>
           </div>
@@ -1040,20 +1236,34 @@ function buildRoot() {
           </div>
         </div>
 
-        <div class="adv-scene" id="advScene" role="button" aria-label="가마솥을 탭해서 요리하기">
+        <div class="adv-scene" id="advScene" role="button" aria-label="몬스터를 탭해서 공격하기">
           <div class="adv-order-card" id="advOrderCard">
             <img class="adv-order-img" id="advOrderImg" alt="" draggable="false" decoding="async" />
             <div class="adv-order-meta"><span class="adv-order-kicker">주문</span><strong id="advOrderCardName">메뉴</strong></div>
           </div>
-          <div class="adv-cat adv-cat-extra adv-cat-extra1" id="advCatExtra1" hidden><div class="adv-cat-frame"></div></div>
-          <div class="adv-cat adv-cat-extra adv-cat-extra2" id="advCatExtra2" hidden><div class="adv-cat-frame"></div></div>
-          <div class="adv-cat adv-cat-main" id="advCatMain"><div class="adv-cat-frame" id="advCatMainFrame"></div></div>
-          <div class="adv-cat adv-cat-helper" id="advCatHelper"><div class="adv-cat-frame" id="advCatHelperFrame"></div></div>
-          <div class="adv-cauldron-wrap" id="advCauldronWrap">
-            <div class="adv-steam" aria-hidden="true"><i></i><i></i><i></i></div>
-            <img class="adv-cauldron-img" id="advCauldronImg" src="./assets/world/spot-cauldron.webp" alt="마법의 가마솥" draggable="false" decoding="async" />
+
+          <!-- 좌측: 우리 편 고양이 파티 (모찌·보리 + 냥이 총출동 시 구름·복숭아) — 모두 잔디 바닥에 발을 붙인다 -->
+          <div class="adv-party" id="advParty" aria-hidden="true">
+            <div class="adv-cat adv-cat-extra adv-cat-extra1" id="advCatExtra1" hidden><div class="adv-cat-bob"><div class="adv-cat-frame"></div></div></div>
+            <div class="adv-cat adv-cat-extra adv-cat-extra2" id="advCatExtra2" hidden><div class="adv-cat-bob"><div class="adv-cat-frame"></div></div></div>
+            <div class="adv-cat adv-cat-helper" id="advCatHelper"><div class="adv-cat-bob"><div class="adv-cat-frame" id="advCatHelperFrame"></div></div></div>
+            <div class="adv-cat adv-cat-main" id="advCatMain"><div class="adv-cat-bob"><div class="adv-cat-frame" id="advCatMainFrame"></div></div></div>
           </div>
-          <div class="adv-tap-hint" id="advTapHint">탭해서 조리!</div>
+
+          <!-- 우측: 몬스터(1~4번째) / 거대 BOSS(5번째) — 머리 위 이름·왕관·HP 바 -->
+          <div class="adv-enemy" id="advEnemy">
+            <div class="adv-boss-aura" aria-hidden="true"></div>
+            <div class="adv-enemy-hud" id="advEnemyHud">
+              <div class="adv-enemy-name-row"><span class="adv-enemy-crown" id="advEnemyCrown" hidden>${nicon('crown')}</span><span class="adv-enemy-name" id="advEnemyName">딸기 젤리 슬라임</span></div>
+              <div class="adv-enemy-hp"><div class="adv-enemy-hp-fill" id="advEnemyHpFill"></div></div>
+            </div>
+            <div class="adv-enemy-shadow" aria-hidden="true"></div>
+            <div class="adv-enemy-body" id="advEnemyBody">
+              <img class="adv-enemy-img" id="advEnemyImg" alt="" draggable="false" decoding="async" />
+            </div>
+          </div>
+
+          <div class="adv-tap-hint" id="advTapHint">탭해서 공격!</div>
           <canvas class="adv-fx-canvas" id="advFxCanvas" aria-hidden="true"></canvas>
           <div class="adv-float-layer" id="advFloatLayer" aria-hidden="true"></div>
           <div class="adv-buffrow" id="advBuffRow" aria-live="off">
@@ -1074,8 +1284,8 @@ function buildRoot() {
               </button>`).join('')}
           </div>
           <div class="adv-fever-wrap">
-            <button type="button" class="adv-auto-btn is-on" id="advAutoBtn" data-adv="auto" aria-label="자동 조리 켜기/끄기"><span class="adv-auto-dot"></span>AUTO <b id="advAutoTxt">ON</b></button>
-            <div class="adv-fever" id="advFever" title="크리티컬·조리로 게이지를 채우면 FEVER!">
+            <button type="button" class="adv-auto-btn is-on" id="advAutoBtn" data-adv="auto" aria-label="자동 공격 켜기/끄기"><span class="adv-auto-dot"></span>AUTO <b id="advAutoTxt">ON</b></button>
+            <div class="adv-fever" id="advFever" title="크리티컬·공격으로 게이지를 채우면 FEVER!">
               <span class="adv-fever-lbl">FEVER</span>
               <div class="adv-fever-track"><div class="adv-fever-fill" id="advFeverFill"></div></div>
             </div>
@@ -1105,13 +1315,15 @@ function cacheEls() {
   els = {
     cpBadge: g('advCpBadge'), cpVal: g('advCpVal'), jellyVal: g('advJellyVal'), starVal: g('advStarVal'),
     soundBtn: g('advSoundBtn'), stageBar: g('advStageBar'), stageLabel: g('advStageLabel'), zoneName: g('advZoneName'),
-    bossChip: g('advBossChip'), orderName: g('advOrderName'), hpFill: g('advHpFill'), hpText: g('advHpText'),
+    bossChip: g('advBossChip'), enemyTitle: g('advEnemyTitle'), hpFill: g('advHpFill'), hpText: g('advHpText'),
     bossTimer: g('advBossTimer'), bossTimerVal: g('advBossTimerVal'), bossTimerFill: g('advBossTimerFill'),
     orderCard: g('advOrderCard'), orderImg: g('advOrderImg'), orderCardName: g('advOrderCardName'),
     scene: g('advScene'), bgImg: g('advBgImg'),
     catMain: g('advCatMain'), catHelper: g('advCatHelper'), catMainFrame: g('advCatMainFrame'), catHelperFrame: g('advCatHelperFrame'),
     catExtra1: g('advCatExtra1'), catExtra2: g('advCatExtra2'),
-    cauldronWrap: g('advCauldronWrap'), cauldronImg: g('advCauldronImg'), tapHint: g('advTapHint'),
+    enemy: g('advEnemy'), enemyHud: g('advEnemyHud'), enemyName: g('advEnemyName'), enemyCrown: g('advEnemyCrown'),
+    enemyBody: g('advEnemyBody'), enemyImg: g('advEnemyImg'), enemyHpFill: g('advEnemyHpFill'),
+    tapHint: g('advTapHint'),
     fxCanvas: g('advFxCanvas'), floatLayer: g('advFloatLayer'),
     buffGold: g('advBuffGold'), buffRally: g('advBuffRally'), buffFever: g('advBuffFever'),
     banner: g('advBanner'), autoBtn: g('advAutoBtn'), autoTxt: g('advAutoTxt'), fever: g('advFever'), feverFill: g('advFeverFill'),
@@ -1172,7 +1384,7 @@ function updateSoundDom() {
 function toggleAuto() {
   state.auto = !state.auto;
   updateAutoDom();
-  toast(state.auto ? 'AUTO 조리 ON' : 'AUTO 조리 OFF — 직접 탭해서 조리!');
+  toast(state.auto ? 'AUTO 공격 ON' : 'AUTO 공격 OFF — 직접 탭해서 공격!');
   save();
 }
 function updateAutoDom() {
@@ -1237,7 +1449,7 @@ function statsPaneHtml() {
       </div>
     </div>
     <div class="adv-stat-list">${rows}</div>
-    <p class="adv-hint-line">현재 요리력 <b>${fmt(cpNow())}</b> · 크리 ${(critRate() * 100).toFixed(1)}% ×${critMult().toFixed(2)} · 초당 ${attackSpeed().toFixed(2)}회 조리</p>`;
+    <p class="adv-hint-line">현재 요리력 <b>${fmt(cpNow())}</b> · 크리 ${(critRate() * 100).toFixed(1)}% ×${critMult().toFixed(2)} · 초당 ${attackSpeed().toFixed(2)}회 공격</p>`;
 }
 
 function gearPaneHtml() {
@@ -1531,6 +1743,8 @@ function preloadArt() {
     for (const z of ZONES) { urls.add(z.bgDay); urls.add(z.bgNight); }
     for (const d of DISHES) urls.add(d.img);
     for (const d of BOSS_DISHES) urls.add(d.img);
+    for (const m of MOB_SPRITES) urls.add(m.img);
+    for (const b of BOSS_SPRITES) urls.add(b.img);
     for (const u of urls) { const im = new Image(); im.decoding = 'async'; im.src = u; }
   } catch { /* 프리로드는 힌트일 뿐 */ }
 }
@@ -1549,6 +1763,8 @@ export function openAdventure() {
   clearGachaTimers();
   ui.lastCpShown = -1; ui.lastJellyShown = -1; ui.lastStarShown = -1;
   particles.length = 0;
+  bolts.length = 0;
+  rings.length = 0;
   if (els.floatLayer) els.floatLayer.innerHTML = '';
   root.hidden = false;
   document.body.classList.add('adventure-open');
@@ -1627,6 +1843,10 @@ function init() {
       stage: battle ? battle.stage : state?.stage, hp: battle ? battle.hp : 0, hpMax: battle ? battle.hpMax : 0,
       boss: battle ? !!battle.boss : false, bossTimeLeft: battle ? battle.timeLeft : 0,
       inBattle: battle ? !!battle.inBattle : false,
+      enemy: battle && battle.info ? battle.info.enemy.id : '', enemyName: battle && battle.info ? battle.info.enemy.name : '',
+      enemyImg: battle && battle.info ? battle.info.enemy.img : '',
+      enemyHitPoint: enemyCenterPoint(),
+      bolts: bolts.length, rings: rings.length, particles: particles.length,
       poolSize: POOL.length, thresholds: TIERS.map((t) => t.label),
       inventoryCount: state ? Object.keys(state.inventory).length : 0,
       gachaBusy: ui.gacha.busy, gachaRevealed: ui.gacha.revealedCount

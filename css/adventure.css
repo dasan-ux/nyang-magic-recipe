@@ -220,7 +220,9 @@
   letter-spacing: 0.5px;
   animation: advBossPulse 1s ease-in-out infinite;
 }
-.adv-order-name { font-weight: 700; color: #8B5E3C; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.adv-order-name { font-weight: 800; color: #6B3A1E; white-space: nowrap; overflow: visible; min-width: 0; flex: 0 1 auto; }
+.adv-stagebar.is-boss .adv-preview-tag { display: none; }
+.adv-stagebar.is-boss .adv-order-name { color: #A82A22; }
 .adv-hpbar {
   position: relative;
   height: 14px;
@@ -318,26 +320,32 @@
 
 .adv-tap-hint {
   position: absolute;
-  top: 8px;
-  right: 9px;
+  left: 50%;
+  bottom: 2.2%;
   z-index: 8;
   font-size: 10px;
   font-weight: 800;
   color: #7A4510;
-  background: rgba(255, 246, 225, 0.95);
+  background: rgba(255, 246, 225, 0.94);
   border: 1.5px solid #C99A5E;
   border-radius: 999px;
-  padding: 4px 9px;
+  padding: 3px 9px 4px;
   box-shadow: 0 2px 0 rgba(107, 64, 18, 0.2);
-  animation: advHintPulse 1.6s ease-in-out infinite;
+  animation: advHintPulseX 1.6s ease-in-out infinite;
   pointer-events: none;
   white-space: nowrap;
+  transform: translateX(-50%);
 }
 .adv-scene.is-boss .adv-tap-hint { color: #A82A22; border-color: #E08A7A; background: rgba(255, 236, 228, 0.96); }
 
-/* 수채화 고양이 (실제 스프라이트 + 실제 의상 PNG 오버레이) */
-.adv-cat { position: absolute; pointer-events: none; filter: drop-shadow(0 4px 5px rgba(60, 40, 20, 0.25)); }
-.adv-cat-frame { position: relative; width: 100%; aspect-ratio: 1 / 1; }
+/* ── 좌측: 우리 편 고양이 파티 (모찌·보리 + 냥이 총출동 시 구름·복숭아) ──
+   모두 잔디 바닥(--ground)에 발을 붙인다. 프레임은 정사각형이고 고양이 스프라이트의
+   발끝이 아래에서 5% 지점이므로 frame에 translateY(5%)를 줘서 정확히 지면에 닿게 한다. */
+.adv-scene { --ground: 13%; --lunge: clamp(16px, 5.6vw, 28px); }
+.adv-party { position: absolute; inset: 0; z-index: 4; pointer-events: none; }
+.adv-cat { position: absolute; pointer-events: none; will-change: transform; }
+.adv-cat-bob { width: 100%; animation: advCatBob 3.2s ease-in-out infinite; }
+.adv-cat-frame { position: relative; width: 100%; aspect-ratio: 1 / 1; transform: translateY(5%); filter: drop-shadow(0 4px 5px rgba(60, 40, 20, 0.26)); }
 .adv-cat-sprite {
   position: relative;
   z-index: 2;
@@ -351,46 +359,129 @@
 }
 .adv-cat-frame .cat-costume-overlay { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 3; pointer-events: none; overflow: visible; }
 .adv-cat-frame .cat-costume-overlay.behind-cat { z-index: 1; }
-.adv-cat-main { left: 3%; bottom: 16%; width: 37%; max-width: 152px; z-index: 4; animation: advCatBob 2.8s ease-in-out infinite; }
-.adv-cat-main.is-cheer { animation: advCatCheer 0.3s ease-out; }
-.adv-cat-helper { right: 2%; bottom: 13%; width: 30%; max-width: 126px; z-index: 3; animation: advCatBob 3.4s ease-in-out infinite reverse; }
-.adv-cat-extra { width: 24%; max-width: 100px; bottom: 40%; z-index: 2; opacity: 0.96; animation: advCatBob 3s ease-in-out infinite; }
-.adv-cat-extra1 { left: -2%; }
-.adv-cat-extra2 { right: -2%; animation-direction: reverse; }
+.adv-cat-main { left: 0.5%; bottom: var(--ground); width: 30%; max-width: 134px; z-index: 6; }
+.adv-cat-helper { left: 17%; bottom: var(--ground); width: 25.5%; max-width: 116px; z-index: 5; }
+.adv-cat-helper .adv-cat-bob { animation-duration: 3.8s; animation-direction: reverse; }
+/* 냥이 총출동 시 추가 고양이 2마리: 앞줄 뒤쪽 잔디(뒷줄)에 나란히 서서 앞줄 고양이와 나란히 보인다 */
+.adv-cat-extra { width: 23%; max-width: 100px; bottom: calc(var(--ground) + 13.5%); z-index: 3; }
+.adv-cat-extra1 { left: 5.5%; }
+.adv-cat-extra1 .adv-cat-bob { animation-duration: 3.5s; }
+.adv-cat-extra2 { left: 31.5%; }
+.adv-cat-extra2 .adv-cat-bob { animation-direction: reverse; }
 
-/* 마법의 가마솥 (실제 수채화 spot-cauldron.webp) */
-.adv-cauldron-wrap {
+/* 공격 시 앞으로 돌진 (바깥 .adv-cat이 이동, 안쪽 .adv-cat-bob이 숨쉬기) */
+.adv-cat.is-lunge { animation: advCatLunge 0.26s cubic-bezier(0.3, 0.9, 0.4, 1); }
+.adv-cat-helper.is-lunge, .adv-cat-extra.is-lunge { animation-name: advCatLungeSmall; }
+
+/* ── 우측: 몬스터(1~4) / 거대 BOSS(5번째) — 신규 수채화 스프라이트 ── */
+.adv-enemy {
   position: absolute;
-  left: 50%;
-  bottom: 0;
-  width: 60%;
-  max-width: 266px;
-  margin-left: -30%;
-  z-index: 5;
+  right: 1.5%;
+  bottom: var(--ground);
+  width: 46%;
+  max-width: 190px;
+  height: 62%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   pointer-events: none;
-  transform-origin: 50% 88%;
+  z-index: 6;
 }
-.adv-cauldron-wrap.is-hit { animation: advCauldronHit 0.22s ease; }
-.adv-cauldron-img {
-  width: 100%;
-  height: auto;
-  display: block;
-  filter: drop-shadow(0 8px 10px rgba(50, 30, 10, 0.35));
-  animation: advCauldronFloat 3.2s ease-in-out infinite;
-}
-.adv-steam { position: absolute; left: 50%; top: 8%; width: 46px; height: 46px; transform: translateX(-50%); pointer-events: none; z-index: 2; }
-.adv-steam i {
+.adv-enemy.is-boss { right: 0.5%; width: 54%; max-width: 232px; height: 74%; }
+.adv-boss-aura {
   position: absolute;
-  bottom: 0;
-  width: 13px;
-  height: 13px;
+  z-index: 0;
+  left: 50%;
+  bottom: 4%;
+  width: 148%;
+  height: 96%;
+  transform: translateX(-50%);
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(255, 255, 255, 0.95), rgba(255, 255, 255, 0) 70%);
-  animation: advSteam 2.8s ease-out infinite;
+  background: radial-gradient(ellipse at 50% 56%, rgba(255, 205, 96, 0.6) 0%, rgba(236, 92, 62, 0.36) 40%, rgba(196, 40, 40, 0) 70%);
+  opacity: 0;
+  transition: opacity 0.35s ease;
+  animation: advBossAuraPulse 2.2s ease-in-out infinite;
+  pointer-events: none;
 }
-.adv-steam i:nth-child(1) { left: 4px; animation-delay: 0s; }
-.adv-steam i:nth-child(2) { left: 16px; animation-delay: 0.9s; }
-.adv-steam i:nth-child(3) { left: 28px; animation-delay: 1.7s; }
+.adv-enemy.is-boss .adv-boss-aura { opacity: 1; }
+.adv-enemy-hud {
+  position: relative;
+  z-index: 3;
+  flex: none;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  margin-bottom: 2px;
+}
+.adv-enemy-name-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  max-width: 104%;
+  padding: 1px 8px 2px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(122, 84, 52, 0.55);
+  background: rgba(255, 250, 240, 0.94);
+  box-shadow: 0 2px 0 rgba(107, 64, 18, 0.18), 0 3px 8px rgba(60, 40, 20, 0.12);
+}
+.adv-enemy-name { font-size: 10.5px; font-weight: 800; color: #4A2E18; line-height: 1.25; white-space: nowrap; letter-spacing: -0.1px; }
+.adv-enemy-crown { display: inline-flex; width: 12px; height: 12px; align-items: center; justify-content: center; flex: none; color: #D98A0A; }
+.adv-enemy-crown .nyang-ico { width: 12px; height: 12px; }
+.adv-enemy.is-boss .adv-enemy-name-row {
+  background: linear-gradient(180deg, #FFF4D2, #FFDDA0);
+  border-color: #C4892A;
+  box-shadow: 0 0 0 2px rgba(233, 88, 78, 0.24), 0 2px 0 rgba(107, 64, 18, 0.22), 0 4px 10px rgba(120, 40, 10, 0.2);
+}
+.adv-enemy.is-boss .adv-enemy-name { color: #7A2412; }
+.adv-enemy.is-boss .adv-enemy-crown { color: #C42F2A; }
+.adv-enemy-hp { width: 80%; height: 8px; border-radius: 999px; border: 1.5px solid #8A5B33; background: #E9D7BD; overflow: hidden; box-shadow: 0 1px 0 rgba(107, 64, 18, 0.22); }
+.adv-enemy-hp-fill { height: 100%; width: 100%; border-radius: 999px; background: linear-gradient(90deg, #F59A5B, #E9584E 55%, #D8384A); transition: width 0.12s linear; }
+.adv-enemy.is-boss .adv-enemy-hp { border-color: #9A3A2A; background: #F0D2C2; }
+.adv-enemy.is-boss .adv-enemy-hp-fill { background: linear-gradient(90deg, #FFD15C, #F0773A 50%, #D8384A); }
+.adv-enemy-shadow {
+  position: absolute;
+  z-index: 1;
+  left: 50%;
+  bottom: -1.5%;
+  width: 66%;
+  height: 10%;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: radial-gradient(ellipse, rgba(44, 26, 10, 0.34), rgba(44, 26, 10, 0) 70%);
+}
+.adv-enemy-body {
+  position: relative;
+  z-index: 2;
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  transform-origin: 55% 88%;
+  will-change: transform;
+}
+.adv-enemy-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: 50% 100%;
+  display: block;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+  filter: drop-shadow(0 5px 6px rgba(50, 30, 10, 0.3));
+}
+.adv-enemy-body.is-enter { animation: advEnemyEnter 0.42s cubic-bezier(0.25, 1.4, 0.5, 1); }
+.adv-enemy-body.is-hit { animation: advEnemyHit 0.24s ease-out; }
+.adv-enemy-body.is-crit { animation: advEnemyCrit 0.3s ease-out; }
+.adv-enemy-body.is-crit .adv-enemy-img { filter: brightness(1.1) saturate(1.08) drop-shadow(0 0 13px rgba(255, 220, 110, 0.98)) drop-shadow(0 5px 6px rgba(50, 30, 10, 0.3)); }
+.adv-enemy-body.is-hit .adv-enemy-img { filter: brightness(1.05) drop-shadow(0 0 7px rgba(255, 226, 150, 0.75)) drop-shadow(0 5px 6px rgba(50, 30, 10, 0.3)); }
+.adv-enemy-body.is-powered.is-crit .adv-enemy-img { filter: brightness(1.14) saturate(1.12) drop-shadow(0 0 16px rgba(255, 190, 80, 1)) drop-shadow(0 5px 6px rgba(50, 30, 10, 0.3)); }
+.adv-enemy-body.is-powered.is-hit .adv-enemy-img { filter: brightness(1.07) drop-shadow(0 0 10px rgba(255, 210, 110, 0.9)) drop-shadow(0 5px 6px rgba(50, 30, 10, 0.3)); }
+.adv-enemy-body.is-down { animation: advEnemyDown 0.85s ease-in forwards; }
 
 .adv-fx-canvas { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 7; pointer-events: none; }
 .adv-float-layer { position: absolute; inset: 0; z-index: 9; pointer-events: none; overflow: hidden; }
@@ -415,7 +506,7 @@
   text-shadow: 0 2px 0 #8A4B00, 0 0 12px rgba(255, 190, 60, 0.9);
   animation-duration: 1.05s;
 }
-.adv-float.is-boss.is-crit { font-size: 30px; }
+.adv-float.is-boss.is-crit { font-size: 27px; }
 
 .adv-buffrow { position: absolute; top: 62px; left: 9px; z-index: 8; display: flex; flex-direction: column; gap: 3px; pointer-events: none; }
 .adv-buff-chip {
@@ -1081,14 +1172,48 @@ body.adventure-open .adv-entry {
   40% { transform: scale(1.16) rotate(-2deg); }
   100% { transform: scale(1); }
 }
+@keyframes advCatLunge {
+  0% { transform: translate(0, 0) rotate(0) scale(1); }
+  38% { transform: translate(var(--lunge), -2%) rotate(2.5deg) scale(1.035); }
+  100% { transform: translate(0, 0) rotate(0) scale(1); }
+}
+@keyframes advCatLungeSmall {
+  0% { transform: translate(0, 0) rotate(0) scale(1); }
+  38% { transform: translate(calc(var(--lunge) * 0.85), -2%) rotate(2deg) scale(1.035); }
+  100% { transform: translate(0, 0) rotate(0) scale(1); }
+}
+@keyframes advEnemyEnter {
+  0% { opacity: 0; transform: translateX(34px) scale(0.86); }
+  100% { opacity: 1; transform: translateX(0) scale(1); }
+}
+@keyframes advEnemyHit {
+  0% { transform: translateX(0) rotate(0) scale(1); }
+  28% { transform: translateX(7px) translateY(-2px) rotate(2.4deg) scale(0.965, 1.03); }
+  62% { transform: translateX(3px) rotate(-1.2deg) scale(1.02, 0.985); }
+  100% { transform: translateX(0) rotate(0) scale(1); }
+}
+@keyframes advEnemyCrit {
+  0% { transform: translateX(0) rotate(0) scale(1); }
+  22% { transform: translateX(11px) translateY(-4px) rotate(4deg) scale(0.94, 1.05); }
+  55% { transform: translateX(5px) rotate(-2deg) scale(1.04, 0.97); }
+  100% { transform: translateX(0) rotate(0) scale(1); }
+}
+@keyframes advEnemyDown {
+  0% { opacity: 1; transform: scale(1) rotate(0); }
+  35% { transform: scale(1.08, 0.86) rotate(-3deg) translateY(6%); }
+  100% { opacity: 0; transform: scale(0.55, 0.3) rotate(8deg) translateY(18%); }
+}
+@keyframes advBossAuraPulse {
+  0%, 100% { transform: translateX(-50%) scale(1); opacity: 0.86; }
+  50% { transform: translateX(-50%) scale(1.07); opacity: 1; }
+}
+@keyframes advHintPulseX {
+  0%, 100% { transform: translateX(-50%) translateY(0); }
+  50% { transform: translateX(-50%) translateY(-2px); }
+}
 @keyframes advCatBob {
   0%, 100% { transform: translateY(0); }
   50% { transform: translateY(-5px); }
-}
-@keyframes advCatCheer {
-  0% { transform: translateY(0) scale(1) rotate(0); }
-  45% { transform: translateY(-9px) scale(1.08) rotate(-2deg); }
-  100% { transform: translateY(0) scale(1) rotate(0); }
 }
 @keyframes advBgDrift {
   from { transform: scale(1); }
@@ -1242,13 +1367,23 @@ body.adventure-open .adv-entry {
   .adv-order-card.is-boss .adv-order-img { width: 58px; height: 58px; }
   .adv-order-meta strong { font-size: 14px; }
   .adv-order-kicker { font-size: 9.5px; }
-  .adv-tap-hint { top: 12px; right: 14px; font-size: 11px; padding: 5px 11px; }
+  .adv-tap-hint { bottom: 1.6%; font-size: 11.5px; padding: 4px 12px 5px; }
   .adv-buffrow { top: 76px; left: 14px; }
   .adv-buff-chip { font-size: 10.5px; padding: 3px 9px; }
-  .adv-cat-main { left: 5%; bottom: 12%; width: 32%; max-width: 224px; }
-  .adv-cat-helper { right: 4%; bottom: 10%; width: 25%; max-width: 172px; }
-  .adv-cat-extra { width: 20%; max-width: 136px; bottom: 44%; }
-  .adv-cauldron-wrap { width: 52%; max-width: 368px; margin-left: -26%; }
+  .adv-scene { --ground: 11%; --lunge: 44px; }
+  .adv-cat-main { left: 2.5%; width: 26%; max-width: 226px; }
+  .adv-cat-helper { left: 21%; width: 22%; max-width: 192px; }
+  .adv-cat-extra { width: 19%; max-width: 164px; bottom: calc(var(--ground) + 12%); }
+  .adv-cat-extra1 { left: 6.5%; }
+  .adv-cat-extra2 { left: 32%; }
+  .adv-enemy { right: 3%; width: 40%; max-width: 330px; height: 66%; }
+  .adv-enemy.is-boss { right: 2%; width: 48%; max-width: 420px; height: 82%; }
+  .adv-enemy-name { font-size: 14px; }
+  .adv-enemy-name-row { padding: 2px 12px 3px; gap: 4px; }
+  .adv-enemy-crown { width: 16px; height: 16px; }
+  .adv-enemy-crown .nyang-ico { width: 16px; height: 16px; }
+  .adv-enemy-hp { width: 66%; height: 11px; }
+  .adv-enemy-hud { gap: 3px; margin-bottom: 3px; }
   .adv-banner { font-size: 30px; padding: 10px 24px; }
   .adv-skillbar { padding: 8px 14px 10px; gap: 10px; }
   .adv-skills { gap: 8px; }
@@ -1292,5 +1427,5 @@ body.adventure-open .adv-entry {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .adv-bg-img, .adv-cat-main, .adv-cat-helper, .adv-cat-extra, .adv-cauldron-img, .adv-gacha-ring, .adv-entry, .adv-steam i { animation: none; }
+  .adv-bg-img, .adv-cat-bob, .adv-cat, .adv-enemy-body, .adv-boss-aura, .adv-gacha-ring, .adv-entry, .adv-tap-hint { animation: none; }
 }

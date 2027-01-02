@@ -32,6 +32,8 @@
   <link rel="preload" as="image" href="./assets/world/viewport-dusk.webp" />
   <link rel="preload" as="image" href="./assets/world/house-roof.webp" fetchpriority="high" />
   <link rel="stylesheet" href="./css/styles.css" />
+  <!-- v141 PREVIEW (preview/v141-adventure 전용): '요리 모험' 독립 모드 스타일 -->
+  <link rel="stylesheet" href="./css/adventure.css" />
 </head>
 <body class="world-body">
   <div class="app-shell world-mode">
@@ -156,10 +158,21 @@
   <!-- 새 패치 배포 시 탭을 열어둔 사용자에게 바로 새로고침 배너 표시 -->
   <button type="button" class="sw-update-banner" id="swUpdateBanner" data-action="reload-for-update" hidden><span class="sw-upd-ico" data-nicon="sparkle"></span> 새 패치가 있어요! 눌러서 새로고침</button>
 
+  <!-- v141 PREVIEW: '요리 모험' 마을 입구 버튼 (4초 유휴 Zen·모달·기능 창에서는 자동으로 숨겨진다) -->
+  <button type="button" class="adv-entry" id="advEntryBtn" aria-label="요리 모험 프리뷰 열기" title="요리 모험 (v141 프리뷰) — 고양이와 스프 × 메이플 키우기">
+    <span class="adv-entry-art"><img src="./assets/world/spot-cauldron.webp" alt="" width="64" height="48" draggable="false" decoding="async" /></span>
+    <span class="adv-entry-txt"><strong>요리 모험</strong><small>PREVIEW</small></span>
+  </button>
+
+  <!-- v141 PREVIEW: '요리 모험' 전체 화면 레이어 (열기 전까지 숨김 · 라이브 마을/세이브와 격리) -->
+  <div id="adventureRoot" class="adv-root" hidden></div>
+
   <!-- 모달 & 토스트 -->
   <div class="modal-root" id="modalRoot"></div>
   <div class="toast-box" id="toastBox" role="status" aria-live="polite"></div>
 
   <script type="module" src="./js/app.js"></script>
+  <!-- v141 PREVIEW (preview/v141-adventure 전용): '요리 모험' 모듈 -->
+  <script type="module" src="./js/adventure/adventure.js"></script>
 </body>
 </html>
